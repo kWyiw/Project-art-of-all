@@ -38,7 +38,8 @@ namespace ProjectArtOfAll.Core.Match
 
         /// <summary>
         /// Node the player stepped off to reach <see cref="CurrentNode"/>; -1 when unknown
-        /// (spawn, teleport). Used so a fork at the start of a move never offers the way back.
+        /// (spawn). Teleports resolve the destination's normal counter-clockwise arrival
+        /// so the next move never offers the way back.
         /// </summary>
         public int LastArrivalNode { get; internal set; } = -1;
 

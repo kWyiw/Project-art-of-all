@@ -44,6 +44,7 @@ namespace ProjectArtOfAll.Core.Checks
                 CheckHomeProgression();
                 CheckRewardChoice();
                 CheckWarpTeleport();
+                CheckTeleportArrivalDirection();
                 CheckCardBandCommands();
                 CheckCardFusion();
                 CheckDeveloperGrantCard();
@@ -1644,6 +1645,52 @@ namespace ProjectArtOfAll.Core.Checks
 
             throw new InvalidOperationException(
                 "Could not find a seed whose first roll is 3.");
+        }
+
+        private static void CheckTeleportArrivalDirection()
+        {
+            MapGraph graph = CreateSweetRingGraph();
+            int warpDestination = 5 * 16 + 8;
+            int normalArrival = graph.NormalArrivalNode(warpDestination);
+            Assert(
+                normalArrival == 5 * 16 + 7,
+                "Map2 warp (5,8) must normally be entered from its left neighbour.");
+            IReadOnlyList<int> forward =
+                graph.LegalNextNodes(warpDestination, normalArrival);
+            Assert(
+                forward.Count == 1 && forward[0] == 5 * 16 + 9,
+                "A teleport onto Map2 warp (5,8) must leave only the normal forward exit.");
+
+            MatchController controller = new MatchController(graph, 1UL);
+            MatchPlayerState player = controller.State.CurrentPlayer;
+            typeof(MatchPlayerState).GetProperty("CurrentNode")
+                .SetValue(player, 3 * 16 + 1);
+            typeof(MatchPlayerState).GetProperty("LastArrivalNode")
+                .SetValue(player, 4 * 16 + 1);
+            controller.Submit(new DebugRollCommand(player.Id, 1));
+            controller.Submit(new MoveCommand(player.Id));
+            PlayerTeleportedEvent teleport = controller.Events.History
+                .OfType<PlayerTeleportedEvent>()
+                .LastOrDefault(item => item.PlayerId == player.Id);
+            Assert(
+                teleport != null,
+                "The deterministic Map2 probe must arrive at a warp tile.");
+            Assert(
+                teleport.FromNodeId == 3 * 16 + 2,
+                "The deterministic Map2 probe must enter the warp from its left neighbour.");
+            Assert(
+                player.LastArrivalNode == graph.NormalArrivalNode(teleport.ToNodeId),
+                "A warp teleport must restore the destination's normal arrival direction.");
+            Assert(
+                graph.LegalNextNodes(
+                    player.CurrentNode,
+                    player.LastArrivalNode).Count == 1,
+                "After teleport the next move must not expose both corridor directions.");
+
+            Console.WriteLine(
+                "[teleport-facing] from=" + teleport.FromNodeId.ToString() +
+                " to=" + teleport.ToNodeId.ToString() +
+                " arrival=" + player.LastArrivalNode.ToString());
         }
 
         private static void CheckShopTile()

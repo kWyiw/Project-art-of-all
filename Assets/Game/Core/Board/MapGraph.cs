@@ -167,6 +167,51 @@ namespace ProjectArtOfAll.Core.Board
             return node.OutEdges;
         }
 
+        /// <summary>
+        /// The neighbour that a normal counter-clockwise walk would have entered
+        /// <paramref name="nodeId"/> from. Teleport destinations use this so the
+        /// next move follows the same corridor orientation as a walked arrival.
+        /// -1 when the node has no grid position.
+        /// </summary>
+        public int NormalArrivalNode(int nodeId)
+        {
+            MapNode node = GetNode(nodeId);
+            if (!node.HasGridPosition || node.OutEdges.Count == 0)
+            {
+                return -1;
+            }
+
+            if (node.OutEdges.Count == 1)
+            {
+                return node.OutEdges[0];
+            }
+
+            double nodeAngle = PolarAngle(node.GridRow, node.GridColumn);
+            int best = -1;
+            double bestDelta = double.MaxValue;
+            foreach (int neighbourId in node.OutEdges)
+            {
+                MapNode neighbour = GetNode(neighbourId);
+                if (!neighbour.HasGridPosition)
+                {
+                    continue;
+                }
+
+                double delta = NormalizeDegrees(
+                    nodeAngle -
+                    PolarAngle(neighbour.GridRow, neighbour.GridColumn));
+                if (delta > 0.0001 &&
+                    delta <= 180.0001 &&
+                    delta < bestDelta)
+                {
+                    bestDelta = delta;
+                    best = neighbourId;
+                }
+            }
+
+            return best >= 0 ? best : node.OutEdges[0];
+        }
+
         private IReadOnlyList<int> WithoutPrevious(MapNode node, int previousNodeId)
         {
             List<int> legal = node.OutEdges

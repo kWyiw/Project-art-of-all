@@ -325,7 +325,7 @@ namespace ProjectArtOfAll.Core.Match
                             arrivalNode,
                             warpTarget));
                     player.CurrentNode = warpTarget;
-                    player.LastArrivalNode = -1;
+                    player.LastArrivalNode = graph.NormalArrivalNode(warpTarget);
                     arrivalNode = warpTarget;
                     isWarpDestination = true;
                     arrival = graph.GetNode(arrivalNode);
@@ -1486,7 +1486,7 @@ namespace ProjectArtOfAll.Core.Match
                 targetNodeId,
                 isEventTeleport: true));
             player.CurrentNode = targetNodeId;
-            player.LastArrivalNode = -1;
+            player.LastArrivalNode = graph.NormalArrivalNode(targetNodeId);
         }
 
         private void TryUpgrade(MatchPlayerState player)
