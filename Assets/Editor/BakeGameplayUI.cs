@@ -1,4 +1,7 @@
+using System.Collections.Generic;
+using System.Linq;
 using ProjectArtOfAll.Board;
+using ProjectArtOfAll.Core.Board;
 using ProjectArtOfAll.UI;
 using UnityEditor;
 using UnityEditor.Events;
@@ -49,6 +52,64 @@ namespace ProjectArtOfAll.Editor
             ValidateScene(Map1Path);
             ValidateScene(Map2Path);
             Debug.Log("[GameplayUI] Validation passed.");
+        }
+
+        [MenuItem("Tools/Project Art of All/Probe Map2 Forks")]
+        public static void ProbeMap2Forks()
+        {
+            Scene scene = EditorSceneManager.OpenScene(Map2Path, OpenSceneMode.Single);
+            BoardGameplayController gameplay =
+                Object.FindObjectOfType<BoardGameplayController>();
+            Camera camera = Camera.main;
+            if (gameplay == null || camera == null)
+            {
+                throw new System.InvalidOperationException(
+                    "Map2 fork probe needs the gameplay controller and Main Camera.");
+            }
+
+            BoardTileView[] tiles = gameplay.GetComponentsInChildren<BoardTileView>(true);
+            MapGraph graph = UnityMapGraphFactory.BuildFromDefinition(
+                BoardMapLibrary.SweetRing);
+            foreach (MapNode node in graph.Nodes.Where(item => item.OutEdges.Count >= 3))
+            {
+                Vector2Int cell = UnityMapGraphFactory.CellFromNodeId(node.Id);
+                foreach (int entry in node.OutEdges)
+                {
+                    IReadOnlyList<int> choices = graph.LegalNextNodes(node.Id, entry);
+                    if (choices.Count < 2)
+                    {
+                        continue;
+                    }
+
+                    foreach (int choice in choices)
+                    {
+                        Vector2Int targetCell =
+                            UnityMapGraphFactory.CellFromNodeId(choice);
+                        BoardTileView target = tiles.FirstOrDefault(tile =>
+                            tile.Row == targetCell.x &&
+                            tile.Column == targetCell.y);
+                        Vector3 screen = target != null
+                            ? camera.WorldToScreenPoint(target.transform.position)
+                            : new Vector3(-1f, -1f, -1f);
+                        Debug.Log(
+                            string.Concat(
+                                "[fork-probe] junction=",
+                                cell.x,
+                                ",",
+                                cell.y,
+                                " entry=",
+                                entry,
+                                " choice=",
+                                targetCell.x,
+                                ",",
+                                targetCell.y,
+                                " screen=",
+                                screen));
+                    }
+                }
+            }
+
+            Debug.Log("[fork-probe] complete");
         }
 
         private static void BakeScene(string scenePath)
@@ -258,6 +319,7 @@ namespace ProjectArtOfAll.Editor
             SerializedObject serialized = new SerializedObject(controller);
             string[] directProperties =
             {
+                "forkArrowLayer",
                 "encounterOverlay",
                 "encounterPanel",
                 "encounterAcceptButton",
@@ -278,6 +340,9 @@ namespace ProjectArtOfAll.Editor
             {
                 RequireObject(serialized, directProperties[index]);
             }
+
+            RequireArray(serialized, "forkArrowButtons", 4);
+            RequireArray(serialized, "forkArrowLabels", 4);
 
             string[] nestedOverlays =
             {
@@ -323,6 +388,38 @@ namespace ProjectArtOfAll.Editor
             {
                 throw new System.InvalidOperationException(
                     string.Concat("Missing baked UI reference ", propertyName, "."));
+            }
+        }
+
+        private static void RequireArray(
+            SerializedObject root,
+            string propertyName,
+            int minimumLength)
+        {
+            SerializedProperty property = root.FindProperty(propertyName);
+            if (property == null ||
+                !property.isArray ||
+                property.arraySize < minimumLength)
+            {
+                throw new System.InvalidOperationException(
+                    string.Concat(
+                        "Missing or incomplete baked UI array ",
+                        propertyName,
+                        "."));
+            }
+
+            for (int index = 0; index < minimumLength; index++)
+            {
+                if (property.GetArrayElementAtIndex(index).objectReferenceValue == null)
+                {
+                    throw new System.InvalidOperationException(
+                        string.Concat(
+                            "Missing baked UI array element ",
+                            propertyName,
+                            "[",
+                            index,
+                            "]."));
+                }
             }
         }
 

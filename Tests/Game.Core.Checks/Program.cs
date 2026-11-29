@@ -4115,6 +4115,25 @@ namespace ProjectArtOfAll.Core.Checks
             int junctions = graph.Nodes.Count(node => node.OutEdges.Count >= 3);
             Assert(junctions > 0, "Map2 must contain forks.");
 
+            int[,] expectedJunctions =
+            {
+                { 2, 4 }, { 2, 6 }, { 3, 3 }, { 3, 7 },
+                { 5, 3 }, { 5, 7 }, { 6, 4 }, { 6, 6 }
+            };
+            for (int index = 0; index < expectedJunctions.GetLength(0); index++)
+            {
+                int expectedId =
+                    expectedJunctions[index, 0] * 16 +
+                    expectedJunctions[index, 1];
+                Assert(
+                    graph.Nodes.Any(node =>
+                        node.Id == expectedId &&
+                        node.OutEdges.Count >= 3),
+                    "Map2 must keep the known junction at "
+                    + expectedJunctions[index, 0] + ","
+                    + expectedJunctions[index, 1] + ".");
+            }
+
             foreach (MapNode node in graph.Nodes)
             {
                 foreach (int entry in node.OutEdges)

@@ -751,10 +751,16 @@ namespace ProjectArtOfAll.Board
             IReadOnlyList<BoardForkChoice> choices,
             Action<int> onSelected)
         {
+            EnsureForkArrowReferences();
             if (forkArrowLayer == null ||
                 forkArrowButtons == null ||
-                forkArrowLabels == null)
+                forkArrowLabels == null ||
+                forkArrowButtons.Length == 0 ||
+                forkArrowLabels.Length < forkArrowButtons.Length)
             {
+                Debug.LogError(
+                    "[BoardHUD] Fork arrow UI is missing or incomplete. " +
+                    "Rebake Gameplay UI or restore ForkArrowLayer.");
                 return;
             }
 
@@ -803,6 +809,40 @@ namespace ProjectArtOfAll.Board
                 button.onClick.RemoveAllListeners();
                 int capturedIndex = index;
                 button.onClick.AddListener(() => forkSelectionHandler?.Invoke(capturedIndex));
+            }
+        }
+
+        private void EnsureForkArrowReferences()
+        {
+            if (forkArrowLayer == null)
+            {
+                forkArrowLayer = GetComponentsInChildren<RectTransform>(true)
+                    .FirstOrDefault(rect => rect.name == "ForkArrowLayer");
+            }
+
+            if (forkArrowLayer == null)
+            {
+                return;
+            }
+
+            if (forkArrowButtons == null ||
+                forkArrowButtons.Length == 0 ||
+                forkArrowButtons.Any(button => button == null))
+            {
+                forkArrowButtons = forkArrowLayer
+                    .GetComponentsInChildren<Button>(true)
+                    .OrderBy(button => button.name, StringComparer.Ordinal)
+                    .Take(4)
+                    .ToArray();
+            }
+
+            if (forkArrowLabels == null ||
+                forkArrowLabels.Length < forkArrowButtons.Length ||
+                forkArrowLabels.Any(label => label == null))
+            {
+                forkArrowLabels = forkArrowButtons
+                    .Select(button => button.GetComponentInChildren<Text>(true))
+                    .ToArray();
             }
         }
 
