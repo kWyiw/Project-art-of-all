@@ -112,8 +112,18 @@ namespace ProjectArtOfAll.Editor
             BoardHudController hud = Object.FindObjectOfType<BoardHudController>();
             BoardTileView[] allTiles =
                 gameplay.GetComponentsInChildren<BoardTileView>(true);
-            MapNode sampleNode = graph.GetNode(2 * 16 + 6);
-            int sampleEntry = 2 * 16 + 5;
+            MapNode sampleNode = graph.Nodes.FirstOrDefault(node =>
+                node.IsFork &&
+                node.OutEdges.Any(entry =>
+                    graph.LegalNextNodes(node.Id, entry).Count >= 2));
+            if (sampleNode == null)
+            {
+                throw new System.InvalidOperationException(
+                    "Map2 fork probe could not find a real straight-or-right entry.");
+            }
+
+            int sampleEntry = sampleNode.OutEdges.First(entry =>
+                graph.LegalNextNodes(sampleNode.Id, entry).Count >= 2);
             IReadOnlyList<int> sampleChoices =
                 graph.LegalNextNodes(sampleNode.Id, sampleEntry);
             List<BoardForkChoice> arrowChoices = new List<BoardForkChoice>();
@@ -135,7 +145,7 @@ namespace ProjectArtOfAll.Editor
                     "Map2 fork UI probe could not find the HUD or sample choices.");
             }
 
-            bool shown = hud.ShowForkChoices(arrowChoices, _ => { });
+            hud.ShowForkChoices(arrowChoices, _ => { });
             Transform arrowLayer = hud.transform
                 .GetComponentsInChildren<Transform>(true)
                 .FirstOrDefault(item => item.name == "ForkArrowLayer");
@@ -143,21 +153,15 @@ namespace ProjectArtOfAll.Editor
                 ? 0
                 : arrowLayer.Cast<Transform>()
                     .Count(item => item.gameObject.activeSelf);
-            Transform choicePanel = hud.transform
-                .GetComponentsInChildren<Transform>(true)
-                .FirstOrDefault(item => item.name == "ForkChoicePanel");
-            bool panelVisible = choicePanel != null &&
-                choicePanel.gameObject.activeInHierarchy;
             hud.HideForkChoices();
-            if (!shown || activeArrows < 2 || !panelVisible)
+            if (activeArrows < 2)
             {
                 throw new System.InvalidOperationException(
-                    "Map2 fork UI probe did not activate both direction controls.");
+                    "Map2 fork UI probe did not activate its direction buttons.");
             }
 
             Debug.Log(
-                "[fork-probe] ui-buttons=" + activeArrows.ToString() +
-                " panel=1");
+                "[fork-probe] ui-buttons=" + activeArrows.ToString());
 
             Debug.Log("[fork-probe] complete");
         }

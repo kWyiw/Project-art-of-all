@@ -548,25 +548,9 @@ namespace ProjectArtOfAll.Board
                     pendingForkSelection = -1;
                     awaitingFork = true;
 
-                    IReadOnlyList<BoardForkChoice> forkChoices =
-                        CreateForkChoices(current, previous, legalEdges, steps - step);
-                    bool promptShown = hud != null &&
-                        hud.ShowForkChoices(forkChoices, SelectFork);
-                    Vector2Int forkCell =
-                        UnityMapGraphFactory.CellFromNodeId(current);
-                    Debug.Log(string.Concat(
-                        "[Board] fork p",
-                        (movingPlayer.Id + 1).ToString(),
-                        " at ",
-                        forkCell.x,
-                        ",",
-                        forkCell.y,
-                        " from ",
-                        NodeLabel(previous),
-                        " choices=",
-                        legalEdges.Count.ToString(),
-                        " prompt=",
-                        promptShown ? "yes" : "no"));
+                    hud?.ShowForkChoices(
+                        CreateForkChoices(current, previous, legalEdges, steps - step),
+                        SelectFork);
                     // 每个可选方向对应的目标地块同时点亮，颜色与箭头一致。
                     forkHighlight?.Show(forkTargetTiles, forkTargetColors);
 

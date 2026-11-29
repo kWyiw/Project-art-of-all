@@ -3780,14 +3780,22 @@ namespace ProjectArtOfAll.Core.Checks
             }
 
             MapGraph open = Build(false);
+            IReadOnlyList<int> openLegal = open.LegalNextNodes(1, 2);
             Assert(
-                open.LegalNextNodes(1, 0).Count == 2,
-                "A normal junction must offer every non-back direction.");
+                openLegal.Count == 2 &&
+                openLegal.Contains(0) &&
+                openLegal.Contains(4),
+                "A normal junction must offer straight and right-turn directions.");
+
+            IReadOnlyList<int> automaticRight = open.LegalNextNodes(1, 4);
+            Assert(
+                automaticRight.Count == 1 && automaticRight[0] == 0,
+                "A junction without a straight exit must take its right turn without a prompt.");
 
             MapGraph forced = Build(true);
-            IReadOnlyList<int> legal = forced.LegalNextNodes(1, 0);
+            IReadOnlyList<int> legal = forced.LegalNextNodes(1, 2);
             Assert(
-                legal.Count == 1 && legal[0] == 2,
+                legal.Count == 1 && legal[0] == 0,
                 "A straight-only tile must keep only its authored straight edge.");
 
             int landing = MovementSolver.PredictLanding(forced, 0, 3, 3);
@@ -3799,7 +3807,7 @@ namespace ProjectArtOfAll.Core.Checks
             Console.WriteLine("[straightonly] junction keeps straight only, predicted landing=3");
         }
 
-        private static bool IsStraightOrLeft(
+        private static bool IsStraightOrRight(
             MapGraph graph,
             int previousNodeId,
             int nodeId,
@@ -3813,7 +3821,7 @@ namespace ProjectArtOfAll.Core.Checks
             int stepRow = next.GridRow - node.GridRow;
             int stepColumn = next.GridColumn - node.GridColumn;
             return (stepRow == forwardRow && stepColumn == forwardColumn) ||
-                   (stepRow == -forwardColumn && stepColumn == forwardRow);
+                   (stepRow == forwardColumn && stepColumn == -forwardRow);
         }
 
         private static void CheckSceneMapTeleport()
@@ -3864,28 +3872,28 @@ namespace ProjectArtOfAll.Core.Checks
                     {
                         promptEntries++;
                         Assert(
-                            legal.All(next => IsStraightOrLeft(
+                            legal.All(next => IsStraightOrRight(
                                 graph,
                                 entry,
                                 junction.Id,
                                 next)),
-                            "A Map1 fork prompt may only offer straight or left turns.");
+                            "A Map1 fork prompt may only offer straight or right turns.");
                     }
                 }
             }
 
             Assert(
                 promptEntries == junctions,
-                "Every Map1 junction must expose one straight-or-left prompt.");
+                "Every Map1 junction must expose one straight-or-right prompt.");
 
             int fork = 4 * 12 + 4;
-            int forkApproach = 4 * 12 + 5;
+            int forkApproach = 4 * 12 + 3;
             IReadOnlyList<int> forkExits = graph.LegalNextNodes(fork, forkApproach);
             Assert(
                 forkExits.Count == 2 &&
-                forkExits.Contains(5 * 12 + 4) &&
-                forkExits.Contains(4 * 12 + 3),
-                "A real Map1 fork must keep both valid counter-clockwise choices.");
+                forkExits.Contains(4 * 12 + 5) &&
+                forkExits.Contains(5 * 12 + 4),
+                "A real Map1 fork must keep both valid straight-or-right choices.");
 
             Dictionary<int, TileType> types = graph.Nodes
                 .ToDictionary(node => node.Id, node => node.TileType);
@@ -4175,25 +4183,35 @@ namespace ProjectArtOfAll.Core.Checks
                 foreach (int entry in junction.OutEdges)
                 {
                     IReadOnlyList<int> legal = graph.LegalNextNodes(junction.Id, entry);
-                    Assert(
-                        legal.Count >= 2,
-                        "Every approach to one of the four Map2 turn cells must offer a direction choice.");
-                    promptEntries++;
+                    if (legal.Count >= 2)
+                    {
+                        promptEntries++;
+                        Assert(
+                            legal.All(next => IsStraightOrRight(
+                                graph,
+                                entry,
+                                junction.Id,
+                                next)),
+                            "A Map2 fork prompt may only offer straight or right turns.");
+                    }
                 }
             }
 
             Assert(
-                promptEntries >= junctions * 2,
-                "Every legal approach to the four Map2 turn cells must expose choices.");
+                promptEntries == junctions,
+                "Every Map2 junction must expose one straight-or-right prompt.");
 
             int fork = 2 * 16 + 6;
-            int forkEntry = 2 * 16 + 5;
+            int forkEntry = 2 * 16 + 7;
             IReadOnlyList<int> forkExits = graph.LegalNextNodes(fork, forkEntry);
+            Console.WriteLine(
+                "[sweetring-fork] entry=" + forkEntry.ToString() +
+                " exits=" + string.Join(",", forkExits));
             Assert(
                 forkExits.Count == 2 &&
-                forkExits.Contains(1 * 16 + 6) &&
-                forkExits.Contains(2 * 16 + 7),
-                "Map2 must keep both valid straight-or-left fork choices.");
+                forkExits.Contains(2 * 16 + 5) &&
+                forkExits.Contains(1 * 16 + 6),
+                "Map2 must keep both valid straight-or-right fork choices.");
 
             int warp = 1 * 16 + 6;
             Assert(
@@ -4331,11 +4349,6 @@ namespace ProjectArtOfAll.Core.Checks
                     row == 3 && column == 7 ||
                     row == 5 && column == 3 ||
                     row == 6 && column == 6;
-                bool forceTurnChoice =
-                    row == 2 && column == 6 ||
-                    row == 3 && column == 3 ||
-                    row == 5 && column == 7 ||
-                    row == 6 && column == 4;
                 nodes.Add(
                     new MapNode(
                         pair.Key,
@@ -4343,7 +4356,6 @@ namespace ProjectArtOfAll.Core.Checks
                         owner,
                         new MapCell(row, column),
                         forceStraight,
-                        forceTurnChoice,
                         outgoing.ToArray()));
             }
 

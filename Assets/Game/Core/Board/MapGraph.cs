@@ -85,8 +85,8 @@ namespace ProjectArtOfAll.Core.Board
         /// <summary>
         /// Where a player may go after arriving at <paramref name="nodeId"/> from
         /// <paramref name="previousNodeId"/>.
-        /// R-MOVE-004：只要路径经过分岔路，就提供所有非回头方向供玩家选择。
-        /// R-MAP-002：普通走廊没有选择，只沿唯一的前进方向继续。
+        /// R-MAP-002：岔路口只能直行或右拐；两者都有时由玩家选，没有直行时
+        /// 直接右拐且不询问，连右拐都没有时才退回唯一可行方向。
         /// R-MOVE-001：原路折返永远不是选项。
         /// </summary>
         public IReadOnlyList<int> LegalNextNodes(int nodeId, int previousNodeId)
@@ -102,78 +102,10 @@ namespace ProjectArtOfAll.Core.Board
                 return WithoutPrevious(node, previousNodeId);
             }
 
-            if (node.IsFork)
-            {
-                int forkForwardRow = node.GridRow - previous.GridRow;
-                int forkForwardColumn = node.GridColumn - previous.GridColumn;
-                List<int> forkChoices = new List<int>(2);
-                List<int> nonBackChoices = new List<int>(node.OutEdges.Count);
-                foreach (int edge in node.OutEdges)
-                {
-                    if (edge == previousNodeId)
-                    {
-                        continue;
-                    }
-
-                    nonBackChoices.Add(edge);
-                    MapNode target = GetNode(edge);
-                    int stepRow = target.GridRow - node.GridRow;
-                    int stepColumn = target.GridColumn - node.GridColumn;
-                    bool isStraight =
-                        stepRow == forkForwardRow &&
-                        stepColumn == forkForwardColumn;
-                    bool isLeftTurn =
-                        stepRow == -forkForwardColumn &&
-                        stepColumn == forkForwardRow;
-                    if (isStraight || isLeftTurn)
-                    {
-                        forkChoices.Add(edge);
-                    }
-                }
-
-                if (node.ForceTurnChoice)
-                {
-                    // 四个指定岔路不能因为来向变化退化成“只剩一个方向”。
-                    // 先保留正常的直行/左拐优先级，再补足到两个非回头方向。
-                    foreach (int edge in nonBackChoices)
-                    {
-                        if (forkChoices.Count >= 2)
-                        {
-                            break;
-                        }
-
-                        if (!forkChoices.Contains(edge))
-                        {
-                            forkChoices.Add(edge);
-                        }
-                    }
-                }
-
-                return forkChoices.Count > 0
-                    ? forkChoices.AsReadOnly()
-                    : WithoutPrevious(node, previousNodeId);
-            }
-
-            if (previous == null)
-            {
-                List<int> counterClockwise = new List<int>(node.OutEdges.Count);
-                foreach (int edge in node.OutEdges)
-                {
-                    if (IsCounterClockwiseStep(node, GetNode(edge)))
-                    {
-                        counterClockwise.Add(edge);
-                    }
-                }
-
-                return counterClockwise.Count > 0
-                    ? counterClockwise.AsReadOnly()
-                    : node.OutEdges;
-            }
-
             int forwardRow = node.GridRow - previous.GridRow;
             int forwardColumn = node.GridColumn - previous.GridColumn;
             List<int> straight = new List<int>(2);
-            List<int> leftTurn = new List<int>(2);
+            List<int> rightTurn = new List<int>(2);
             List<int> fallback = new List<int>(2);
 
             foreach (int edge in node.OutEdges)
@@ -196,9 +128,9 @@ namespace ProjectArtOfAll.Core.Board
                 {
                     straight.Add(edge);
                 }
-                else if (stepRow == -forwardColumn && stepColumn == forwardRow)
+                else if (stepRow == forwardColumn && stepColumn == -forwardRow)
                 {
-                    leftTurn.Add(edge);
+                    rightTurn.Add(edge);
                 }
                 else
                 {
@@ -211,14 +143,20 @@ namespace ProjectArtOfAll.Core.Board
                 return straight.AsReadOnly();
             }
 
+            if (straight.Count > 0 && rightTurn.Count > 0)
+            {
+                straight.AddRange(rightTurn);
+                return straight.AsReadOnly();
+            }
+
             if (straight.Count > 0)
             {
                 return straight.AsReadOnly();
             }
 
-            if (leftTurn.Count > 0)
+            if (rightTurn.Count > 0)
             {
-                return leftTurn.AsReadOnly();
+                return rightTurn.AsReadOnly();
             }
 
             if (fallback.Count > 0)
