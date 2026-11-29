@@ -502,6 +502,7 @@ namespace ProjectArtOfAll.Board
             cameraController?.SetPlayerMoving(true);
 
             MatchPlayerState movingPlayer = match.State.CurrentPlayer;
+            bool automaticPlayer = automaticTurn && !IsHumanSeat(movingPlayer);
             int current = movingPlayer.CurrentNode;
             int previous = movingPlayer.LastArrivalNode;
             List<int> forkDirections = new List<int>();
@@ -525,7 +526,7 @@ namespace ProjectArtOfAll.Board
                 {
                     selectedEdgeIndex = 0;
                 }
-                else if (automaticTurn)
+                else if (automaticPlayer)
                 {
                     // CPU 走 AI 规划好的岔路；没规划（无 CPU 测试模式）时取合法列表第一项。
                     selectedEdgeIndex =
@@ -586,7 +587,7 @@ namespace ProjectArtOfAll.Board
                 // R-HOME-002：经过自家 Home 时给一次"停步做升级结算"的选择。
                 // 停下就放弃这一轮剩余的点数——内核走 TargetNodeId 重放这条更短的路径
                 // （MoveCommand 的候选本来就包含任意步数可达的自家 Home）。
-                if (!automaticTurn &&
+                if (!automaticPlayer &&
                     step + 1 < steps &&
                     current == movingPlayer.HomeNode)
                 {
@@ -624,7 +625,7 @@ namespace ProjectArtOfAll.Board
                 // 只是路过（不是正好落在这一格）：给一次「开战 / 无视」的选择。
                 // 无视就继续走完这一轮，并且不给内核 TargetNodeId——
                 // 内核只在带 TargetNodeId 的 MoveCommand 上结算玩家战斗。
-                if (!automaticTurn && step + 1 < steps && hud != null)
+                if (!automaticPlayer && step + 1 < steps && hud != null)
                 {
                     bool fight = true;
                     bool answered = false;
@@ -660,7 +661,7 @@ namespace ProjectArtOfAll.Board
 
                 // 正好停在别人所在的格子上：应战之外还给一个「避开」——不结算战斗、两人同格（R-MOVE-009）。
                 encounterNode = current;
-                if (!automaticTurn && hud != null)
+                if (!automaticPlayer && hud != null)
                 {
                     bool avoid = false;
                     awaitingEncounterAcceptance = hud.ShowPlayerEncounter(

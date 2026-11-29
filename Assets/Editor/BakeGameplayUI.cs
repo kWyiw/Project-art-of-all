@@ -109,6 +109,50 @@ namespace ProjectArtOfAll.Editor
                 }
             }
 
+            BoardHudController hud = Object.FindObjectOfType<BoardHudController>();
+            BoardTileView[] allTiles =
+                gameplay.GetComponentsInChildren<BoardTileView>(true);
+            MapNode sampleNode = graph.GetNode(2 * 16 + 6);
+            int sampleEntry = 2 * 16 + 5;
+            IReadOnlyList<int> sampleChoices =
+                graph.LegalNextNodes(sampleNode.Id, sampleEntry);
+            List<BoardForkChoice> arrowChoices = new List<BoardForkChoice>();
+            for (int index = 0; index < sampleChoices.Count; index++)
+            {
+                Vector2Int cell =
+                    UnityMapGraphFactory.CellFromNodeId(sampleChoices[index]);
+                BoardTileView tile = allTiles.First(item =>
+                    item.Row == cell.x && item.Column == cell.y);
+                arrowChoices.Add(new BoardForkChoice(
+                    camera.WorldToScreenPoint(tile.transform.position + Vector3.up * 1.2f),
+                    "↖",
+                    Color.white));
+            }
+
+            if (hud == null || arrowChoices.Count < 2)
+            {
+                throw new System.InvalidOperationException(
+                    "Map2 fork UI probe could not find the HUD or sample choices.");
+            }
+
+            hud.ShowForkChoices(arrowChoices, _ => { });
+            Transform arrowLayer = hud.transform
+                .GetComponentsInChildren<Transform>(true)
+                .FirstOrDefault(item => item.name == "ForkArrowLayer");
+            int activeArrows = arrowLayer == null
+                ? 0
+                : arrowLayer.Cast<Transform>()
+                    .Count(item => item.gameObject.activeSelf);
+            hud.HideForkChoices();
+            if (activeArrows < 2)
+            {
+                throw new System.InvalidOperationException(
+                    "Map2 fork UI probe did not activate its direction buttons.");
+            }
+
+            Debug.Log(
+                "[fork-probe] ui-buttons=" + activeArrows.ToString());
+
             Debug.Log("[fork-probe] complete");
         }
 
