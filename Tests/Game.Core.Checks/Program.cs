@@ -4112,8 +4112,12 @@ namespace ProjectArtOfAll.Core.Checks
             MapGraph graph = CreateSweetRingGraph();
             Assert(graph.Nodes.Count == 36, "Map2 must keep all 36 sketch cells.");
 
-            int junctions = graph.Nodes.Count(node => node.OutEdges.Count >= 3);
-            Assert(junctions > 0, "Map2 must contain forks.");
+            int geometricJunctions = graph.Nodes.Count(node => node.OutEdges.Count >= 3);
+            int junctions = graph.Nodes.Count(node => node.IsFork);
+            Assert(geometricJunctions == 8,
+                "Map2 must keep all eight geometric three-way cells.");
+            Assert(junctions == 4,
+                "Map2 must keep exactly four turnable junction cells.");
 
             int[,] expectedJunctions =
             {
@@ -4134,6 +4138,23 @@ namespace ProjectArtOfAll.Core.Checks
                     + expectedJunctions[index, 1] + ".");
             }
 
+            for (int index = 0; index < expectedJunctions.GetLength(0); index++)
+            {
+                int expectedId =
+                    expectedJunctions[index, 0] * 16 +
+                    expectedJunctions[index, 1];
+                bool shouldTurn =
+                    expectedJunctions[index, 0] == 2 && expectedJunctions[index, 1] == 6 ||
+                    expectedJunctions[index, 0] == 3 && expectedJunctions[index, 1] == 3 ||
+                    expectedJunctions[index, 0] == 5 && expectedJunctions[index, 1] == 7 ||
+                    expectedJunctions[index, 0] == 6 && expectedJunctions[index, 1] == 4;
+                Assert(
+                    graph.GetNode(expectedId).IsFork == shouldTurn,
+                    "Map2 fork/straight-only classification is wrong at "
+                    + expectedJunctions[index, 0] + ","
+                    + expectedJunctions[index, 1] + ".");
+            }
+
             foreach (MapNode node in graph.Nodes)
             {
                 foreach (int entry in node.OutEdges)
@@ -4149,7 +4170,7 @@ namespace ProjectArtOfAll.Core.Checks
             }
 
             int promptEntries = 0;
-            foreach (MapNode junction in graph.Nodes.Where(node => node.OutEdges.Count >= 3))
+            foreach (MapNode junction in graph.Nodes.Where(node => node.IsFork))
             {
                 foreach (int entry in junction.OutEdges)
                 {
@@ -4243,7 +4264,9 @@ namespace ProjectArtOfAll.Core.Checks
 
             Assert(movements > 0, "Map2 regression runs must exercise movement.");
             Console.WriteLine(
-                "[sweetring] moves=" + movements.ToString()
+                "[sweetring] turns=" + junctions.ToString()
+                + " forced=" + (geometricJunctions - junctions).ToString()
+                + " moves=" + movements.ToString()
                 + " teleports=" + teleports.ToString());
         }
 
@@ -4310,12 +4333,18 @@ namespace ProjectArtOfAll.Core.Checks
                     : row == 6 && column == 3 ? 1
                     : row == 6 && column == 7 ? 2
                     : 3;
+                bool forceStraight =
+                    row == 2 && column == 4 ||
+                    row == 3 && column == 7 ||
+                    row == 5 && column == 3 ||
+                    row == 6 && column == 6;
                 nodes.Add(
                     new MapNode(
                         pair.Key,
                         type,
                         owner,
                         new MapCell(row, column),
+                        forceStraight,
                         outgoing.ToArray()));
             }
 

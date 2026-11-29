@@ -171,7 +171,8 @@ namespace ProjectArtOfAll.Board
                         row,
                         column,
                         Parse(code),
-                        code == 'H' ? HomeOwnerFor(row, column) : -1));
+                        code == 'H' ? HomeOwnerFor(row, column) : -1,
+                        IsStraightOnly(row, column)));
                 }
             }
 
@@ -216,6 +217,31 @@ namespace ProjectArtOfAll.Board
                 teleports,
                 edges,
                 1f);
+        }
+
+        /// <summary>
+        /// 这四块怪物格虽然有三条连线，但按旧版甜点回廊规则只能直行；
+        /// 右拐会让人回到顺时针方向。
+        /// </summary>
+        private static readonly MapCell[] StraightOnlyCells =
+        {
+            new MapCell(2, 4),
+            new MapCell(3, 7),
+            new MapCell(5, 3),
+            new MapCell(6, 6)
+        };
+
+        private static bool IsStraightOnly(int row, int column)
+        {
+            foreach (MapCell cell in StraightOnlyCells)
+            {
+                if (cell.Row == row && cell.Column == column)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>The four home squares own one seat each, in the order the sketch numbers them.</summary>
