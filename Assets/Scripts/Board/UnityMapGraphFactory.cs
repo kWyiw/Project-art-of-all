@@ -145,6 +145,7 @@ namespace ProjectArtOfAll.Board
                     cell.Type == TileType.Home ? cell.OwnerPlayerId : -1,
                     new MapCell(cell.Row, cell.Column),
                     cell.ForceStraight,
+                    cell.ForceTurnChoice,
                     outgoing.ToArray()));
             }
 

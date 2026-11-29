@@ -135,7 +135,7 @@ namespace ProjectArtOfAll.Editor
                     "Map2 fork UI probe could not find the HUD or sample choices.");
             }
 
-            hud.ShowForkChoices(arrowChoices, _ => { });
+            bool shown = hud.ShowForkChoices(arrowChoices, _ => { });
             Transform arrowLayer = hud.transform
                 .GetComponentsInChildren<Transform>(true)
                 .FirstOrDefault(item => item.name == "ForkArrowLayer");
@@ -143,15 +143,21 @@ namespace ProjectArtOfAll.Editor
                 ? 0
                 : arrowLayer.Cast<Transform>()
                     .Count(item => item.gameObject.activeSelf);
+            Transform choicePanel = hud.transform
+                .GetComponentsInChildren<Transform>(true)
+                .FirstOrDefault(item => item.name == "ForkChoicePanel");
+            bool panelVisible = choicePanel != null &&
+                choicePanel.gameObject.activeInHierarchy;
             hud.HideForkChoices();
-            if (activeArrows < 2)
+            if (!shown || activeArrows < 2 || !panelVisible)
             {
                 throw new System.InvalidOperationException(
-                    "Map2 fork UI probe did not activate its direction buttons.");
+                    "Map2 fork UI probe did not activate both direction controls.");
             }
 
             Debug.Log(
-                "[fork-probe] ui-buttons=" + activeArrows.ToString());
+                "[fork-probe] ui-buttons=" + activeArrows.ToString() +
+                " panel=1");
 
             Debug.Log("[fork-probe] complete");
         }

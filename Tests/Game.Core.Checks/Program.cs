@@ -4175,23 +4175,16 @@ namespace ProjectArtOfAll.Core.Checks
                 foreach (int entry in junction.OutEdges)
                 {
                     IReadOnlyList<int> legal = graph.LegalNextNodes(junction.Id, entry);
-                    if (legal.Count >= 2)
-                    {
-                        promptEntries++;
-                        Assert(
-                            legal.All(next => IsStraightOrLeft(
-                                graph,
-                                entry,
-                                junction.Id,
-                                next)),
-                            "A Map2 fork prompt may only offer straight or left turns.");
-                    }
+                    Assert(
+                        legal.Count >= 2,
+                        "Every approach to one of the four Map2 turn cells must offer a direction choice.");
+                    promptEntries++;
                 }
             }
 
             Assert(
-                promptEntries == junctions,
-                "Every Map2 junction must expose one straight-or-left prompt.");
+                promptEntries >= junctions * 2,
+                "Every legal approach to the four Map2 turn cells must expose choices.");
 
             int fork = 2 * 16 + 6;
             int forkEntry = 2 * 16 + 5;
@@ -4338,6 +4331,11 @@ namespace ProjectArtOfAll.Core.Checks
                     row == 3 && column == 7 ||
                     row == 5 && column == 3 ||
                     row == 6 && column == 6;
+                bool forceTurnChoice =
+                    row == 2 && column == 6 ||
+                    row == 3 && column == 3 ||
+                    row == 5 && column == 7 ||
+                    row == 6 && column == 4;
                 nodes.Add(
                     new MapNode(
                         pair.Key,
@@ -4345,6 +4343,7 @@ namespace ProjectArtOfAll.Core.Checks
                         owner,
                         new MapCell(row, column),
                         forceStraight,
+                        forceTurnChoice,
                         outgoing.ToArray()));
             }
 

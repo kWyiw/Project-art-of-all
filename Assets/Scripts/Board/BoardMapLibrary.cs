@@ -12,13 +12,15 @@ namespace ProjectArtOfAll.Board
             int column,
             TileType type,
             int ownerPlayerId = -1,
-            bool forceStraight = false)
+            bool forceStraight = false,
+            bool forceTurnChoice = false)
         {
             Row = row;
             Column = column;
             Type = type;
             OwnerPlayerId = ownerPlayerId;
             ForceStraight = forceStraight;
+            ForceTurnChoice = forceTurnChoice;
         }
 
         public int Row { get; }
@@ -31,6 +33,12 @@ namespace ProjectArtOfAll.Board
 
         /// <summary>三向连线的格子，但走到这里只能直行（不算岔路口）。</summary>
         public bool ForceStraight { get; }
+
+        /// <summary>
+        /// 指定的可拐弯岔路：从任意合法来向进入时都要提供方向选择，
+        /// 不能因为当前朝向只算出直行或单边转向而静默直走。
+        /// </summary>
+        public bool ForceTurnChoice { get; }
     }
 
     /// <summary>One walkable link between two tiles of a generated board.</summary>
@@ -172,7 +180,8 @@ namespace ProjectArtOfAll.Board
                         column,
                         Parse(code),
                         code == 'H' ? HomeOwnerFor(row, column) : -1,
-                        IsStraightOnly(row, column)));
+                        IsStraightOnly(row, column),
+                        IsTurnChoiceCell(row, column)));
                 }
             }
 
@@ -234,6 +243,31 @@ namespace ProjectArtOfAll.Board
         private static bool IsStraightOnly(int row, int column)
         {
             foreach (MapCell cell in StraightOnlyCells)
+            {
+                if (cell.Row == row && cell.Column == column)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// 图上的四个可拐弯岔路。旧规则把另外四个三向格设成只能直行，
+        /// 这四个格则必须在每次经过时让玩家选择方向。
+        /// </summary>
+        private static readonly MapCell[] TurnChoiceCells =
+        {
+            new MapCell(2, 6),
+            new MapCell(3, 3),
+            new MapCell(5, 7),
+            new MapCell(6, 4)
+        };
+
+        private static bool IsTurnChoiceCell(int row, int column)
+        {
+            foreach (MapCell cell in TurnChoiceCells)
             {
                 if (cell.Row == row && cell.Column == column)
                 {

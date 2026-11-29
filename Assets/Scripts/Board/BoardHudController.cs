@@ -70,6 +70,10 @@ namespace ProjectArtOfAll.Board
         private bool isCardViewOpen;
         private Action<int> forkSelectionHandler;
         private bool forkArrowsVisible;
+        private GameObject forkChoicePanel;
+        private Text forkChoicePanelTitle;
+        private Button[] forkChoicePanelButtons;
+        private Text[] forkChoicePanelLabels;
 
         /// <summary>岔路箭头的字形色：底色换成方向色后，深色箭头在所有配色上都清楚。</summary>
         private static readonly Color ForkArrowInkColor =
@@ -747,39 +751,96 @@ namespace ProjectArtOfAll.Board
             return top + 6f;
         }
 
-        public void ShowForkChoices(
+        public bool ShowForkChoices(
             IReadOnlyList<BoardForkChoice> choices,
             Action<int> onSelected)
         {
             EnsureForkArrowReferences();
-            if (forkArrowLayer == null ||
-                forkArrowButtons == null ||
-                forkArrowLabels == null ||
-                forkArrowButtons.Length == 0 ||
-                forkArrowLabels.Length < forkArrowButtons.Length)
+            EnsureForkChoicePanel();
+            bool arrowsReady =
+                forkArrowLayer != null &&
+                forkArrowButtons != null &&
+                forkArrowLabels != null &&
+                forkArrowButtons.Length > 0 &&
+                forkArrowLabels.Length >= forkArrowButtons.Length;
+            if (!arrowsReady)
             {
-                Debug.LogError(
-                    "[BoardHUD] Fork arrow UI is missing or incomplete. " +
-                    "Rebake Gameplay UI or restore ForkArrowLayer.");
-                return;
+                Debug.LogWarning(
+                    "[BoardHUD] Fork arrows are unavailable; using the fork choice panel.");
             }
 
-            forkArrowLayer.gameObject.SetActive(true);
-            // 方向箭头是玩家正在做的操作：压过卡槽带等常驻面板（UI-2.5.4 的卡槽带永远在，
-            // 但可点的箭头必须浮在它上面，否则被抽屉盖住就选不了方向）。
-            forkArrowLayer.SetAsLastSibling();
+            if (forkChoicePanel == null)
+            {
+                Debug.LogError("[BoardHUD] Fork choice panel could not be created.");
+                return false;
+            }
+
             forkArrowsVisible = true;
             forkSelectionHandler = onSelected;
 
-            for (int index = 0; index < forkArrowButtons.Length; index++)
+            if (arrowsReady)
             {
-                Button button = forkArrowButtons[index];
+                forkArrowLayer.gameObject.SetActive(true);
+                // 方向箭头是玩家正在做的操作：压过卡槽带等常驻面板（UI-2.5.4 的卡槽带永远在，
+                // 但可点的箭头必须浮在它上面，否则被抽屉盖住就选不了方向）。
+                forkArrowLayer.SetAsLastSibling();
+                for (int index = 0; index < forkArrowButtons.Length; index++)
+                {
+                    Button button = forkArrowButtons[index];
+                    if (button == null)
+                    {
+                        continue;
+                    }
+
+                    bool visible =
+                        index < choices.Count &&
+                        choices[index].ScreenPosition.z > 0f;
+                    button.gameObject.SetActive(visible);
+                    if (!visible)
+                    {
+                        continue;
+                    }
+
+                    RectTransform rect = button.GetComponent<RectTransform>();
+                    rect.position = choices[index].ScreenPosition;
+                    rect.localScale = Vector3.one;
+                    forkArrowLabels[index].text = choices[index].Arrow;
+                    // 箭头与它指向的地块用同一种颜色：淡色底 + 深色字形仍然清晰可读。
+                    Image arrowBack = button.targetGraphic as Image;
+                    if (arrowBack == null)
+                    {
+                        arrowBack = button.GetComponent<Image>();
+                    }
+
+                    if (arrowBack != null)
+                    {
+                        Color tint = choices[index].Color;
+                        tint.a = 1f;
+                        arrowBack.color = tint;
+                    }
+
+                    forkArrowLabels[index].color = ForkArrowInkColor;
+                    BindForkButton(button, index);
+                }
+            }
+
+            forkChoicePanel.SetActive(true);
+            forkChoicePanel.transform.SetAsLastSibling();
+            if (forkChoicePanelTitle != null)
+            {
+                forkChoicePanelTitle.text = "选择前进方向";
+            }
+
+            int buttonCount = Mathf.Min(choices.Count, forkChoicePanelButtons.Length);
+            for (int index = 0; index < forkChoicePanelButtons.Length; index++)
+            {
+                Button button = forkChoicePanelButtons[index];
+                bool visible = button != null && index < buttonCount;
                 if (button == null)
                 {
                     continue;
                 }
 
-                bool visible = index < choices.Count && choices[index].ScreenPosition.z > 0f;
                 button.gameObject.SetActive(visible);
                 if (!visible)
                 {
@@ -787,29 +848,131 @@ namespace ProjectArtOfAll.Board
                 }
 
                 RectTransform rect = button.GetComponent<RectTransform>();
-                rect.position = choices[index].ScreenPosition;
-                rect.localScale = Vector3.one;
-                forkArrowLabels[index].text = choices[index].Arrow;
-                // 箭头与它指向的地块用同一种颜色：淡色底 + 深色字形仍然清晰可读。
-                Image arrowBack = button.targetGraphic as Image;
-                if (arrowBack == null)
-                {
-                    arrowBack = button.GetComponent<Image>();
-                }
-
-                if (arrowBack != null)
+                const float buttonWidth = 184f;
+                const float gap = 16f;
+                float x = (index - (buttonCount - 1) * 0.5f) * (buttonWidth + gap);
+                rect.anchoredPosition = new Vector2(x, 18f);
+                Image image = button.targetGraphic as Image;
+                if (image != null)
                 {
                     Color tint = choices[index].Color;
                     tint.a = 1f;
-                    arrowBack.color = tint;
+                    image.color = tint;
                 }
 
-                forkArrowLabels[index].color = ForkArrowInkColor;
+                if (forkChoicePanelLabels != null &&
+                    index < forkChoicePanelLabels.Length &&
+                    forkChoicePanelLabels[index] != null)
+                {
+                    forkChoicePanelLabels[index].text =
+                        "方向 " + (index + 1).ToString() + "  " +
+                        choices[index].Arrow;
+                    forkChoicePanelLabels[index].color = ForkArrowInkColor;
+                }
 
-                button.onClick.RemoveAllListeners();
-                int capturedIndex = index;
-                button.onClick.AddListener(() => forkSelectionHandler?.Invoke(capturedIndex));
+                BindForkButton(button, index);
             }
+
+            return forkChoicePanel.activeInHierarchy;
+        }
+
+        private void BindForkButton(Button button, int index)
+        {
+            button.onClick.RemoveAllListeners();
+            int capturedIndex = index;
+            button.onClick.AddListener(
+                () => forkSelectionHandler?.Invoke(capturedIndex));
+        }
+
+        private void EnsureForkChoicePanel()
+        {
+            if (forkChoicePanel != null)
+            {
+                return;
+            }
+
+            forkChoicePanel = BoardHudOverlayFactory.CreateBar(
+                transform,
+                "ForkChoicePanel",
+                new Vector2(0.5f, 1f),
+                new Vector2(0.5f, 1f),
+                new Vector2(-430f, -184f),
+                new Vector2(430f, -20f),
+                new Color(0.055f, 0.075f, 0.085f, 0.97f));
+            Image panelImage = forkChoicePanel.GetComponent<Image>();
+            panelImage.raycastTarget = true;
+            Outline panelOutline = forkChoicePanel.AddComponent<Outline>();
+            panelOutline.effectColor = new Color(0.96f, 0.74f, 0.28f, 0.9f);
+            panelOutline.effectDistance = new Vector2(2f, -2f);
+
+            Font font = diceResult != null
+                ? diceResult.font
+                : BoardHudOverlayFactory.CreateFont();
+            forkChoicePanelTitle = BoardHudOverlayFactory.CreateText(
+                forkChoicePanel.transform,
+                "Title",
+                "选择前进方向",
+                font,
+                24,
+                FontStyle.Bold,
+                new Vector2(16f, -12f),
+                new Vector2(828f, 36f),
+                TextAnchor.MiddleCenter);
+            forkChoicePanelTitle.color = new Color(0.96f, 0.84f, 0.50f, 1f);
+
+            forkChoicePanelButtons = new Button[4];
+            forkChoicePanelLabels = new Text[4];
+            for (int index = 0; index < forkChoicePanelButtons.Length; index++)
+            {
+                GameObject buttonObject = BoardHudOverlayFactory.CreateBar(
+                    forkChoicePanel.transform,
+                    "ForkChoice_" + (index + 1).ToString(),
+                    new Vector2(0.5f, 0f),
+                    new Vector2(0.5f, 0f),
+                    new Vector2(-92f, 18f),
+                    new Vector2(92f, 82f),
+                    Color.white);
+                RectTransform rect = buttonObject.GetComponent<RectTransform>();
+                rect.pivot = new Vector2(0.5f, 0f);
+                rect.sizeDelta = new Vector2(184f, 64f);
+
+                Image image = buttonObject.GetComponent<Image>();
+                image.raycastTarget = true;
+                Outline outline = buttonObject.AddComponent<Outline>();
+                outline.effectColor = new Color(1f, 0.95f, 0.74f, 0.86f);
+                outline.effectDistance = new Vector2(2f, -2f);
+
+                Button button = buttonObject.AddComponent<Button>();
+                button.targetGraphic = image;
+                ColorBlock colors = button.colors;
+                colors.normalColor = Color.white;
+                colors.highlightedColor = new Color(1f, 0.96f, 0.78f, 1f);
+                colors.pressedColor = new Color(0.78f, 0.60f, 0.24f, 1f);
+                button.colors = colors;
+
+                Text label = BoardHudOverlayFactory.CreateText(
+                    buttonObject.transform,
+                    "Label",
+                    "方向",
+                    font,
+                    20,
+                    FontStyle.Bold,
+                    Vector2.zero,
+                    new Vector2(184f, 64f),
+                    TextAnchor.MiddleCenter);
+                RectTransform labelRect = label.rectTransform;
+                labelRect.anchorMin = Vector2.zero;
+                labelRect.anchorMax = Vector2.one;
+                labelRect.offsetMin = Vector2.zero;
+                labelRect.offsetMax = Vector2.zero;
+                label.color = ForkArrowInkColor;
+
+                forkChoicePanelButtons[index] = button;
+                forkChoicePanelLabels[index] = label;
+                buttonObject.SetActive(false);
+            }
+
+            forkChoicePanel.SetActive(false);
         }
 
         private void EnsureForkArrowReferences()
@@ -993,6 +1156,11 @@ namespace ProjectArtOfAll.Board
             if (forkArrowLayer != null)
             {
                 forkArrowLayer.gameObject.SetActive(false);
+            }
+
+            if (forkChoicePanel != null)
+            {
+                forkChoicePanel.SetActive(false);
             }
         }
 

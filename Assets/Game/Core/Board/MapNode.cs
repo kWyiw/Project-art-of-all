@@ -70,9 +70,32 @@ namespace ProjectArtOfAll.Core.Board
             MapCell cell,
             bool forceStraight,
             params int[] outEdges)
+            : this(
+                id,
+                tileType,
+                ownerPlayerId,
+                cell,
+                forceStraight,
+                false,
+                outEdges)
+        {
+        }
+
+        /// <summary>
+        /// Grid node with both straight-only and forced-turn-choice flags.
+        /// </summary>
+        public MapNode(
+            int id,
+            TileType tileType,
+            int ownerPlayerId,
+            MapCell cell,
+            bool forceStraight,
+            bool forceTurnChoice,
+            params int[] outEdges)
             : this(id, tileType, ownerPlayerId, cell, outEdges)
         {
             ForceStraight = forceStraight;
+            ForceTurnChoice = forceTurnChoice;
         }
 
         public int Id { get; }
@@ -89,6 +112,9 @@ namespace ProjectArtOfAll.Core.Board
         /// 用来掐掉那些"右拐会把人带回顺时针"的格子（R-MAP-002）。
         /// </summary>
         public bool ForceStraight { get; }
+
+        /// <summary>指定岔路：任意合法来向都必须至少给出两个非回头方向。</summary>
+        public bool ForceTurnChoice { get; }
 
         public bool IsFork => !ForceStraight && outEdges.Count >= 3;
     }

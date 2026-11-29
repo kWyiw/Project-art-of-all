@@ -107,6 +107,7 @@ namespace ProjectArtOfAll.Core.Board
                 int forkForwardRow = node.GridRow - previous.GridRow;
                 int forkForwardColumn = node.GridColumn - previous.GridColumn;
                 List<int> forkChoices = new List<int>(2);
+                List<int> nonBackChoices = new List<int>(node.OutEdges.Count);
                 foreach (int edge in node.OutEdges)
                 {
                     if (edge == previousNodeId)
@@ -114,6 +115,7 @@ namespace ProjectArtOfAll.Core.Board
                         continue;
                     }
 
+                    nonBackChoices.Add(edge);
                     MapNode target = GetNode(edge);
                     int stepRow = target.GridRow - node.GridRow;
                     int stepColumn = target.GridColumn - node.GridColumn;
@@ -126,6 +128,24 @@ namespace ProjectArtOfAll.Core.Board
                     if (isStraight || isLeftTurn)
                     {
                         forkChoices.Add(edge);
+                    }
+                }
+
+                if (node.ForceTurnChoice)
+                {
+                    // 四个指定岔路不能因为来向变化退化成“只剩一个方向”。
+                    // 先保留正常的直行/左拐优先级，再补足到两个非回头方向。
+                    foreach (int edge in nonBackChoices)
+                    {
+                        if (forkChoices.Count >= 2)
+                        {
+                            break;
+                        }
+
+                        if (!forkChoices.Contains(edge))
+                        {
+                            forkChoices.Add(edge);
+                        }
                     }
                 }
 
