@@ -123,12 +123,24 @@ namespace ProjectArtOfAll.Board
             for (int index = 0; index < renderers.Length; index++)
             {
                 Renderer renderer = renderers[index];
-                if (renderer != null &&
-                    renderer.gameObject.name == "Acrylic_Panel")
+                if (renderer == null)
+                {
+                    continue;
+                }
+
+                bool acrylic = renderer.gameObject.name == "Acrylic_Panel";
+                renderer.shadowCastingMode = acrylic
+                    ? ShadowCastingMode.Off
+                    : ShadowCastingMode.On;
+                renderer.receiveShadows = true;
+                renderer.lightProbeUsage = LightProbeUsage.BlendProbes;
+                renderer.reflectionProbeUsage = ReflectionProbeUsage.BlendProbes;
+                renderer.allowOcclusionWhenDynamic = true;
+
+                if (acrylic)
                 {
                     Material material = renderer.material;
                     material.renderQueue = (int)RenderQueue.Geometry + 1;
-                    return;
                 }
             }
         }

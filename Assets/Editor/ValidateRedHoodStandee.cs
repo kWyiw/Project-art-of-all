@@ -271,12 +271,15 @@ namespace ProjectArtOfAll.Editor
                     "Round_Base must have separate top and edge materials.");
             }
 
-            if (print.shadowCastingMode != ShadowCastingMode.Off ||
+            if (print.shadowCastingMode != ShadowCastingMode.On ||
+                !print.receiveShadows ||
                 acrylic.shadowCastingMode != ShadowCastingMode.Off ||
-                baseRenderer.shadowCastingMode != ShadowCastingMode.On)
+                !acrylic.receiveShadows ||
+                baseRenderer.shadowCastingMode != ShadowCastingMode.On ||
+                !baseRenderer.receiveShadows)
             {
                 throw new InvalidOperationException(
-                    "Standee shadow casting modes are incorrect.");
+                    "Standee shadow casting or receiving modes are incorrect.");
             }
         }
 
@@ -361,6 +364,8 @@ namespace ProjectArtOfAll.Editor
             key.type = LightType.Directional;
             key.color = new Color(1f, 0.9f, 0.82f);
             key.intensity = 1.4f;
+            key.shadows = LightShadows.Soft;
+            key.shadowStrength = 0.7f;
             keyObject.transform.rotation = Quaternion.Euler(42f, -36f, 0f);
 
             GameObject fillObject = new GameObject("PreviewFill");

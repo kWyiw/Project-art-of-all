@@ -121,6 +121,11 @@ namespace ProjectArtOfAll.Board
             mapDisplayName = MapCatalog.Selected.DisplayName;
 
             BuildSceneLookup();
+            if (GameSession.SelectedMapId == MapCatalog.SweetRingId)
+            {
+                BoardCenterDisc.Ensure(transform, tilesByNode.Values);
+                RefreshCenterRuntimeVisuals();
+            }
             // 甜点回廊带非默认连线/传送配对，仍从地图数据取规则；视觉地块来自 Map2。
             graph = bakedMapRules != null
                 ? UnityMapGraphFactory.BuildFromDefinition(bakedMapRules)
@@ -194,6 +199,29 @@ namespace ProjectArtOfAll.Board
             if (hasBounds)
             {
                 cameraController.SetMapBounds(bounds);
+            }
+        }
+
+        private void RefreshCenterRuntimeVisuals()
+        {
+            BoardCenterRing[] rings =
+                GetComponentsInChildren<BoardCenterRing>(true);
+            for (int index = 0; index < rings.Length; index++)
+            {
+                if (rings[index] != null)
+                {
+                    rings[index].Rebuild();
+                }
+            }
+
+            BoardCenterShadowMask[] shadows =
+                GetComponentsInChildren<BoardCenterShadowMask>(true);
+            for (int index = 0; index < shadows.Length; index++)
+            {
+                if (shadows[index] != null)
+                {
+                    shadows[index].Rebuild();
+                }
             }
         }
 
