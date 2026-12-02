@@ -65,7 +65,7 @@ namespace ProjectArtOfAll.Core.Combat
                     card.Instance.ModifyValue(RollFlat(effect));
                     return;
                 case EffectOp.ModifyDiceCount:
-                    ApplyDiceCount(simulation, owner, card, effect, fromPassive);
+                    ApplyDiceCount(card, effect);
                     return;
                 case EffectOp.ModifyShieldBonus:
                     // 提升"每次获得护盾时的增量"（特种橡胶），本身不给盾。
@@ -340,21 +340,10 @@ namespace ProjectArtOfAll.Core.Combat
         }
 
         private void ApplyDiceCount(
-            CombatSimulation simulation,
-            CombatantRuntime owner,
             CombatCardRuntime card,
-            CardEffect effect,
-            bool fromPassive)
+            CardEffect effect)
         {
-            int amount = RollFlat(effect);
-            if (!fromPassive)
-            {
-                card.BattleDiceBonus += amount;
-                return;
-            }
-
-            // 粉碎机: 每场战斗开始的 +1 是永久成长（写入卡牌实例，跨战斗保留）。
-            card.Instance.PermanentDiceCountBonus += amount;
+            card.BattleDiceBonus += RollFlat(effect);
         }
 
         private static IReadOnlyList<CombatCardRuntime> Neighbours(

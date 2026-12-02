@@ -113,6 +113,7 @@ namespace ProjectArtOfAll.Board
 
         /// <summary>CPU 下一次行动的时间点（表现延迟，便于看清它做了什么）。</summary>
         private float cpuActAfter;
+        private bool teleportTransitionRunning;
         private readonly Dictionary<int, CpuBrain> cpuBrains =
             new Dictionary<int, CpuBrain>();
 
@@ -777,15 +778,18 @@ namespace ProjectArtOfAll.Board
             }
 
             ResolveDeferredCorePhase();
-            isMoving = false;
-            automaticTurn = false;
-            hud?.SetDiceInteractable(
-                !match.IsFinished &&
-                !awaitingRewardChoice &&
-                !awaitingShop &&
-                IsHumanSeat(match.State.CurrentPlayer) &&
-                match.State.Phase == MatchPhase.AwaitRoll);
-            ActivateCurrentPlayer();
+            if (!teleportTransitionRunning)
+            {
+                isMoving = false;
+                automaticTurn = false;
+                hud?.SetDiceInteractable(
+                    !match.IsFinished &&
+                    !awaitingRewardChoice &&
+                    !awaitingShop &&
+                    IsHumanSeat(match.State.CurrentPlayer) &&
+                    match.State.Phase == MatchPhase.AwaitRoll);
+                ActivateCurrentPlayer();
+            }
 
             string action = combat == null
                 ? null
@@ -1865,6 +1869,7 @@ namespace ProjectArtOfAll.Board
 
         private IEnumerator PlayTeleportFadeTransition(int playerId)
         {
+            teleportTransitionRunning = true;
             isMoving = true;
             if (hud != null)
             {
@@ -1887,8 +1892,16 @@ namespace ProjectArtOfAll.Board
                 yield return new WaitForSeconds(1f);
             }
 
+            teleportTransitionRunning = false;
             isMoving = false;
+            automaticTurn = false;
             ResolveDeferredCorePhase();
+            hud?.SetDiceInteractable(
+                !match.IsFinished &&
+                !awaitingRewardChoice &&
+                !awaitingShop &&
+                IsHumanSeat(match.State.CurrentPlayer) &&
+                match.State.Phase == MatchPhase.AwaitRoll);
             ActivateCurrentPlayer();
             hud?.RefreshCardBand(HumanPlayer);
             hud?.RefreshPlayerPanels(match?.State);

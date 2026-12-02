@@ -329,6 +329,7 @@ namespace ProjectArtOfAll.Core.Match
 
             if (!isWarpDestination &&
                 command.TargetNodeId.HasValue &&
+                player.CurrentNode == command.TargetNodeId.Value &&
                 !command.AvoidEncounter)
             {
                 ResolvePlayerEncounter(player, player.CurrentNode);
@@ -580,6 +581,12 @@ namespace ProjectArtOfAll.Core.Match
                     $"Player {command.PlayerId} does not own card {command.CardUid}.");
             }
 
+            if (!command.ToBattle && WouldDeadlockReward(actor, card))
+            {
+                throw new InvalidOperationException(
+                    "Moving this card to the bag would leave no room for any reward.");
+            }
+
             if (!actor.TryMoveCard(command.CardUid, command.ToBattle, command.Column))
             {
                 throw new InvalidOperationException(
@@ -617,6 +624,13 @@ namespace ProjectArtOfAll.Core.Match
         private void HandleUnequip(UnequipCardCommand command)
         {
             MatchPlayerState actor = ResolveFreeActionPlayer(command.PlayerId);
+            CardInstance card = actor.FindCard(command.CardUid);
+            if (card != null && WouldDeadlockReward(actor, card))
+            {
+                throw new InvalidOperationException(
+                    "Unequipping this card would leave no room for any reward.");
+            }
+
             if (!actor.TryUnequipCard(command.CardUid))
             {
                 throw new InvalidOperationException(
@@ -624,6 +638,21 @@ namespace ProjectArtOfAll.Core.Match
             }
 
             Publish(new CardEquippedEvent(actor.Id, command.CardUid, false));
+        }
+
+        private bool WouldDeadlockReward(MatchPlayerState actor, CardInstance cardMovingToBag)
+        {
+            if (State.Phase != MatchPhase.AwaitReward ||
+                actor.Id != State.CurrentPlayer.Id ||
+                currentRewardChoices.Count == 0 ||
+                !actor.BattleCards.Any(equipped => equipped.Uid == cardMovingToBag.Uid))
+            {
+                return false;
+            }
+
+            int projectedBagWidth = actor.BagCardWidth + cardMovingToBag.Definition.SlotSize;
+            return !currentRewardChoices.Any(definition =>
+                LoadoutRules.FitsInBag(projectedBagWidth, definition.SlotSize));
         }
 
         /// <summary>
@@ -649,7 +678,8 @@ namespace ProjectArtOfAll.Core.Match
         {
             int forced = ForcedFirstStepNodeId();
             if (forced >= 0 && State.CurrentPlayer != null &&
-                nodeId == State.CurrentPlayer.CurrentNode)
+                nodeId == State.CurrentPlayer.CurrentNode &&
+                previousNodeId == State.CurrentPlayer.LastArrivalNode)
             {
                 return new[] { forced };
             }
@@ -1280,11 +1310,6 @@ namespace ProjectArtOfAll.Core.Match
                     : State.TakeMonsterPool(arrival.Id);
                 AddShards(player, poolReward);
                 AddWins(player, boss ? 3 : 1);
-            }
-            else if (!result.IsDraw)
-            {
-                int loss = player.Shards / 2;
-                SetShards(player, player.Shards - loss);
             }
 
             ApplyBioVirusAfterBattle(player);

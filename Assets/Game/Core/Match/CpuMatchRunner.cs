@@ -288,6 +288,7 @@ namespace ProjectArtOfAll.Core.Match
                 string failure;
                 if (Step(out failure))
                 {
+                    failures = 0;
                     continue;
                 }
 

@@ -1059,14 +1059,14 @@ namespace ProjectArtOfAll.Core.Checks
             bool rejected = false;
             try
             {
-                new DebugRollCommand(0, 13);
+                new DebugRollCommand(0, 100);
             }
             catch (ArgumentOutOfRangeException)
             {
                 rejected = true;
             }
 
-            Assert(rejected, "A debug movement range outside 1..12 must be rejected.");
+            Assert(rejected, "A debug movement range outside 1..99 must be rejected.");
 
             MatchController controller = new MatchController(CreateTestGraph(), 909UL);
             int playerId = controller.State.CurrentPlayer.Id;
@@ -2820,6 +2820,37 @@ namespace ProjectArtOfAll.Core.Checks
             Assert(catalog.Get("placeholder_2+").Auras[0].Target == AuraTarget.AllAdjacent,
                 "占位符2+ must affect all adjacent weapons.");
 
+            // 灼烧必须先扣护盾，不能无视护盾。
+            BattleSnapshot burnShieldSnapshot = new BattleSnapshot(
+                new CombatantSnapshot(0, 1, new[] { new CardInstance(9260, catalog.Get("lighter")) }),
+                new CombatantSnapshot(1, 1, Array.Empty<CardInstance>()));
+            CombatSimulation burnShieldSim = new CombatSimulation(burnShieldSnapshot, 1UL);
+            burnShieldSim.Right.Shield = 10;
+            burnShieldSim.Right.Burn = 4;
+            for (int tick = 0; tick <= 30 && !burnShieldSim.IsFinished; tick++)
+            {
+                burnShieldSim.TickOnce();
+            }
+
+            Assert(
+                burnShieldSim.Right.Shield == 6 && burnShieldSim.Right.Health == 100,
+                "Burn damage must be absorbed by shield before reducing HP.");
+
+            // 热熔切割器：缓速触发只增加本场战斗骰数，不能永久写入 CardInstance。
+            CardInstance heatCutter = new CardInstance(9261, catalog.Get("heat_cutter"));
+            CardInstance slowTrigger = new CardInstance(9262, catalog.Get("concrete_block"));
+            CombatSimulation heatCutterSim = new CombatSimulation(Duel(heatCutter, slowTrigger), 2UL);
+            for (int tick = 0; tick < 200 && !heatCutterSim.IsFinished; tick++)
+            {
+                heatCutterSim.TickOnce();
+            }
+
+            CombatCardRuntime heatCutterRuntime = heatCutterSim.Left.Cards
+                .First(card => card.Instance.Uid == heatCutter.Uid);
+            Assert(
+                heatCutterRuntime.BattleDiceBonus >= 1 && heatCutter.PermanentDiceCountBonus == 0,
+                "热熔切割器 must gain battle-only dice bonus without mutating PermanentDiceCountBonus.");
+
             Console.WriteLine(
                 "[second-set] board-growth, lifesteal, triggers and dynamic modifiers verified");
         }
@@ -3403,8 +3434,7 @@ namespace ProjectArtOfAll.Core.Checks
                     new Pcg32(seed, 11UL));
                 Assert(
                     early.Kind == MatchEventKind.Expedition ||
-                    early.Kind == MatchEventKind.MysteryDrink ||
-                    early.Kind == MatchEventKind.UnknownTrail,
+                    early.Kind == MatchEventKind.MysteryDrink,
                     "Early events must come from the stage-one pool.");
             }
 
@@ -3475,6 +3505,8 @@ namespace ProjectArtOfAll.Core.Checks
                     modifier.RegenerationBonus == 1),
                 "Mystery drink's mixed battle modifier must be recorded.");
 
+            // TODO: UnknownTrail 暂时从事件池屏蔽（AwaitEventTarget 需补齐 CpuBrain 处理），恢复时同步放开下方测试。
+            /*
             MatchController randomTrail = LandEvent(MatchEventKind.UnknownTrail);
             Assert(randomTrail != null, "The stage-one pool must contain unknown trail.");
             MatchPlayerState trailWalker = randomTrail.State.CurrentPlayer;
@@ -3501,6 +3533,7 @@ namespace ProjectArtOfAll.Core.Checks
                 targetWalker.CurrentNode == selectedTarget &&
                 targetTrail.State.Phase == MatchPhase.AwaitRoll,
                 "The guided option must teleport to the selected tile.");
+            */
 
             MatchController raid = LandEvent(MatchEventKind.Raid, allPlayersLevelTwo: true);
             Assert(raid != null, "The stage-two pool must contain raid.");

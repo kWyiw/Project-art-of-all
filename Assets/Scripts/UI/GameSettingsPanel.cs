@@ -34,6 +34,7 @@ namespace ProjectArtOfAll.UI
         [SerializeField] private Text developerLabel;
         [SerializeField] private Button resetButton;
         [SerializeField] private Button backButton;
+        private System.Action onCloseCallback;
 
         public bool IsOpen => gameObject.activeSelf;
 
@@ -145,6 +146,7 @@ namespace ProjectArtOfAll.UI
                     Hide();
                     onClose?.Invoke();
                 });
+            onCloseCallback = onClose;
 
             Label(panelObject.transform, "Footer",
                     "设置会保存到 PlayerPrefs，下次启动沿用",
@@ -190,7 +192,11 @@ namespace ProjectArtOfAll.UI
             if (backButton != null)
             {
                 backButton.onClick.RemoveAllListeners();
-                backButton.onClick.AddListener(Hide);
+                backButton.onClick.AddListener(() =>
+                {
+                    Hide();
+                    onCloseCallback?.Invoke();
+                });
             }
 
             RefreshControls();

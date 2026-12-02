@@ -213,9 +213,12 @@ namespace ProjectArtOfAll.Board
                 currencyValueText.text = player.Shards.ToString();
             }
 
+            int progressValue = player.Norma == NormaType.Shard
+                ? player.Shards
+                : player.Wins;
             if (progressValueText != null)
             {
-                progressValueText.text = player.Wins.ToString();
+                progressValueText.text = progressValue.ToString();
             }
 
             if (player.Level >= 6)
@@ -224,8 +227,8 @@ namespace ProjectArtOfAll.Board
             }
             else
             {
-                int target = Mathf.Max(1, NormaRules.GetThreshold(player.Level, NormaType.Wins));
-                SetProgressRatio(Mathf.Clamp01((float)player.Wins / target));
+                int target = Mathf.Max(1, NormaRules.GetThreshold(player.Level, player.Norma));
+                SetProgressRatio(Mathf.Clamp01((float)progressValue / target));
             }
         }
 

@@ -556,9 +556,8 @@ namespace ProjectArtOfAll.Core.Match
         private double ScoreMonster(CpuObservation observation, CpuTile tile, bool boss)
         {
             double winChance = EstimateMonsterWinChance(observation, tile, boss);
-            double shardRisk = observation.Shards * 0.5;
             double gain = (tile.MonsterPool + (boss ? 4 : 1)) * Personality.Economy;
-            double risk = (shardRisk * 0.55) + 1.0;
+            double risk = 1.0;
             return (winChance * gain) - ((1.0 - winChance) * risk * Personality.Caution);
         }
 
@@ -580,9 +579,8 @@ namespace ProjectArtOfAll.Core.Match
             }
 
             double winChance = SampleWinChance(observation, opponent);
-            int steal = Math.Min(15, opponent.Shards / 2);
-            double gain = (steal * Personality.Economy) + (2.0 * Personality.Growth) + 1.0;
-            double risk = (observation.Shards / 2.0) * Personality.Caution;
+            double gain = (2.0 * Personality.Growth) + 1.0;
+            double risk = 2.0 * Personality.Caution;
             double score = (winChance * gain) - ((1.0 - winChance) * risk);
             return score * Personality.Aggression;
         }

@@ -343,7 +343,7 @@ namespace ProjectArtOfAll.Core.Combat
 
             if (Tick > 0 && Tick % 30 == 0 && target.Burn > 0)
             {
-                ApplyDamage(-1, target, target.Burn, true);
+                ApplyDamage(-1, target, target.Burn, false);
                 target.Burn = Math.Max(0, target.Burn - 1);
             }
 

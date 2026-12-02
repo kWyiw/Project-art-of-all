@@ -56,6 +56,7 @@ namespace ProjectArtOfAll.Board
         private readonly List<GameObject> battleCells = new List<GameObject>();
 
         private CardInstance dragging;
+        private bool pendingRefreshDuringDrag;
         private List<CardSlot> battleSlots = new List<CardSlot>();
 
         private List<CardSlot> bagSlots = new List<CardSlot>();
@@ -434,6 +435,13 @@ namespace ProjectArtOfAll.Board
         public void Refresh(MatchPlayerState player)
         {
             lastPlayer = player;
+            if (dragging != null)
+            {
+                pendingRefreshDuringDrag = true;
+                return;
+            }
+
+            pendingRefreshDuringDrag = false;
             ClearWidgets(bagWidgets);
             ClearWidgets(battleWidgets);
             if (player == null)
@@ -1038,18 +1046,23 @@ namespace ProjectArtOfAll.Board
             dragging = null;
             if (card == null)
             {
-                return;
-            }
+                if (pendingRefreshDuringDrag)
+                {
+                    Refresh(lastPlayer);
+                }
 
-            if (card.Definition.CannotSell)
-            {
-                gameplay.RefreshCardBand();
                 return;
             }
 
             if (ContainsPadded(sellZone, eventData, 18f) ||
                 (sellZoneLeft != null && ContainsPadded(sellZoneLeft, eventData, 18f)))
             {
+                if (card.Definition.CannotSell)
+                {
+                    gameplay.RefreshCardBand();
+                    return;
+                }
+
                 gameplay.SubmitSellCard(card.Uid);
                 return;
             }

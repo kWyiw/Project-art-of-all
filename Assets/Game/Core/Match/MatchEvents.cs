@@ -279,25 +279,27 @@ namespace ProjectArtOfAll.Core.Match
         private static readonly MatchEventDefinition Raid = CreateRaid();
         private static readonly MatchEventDefinition Biovirus = CreateBiovirus();
 
+        // TODO: 暂时屏蔽 UnknownTrail（其中「雇个向导」会进入 MatchPhase.AwaitEventTarget，
+        //       需在 CpuBrain / CpuMatchRunner 中补齐该阶段处理后再重新放回事件池）。
         private static readonly MatchEventDefinition[] StageOne =
         {
             Expedition,
-            MysteryDrink,
-            UnknownTrail
+            MysteryDrink
+            // UnknownTrail
         };
 
         private static readonly MatchEventDefinition[] StageTwo =
         {
             Raid,
             Expedition,
-            MysteryDrink,
-            UnknownTrail
+            MysteryDrink
+            // UnknownTrail
         };
 
         private static readonly MatchEventDefinition[] StageThree =
         {
-            Biovirus,
-            UnknownTrail
+            Biovirus
+            // UnknownTrail
         };
 
         private static readonly MatchEventDefinition[] Definitions =

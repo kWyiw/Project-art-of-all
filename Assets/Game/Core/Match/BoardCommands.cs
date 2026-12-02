@@ -12,7 +12,7 @@ namespace ProjectArtOfAll.Core.Match
         public int PlayerId { get; }
     }
 
-    /// <summary>Editor/playtest-only roll that fixes the current movement range to 1–12.</summary>
+    /// <summary>Editor/playtest-only roll that fixes the current movement range to 1–99.</summary>
     public sealed class DebugRollCommand : IMatchCommand
     {
         public DebugRollCommand(int playerId, int value)
