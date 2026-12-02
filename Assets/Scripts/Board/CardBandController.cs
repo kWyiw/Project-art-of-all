@@ -23,23 +23,27 @@ namespace ProjectArtOfAll.Board
         public const int BaseSlotGap = 8;
 
         private const float MaxScale = 2.2f;
-        private const int HandleHeight = 30;
+        private const int HandleHeight = 22;
 
-        private static readonly Color BagColor = new Color(0.14f, 0.22f, 0.27f, 0.97f);
-        private static readonly Color BattleColor = new Color(0.30f, 0.20f, 0.12f, 0.97f);
-        private static readonly Color Brass = new Color(0.92f, 0.69f, 0.27f, 1f);
-        private static readonly Color TextColor = new Color(0.94f, 0.93f, 0.88f, 1f);
-        private static readonly Color MutedColor = new Color(0.66f, 0.68f, 0.66f, 1f);
-        private static readonly Color SellColor = new Color(0.20f, 0.16f, 0.10f, 0.96f);
-        private static readonly Color SellHotColor = new Color(0.62f, 0.20f, 0.14f, 0.98f);
+        private static readonly Color BagColor = new Color(0.92f, 0.94f, 0.96f, 1f);
+        private static readonly Color BattleColor = new Color(0.98f, 0.97f, 0.93f, 1f);
+        private static readonly Color Brass = new Color(0.07f, 0.08f, 0.10f, 1f);
+        private static readonly Color TextColor = new Color(0.07f, 0.08f, 0.10f, 1f);
+        private static readonly Color MutedColor = new Color(0.38f, 0.42f, 0.48f, 1f);
+        private static readonly Color SellColor = new Color(0.88f, 0.76f, 0.76f, 1f);
+        private static readonly Color SellHotColor = new Color(0.80f, 0.24f, 0.22f, 0.96f);
 
         private readonly BoardGameplayController gameplay;
+        private readonly CardBandSceneView sceneView;
         private readonly RectTransform root;
         private readonly RectTransform bagRow;
         private readonly RectTransform battleRow;
         private readonly RectTransform sellZone;
         private readonly Image sellImage;
         private readonly Text sellLabel;
+        private readonly RectTransform sellZoneLeft;
+        private readonly Image sellImageLeft;
+        private readonly Text sellLabelLeft;
         private readonly Text bagLabel;
         private readonly Text battleLabel;
         private readonly Text battleCapacityLabel;
@@ -60,6 +64,12 @@ namespace ProjectArtOfAll.Board
         private bool collapsed;
         private float scale = 1f;
         private MatchPlayerState lastPlayer;
+        private float expandedBandHeight = BaseBandHeight;
+        private float animatedBandHeight = BaseBandHeight;
+        private float targetBandHeight = BaseBandHeight;
+        private bool isAnimatingDrawer;
+        private Vector3 dragPointerOffset;
+        private RectTransform slotDropHighlight;
 
         private CardBandController(BoardGameplayController gameplay, RectTransform root, Font font)
         {
@@ -128,12 +138,17 @@ namespace ProjectArtOfAll.Board
             CardBandSceneView sceneView)
         {
             this.gameplay = gameplay;
+            this.sceneView = sceneView;
             root = sceneView.BandRoot;
             bagRow = sceneView.BagRow;
             battleRow = sceneView.BattleRow;
             sellZone = sceneView.SellZone;
             sellImage = sceneView.SellImage;
             sellLabel = sceneView.SellLabel;
+            sceneView.ApplyArknightsStyle();
+            sellZoneLeft = sceneView.SellZoneLeft;
+            sellImageLeft = sceneView.SellImageLeft;
+            sellLabelLeft = sceneView.SellLabelLeft;
             bagLabel = sceneView.BagLabel;
             battleLabel = sceneView.BattleLabel;
             battleCapacityLabel = sceneView.BattleCapacityLabel;
@@ -145,6 +160,13 @@ namespace ProjectArtOfAll.Board
             {
                 handleButton.onClick.RemoveAllListeners();
                 handleButton.onClick.AddListener(ToggleCollapsed);
+            }
+
+            Button topBarButton = root.Find("Handle")?.GetComponent<Button>();
+            if (topBarButton != null && topBarButton != handleButton)
+            {
+                topBarButton.onClick.RemoveAllListeners();
+                topBarButton.onClick.AddListener(ToggleCollapsed);
             }
 
             CardBandLayoutDriver driver = root.GetComponent<CardBandLayoutDriver>();
@@ -207,22 +229,25 @@ namespace ProjectArtOfAll.Board
                 ? canvasRect.rect.height
                 : Screen.height;
 
-            float width = Mathf.Clamp(canvasWidth * 0.78f, 720f, 1560f);
-            float height = Mathf.Clamp(canvasHeight * 0.42f, BaseBandHeight, 560f);
+            float width = Mathf.Clamp(canvasWidth * 0.72f, 880f, 1440f);
+            float height = Mathf.Round(width * (BaseBandHeight / 1180f));
             scale = Mathf.Clamp(UserScale, 0.75f, 1.25f)
-                * Mathf.Clamp((height - HandleHeight - 38f) * 0.5f / BaseCardHeight, 1f, MaxScale);
+                * Mathf.Clamp((height - HandleHeight) * 0.5f / BaseCardHeight, 0.85f, MaxScale);
 
             Vector2 size = root.sizeDelta;
             size.x = width;
             root.sizeDelta = size;
+            expandedBandHeight = height;
+            targetBandHeight = collapsed ? 0f : height;
 
-            if (!collapsed)
+            if (!isAnimatingDrawer)
             {
-                SetBandHeight(height);
+                animatedBandHeight = targetBandHeight;
+                SetBandHeight(animatedBandHeight);
             }
 
             LayoutRows(height);
-            PlaceDiceButton(collapsed ? HandleHeight + 12f : height);
+            PlaceDiceButton(animatedBandHeight);
             if (lastPlayer != null)
             {
                 Refresh(lastPlayer);
@@ -231,15 +256,13 @@ namespace ProjectArtOfAll.Board
 
         private void PlaceDiceButton(float bandHeight)
         {
-            if (DiceButtonTarget == null)
+            if (DiceButtonTarget != null)
             {
-                return;
+                DiceButtonTarget.anchorMin = new Vector2(1f, 0f);
+                DiceButtonTarget.anchorMax = new Vector2(1f, 0f);
+                DiceButtonTarget.pivot = new Vector2(1f, 0f);
+                DiceButtonTarget.anchoredPosition = new Vector2(-24f, 24f);
             }
-
-            DiceButtonTarget.anchorMin = new Vector2(1f, 0f);
-            DiceButtonTarget.anchorMax = new Vector2(1f, 0f);
-            DiceButtonTarget.pivot = new Vector2(1f, 0f);
-            DiceButtonTarget.anchoredPosition = new Vector2(-24f, bandHeight + 18f);
 
             if (HandleButtonTarget == null)
             {
@@ -258,41 +281,55 @@ namespace ProjectArtOfAll.Board
         private void SetBandHeight(float height)
         {
             RectTransform rect = root;
-            Vector2 max = rect.offsetMax;
-            rect.offsetMax = new Vector2(max.x, height);
+            rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, -4f);
+            rect.sizeDelta = new Vector2(rect.sizeDelta.x, height + 4f);
+            sceneView?.SyncContinuousShadow();
         }
 
         private void LayoutRows(float bandHeight)
         {
-            float cardHeight = BaseCardHeight * scale;
-            float top = HandleHeight + 12f;
-            float rowWidth = root.rect.width;
-            float sellWidth = Mathf.Clamp(rowWidth * 0.10f, 64f, 108f);
-            // 出售区挂在两排的右边缘外侧，中间留一道缝，不压住最右一格。
-            float reserve = sellWidth + 26f;
+            float top = HandleHeight;
+            float rowHeight = (bandHeight - top) * 0.5f;
+            float rowWidth = root.rect.width > 1f ? root.rect.width : root.sizeDelta.x;
+            float sellWidth = Mathf.Round(rowWidth * (88f / 1180f));
 
-            // 两排紧挨着：行名放到左侧专用列里，不再靠"中间空一行"来放标签。
-            float labelColumn = 64f;
-            float battleTop = top + 2f + cardHeight + 6f;
+            // 上排为手牌区（战斗栏），下排为背包，上下紧贴且左右紧贴撕毁块，撑满高度。
+            float battleTop = top;
+            float bagTop = battleTop + rowHeight;
 
-            bagLabel.rectTransform.anchoredPosition = new Vector2(14f, -(top + 8f));
-            bagRow.anchoredPosition = new Vector2(labelColumn, -(top + 2f));
-            bagRow.sizeDelta = new Vector2(-reserve - labelColumn, cardHeight);
+            if (battleLabel != null) battleLabel.gameObject.SetActive(false);
+            if (battleCapacityLabel != null) battleCapacityLabel.gameObject.SetActive(false);
+            if (bagLabel != null) bagLabel.gameObject.SetActive(false);
 
-            battleLabel.rectTransform.anchoredPosition = new Vector2(14f, -battleTop - 4f);
-            battleCapacityLabel.rectTransform.anchoredPosition = new Vector2(14f, -battleTop - 22f);
-            battleRow.anchoredPosition = new Vector2(labelColumn, -battleTop);
-            battleRow.sizeDelta = new Vector2(-reserve - labelColumn, cardHeight);
+            battleRow.anchoredPosition = new Vector2(sellWidth, -battleTop);
+            battleRow.sizeDelta = new Vector2(-sellWidth * 2f, rowHeight);
+
+            bagRow.anchoredPosition = new Vector2(sellWidth, -bagTop);
+            bagRow.sizeDelta = new Vector2(-sellWidth * 2f, rowHeight);
+
+            if (sellZoneLeft != null)
+            {
+                sellZoneLeft.anchorMin = new Vector2(0f, 0f);
+                sellZoneLeft.anchorMax = new Vector2(0f, 1f);
+                sellZoneLeft.pivot = new Vector2(0f, 0f);
+                sellZoneLeft.offsetMin = new Vector2(0f, 0f);
+                sellZoneLeft.offsetMax = new Vector2(sellWidth, -HandleHeight);
+            }
 
             RectTransform sell = sellZone;
             sell.anchorMin = new Vector2(1f, 0f);
             sell.anchorMax = new Vector2(1f, 1f);
             sell.pivot = new Vector2(1f, 0f);
-            sell.offsetMin = new Vector2(-sellWidth - 12f, 10f);
-            sell.offsetMax = new Vector2(-12f, -(HandleHeight + 10f));
+            sell.offsetMin = new Vector2(-sellWidth, 0f);
+            sell.offsetMax = new Vector2(0f, -HandleHeight);
+            if (sellLabel != null)
+            {
+                sellLabel.rectTransform.anchorMin = Vector2.zero;
+                sellLabel.rectTransform.anchorMax = Vector2.one;
+                sellLabel.rectTransform.offsetMin = Vector2.zero;
+                sellLabel.rectTransform.offsetMax = Vector2.zero;
+            }
 
-            // 两排共用同一个格宽（按最宽的 10 格算），这样上下两排的格子严格对齐，
-            // 拖动换位时的落点换算也只需要一个宽度。
             slotWidth = CellWidthFor(bagRow.rect.width, 10);
         }
 
@@ -344,21 +381,54 @@ namespace ProjectArtOfAll.Board
         public void ToggleCollapsed()
         {
             collapsed = !collapsed;
-            handleLabel.text = collapsed ? "▸ 卡槽" : "▾ 卡槽";
-            bagRow.gameObject.SetActive(!collapsed);
-            battleRow.gameObject.SetActive(!collapsed);
-            bagLabel.gameObject.SetActive(!collapsed);
-            battleLabel.gameObject.SetActive(!collapsed);
-            battleCapacityLabel.gameObject.SetActive(!collapsed);
-            sellZone.gameObject.SetActive(!collapsed);
-            if (collapsed)
+            handleLabel.text = collapsed ? "▴" : "▾";
+            TriangleGraphic tri = root.Find("Handle/DrawerHandleTab/TriangleIcon")?.GetComponent<TriangleGraphic>();
+            if (tri != null)
             {
-                SetBandHeight(HandleHeight + 12f);
+                tri.SetPointUp(collapsed);
             }
-            else
+            isAnimatingDrawer = true;
+            if (!collapsed)
             {
+                SetDrawerContentsActive(true);
                 ApplyScreenLayout();
             }
+
+            targetBandHeight = collapsed ? 0f : expandedBandHeight;
+        }
+
+        internal void TickDrawerAnimation()
+        {
+            if (!isAnimatingDrawer)
+            {
+                return;
+            }
+
+            float factor = 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime);
+            animatedBandHeight = Mathf.Lerp(animatedBandHeight, targetBandHeight, factor);
+            if (Mathf.Abs(animatedBandHeight - targetBandHeight) <= 0.6f)
+            {
+                animatedBandHeight = targetBandHeight;
+                isAnimatingDrawer = false;
+                if (collapsed)
+                {
+                    SetDrawerContentsActive(false);
+                }
+            }
+
+            SetBandHeight(animatedBandHeight);
+            PlaceDiceButton(animatedBandHeight);
+        }
+
+        private void SetDrawerContentsActive(bool active)
+        {
+            if (bagRow != null) bagRow.gameObject.SetActive(active);
+            if (battleRow != null) battleRow.gameObject.SetActive(active);
+            if (bagLabel != null) bagLabel.gameObject.SetActive(false);
+            if (battleLabel != null) battleLabel.gameObject.SetActive(false);
+            if (battleCapacityLabel != null) battleCapacityLabel.gameObject.SetActive(false);
+            if (sellZone != null) sellZone.gameObject.SetActive(active);
+            if (sellZoneLeft != null) sellZoneLeft.gameObject.SetActive(active);
         }
 
         public void Refresh(MatchPlayerState player)
@@ -416,7 +486,7 @@ namespace ProjectArtOfAll.Board
                     row,
                     bucket,
                     slot.Card,
-                    ColumnX(slot.Column),
+                    ColumnX(slot.Column, inBattle),
                     width,
                     inBattle,
                     slots,
@@ -424,13 +494,19 @@ namespace ProjectArtOfAll.Board
             }
         }
 
-        /// <summary>第 column 格左边缘在行内的 x（行内坐标，行 pivot 在左上）。</summary>
-        private float ColumnX(int column)
+        private float BattleRowStartOffset()
         {
-            return 16f + column * (SlotWidth + SlotGap);
+            int leftLocked = Mathf.Max(0, 10 - battleCellCount) / 2;
+            return leftLocked * (SlotWidth + SlotGap);
         }
 
-        /// <summary>空槽位画成"格子"：暗底 + 铜线，和参考图一样能看出还能放几张。</summary>
+        /// <summary>第 column 格左边缘在行内的 x（行内坐标，行 pivot 在左上）。</summary>
+        private float ColumnX(int column, bool inBattle = false)
+        {
+            return (inBattle ? BattleRowStartOffset() : 0f) + column * (SlotWidth + SlotGap);
+        }
+
+        /// <summary>大巴扎风格连贯卡槽：整条浅色槽道 + 弱化竖向分割线；手牌区居中并带未解锁斜条纹。</summary>
         private void BuildSlotCells(
             RectTransform row,
             List<GameObject> cellBucket,
@@ -439,44 +515,49 @@ namespace ProjectArtOfAll.Board
             bool inBattle)
         {
             ClearWidgets(cellBucket);
+            foreach (string childName in new[] { "SlotTrack", "LockedWingLeft", "LockedWingRight" })
+            {
+                Transform existing = row.Find(childName);
+                if (existing != null)
+                {
+                    Object.Destroy(existing.gameObject);
+                }
+            }
+
             if (cellCount <= 0)
             {
                 return;
             }
 
-            float cellWidth = SlotWidth;
-            float cellHeight = BaseCardHeight * scale;
-            float gap = SlotGap;
-            float total = cellCount * cellWidth + Mathf.Max(0, cellCount - 1) * gap;
-            float x = 16f;
-            float thickness = Mathf.Max(1f, 1.4f * scale);
-            Color line = inBattle
-                ? new Color(0.62f, 0.47f, 0.24f, 0.55f)
-                : new Color(0.38f, 0.47f, 0.50f, 0.45f);
-            Color plate = inBattle
-                ? new Color(0.10f, 0.07f, 0.04f, 0.55f)
-                : new Color(0.05f, 0.09f, 0.11f, 0.55f);
-
-            for (int index = 0; index < cellCount; index++)
+            float rowHeight = row.rect.height > 1f ? row.rect.height : BaseCardHeight * scale;
+            if (inBattle)
             {
-                GameObject cell = new GameObject(
-                    "Cell_" + index.ToString(),
-                    typeof(RectTransform),
-                    typeof(Image));
-                RectTransform rect = cell.GetComponent<RectTransform>();
-                rect.SetParent(row, false);
-                rect.anchorMin = new Vector2(0f, 1f);
-                rect.anchorMax = new Vector2(0f, 1f);
-                rect.pivot = new Vector2(0f, 1f);
-                rect.sizeDelta = new Vector2(cellWidth, cellHeight);
-                rect.anchoredPosition = new Vector2(x, 0f);
-                Image image = cell.GetComponent<Image>();
-                image.color = plate;
-                image.raycastTarget = false;
-                AddFramedBorder(cell.transform, line, thickness, 8f * scale);
-                cellBucket.Add(cell);
-                x += cellWidth + gap;
+                CardBandSceneView.BuildCenteredBattleTrackWithLockedWings(
+                    row,
+                    cellCount,
+                    10,
+                    SlotWidth,
+                    SlotGap,
+                    rowHeight,
+                    0f);
+                Transform trackTf = row.Find("SlotTrack");
+                if (trackTf != null) cellBucket.Add(trackTf.gameObject);
+                Transform leftTf = row.Find("LockedWingLeft");
+                if (leftTf != null) cellBucket.Add(leftTf.gameObject);
+                Transform rightTf = row.Find("LockedWingRight");
+                if (rightTf != null) cellBucket.Add(rightTf.gameObject);
+                return;
             }
+
+            GameObject track = CardBandSceneView.BuildContinuousTrack(
+                row,
+                cellCount,
+                SlotWidth,
+                SlotGap,
+                rowHeight,
+                false,
+                0f);
+            cellBucket.Add(track);
         }
 
         /// <summary>尺寸决定边框颜色：1c 铜、2c 青钢、3c 金。边角再加四段短刻线。</summary>
@@ -549,11 +630,11 @@ namespace ProjectArtOfAll.Board
         /// </summary>
         private float CellWidthFor(float rowWidth, int cellCount)
         {
-            float available = Mathf.Max(160f, rowWidth - 32f);
+            float available = Mathf.Max(160f, rowWidth);
             float gap = SlotGap;
             int cells = Mathf.Max(1, cellCount);
             float fit = (available - gap * (cells - 1)) / cells;
-            return Mathf.Max(40f, Mathf.Min(BaseSlotWidth * scale, fit));
+            return Mathf.Max(40f, fit);
         }
 
         private float WidthOf(CardInstance card)
@@ -562,7 +643,10 @@ namespace ProjectArtOfAll.Board
             return SlotWidth * slots + SlotGap * (slots - 1);
         }
 
-        private float CardHeight => BaseCardHeight * scale;
+        private float CardHeight =>
+            bagRow != null && bagRow.rect.height > 1f
+                ? bagRow.rect.height
+                : BaseCardHeight * scale;
         private float SlotGap => BaseSlotGap * scale;
 
         /// <summary>卡牌左下角的价值牌：卖出能拿到的碎片数（参考图里角上的数字）。</summary>
@@ -773,8 +857,32 @@ namespace ProjectArtOfAll.Board
         {
             HideTooltip();
             dragging = handler.Card;
+            RectTransform rect = (RectTransform)handler.transform;
+            if (RectTransformUtility.ScreenPointToWorldPointInRectangle(
+                    root,
+                    eventData.position,
+                    CameraFor(),
+                    out Vector3 world))
+            {
+                dragPointerOffset = rect.position - world;
+            }
+            else
+            {
+                dragPointerOffset = Vector3.zero;
+            }
+
             handler.transform.SetParent(root.parent, true);
             handler.transform.SetAsLastSibling();
+            handler.transform.localScale = Vector3.one * 1.08f;
+            Shadow dragShadow = handler.GetComponent<Shadow>();
+            if (dragShadow == null)
+            {
+                dragShadow = handler.gameObject.AddComponent<Shadow>();
+            }
+            dragShadow.effectColor = new Color(0f, 0f, 0f, 0.48f);
+            dragShadow.effectDistance = new Vector2(8f, -12f);
+            dragShadow.enabled = true;
+
             CanvasGroup group = handler.GetComponent<CanvasGroup>();
             if (group != null)
             {
@@ -792,34 +900,139 @@ namespace ProjectArtOfAll.Board
                     CameraFor(),
                     out world))
             {
-                rect.position = world;
+                rect.position = world + dragPointerOffset;
             }
 
             bool sellable = dragging == null || !dragging.Definition.CannotSell;
-            bool overSell = sellable && ContainsPadded(sellZone, eventData, 18f);
-            sellImage.color = overSell ? SellHotColor : SellColor;
-            sellLabel.text = !sellable && ContainsPadded(sellZone, eventData, 18f)
-                ? "不可出售"
-                : overSell && dragging != null
-                ? string.Concat(
-                    "+",
-                    (lastPlayer != null
-                        ? lastPlayer.SaleValue(dragging)
-                        : dragging.Value).ToString(),
-                    " 碎片")
-                : "出售";
+            bool overRight = ContainsPadded(sellZone, eventData, 18f);
+            bool overLeft = sellZoneLeft != null && ContainsPadded(sellZoneLeft, eventData, 18f);
+            UpdateSellZoneVisual(sellImage, sellLabel, overRight, sellable);
+            UpdateSellZoneVisual(sellImageLeft, sellLabelLeft, overLeft, sellable);
+            UpdateSlotDropHighlight(handler, eventData, overRight || overLeft);
+        }
+
+        private void UpdateSlotDropHighlight(
+            CardBandDragHandler handler,
+            PointerEventData eventData,
+            bool overSell)
+        {
+            if (overSell || dragging == null)
+            {
+                HideSlotDropHighlight();
+                return;
+            }
+
+            RectTransform targetRow = null;
+            List<CardSlot> targetSlots = null;
+            int targetCapacity = 0;
+            bool inBattle = false;
+
+            if (Contains(battleRow, eventData))
+            {
+                targetRow = battleRow;
+                targetSlots = battleSlots;
+                targetCapacity = battleCellCount;
+                inBattle = true;
+            }
+            else if (Contains(bagRow, eventData))
+            {
+                targetRow = bagRow;
+                targetSlots = bagSlots;
+                targetCapacity = LoadoutRules.BagCapacity;
+            }
+
+            if (targetRow == null || targetSlots == null)
+            {
+                HideSlotDropHighlight();
+                return;
+            }
+
+            int column = ColumnAt(targetRow, (RectTransform)handler.transform, eventData, targetSlots, dragging, targetCapacity);
+            if (column < 0)
+            {
+                HideSlotDropHighlight();
+                return;
+            }
+
+            if (slotDropHighlight == null)
+            {
+                GameObject hlObj = new GameObject("SlotDropHighlight", typeof(RectTransform), typeof(Image));
+                slotDropHighlight = hlObj.GetComponent<RectTransform>();
+                Image hlImg = hlObj.GetComponent<Image>();
+                hlImg.color = new Color(0.08f, 0.10f, 0.14f, 0.16f);
+                hlImg.raycastTarget = false;
+            }
+
+            slotDropHighlight.SetParent(targetRow, false);
+            slotDropHighlight.anchorMin = new Vector2(0f, 1f);
+            slotDropHighlight.anchorMax = new Vector2(0f, 1f);
+            slotDropHighlight.pivot = new Vector2(0f, 1f);
+            slotDropHighlight.anchoredPosition = new Vector2(ColumnX(column, inBattle), 0f);
+            slotDropHighlight.sizeDelta = new Vector2(WidthOf(dragging), targetRow.rect.height);
+
+            // 放在槽道底板之上、卡牌控件之下
+            Transform track = targetRow.Find("SlotTrack");
+            if (track != null)
+            {
+                slotDropHighlight.SetSiblingIndex(track.GetSiblingIndex() + 1);
+            }
+            else
+            {
+                slotDropHighlight.SetAsFirstSibling();
+            }
+
+            slotDropHighlight.gameObject.SetActive(true);
+        }
+
+        private void HideSlotDropHighlight()
+        {
+            if (slotDropHighlight != null)
+            {
+                slotDropHighlight.gameObject.SetActive(false);
+            }
+        }
+
+        private void UpdateSellZoneVisual(Image img, Text label, bool over, bool sellable)
+        {
+            if (img != null)
+            {
+                img.color = (sellable && over) ? SellHotColor : SellColor;
+            }
+            if (label != null)
+            {
+                bool blocked = !sellable && over;
+                label.text = blocked
+                    ? "不可撕毁"
+                    : (sellable && over && dragging != null)
+                    ? string.Concat(
+                        "+",
+                        (lastPlayer != null
+                            ? lastPlayer.SaleValue(dragging)
+                            : dragging.Value).ToString(),
+                        " 碎片")
+                    : "撕毁";
+                label.color = (sellable && over) ? Color.white : TextColor;
+            }
         }
 
         public void EndDrag(CardBandDragHandler handler, PointerEventData eventData)
         {
+            HideSlotDropHighlight();
+            handler.transform.localScale = Vector3.one;
+            Shadow dragShadow = handler.GetComponent<Shadow>();
+            if (dragShadow != null)
+            {
+                dragShadow.enabled = false;
+            }
+
             CanvasGroup group = handler.GetComponent<CanvasGroup>();
             if (group != null)
             {
                 group.blocksRaycasts = true;
             }
 
-            sellImage.color = SellColor;
-            sellLabel.text = "出售";
+            UpdateSellZoneVisual(sellImage, sellLabel, false, true);
+            UpdateSellZoneVisual(sellImageLeft, sellLabelLeft, false, true);
 
             CardInstance card = handler.Card;
             dragging = null;
@@ -834,7 +1047,8 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
-            if (ContainsPadded(sellZone, eventData, 18f))
+            if (ContainsPadded(sellZone, eventData, 18f) ||
+                (sellZoneLeft != null && ContainsPadded(sellZoneLeft, eventData, 18f)))
             {
                 gameplay.SubmitSellCard(card.Uid);
                 return;
@@ -842,7 +1056,7 @@ namespace ProjectArtOfAll.Board
 
             if (Contains(battleRow, eventData))
             {
-                int column = ColumnAt(battleRow, eventData, battleSlots, card, battleCellCount);
+                int column = ColumnAt(battleRow, (RectTransform)handler.transform, eventData, battleSlots, card, battleCellCount);
                 if (column < 0)
                 {
                     gameplay.RefreshCardBand();
@@ -855,7 +1069,7 @@ namespace ProjectArtOfAll.Board
 
             if (Contains(bagRow, eventData))
             {
-                int column = ColumnAt(bagRow, eventData, bagSlots, card, LoadoutRules.BagCapacity);
+                int column = ColumnAt(bagRow, (RectTransform)handler.transform, eventData, bagSlots, card, LoadoutRules.BagCapacity);
                 if (column < 0)
                 {
                     gameplay.RefreshCardBand();
@@ -944,23 +1158,33 @@ namespace ProjectArtOfAll.Board
         /// </summary>
         private int ColumnAt(
             RectTransform row,
+            RectTransform cardRect,
             PointerEventData eventData,
             System.Collections.Generic.IReadOnlyList<CardSlot> slots,
             CardInstance card,
             int capacity)
         {
-            Vector2 local;
-            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(
+            float localX;
+            if (cardRect != null)
+            {
+                localX = row.InverseTransformPoint(cardRect.position).x;
+            }
+            else if (RectTransformUtility.ScreenPointToLocalPointInRectangle(
                     row,
                     eventData.position,
                     CameraFor(),
-                    out local))
+                    out Vector2 local))
+            {
+                localX = local.x;
+            }
+            else
             {
                 return CardSlotRules.FindFreeColumn(slots, card.Definition.SlotSize, capacity);
             }
 
             float pitch = SlotWidth + SlotGap;
-            int wanted = Mathf.RoundToInt((local.x - 16f) / Mathf.Max(1f, pitch));
+            float startX = row == battleRow ? BattleRowStartOffset() : 0f;
+            int wanted = Mathf.RoundToInt((localX - startX) / Mathf.Max(1f, pitch));
             return CardSlotRules.NearestFreeColumn(
                 slots,
                 card.Definition.SlotSize,
@@ -998,7 +1222,13 @@ namespace ProjectArtOfAll.Board
 
         private void Update()
         {
-            if (owner == null || (Screen.width == lastWidth && Screen.height == lastHeight))
+            if (owner == null)
+            {
+                return;
+            }
+
+            owner.TickDrawerAnimation();
+            if (Screen.width == lastWidth && Screen.height == lastHeight)
             {
                 return;
             }

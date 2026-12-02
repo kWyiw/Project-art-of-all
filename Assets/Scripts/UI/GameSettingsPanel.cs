@@ -117,6 +117,7 @@ namespace ProjectArtOfAll.UI
                 GameSettings.CpuDifficultyLevel = (GameSettings.CpuDifficultyLevel + 1) % 3);
             difficultyLabel = difficultyButton.GetComponentInChildren<Text>();
 
+#if UNITY_EDITOR
             developerButton = MakeToggle(
                 panelObject.transform,
                 "开发者模式",
@@ -124,6 +125,7 @@ namespace ProjectArtOfAll.UI
                 () => GameSettings.DeveloperMode = !GameSettings.DeveloperMode,
                 "Button_DeveloperMode");
             developerLabel = developerButton.GetComponentInChildren<Text>();
+#endif
 
             BoardHudOverlayFactory.CreateBar(
                 panelObject.transform, "Divider",
@@ -198,13 +200,28 @@ namespace ProjectArtOfAll.UI
 
         private void EnsureDeveloperToggle()
         {
-            if (developerButton != null && developerLabel != null)
+            Transform panel = transform.Find("Panel");
+            if (panel == null)
             {
                 return;
             }
 
-            Transform panel = transform.Find("Panel");
-            if (panel == null)
+#if !UNITY_EDITOR
+            Transform bakedLabel = panel.Find("DeveloperModeLabel");
+            if (bakedLabel != null)
+            {
+                bakedLabel.gameObject.SetActive(false);
+            }
+
+            Transform bakedButton = panel.Find("Button_DeveloperMode");
+            if (bakedButton != null)
+            {
+                bakedButton.gameObject.SetActive(false);
+            }
+
+            return;
+#else
+            if (developerButton != null && developerLabel != null)
             {
                 return;
             }
@@ -230,6 +247,7 @@ namespace ProjectArtOfAll.UI
 
             developerLabel = label.GetComponent<Text>();
             developerButton = button.GetComponent<Button>();
+#endif
         }
 
         private static void BindToggle(Button button, System.Action action)

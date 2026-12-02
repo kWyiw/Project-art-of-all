@@ -17,11 +17,11 @@ namespace ProjectArtOfAll.Core.Match
     {
         public DebugRollCommand(int playerId, int value)
         {
-            if (value < 1 || value > 12)
+            if (value < 1 || value > 99)
             {
                 throw new System.ArgumentOutOfRangeException(
                     nameof(value),
-                    "Debug roll must be between 1 and 12.");
+                    "Debug roll must be between 1 and 99.");
             }
 
             PlayerId = playerId;

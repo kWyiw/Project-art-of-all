@@ -489,12 +489,180 @@ namespace ProjectArtOfAll.Board
                 rootObject.AddComponent<PauseOverlaySceneView>();
             view.font = font;
             view.Build(onResume);
+            view.ApplyArknightsStyle();
             rootObject.SetActive(false);
             return view;
         }
 
         private const float PanelWidth = 520f;
-        private const float PanelHeight = 506f;
+        private const float PanelHeight = 520f;
+
+        public void ApplyArknightsStyle()
+        {
+            Color inkBlack = new Color(0.07f, 0.08f, 0.10f, 1f);
+            Color tacticalYellow = new Color(0.97f, 0.78f, 0.06f, 1f);
+            Color mutedSlate = new Color(0.42f, 0.46f, 0.52f, 1f);
+            Color dividerGray = new Color(0.84f, 0.86f, 0.89f, 1f);
+            Color secondaryBtnBg = new Color(0.94f, 0.95f, 0.97f, 1f);
+
+            Image scrim = GetComponent<Image>();
+            if (scrim != null)
+            {
+                scrim.color = new Color(0f, 0f, 0f, 0.60f);
+                scrim.raycastTarget = true;
+            }
+
+            Transform panel = transform.Find("Panel");
+            if (panel == null)
+            {
+                return;
+            }
+
+            Image panelBg = panel.GetComponent<Image>();
+            if (panelBg != null)
+            {
+                panelBg.color = Color.white;
+            }
+
+            Outline panelBorder = panel.GetComponent<Outline>();
+            if (panelBorder == null)
+            {
+                panelBorder = panel.gameObject.AddComponent<Outline>();
+            }
+            panelBorder.effectColor = inkBlack;
+            panelBorder.effectDistance = new Vector2(2f, -2f);
+
+            Shadow panelShadow = panel.GetComponent<Shadow>();
+            if (panelShadow == null)
+            {
+                panelShadow = panel.gameObject.AddComponent<Shadow>();
+            }
+            panelShadow.effectColor = new Color(0f, 0f, 0f, 0.42f);
+            panelShadow.effectDistance = new Vector2(8f, -10f);
+
+            Font useFont = font != null ? font : BoardHudOverlayFactory.CreateFont();
+            if (panel.Find("HeaderBar") == null)
+            {
+                GameObject header = BoardHudOverlayFactory.CreateBar(
+                    panel, "HeaderBar",
+                    new Vector2(0f, 1f), new Vector2(1f, 1f),
+                    new Vector2(0f, -36f), Vector2.zero,
+                    inkBlack);
+                Font timesFont = Font.CreateDynamicFontFromOSFont("Times New Roman", 18);
+                Text headerTag = BoardHudOverlayFactory.CreateText(
+                    header.transform, "HeaderTag", "SYSTEM // PAUSE",
+                    timesFont != null ? timesFont : useFont, 15, FontStyle.Bold,
+                    new Vector2(16f, 0f), new Vector2(240f, 36f), TextAnchor.MiddleLeft);
+                headerTag.color = Color.white;
+
+                Text standbyTag = BoardHudOverlayFactory.CreateText(
+                    header.transform, "StandbyTag", "STANDBY",
+                    useFont, 11, FontStyle.Bold,
+                    new Vector2(PanelWidth - 136f, 0f), new Vector2(120f, 36f), TextAnchor.MiddleRight);
+                standbyTag.color = tacticalYellow;
+            }
+
+            Transform leftStrip = panel.Find("LeftYellowStrip");
+            if (leftStrip != null)
+            {
+                if (Application.isPlaying)
+                {
+                    Destroy(leftStrip.gameObject);
+                }
+                else
+                {
+                    DestroyImmediate(leftStrip.gameObject);
+                }
+            }
+
+            Text titleText = panel.Find("Title")?.GetComponent<Text>();
+            if (titleText != null)
+            {
+                titleText.color = inkBlack;
+                titleText.rectTransform.anchoredPosition = new Vector2(24f, -62f);
+            }
+
+            Text hintText = panel.Find("Hint")?.GetComponent<Text>();
+            if (hintText != null)
+            {
+                hintText.gameObject.SetActive(false);
+            }
+
+            Transform divider = panel.Find("Divider");
+            if (divider != null)
+            {
+                RectTransform divRect = divider as RectTransform;
+                if (divRect != null)
+                {
+                    float divLeft = PanelWidth * 0.5f - 70f;
+                    divRect.offsetMin = new Vector2(divLeft, -412f);
+                    divRect.offsetMax = new Vector2(divLeft + 140f, -410.5f);
+                }
+                Image divImg = divider.GetComponent<Image>();
+                if (divImg != null)
+                {
+                    divImg.color = dividerGray;
+                }
+            }
+
+            Text footerText = panel.Find("Footer")?.GetComponent<Text>();
+            if (footerText != null)
+            {
+                footerText.gameObject.SetActive(false);
+            }
+
+            if (seedText != null)
+            {
+                seedText.color = mutedSlate;
+                seedText.rectTransform.anchoredPosition = new Vector2(24f, -428f);
+            }
+
+            string[] btnOrder =
+            {
+                "Button_继续游戏",
+                "Button_重开本局",
+                "Button_回主页面",
+                "Button_设置",
+                "Button_退出游戏"
+            };
+            for (int b = 0; b < btnOrder.Length; b++)
+            {
+                Transform btnTf = panel.Find(btnOrder[b]);
+                if (btnTf is RectTransform btnRect)
+                {
+                    float y = 114f + b * 54f;
+                    float btnLeft = (PanelWidth - 184f) * 0.5f;
+                    btnRect.offsetMin = new Vector2(btnLeft, -(y + 44f));
+                    btnRect.offsetMax = new Vector2(btnLeft + 184f, -y);
+                }
+            }
+
+            Button[] buttons = panel.GetComponentsInChildren<Button>(true);
+            for (int i = 0; i < buttons.Length; i++)
+            {
+                Button btn = buttons[i];
+                bool isPrimary = btn.gameObject.name == "Button_继续游戏";
+                Image btnImg = btn.GetComponent<Image>();
+                if (btnImg != null)
+                {
+                    btnImg.color = isPrimary ? tacticalYellow : secondaryBtnBg;
+                }
+
+                Outline btnBorder = btn.GetComponent<Outline>();
+                if (btnBorder == null)
+                {
+                    btnBorder = btn.gameObject.AddComponent<Outline>();
+                }
+                btnBorder.effectColor = inkBlack;
+                btnBorder.effectDistance = new Vector2(2f, -2f);
+
+                Text btnText = btn.GetComponentInChildren<Text>(true);
+                if (btnText != null)
+                {
+                    btnText.color = inkBlack;
+                }
+            }
+        }
 
         private void Build(System.Action onResume)
         {
@@ -656,6 +824,7 @@ namespace ProjectArtOfAll.Board
 
         public void Bind(System.Action onResume)
         {
+            ApplyArknightsStyle();
             if (settingsPanel != null)
             {
                 settingsPanel.Bind();

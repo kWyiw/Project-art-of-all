@@ -87,9 +87,7 @@ namespace ProjectArtOfAll.Editor
             hudRect.offsetMin = Vector2.zero;
             hudRect.offsetMax = Vector2.zero;
 
-            Text matchStatus = CreateMatchStatus(
-                hudRoot.transform,
-                font);
+            Text matchStatus = null;
             GameObject dicePanel = CreateDicePanel(
                 hudRoot.transform,
                 font,

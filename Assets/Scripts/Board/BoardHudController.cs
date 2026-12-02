@@ -85,7 +85,6 @@ namespace ProjectArtOfAll.Board
         private bool encounterButtonBound;
         private bool testUiVisible;
         private Button[] diceRangeButtons;
-        private GameObject diceDebugRoot;
         private Button developerCodexButton;
         private CardCodexView developerCodex;
         private CardBandController cardBand;
@@ -98,7 +97,18 @@ namespace ProjectArtOfAll.Board
         private Action<int> eventChoiceHandler;
         private MatchEventSession shownEvent;
         private MatchPlayerState cachedPlayer;
+        private StandeeClickPopupController standeeClickPopup;
+        private GameObject quickPauseDimOverlay;
+        private CanvasGroup warpFadeGroup;
+        private Button globalPauseButton;
+        private bool isQuickPaused;
+#if UNITY_EDITOR
+        private bool debugStepArmed;
+        private string debugStepBuffer = string.Empty;
+#endif
         private MatchState cachedState;
+
+        public MatchState CurrentCachedState => cachedState;
         private int humanPlayerId = -1;
         private int bannerRound = -1;
         private int eventCursor = -1;
@@ -108,13 +118,18 @@ namespace ProjectArtOfAll.Board
 
         private void Awake()
         {
-            EnsureTestUiButton();
-            EnsureDiceDebugGrid();
+            ApplyDicePanelArknightsStyle();
 
             if (Application.isPlaying)
             {
                 BindOverlayViews();
                 ApplyGameSettings();
+                standeeClickPopup = gameObject.GetComponent<StandeeClickPopupController>();
+                if (standeeClickPopup == null)
+                {
+                    standeeClickPopup = gameObject.AddComponent<StandeeClickPopupController>();
+                }
+                standeeClickPopup.Initialize(this, (RectTransform)transform);
             }
 
             isCardViewOpen = false;
@@ -150,99 +165,137 @@ namespace ProjectArtOfAll.Board
                 BoardHudOverlayFactory.CreateFont());
         }
 
-        private void EnsureDiceDebugGrid()
+        public void ApplyDicePanelArknightsStyle()
         {
-            if (diceButton == null || diceRangeButtons != null)
+            if (diceButton == null)
             {
                 return;
             }
 
-            RectTransform diceRect = (RectTransform)diceButton.transform;
-            diceRect.sizeDelta = new Vector2(190f, 238f);
+            Color inkBlack = new Color(0.07f, 0.08f, 0.10f, 1f);
+            Color tacticalYellow = new Color(0.97f, 0.78f, 0.06f, 1f);
+            Color mutedSlate = new Color(0.38f, 0.42f, 0.48f, 1f);
 
-            Font font = diceResult != null && diceResult.font != null
+            RectTransform diceRect = (RectTransform)diceButton.transform;
+            diceRect.anchorMin = new Vector2(1f, 0f);
+            diceRect.anchorMax = new Vector2(1f, 0f);
+            diceRect.pivot = new Vector2(1f, 0f);
+            diceRect.anchoredPosition = new Vector2(-24f, 24f);
+            diceRect.sizeDelta = new Vector2(164f, 136f);
+
+            for (int i = diceRect.childCount - 1; i >= 0; i--)
+            {
+                Transform child = diceRect.GetChild(i);
+                if (child.name == "DeveloperRollControls" || child.name.StartsWith("DebugRange_"))
+                {
+                    if (Application.isPlaying)
+                    {
+                        Destroy(child.gameObject);
+                    }
+                    else
+                    {
+                        DestroyImmediate(child.gameObject);
+                    }
+                }
+            }
+
+            Image bg = diceButton.GetComponent<Image>();
+            if (bg != null)
+            {
+                bg.color = Color.white;
+                bg.raycastTarget = true;
+            }
+
+            Outline border = diceButton.GetComponent<Outline>();
+            if (border == null)
+            {
+                border = diceButton.gameObject.AddComponent<Outline>();
+            }
+            border.effectColor = inkBlack;
+            border.effectDistance = new Vector2(2f, -2f);
+
+            Shadow shadow = diceButton.GetComponent<Shadow>();
+            if (shadow == null)
+            {
+                shadow = diceButton.gameObject.AddComponent<Shadow>();
+            }
+            shadow.effectColor = new Color(0f, 0f, 0f, 0.35f);
+            shadow.effectDistance = new Vector2(5f, -6f);
+
+            Font baseFont = diceResult != null && diceResult.font != null
                 ? diceResult.font
                 : BoardHudOverlayFactory.CreateFont();
-            RectTransform debugRoot = new GameObject(
-                "DeveloperRollControls",
-                typeof(RectTransform)).GetComponent<RectTransform>();
-            debugRoot.SetParent(diceRect, false);
-            debugRoot.anchorMin = Vector2.zero;
-            debugRoot.anchorMax = Vector2.one;
-            debugRoot.offsetMin = Vector2.zero;
-            debugRoot.offsetMax = Vector2.zero;
-            diceDebugRoot = debugRoot.gameObject;
+            Font timesFont = Font.CreateDynamicFontFromOSFont("Times New Roman", 42);
 
-            BoardHudOverlayFactory.CreateBar(
-                debugRoot,
-                "DebugRule",
-                new Vector2(0f, 1f),
-                new Vector2(0f, 1f),
-                new Vector2(10f, -84f),
-                new Vector2(180f, -83f),
-                new Color(0.88f, 0.66f, 0.28f, 0.72f));
-            Text title = BoardHudOverlayFactory.CreateText(
-                debugRoot,
-                "DebugTitle",
-                "调试前进范围",
-                font,
-                12,
-                FontStyle.Bold,
-                new Vector2(10f, -88f),
-                new Vector2(170f, 18f),
-                TextAnchor.MiddleLeft);
-            title.color = new Color(0.88f, 0.70f, 0.36f, 1f);
-
-            diceRangeButtons = new Button[12];
-            for (int index = 0; index < diceRangeButtons.Length; index++)
+            Transform oldTitle = diceRect.Find("Title");
+            if (oldTitle != null)
             {
-                int column = index % 4;
-                int row = index / 4;
-                float x = 14f + column * 42f;
-                float top = 110f + row * 40f;
-                GameObject buttonObject = BoardHudOverlayFactory.CreateBar(
-                    debugRoot,
-                    "DebugRange_" + (index + 1),
-                    new Vector2(0f, 1f),
-                    new Vector2(0f, 1f),
-                    new Vector2(x, -top - 36f),
-                    new Vector2(x + 36f, -top),
-                    new Color(0.20f, 0.40f, 0.39f, 1f));
-                Image image = buttonObject.GetComponent<Image>();
-                image.raycastTarget = true;
-
-                Outline outline = buttonObject.AddComponent<Outline>();
-                outline.effectColor = new Color(0.54f, 0.80f, 0.74f, 0.84f);
-                outline.effectDistance = new Vector2(1f, -1f);
-
-                Button button = buttonObject.AddComponent<Button>();
-                button.targetGraphic = image;
-                ColorBlock colors = button.colors;
-                colors.normalColor = Color.white;
-                colors.highlightedColor = new Color(0.84f, 1f, 0.91f, 1f);
-                colors.pressedColor = new Color(0.62f, 0.78f, 0.73f, 1f);
-                button.colors = colors;
-                int capturedSteps = index + 1;
-                button.onClick.AddListener(() => SelectDebugRange(capturedSteps));
-
-                Text label = BoardHudOverlayFactory.CreateText(
-                    buttonObject.transform,
-                    "Label",
-                    capturedSteps.ToString(),
-                    font,
-                    15,
-                    FontStyle.Bold,
-                    Vector2.zero,
-                    new Vector2(36f, 36f),
-                    TextAnchor.MiddleCenter);
-                RectTransform labelRect = label.rectTransform;
-                labelRect.anchorMin = Vector2.zero;
-                labelRect.anchorMax = Vector2.one;
-                labelRect.offsetMin = Vector2.zero;
-                labelRect.offsetMax = Vector2.zero;
-                label.color = new Color(0.92f, 0.95f, 0.88f, 1f);
-                diceRangeButtons[index] = button;
+                oldTitle.gameObject.SetActive(false);
             }
+
+            if (diceRect.Find("HeaderBar") == null)
+            {
+                GameObject header = BoardHudOverlayFactory.CreateBar(
+                    diceRect, "HeaderBar",
+                    new Vector2(0f, 1f), new Vector2(1f, 1f),
+                    new Vector2(0f, -28f), Vector2.zero,
+                    inkBlack);
+                Text headerLeft = BoardHudOverlayFactory.CreateText(
+                    header.transform, "HeaderTag", "DICE",
+                    timesFont != null ? timesFont : baseFont, 14, FontStyle.Bold,
+                    new Vector2(12f, 0f), new Vector2(80f, 28f), TextAnchor.MiddleLeft);
+                headerLeft.color = Color.white;
+
+                Text headerRight = BoardHudOverlayFactory.CreateText(
+                    header.transform, "RollTag", "ROLL",
+                    baseFont, 11, FontStyle.Bold,
+                    new Vector2(84f, 0f), new Vector2(68f, 28f), TextAnchor.MiddleRight);
+                headerRight.color = tacticalYellow;
+            }
+
+            if (diceResult != null)
+            {
+                diceResult.font = timesFont != null ? timesFont : baseFont;
+                diceResult.fontSize = 44;
+                diceResult.fontStyle = FontStyle.Bold;
+                diceResult.color = inkBlack;
+                diceResult.alignment = TextAnchor.MiddleCenter;
+                RectTransform resRect = diceResult.rectTransform;
+                resRect.anchorMin = new Vector2(0f, 0f);
+                resRect.anchorMax = new Vector2(1f, 1f);
+                resRect.offsetMin = new Vector2(0f, 28f);
+                resRect.offsetMax = new Vector2(0f, -28f);
+            }
+
+            Transform hintTf = diceRect.Find("Hint");
+            if (hintTf != null)
+            {
+                Text hintText = hintTf.GetComponent<Text>();
+                if (hintText != null)
+                {
+                    hintText.color = mutedSlate;
+                    hintText.text = "点击投骰";
+                    hintText.alignment = TextAnchor.MiddleCenter;
+                    RectTransform hRect = hintText.rectTransform;
+                    hRect.anchorMin = new Vector2(0f, 0f);
+                    hRect.anchorMax = new Vector2(1f, 0f);
+                    hRect.pivot = new Vector2(0.5f, 0f);
+                    hRect.anchoredPosition = new Vector2(0f, 6f);
+                    hRect.sizeDelta = new Vector2(0f, 22f);
+                }
+            }
+
+#if UNITY_EDITOR
+            if (Application.isPlaying)
+            {
+                DiceRightClickDebugHandler rc = diceButton.GetComponent<DiceRightClickDebugHandler>();
+                if (rc == null)
+                {
+                    rc = diceButton.gameObject.AddComponent<DiceRightClickDebugHandler>();
+                }
+                rc.Bind(this);
+            }
+#endif
         }
 
         private void SelectDebugRange(int steps)
@@ -312,8 +365,12 @@ namespace ProjectArtOfAll.Board
 
         private void ApplyDeveloperMode()
         {
+#if UNITY_EDITOR
             bool enabled = GameSettings.DeveloperMode;
             EnsureDeveloperCodexButton();
+#else
+            bool enabled = false;
+#endif
             if (testUiButton != null)
             {
                 testUiButton.gameObject.SetActive(enabled);
@@ -322,11 +379,6 @@ namespace ProjectArtOfAll.Board
             if (developerCodexButton != null)
             {
                 developerCodexButton.gameObject.SetActive(enabled);
-            }
-
-            if (diceDebugRoot != null)
-            {
-                diceDebugRoot.SetActive(enabled);
             }
 
             if (!enabled)
@@ -344,11 +396,30 @@ namespace ProjectArtOfAll.Board
         /// </summary>
         private void OnDestroy()
         {
+            Time.timeScale = 1f;
             GameSettings.Changed -= OnGameSettingsChanged;
         }
 
         private void Update()
         {
+            if (Application.isPlaying && Input.GetKeyDown(KeyCode.Escape))
+            {
+                if (pauseOverlay != null &&
+                    pauseOverlay.SettingsPanel != null &&
+                    pauseOverlay.SettingsPanel.gameObject.activeSelf)
+                {
+                    pauseOverlay.SettingsPanel.Hide();
+                }
+                else
+                {
+                    TogglePause();
+                }
+            }
+
+#if UNITY_EDITOR
+            TickDebugStepKeyboardInput();
+#endif
+
             RefreshModalFit();
 
             TickAutoQuality();
@@ -376,6 +447,118 @@ namespace ProjectArtOfAll.Board
                 encounterPanel.localScale = Vector3.one * scale;
             }
         }
+
+#if UNITY_EDITOR
+        internal void ArmDebugStepInput()
+        {
+            if (!Application.isPlaying ||
+                boardGameplay == null ||
+                diceButton == null ||
+                !diceButton.interactable)
+            {
+                return;
+            }
+
+            debugStepArmed = true;
+            debugStepBuffer = string.Empty;
+            if (diceResult != null)
+            {
+                diceResult.text = "_";
+            }
+
+            SetDiceHintText("输入1-99 回车");
+        }
+
+        private void CancelDebugStepInput()
+        {
+            if (!debugStepArmed)
+            {
+                return;
+            }
+
+            debugStepArmed = false;
+            debugStepBuffer = string.Empty;
+            if (diceResult != null)
+            {
+                diceResult.text = "—";
+            }
+
+            SetDiceHintText("点击投骰");
+        }
+
+        private void SetDiceHintText(string text)
+        {
+            if (diceButton == null)
+            {
+                return;
+            }
+
+            Text hintText = diceButton.transform.Find("Hint")?.GetComponent<Text>();
+            if (hintText != null)
+            {
+                hintText.text = text;
+            }
+        }
+
+        private void TickDebugStepKeyboardInput()
+        {
+            if (!debugStepArmed)
+            {
+                return;
+            }
+
+            if (Input.GetKeyDown(KeyCode.Escape) ||
+                isQuickPaused ||
+                (pauseOverlay != null && pauseOverlay.IsOpen))
+            {
+                CancelDebugStepInput();
+                return;
+            }
+
+            for (int d = 0; d <= 9; d++)
+            {
+                if (Input.GetKeyDown(KeyCode.Alpha0 + d) || Input.GetKeyDown(KeyCode.Keypad0 + d))
+                {
+                    if (debugStepBuffer.Length < 2)
+                    {
+                        debugStepBuffer += d.ToString();
+                        if (diceResult != null)
+                        {
+                            diceResult.text = debugStepBuffer + "_";
+                        }
+                    }
+                }
+            }
+
+            if (Input.GetKeyDown(KeyCode.Backspace) && debugStepBuffer.Length > 0)
+            {
+                debugStepBuffer = debugStepBuffer.Substring(0, debugStepBuffer.Length - 1);
+                if (diceResult != null)
+                {
+                    diceResult.text = string.IsNullOrEmpty(debugStepBuffer) ? "_" : debugStepBuffer + "_";
+                }
+            }
+
+            if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
+            {
+                if (int.TryParse(debugStepBuffer, out int steps) && steps >= 1 && steps <= 99)
+                {
+                    debugStepArmed = false;
+                    debugStepBuffer = string.Empty;
+                    SetDiceHintText("点击投骰");
+                    if (boardGameplay == null)
+                    {
+                        boardGameplay = FindObjectOfType<BoardGameplayController>();
+                    }
+                    boardGameplay?.DebugRollDice(steps);
+                }
+                else
+                {
+                    CancelDebugStepInput();
+                }
+            }
+        }
+#endif
 
         public void ToggleDrawer()
         {
@@ -426,6 +609,13 @@ namespace ProjectArtOfAll.Board
 
         public void RollDice()
         {
+#if UNITY_EDITOR
+            if (debugStepArmed)
+            {
+                CancelDebugStepInput();
+                return;
+            }
+#endif
             SetCardViewOpen(false);
             if (boardGameplay != null)
             {
@@ -454,17 +644,6 @@ namespace ProjectArtOfAll.Board
             if (diceButton != null)
             {
                 diceButton.interactable = interactable;
-            }
-
-            if (diceRangeButtons != null)
-            {
-                for (int index = 0; index < diceRangeButtons.Length; index++)
-                {
-                    if (diceRangeButtons[index] != null)
-                    {
-                        diceRangeButtons[index].interactable = interactable;
-                    }
-                }
             }
         }
 
@@ -1463,7 +1642,6 @@ namespace ProjectArtOfAll.Board
                 dossier == null ||
                 eventFeed == null ||
                 fieldInfo == null ||
-                testUiButton == null ||
                 tileTooltip == null ||
                 roundBanner == null ||
                 pauseOverlay == null ||
@@ -1534,12 +1712,245 @@ namespace ProjectArtOfAll.Board
                 combatResultView.CloseButton.onClick.AddListener(HideCombatResult);
             }
 
-            cornerPanels.Bind(ShowDossier);
+            if (cornerPanels != null)
+            {
+                cornerPanels.Bind(ShowDossier);
+            }
             dossier.BindClose(HideDossier);
             pauseOverlay.Bind(TogglePause);
-            testUiButton.onClick.RemoveAllListeners();
-            testUiButton.onClick.AddListener(ToggleTestUi);
+            EnsureGlobalPauseButton();
+            if (testUiButton != null)
+            {
+                testUiButton.onClick.RemoveAllListeners();
+                testUiButton.onClick.AddListener(ToggleTestUi);
+            }
             CardTooltipHost.Register(cardTooltip);
+        }
+
+        private void EnsureGlobalPauseButton()
+        {
+            Transform existing = transform.Find("GlobalPauseButton");
+            if (existing != null)
+            {
+                globalPauseButton = existing.GetComponent<Button>();
+            }
+            else
+            {
+                globalPauseButton = CreateGlobalPauseButton((RectTransform)transform);
+            }
+
+            if (globalPauseButton != null)
+            {
+                globalPauseButton.onClick.RemoveAllListeners();
+                globalPauseButton.onClick.AddListener(ToggleQuickPause);
+            }
+        }
+
+        private void EnsureWarpFadeOverlay()
+        {
+            if (warpFadeGroup != null)
+            {
+                return;
+            }
+
+            GameObject warpObj = new GameObject("WarpFadeOverlay", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
+            RectTransform warpRect = warpObj.GetComponent<RectTransform>();
+            warpRect.SetParent(transform, false);
+            warpRect.SetAsFirstSibling();
+            warpRect.anchorMin = Vector2.zero;
+            warpRect.anchorMax = Vector2.one;
+            warpRect.offsetMin = Vector2.zero;
+            warpRect.offsetMax = Vector2.zero;
+
+            Image bg = warpObj.GetComponent<Image>();
+            bg.color = Color.black;
+            bg.raycastTarget = false;
+
+            Font font = BoardHudOverlayFactory.CreateFont();
+            Text label = BoardHudOverlayFactory.CreateText(
+                warpRect,
+                "WarpLabel",
+                "- 触发传送 -",
+                font,
+                32,
+                FontStyle.Bold,
+                Vector2.zero,
+                new Vector2(420f, 60f),
+                TextAnchor.MiddleCenter);
+            RectTransform lblRect = label.rectTransform;
+            lblRect.anchorMin = new Vector2(0.5f, 0.5f);
+            lblRect.anchorMax = new Vector2(0.5f, 0.5f);
+            lblRect.pivot = new Vector2(0.5f, 0.5f);
+            lblRect.anchoredPosition = Vector2.zero;
+            label.color = Color.white;
+            label.raycastTarget = false;
+
+            warpFadeGroup = warpObj.GetComponent<CanvasGroup>();
+            warpFadeGroup.alpha = 0f;
+            warpFadeGroup.blocksRaycasts = false;
+            warpFadeGroup.interactable = false;
+            warpObj.SetActive(false);
+        }
+
+        public System.Collections.IEnumerator FadeOutForWarp(float duration = 1f)
+        {
+            EnsureWarpFadeOverlay();
+            warpFadeGroup.transform.SetAsFirstSibling();
+            warpFadeGroup.gameObject.SetActive(true);
+            float elapsed = 0f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.deltaTime;
+                warpFadeGroup.alpha = Mathf.Clamp01(elapsed / Mathf.Max(0.01f, duration));
+                yield return null;
+            }
+
+            warpFadeGroup.alpha = 1f;
+        }
+
+        public System.Collections.IEnumerator FadeInFromWarp(float duration = 1f)
+        {
+            if (warpFadeGroup == null)
+            {
+                yield break;
+            }
+
+            float elapsed = 0f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.deltaTime;
+                warpFadeGroup.alpha = 1f - Mathf.Clamp01(elapsed / Mathf.Max(0.01f, duration));
+                yield return null;
+            }
+
+            warpFadeGroup.alpha = 0f;
+            warpFadeGroup.gameObject.SetActive(false);
+        }
+
+        private void EnsureQuickPauseOverlay()
+        {
+            if (quickPauseDimOverlay != null)
+            {
+                return;
+            }
+
+            GameObject dimObj = new GameObject("QuickPauseDimOverlay", typeof(RectTransform), typeof(Image));
+            RectTransform dimRect = dimObj.GetComponent<RectTransform>();
+            dimRect.SetParent(transform, false);
+            dimRect.anchorMin = Vector2.zero;
+            dimRect.anchorMax = Vector2.one;
+            dimRect.offsetMin = Vector2.zero;
+            dimRect.offsetMax = Vector2.zero;
+
+            Image dimImg = dimObj.GetComponent<Image>();
+            dimImg.color = new Color(0f, 0f, 0f, 0.58f);
+            dimImg.raycastTarget = true;
+
+            Font font = BoardHudOverlayFactory.CreateFont();
+            Text pauseLabel = BoardHudOverlayFactory.CreateText(
+                dimRect,
+                "QuickPauseText",
+                "- 暂停中 -",
+                font,
+                28,
+                FontStyle.Bold,
+                new Vector2(0f, -52f),
+                new Vector2(360f, 48f),
+                TextAnchor.MiddleCenter);
+            RectTransform lblRect = pauseLabel.rectTransform;
+            lblRect.anchorMin = new Vector2(0.5f, 1f);
+            lblRect.anchorMax = new Vector2(0.5f, 1f);
+            lblRect.pivot = new Vector2(0.5f, 1f);
+            lblRect.anchoredPosition = new Vector2(0f, -52f);
+            pauseLabel.color = new Color(1f, 1f, 1f, 0.72f);
+            pauseLabel.raycastTarget = false;
+
+            quickPauseDimOverlay = dimObj;
+            quickPauseDimOverlay.SetActive(false);
+        }
+
+        public void ToggleQuickPause()
+        {
+            if (!Application.isPlaying)
+            {
+                return;
+            }
+
+            if (pauseOverlay != null && pauseOverlay.IsOpen)
+            {
+                return;
+            }
+
+            EnsureQuickPauseOverlay();
+            isQuickPaused = !isQuickPaused;
+            if (isQuickPaused)
+            {
+                Time.timeScale = 0f;
+                quickPauseDimOverlay.SetActive(true);
+                quickPauseDimOverlay.transform.SetAsLastSibling();
+                if (globalPauseButton != null)
+                {
+                    globalPauseButton.transform.SetAsLastSibling();
+                }
+            }
+            else
+            {
+                Time.timeScale = 1f;
+                if (quickPauseDimOverlay != null)
+                {
+                    quickPauseDimOverlay.SetActive(false);
+                }
+            }
+        }
+
+        public static Button CreateGlobalPauseButton(RectTransform parent)
+        {
+            Color inkBlack = new Color(0.07f, 0.08f, 0.10f, 1f);
+            GameObject btnObj = new GameObject(
+                "GlobalPauseButton",
+                typeof(RectTransform),
+                typeof(Image),
+                typeof(Outline),
+                typeof(Shadow),
+                typeof(Button));
+            RectTransform rect = btnObj.GetComponent<RectTransform>();
+            rect.SetParent(parent, false);
+            rect.anchorMin = new Vector2(1f, 1f);
+            rect.anchorMax = new Vector2(1f, 1f);
+            rect.pivot = new Vector2(1f, 1f);
+            rect.anchoredPosition = new Vector2(-20f, -20f);
+            rect.sizeDelta = new Vector2(60f, 60f);
+
+            Image bg = btnObj.GetComponent<Image>();
+            bg.color = Color.white;
+            bg.raycastTarget = true;
+
+            Outline border = btnObj.GetComponent<Outline>();
+            border.effectColor = inkBlack;
+            border.effectDistance = new Vector2(2f, -2f);
+
+            Shadow shadow = btnObj.GetComponent<Shadow>();
+            shadow.effectColor = new Color(0f, 0f, 0f, 0.35f);
+            shadow.effectDistance = new Vector2(5f, -6f);
+
+            for (int i = 0; i < 2; i++)
+            {
+                GameObject bar = new GameObject("Bar_" + i, typeof(RectTransform), typeof(Image));
+                bar.transform.SetParent(rect, false);
+                RectTransform barRect = bar.GetComponent<RectTransform>();
+                barRect.anchorMin = new Vector2(0.5f, 0.5f);
+                barRect.anchorMax = new Vector2(0.5f, 0.5f);
+                barRect.pivot = new Vector2(0.5f, 0.5f);
+                barRect.anchoredPosition = new Vector2(i == 0 ? -7.5f : 7.5f, 0f);
+                barRect.sizeDelta = new Vector2(7.5f, 27.5f);
+                Image barImg = bar.GetComponent<Image>();
+                barImg.color = inkBlack;
+                barImg.raycastTarget = false;
+            }
+
+            Button btn = btnObj.GetComponent<Button>();
+            btn.transition = Selectable.Transition.ColorTint;
+            return btn;
         }
 
         private void EnsureNormaChoiceView()
@@ -1678,18 +2089,33 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
+            if (isQuickPaused)
+            {
+                isQuickPaused = false;
+                if (quickPauseDimOverlay != null)
+                {
+                    quickPauseDimOverlay.SetActive(false);
+                }
+            }
+
             if (pauseOverlay.IsOpen)
             {
                 pauseOverlay.Hide();
+                Time.timeScale = 1f;
                 return;
             }
 
+            if (pauseOverlay.transform.parent != transform)
+            {
+                pauseOverlay.transform.SetParent(transform, true);
+            }
             pauseOverlay.transform.SetAsLastSibling();
             if (boardGameplay != null)
             {
                 pauseOverlay.SetSeed(boardGameplay.ActiveSeed, boardGameplay.UsesFixedSeed);
             }
 
+            Time.timeScale = 0f;
             pauseOverlay.Show();
         }
 
@@ -1781,11 +2207,20 @@ namespace ProjectArtOfAll.Board
                 humanPlayerId = boardGameplay.HumanPlayer.Id;
             }
 
-            cornerPanels.Refresh(state, humanPlayerId);
-            if (cardBand != null)
+            if (cornerPanels != null && cornerPanels.gameObject.activeSelf)
             {
-                cornerPanels.ApplyBandTop(cardBand.CurrentBandHeight);
+                cornerPanels.Refresh(state, humanPlayerId);
+                if (cardBand != null)
+                {
+                    cornerPanels.ApplyBandTop(cardBand.CurrentBandHeight);
+                }
             }
+            TopLeftPlayerCardView topLeftCard = GetComponentInChildren<TopLeftPlayerCardView>(true);
+            if (topLeftCard != null)
+            {
+                topLeftCard.Refresh(state.CurrentPlayer);
+            }
+            standeeClickPopup?.RefreshIfOpen(state);
 
             if (dossier != null && dossier.IsOpen)
             {
@@ -2226,4 +2661,25 @@ namespace ProjectArtOfAll.Board
                         $"{card.Definition.DisplayName} {card.Definition.SlotSize}c"));
         }
     }
+
+#if UNITY_EDITOR
+    internal sealed class DiceRightClickDebugHandler : MonoBehaviour, UnityEngine.EventSystems.IPointerClickHandler
+    {
+        private BoardHudController hud;
+
+        public void Bind(BoardHudController controller)
+        {
+            hud = controller;
+        }
+
+        public void OnPointerClick(UnityEngine.EventSystems.PointerEventData eventData)
+        {
+            if (eventData != null &&
+                eventData.button == UnityEngine.EventSystems.PointerEventData.InputButton.Right)
+            {
+                hud?.ArmDebugStepInput();
+            }
+        }
+    }
+#endif
 }

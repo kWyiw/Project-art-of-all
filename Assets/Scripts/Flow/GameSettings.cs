@@ -137,12 +137,17 @@ namespace ProjectArtOfAll.Flow
         {
             get
             {
+#if UNITY_EDITOR
                 EnsureLoaded();
                 return developerMode;
+#else
+                return false;
+#endif
             }
 
             set
             {
+#if UNITY_EDITOR
                 EnsureLoaded();
                 if (developerMode == value)
                 {
@@ -153,6 +158,7 @@ namespace ProjectArtOfAll.Flow
                 PlayerPrefs.SetInt(DeveloperModeKey, developerMode ? 1 : 0);
                 PlayerPrefs.Save();
                 Changed?.Invoke(nameof(DeveloperMode));
+#endif
             }
         }
 
@@ -194,7 +200,11 @@ namespace ProjectArtOfAll.Flow
             cameraFollow = PlayerPrefs.GetInt(CameraFollowKey, 1) != 0;
             autoQuality = PlayerPrefs.GetInt(AutoQualityKey, 1) != 0;
             cpuDifficulty = Mathf.Clamp(PlayerPrefs.GetInt(CpuDifficultyKey, 1), 0, 2);
+#if UNITY_EDITOR
             developerMode = PlayerPrefs.GetInt(DeveloperModeKey, 0) != 0;
+#else
+            developerMode = false;
+#endif
         }
 
         /// <summary>测试/重开用：把设置恢复默认并落盘。</summary>

@@ -15,30 +15,76 @@ namespace ProjectArtOfAll.Board
         private const string VisualObjectName = "RedHoodStandee";
         private const string PrefabResourcePath =
             "Standees/RedHood/PF_RedHoodStandee";
+        private static readonly (int PlayerId, string VisualName, string ModelName, string PrefabPath)[] ExtraStandees =
+        {
+            (1, "AstronautGirlStandee", "AstronautGirlStandee_Model", "Standees/AstronautGirl/PF_AstronautGirlStandee_Yellow"),
+            (2, "AstronautGirlStandee", "AstronautGirlStandee_Model", "Standees/AstronautGirl/PF_AstronautGirlStandee_Purple"),
+            (3, "AstronautGirlStandee", "AstronautGirlStandee_Model", "Standees/AstronautGirl/PF_AstronautGirlStandee_Green"),
+        };
         private static bool resourcesWarningLogged;
 
         public static void ApplyMainCharacter(
             IReadOnlyDictionary<int, BoardPlayerToken> tokensByPlayer,
             Camera boardCamera)
         {
-            if (tokensByPlayer == null ||
-                !tokensByPlayer.TryGetValue(MainCharacterId, out BoardPlayerToken token) ||
+            if (tokensByPlayer == null)
+            {
+                return;
+            }
+
+            ApplyStandeeForPlayer(
+                tokensByPlayer,
+                boardCamera,
+                MainCharacterId,
+                VisualObjectName,
+                "RedHoodStandee_Model",
+                PrefabResourcePath);
+
+            for (int index = 0; index < ExtraStandees.Length; index++)
+            {
+                var spec = ExtraStandees[index];
+                if (!tokensByPlayer.TryGetValue(spec.PlayerId, out BoardPlayerToken extraToken) ||
+                    extraToken == null ||
+                    !string.Equals(extraToken.gameObject.scene.name, "Map2", System.StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                ApplyStandeeForPlayer(
+                    tokensByPlayer,
+                    boardCamera,
+                    spec.PlayerId,
+                    spec.VisualName,
+                    spec.ModelName,
+                    spec.PrefabPath);
+            }
+        }
+
+        private static void ApplyStandeeForPlayer(
+            IReadOnlyDictionary<int, BoardPlayerToken> tokensByPlayer,
+            Camera boardCamera,
+            int playerId,
+            string visualObjectName,
+            string modelObjectName,
+            string prefabResourcePath)
+        {
+            if (!tokensByPlayer.TryGetValue(playerId, out BoardPlayerToken token) ||
                 token == null)
             {
                 return;
             }
 
-            Transform existing = token.transform.Find(VisualObjectName);
+            Transform existing = token.transform.Find(visualObjectName);
             if (existing != null)
             {
                 ConfigureMaterialPresentation(existing.gameObject);
                 return;
             }
 
-            GameObject prefab = Resources.Load<GameObject>(PrefabResourcePath);
+            GameObject prefab = Resources.Load<GameObject>(prefabResourcePath);
             if (prefab == null)
             {
-                if (!resourcesWarningLogged)
+                if (playerId == MainCharacterId && !resourcesWarningLogged)
                 {
                     resourcesWarningLogged = true;
                     Debug.LogWarning(
@@ -56,7 +102,7 @@ namespace ProjectArtOfAll.Board
                 blockRenderer.enabled = false;
             }
 
-            Transform anchor = new GameObject(VisualObjectName).transform;
+            Transform anchor = new GameObject(visualObjectName).transform;
             anchor.SetParent(token.transform, false);
             Vector3 parentScale = token.transform.lossyScale;
             anchor.localScale = new Vector3(
@@ -65,7 +111,7 @@ namespace ProjectArtOfAll.Board
                 SafeInverse(parentScale.z));
 
             GameObject model = Object.Instantiate(prefab, anchor, false);
-            model.name = "RedHoodStandee_Model";
+            model.name = modelObjectName;
             model.transform.localPosition = Vector3.zero;
             Renderer[] renderers = model.GetComponentsInChildren<Renderer>(true);
             if (renderers.Length != 3)
@@ -140,7 +186,12 @@ namespace ProjectArtOfAll.Board
                 if (acrylic)
                 {
                     Material material = renderer.material;
-                    material.renderQueue = (int)RenderQueue.Geometry + 1;
+                    material.renderQueue = (int)RenderQueue.Transparent - 1;
+                }
+
+                if (renderer.GetComponent<Collider>() == null)
+                {
+                    renderer.gameObject.AddComponent<BoxCollider>();
                 }
             }
         }

@@ -123,10 +123,15 @@ namespace ProjectArtOfAll.UI
             }
 
             Scene scene = SceneManager.GetActiveScene();
-            return scene.IsValid() &&
-                   scene.isLoaded &&
-                   scene.name != GameSession.MenuSceneName &&
-                   scene.name != GameSession.MatchSceneName;
+            if (!scene.IsValid() ||
+                !scene.isLoaded ||
+                scene.name == GameSession.MenuSceneName ||
+                scene.name == GameSession.MatchSceneName)
+            {
+                return false;
+            }
+
+            return Object.FindObjectOfType<ProjectArtOfAll.Board.BoardHudController>() == null;
         }
 
         private void ShowSettings()

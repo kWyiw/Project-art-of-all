@@ -45,6 +45,7 @@ namespace ProjectArtOfAll.UI
         [SerializeField, Range(0f, 8f)] private float shadowSoftness = 2.5f;
         [SerializeField] private bool drawShadow = true;
         [SerializeField] private bool drawOutline = true;
+        [SerializeField] private bool smoothOutline;
 
         private readonly List<UIVertex> baseVertices = new List<UIVertex>();
         private readonly UIVertex[] quad = new UIVertex[4];
@@ -65,6 +66,17 @@ namespace ProjectArtOfAll.UI
             shadowColor = shadow;
             shadowOffset = offset;
             shadowSoftness = Mathf.Max(0f, softness);
+            MarkDirty();
+        }
+
+        public void SetSmoothOutline(bool enabled)
+        {
+            if (smoothOutline == enabled)
+            {
+                return;
+            }
+
+            smoothOutline = enabled;
             MarkDirty();
         }
 
@@ -181,18 +193,40 @@ namespace ProjectArtOfAll.UI
         private void AddOutlineQuads(VertexHelper vh, int start)
         {
             Color32 color = outlineColor;
-            for (int direction = 0; direction < OutlineDirections.Length; direction++)
+            if (smoothOutline)
             {
-                Vector2 offset = OutlineDirections[direction] * outlineWidth;
-                for (int index = 0; index < 4; index++)
+                const int outerSteps = 16;
+                for (int step = 0; step < outerSteps; step++)
                 {
-                    quad[index] = baseVertices[start + index];
-                    quad[index].position += new Vector3(offset.x, offset.y, 0f);
-                    quad[index].color = color;
+                    float angle = step * (Mathf.PI * 2f / outerSteps);
+                    Vector2 offset = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * outlineWidth;
+                    AddOffsetQuad(vh, start, offset, color);
                 }
 
-                vh.AddUIVertexQuad(quad);
+                for (int direction = 0; direction < OutlineDirections.Length; direction++)
+                {
+                    AddOffsetQuad(vh, start, OutlineDirections[direction] * (outlineWidth * 0.5f), color);
+                }
+
+                return;
             }
+
+            for (int direction = 0; direction < OutlineDirections.Length; direction++)
+            {
+                AddOffsetQuad(vh, start, OutlineDirections[direction] * outlineWidth, color);
+            }
+        }
+
+        private void AddOffsetQuad(VertexHelper vh, int start, Vector2 offset, Color32 color)
+        {
+            for (int index = 0; index < 4; index++)
+            {
+                quad[index] = baseVertices[start + index];
+                quad[index].position += new Vector3(offset.x, offset.y, 0f);
+                quad[index].color = color;
+            }
+
+            vh.AddUIVertexQuad(quad);
         }
 
         private void AddFillQuad(VertexHelper vh, int start)

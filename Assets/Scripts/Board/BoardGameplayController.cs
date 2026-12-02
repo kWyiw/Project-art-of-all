@@ -66,6 +66,9 @@ namespace ProjectArtOfAll.Board
         private string mapDisplayName = "经典广场";
         private readonly Dictionary<int, BoardPlayerToken> tokensByPlayer =
             new Dictionary<int, BoardPlayerToken>();
+        private readonly Dictionary<int, Vector3> pendingCrowdTargets =
+            new Dictionary<int, Vector3>();
+        private readonly List<int> arrivedCrowdIds = new List<int>(4);
         private readonly List<int> pendingForkEdges = new List<int>();
 
         private BoardHudController hud;
@@ -159,7 +162,7 @@ namespace ProjectArtOfAll.Board
                 ? humanSeat
                 : match.State.CurrentPlayer.Id;
             BindHud();
-            SynchronizeTokensFromCore();
+            SynchronizeTokensFromCore(true);
             ActivateCurrentPlayer();
             UpdateHudStatus();
             hud?.ShowOpeningHints();
@@ -400,12 +403,14 @@ namespace ProjectArtOfAll.Board
         /// <summary>调试入口：跳过随机 D6，并按指定值执行完整移动流程。</summary>
         public void DebugRollDice(int steps)
         {
-            if (!GameSettings.DeveloperMode || steps < 1 || steps > 12)
+#if UNITY_EDITOR
+            if (steps < 1 || steps > 99)
             {
                 return;
             }
 
             RollDice(steps);
+#endif
         }
 
         private void RollDice(int? forcedSteps)
@@ -732,20 +737,31 @@ namespace ProjectArtOfAll.Board
                     " -> ",
                     NodeLabel(teleport.ToNodeId)));
 
-                Vector3 baseScale = activeToken.transform.localScale;
-                activeToken.gameObject.SetActive(false);
-                yield return new WaitForSeconds(0.15f);
-                activeToken.transform.position = GetStandingPosition(
-                    activeToken,
-                    tilesByNode[teleport.ToNodeId]);
-                activeToken.gameObject.SetActive(true);
-                activeToken.transform.localScale = baseScale * 1.25f;
-                yield return new WaitForSeconds(0.18f);
-                activeToken.transform.localScale = baseScale;
-                yield return new WaitForSeconds(0.35f);
+                if (hud != null)
+                {
+                    yield return hud.FadeOutForWarp(1f);
+                }
+                else
+                {
+                    yield return new WaitForSeconds(1f);
+                }
+
+                Vector2Int warpCell = UnityMapGraphFactory.CellFromNodeId(teleport.ToNodeId);
+                activeToken.SetBoardCell(warpCell.x, warpCell.y);
+                SynchronizeTokensFromCore(true);
+                cameraController?.NotifyPlayerMoved();
+
+                if (hud != null)
+                {
+                    yield return hud.FadeInFromWarp(1f);
+                }
+                else
+                {
+                    yield return new WaitForSeconds(1f);
+                }
             }
 
-            SynchronizeTokensFromCore();
+            SynchronizeTokensFromCore(false);
             LogPlayerCells("移动结束");
             cameraController?.SetPlayerMoving(false);
             cameraController?.NotifyPlayerMoved();
@@ -1054,7 +1070,8 @@ namespace ProjectArtOfAll.Board
                             .Select(node => node.Id)
                             .FirstOrDefault(nodeId => nodeId != player.CurrentNode);
                         match.Submit(new EventTeleportCommand(player.Id, targetNode));
-                        continue;
+                        StartCoroutine(PlayTeleportFadeTransition(player.Id));
+                        return;
                     default:
                         return;
                 }
@@ -1484,8 +1501,19 @@ namespace ProjectArtOfAll.Board
             Debug.Log(builder.ToString());
         }
 
-        private void SynchronizeTokensFromCore()
+        private void SynchronizeTokensFromCore(bool instant = false)
         {
+            foreach (MatchPlayerState player in match.State.Players)
+            {
+                if (!tokensByPlayer.TryGetValue(player.Id, out BoardPlayerToken token))
+                {
+                    continue;
+                }
+
+                Vector2Int cell = UnityMapGraphFactory.CellFromNodeId(player.CurrentNode);
+                token.SetBoardCell(cell.x, cell.y);
+            }
+
             foreach (MatchPlayerState player in match.State.Players)
             {
                 if (!tokensByPlayer.TryGetValue(player.Id, out BoardPlayerToken token) ||
@@ -1494,10 +1522,117 @@ namespace ProjectArtOfAll.Board
                     continue;
                 }
 
-                token.transform.position = GetStandingPosition(token, tile);
-                Vector2Int cell = UnityMapGraphFactory.CellFromNodeId(player.CurrentNode);
-                token.SetBoardCell(cell.x, cell.y);
+                Vector3 targetPos = GetStandingPosition(token, tile) +
+                    GetTileCrowdOffset(player.Id, player.CurrentNode, tile);
+                if (instant)
+                {
+                    pendingCrowdTargets.Remove(player.Id);
+                    token.transform.position = targetPos;
+                }
+                else
+                {
+                    pendingCrowdTargets[player.Id] = targetPos;
+                }
             }
+        }
+
+        private void TickCrowdTransitions()
+        {
+            if (pendingCrowdTargets.Count == 0)
+            {
+                return;
+            }
+
+            float factor = 1f - Mathf.Exp(-12f * Time.deltaTime);
+            arrivedCrowdIds.Clear();
+            foreach (var kv in pendingCrowdTargets)
+            {
+                if (!tokensByPlayer.TryGetValue(kv.Key, out BoardPlayerToken token) || token == null)
+                {
+                    arrivedCrowdIds.Add(kv.Key);
+                    continue;
+                }
+
+                Vector3 current = token.transform.position;
+                Vector3 next = Vector3.Lerp(current, kv.Value, factor);
+                if ((next - kv.Value).sqrMagnitude <= 0.0001f)
+                {
+                    token.transform.position = kv.Value;
+                    arrivedCrowdIds.Add(kv.Key);
+                }
+                else
+                {
+                    token.transform.position = next;
+                }
+            }
+
+            for (int i = 0; i < arrivedCrowdIds.Count; i++)
+            {
+                pendingCrowdTargets.Remove(arrivedCrowdIds[i]);
+            }
+        }
+
+        private Vector3 GetTileCrowdOffset(int playerId, int nodeId, BoardTileView tile)
+        {
+            List<int> occupants = new List<int>(4);
+            foreach (MatchPlayerState p in match.State.Players)
+            {
+                if (p.CurrentNode == nodeId && tokensByPlayer.ContainsKey(p.Id))
+                {
+                    occupants.Add(p.Id);
+                }
+            }
+
+            if (occupants.Count <= 1)
+            {
+                return Vector3.zero;
+            }
+
+            occupants.Sort();
+            int slotIndex = occupants.IndexOf(playerId);
+            if (slotIndex < 0)
+            {
+                return Vector3.zero;
+            }
+
+            float tileSpan = Mathf.Min(tile.transform.lossyScale.x, tile.transform.lossyScale.z);
+            float spread = Mathf.Clamp(tileSpan * 0.24f, 0.55f, 1.15f);
+
+            Vector3 right = Vector3.right;
+            Vector3 forward = Vector3.forward;
+            if (Camera.main != null)
+            {
+                right = Camera.main.transform.right;
+                right.y = 0f;
+                right = right.sqrMagnitude > 0.001f ? right.normalized : Vector3.right;
+
+                forward = Camera.main.transform.forward;
+                forward.y = 0f;
+                forward = forward.sqrMagnitude > 0.001f ? forward.normalized : Vector3.forward;
+            }
+
+            if (occupants.Count == 2)
+            {
+                float sign = slotIndex == 0 ? -1f : 1f;
+                return right * (sign * spread * 0.95f) + forward * (sign * spread * 0.35f);
+            }
+
+            if (occupants.Count == 3)
+            {
+                switch (slotIndex)
+                {
+                    case 0:
+                        return -right * spread - forward * (spread * 0.55f);
+                    case 1:
+                        return right * spread - forward * (spread * 0.55f);
+                    default:
+                        return forward * (spread * 0.85f);
+                }
+            }
+
+            float sx = (slotIndex % 2 == 0) ? -1f : 1f;
+            float sz = (slotIndex < 2) ? -1f : 1f;
+            return right * (sx * spread * 0.85f) + forward * (sz * spread * 0.85f);
         }
 
         private void ActivateCurrentPlayer()
@@ -1608,6 +1743,8 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
+            TickCrowdTransitions();
+
             if (lastMonsterPhase != match.State.MonsterPhase)
             {
                 RefreshMonsterPresentation();
@@ -1690,12 +1827,72 @@ namespace ProjectArtOfAll.Board
             }
 
             awaitingEventTarget = false;
+            StartCoroutine(PlayHumanEventTeleportTransition(player.Id, targetNodeId));
+        }
+
+        private IEnumerator PlayHumanEventTeleportTransition(int playerId, int targetNodeId)
+        {
+            isMoving = true;
+            if (hud != null)
+            {
+                yield return hud.FadeOutForWarp(1f);
+            }
+            else
+            {
+                yield return new WaitForSeconds(1f);
+            }
+
+            SynchronizeTokensFromCore(true);
+            cameraController?.NotifyPlayerMoved();
+
+            if (hud != null)
+            {
+                yield return hud.FadeInFromWarp(1f);
+            }
+            else
+            {
+                yield return new WaitForSeconds(1f);
+            }
+
+            isMoving = false;
             FinishDeferredPhase(string.Concat(
                 "玩家 ",
-                (player.Id + 1).ToString(),
+                (playerId + 1).ToString(),
                 " 传送到 ",
                 NodeLabel(targetNodeId)));
             hud?.RefreshCardBand(HumanPlayer);
+        }
+
+        private IEnumerator PlayTeleportFadeTransition(int playerId)
+        {
+            isMoving = true;
+            if (hud != null)
+            {
+                yield return hud.FadeOutForWarp(1f);
+            }
+            else
+            {
+                yield return new WaitForSeconds(1f);
+            }
+
+            SynchronizeTokensFromCore(true);
+            cameraController?.NotifyPlayerMoved();
+
+            if (hud != null)
+            {
+                yield return hud.FadeInFromWarp(1f);
+            }
+            else
+            {
+                yield return new WaitForSeconds(1f);
+            }
+
+            isMoving = false;
+            ResolveDeferredCorePhase();
+            ActivateCurrentPlayer();
+            hud?.RefreshCardBand(HumanPlayer);
+            hud?.RefreshPlayerPanels(match?.State);
+            hud?.PumpEvents(match);
         }
 
         /// <summary>

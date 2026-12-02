@@ -13,6 +13,7 @@ namespace ProjectArtOfAll.UI
     public sealed class TrapezoidGraphic : MaskableGraphic, ICanvasRaycastFilter
     {
         [SerializeField] private float rightSlant = 16f;
+        [SerializeField] private float bottomLeftLift = 0f;
         [SerializeField, Range(0f, 1f)] private float wipeStart;
         [SerializeField, Range(0f, 1f)] private float wipeEnd = 1f;
 
@@ -30,6 +31,21 @@ namespace ProjectArtOfAll.UI
                 }
 
                 rightSlant = Mathf.Max(0f, value);
+                SetVerticesDirty();
+            }
+        }
+
+        public float BottomLeftLift
+        {
+            get => bottomLeftLift;
+            set
+            {
+                if (Mathf.Approximately(bottomLeftLift, value))
+                {
+                    return;
+                }
+
+                bottomLeftLift = Mathf.Max(0f, value);
                 SetVerticesDirty();
             }
         }
@@ -80,7 +96,8 @@ namespace ProjectArtOfAll.UI
             float slant = Mathf.Min(rightSlant, rect.width * 0.45f);
 
             polygon.Clear();
-            polygon.Add(new Vector2(rect.xMin, rect.yMin));
+            float clampedLift = Mathf.Clamp(bottomLeftLift, 0f, rect.height * 0.45f);
+            polygon.Add(new Vector2(rect.xMin, rect.yMin + clampedLift));
             polygon.Add(new Vector2(rect.xMin, rect.yMax));
             polygon.Add(new Vector2(rect.xMax, rect.yMax));
             polygon.Add(new Vector2(rect.xMax - slant, rect.yMin));

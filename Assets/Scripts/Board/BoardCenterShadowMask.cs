@@ -55,6 +55,11 @@ namespace ProjectArtOfAll.Board
 
         private void OnValidate()
         {
+            if (Application.isPlaying)
+            {
+                return;
+            }
+
             ScheduleRebuild();
         }
 

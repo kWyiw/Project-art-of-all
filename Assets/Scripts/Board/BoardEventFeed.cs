@@ -43,7 +43,7 @@ namespace ProjectArtOfAll.Board
             rect.anchorMin = new Vector2(0f, 1f);
             rect.anchorMax = new Vector2(0f, 1f);
             rect.pivot = new Vector2(0f, 1f);
-            rect.anchoredPosition = new Vector2(16f, -54f);
+            rect.anchoredPosition = new Vector2(16f, -256f);
             rect.sizeDelta = new Vector2(360f, RowCount * RowHeight + 12f);
             rootObject.AddComponent<BoardEventFeed>().Build(font);
             return rootObject.GetComponent<BoardEventFeed>();

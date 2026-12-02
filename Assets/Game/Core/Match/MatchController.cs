@@ -306,11 +306,6 @@ namespace ProjectArtOfAll.Core.Match
                 fromNode = nextNode;
             }
 
-            if (command.TargetNodeId.HasValue && !command.AvoidEncounter)
-            {
-                ResolvePlayerEncounter(player, player.CurrentNode);
-            }
-
             bool isWarpDestination = false;
             int arrivalNode = player.CurrentNode;
             MapNode arrival = graph.GetNode(arrivalNode);
@@ -330,6 +325,13 @@ namespace ProjectArtOfAll.Core.Match
                     isWarpDestination = true;
                     arrival = graph.GetNode(arrivalNode);
                 }
+            }
+
+            if (!isWarpDestination &&
+                command.TargetNodeId.HasValue &&
+                !command.AvoidEncounter)
+            {
+                ResolvePlayerEncounter(player, player.CurrentNode);
             }
 
             ResolveArrivalEffect(player, arrival, isWarpDestination);
@@ -793,10 +795,13 @@ namespace ProjectArtOfAll.Core.Match
                     break;
                 case TileType.Monster:
                 case TileType.Boss:
-                    ResolveMonster(
-                        player,
-                        arrival,
-                        boss: State.MonsterPhase == MonsterPhase.Late);
+                    if (!isWarpDestination)
+                    {
+                        ResolveMonster(
+                            player,
+                            arrival,
+                            boss: State.MonsterPhase == MonsterPhase.Late);
+                    }
                     break;
                 case TileType.Shop:
                     BeginShop(player);
