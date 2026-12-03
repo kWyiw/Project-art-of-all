@@ -349,7 +349,7 @@ namespace ProjectArtOfAll.Core.Board
             int playerId,
             IReadOnlyDictionary<int, List<int>> occupants)
         {
-            if (node.TileType == TileType.Home && node.OwnerPlayerId == playerId)
+            if (node.TileType == TileType.Home)
             {
                 return true;
             }

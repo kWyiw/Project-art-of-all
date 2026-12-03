@@ -17,6 +17,7 @@ namespace ProjectArtOfAll.Board
     /// </summary>
     public sealed class CardBandController
     {
+        public const float BaseBandWidth = 1180f;
         public const float BaseBandHeight = 272f;
         public const int BaseSlotWidth = 88;
         public const int BaseCardHeight = 118;
@@ -219,19 +220,11 @@ namespace ProjectArtOfAll.Board
         /// <summary>「展开卡组」按钮：由 HUD 注进来，挂到带子左侧外沿。</summary>
         public RectTransform HandleButtonTarget { get; set; }
 
-        /// <summary>带高 = 画布高度的一半（盖满下半屏）。</summary>
+        /// <summary>卡槽带固定使用与编辑器预览一致的基准尺寸（1180 × 272）。</summary>
         public void ApplyScreenLayout()
         {
-            RectTransform canvasRect = root.parent as RectTransform;
-            float canvasWidth = canvasRect != null && canvasRect.rect.width > 1f
-                ? canvasRect.rect.width
-                : Screen.width;
-            float canvasHeight = canvasRect != null && canvasRect.rect.height > 1f
-                ? canvasRect.rect.height
-                : Screen.height;
-
-            float width = Mathf.Clamp(canvasWidth * 0.72f, 880f, 1440f);
-            float height = Mathf.Round(width * (BaseBandHeight / 1180f));
+            float width = BaseBandWidth;
+            float height = BaseBandHeight;
             scale = Mathf.Clamp(UserScale, 0.75f, 1.25f)
                 * Mathf.Clamp((height - HandleHeight) * 0.5f / BaseCardHeight, 0.85f, MaxScale);
 
@@ -1096,21 +1089,23 @@ namespace ProjectArtOfAll.Board
             gameplay.RefreshCardBand();
         }
 
-        public void ShowTooltip(CardBandDragHandler handler, Vector2 screenPosition)
+        public void ToggleTooltip(CardBandDragHandler handler, Vector2 screenPosition)
         {
             if (handler == null || handler.Card == null)
             {
                 return;
             }
 
-            CardTooltipHost.Show(
+            CardTooltipHost.Toggle(
                 CardTooltipHost.CanvasRect(root),
                 font,
                 handler.Card.Definition,
                 screenPosition,
+                CameraFor(),
                 currentValue: lastPlayer != null
                     ? lastPlayer.SaleValue(handler.Card)
-                    : handler.Card.Value);
+                    : handler.Card.Value,
+                anchor: handler.gameObject);
         }
 
         public void HideTooltip()
@@ -1252,17 +1247,20 @@ namespace ProjectArtOfAll.Board
         }
     }
 
-    /// <summary>一张卡的拖拽把手：只转发指针事件，状态改变一律走命令。</summary>
+    /// <summary>一张卡的拖拽与点击把手：悬停仅微抬，点击弹出/切换详情，拖拽走调度命令。</summary>
     public sealed class CardBandDragHandler : MonoBehaviour,
         IBeginDragHandler,
         IDragHandler,
         IEndDragHandler,
+        IPointerDownHandler,
+        IPointerClickHandler,
         IPointerEnterHandler,
         IPointerExitHandler
     {
         private CardBandController owner;
         private CardInstance card;
         private bool inBattle;
+        private bool draggedSinceDown;
 
         public CardInstance Card => card;
         public bool InBattle => inBattle;
@@ -1274,8 +1272,14 @@ namespace ProjectArtOfAll.Board
             inBattle = battle;
         }
 
+        public void OnPointerDown(PointerEventData eventData)
+        {
+            draggedSinceDown = false;
+        }
+
         public void OnBeginDrag(PointerEventData eventData)
         {
+            draggedSinceDown = true;
             owner?.BeginDrag(this, eventData);
         }
 
@@ -1289,17 +1293,27 @@ namespace ProjectArtOfAll.Board
             owner?.EndDrag(this, eventData);
         }
 
+        public void OnPointerClick(PointerEventData eventData)
+        {
+            if (eventData == null ||
+                draggedSinceDown ||
+                eventData.dragging ||
+                eventData.button != PointerEventData.InputButton.Left)
+            {
+                return;
+            }
+
+            owner?.ToggleTooltip(this, eventData.position);
+        }
+
         public void OnPointerEnter(PointerEventData eventData)
         {
-            // 扫到就立刻出详情，并把这张牌抬起来放大一点。
             CardHoverLift.Apply(transform as RectTransform);
-            owner?.ShowTooltip(this, eventData.position);
         }
 
         public void OnPointerExit(PointerEventData eventData)
         {
             CardHoverLift.Release(transform as RectTransform);
-            owner?.HideTooltip();
         }
     }
 }

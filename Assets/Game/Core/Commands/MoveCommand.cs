@@ -4,6 +4,14 @@ using System.Collections.ObjectModel;
 
 namespace ProjectArtOfAll.Core.Commands
 {
+    public enum HomeUpgradeChoice
+    {
+        Auto = 0,
+        Decline = 1,
+        SpendShards = 2,
+        SpendWins = 3
+    }
+
     /// <summary>
     /// Requests movement toward a specific stopping node.
     /// TargetNodeId is null when the player chooses to continue rather than stop.
@@ -18,7 +26,9 @@ namespace ProjectArtOfAll.Core.Commands
             int? targetNodeId = null,
             int? firstForkDirection = null,
             IEnumerable<int> forkDirections = null,
-            bool avoidEncounter = false)
+            bool avoidEncounter = false,
+            HomeUpgradeChoice homeUpgradeChoice = HomeUpgradeChoice.Auto,
+            bool deferHomeUpgrade = false)
         {
             PlayerId = playerId;
             TargetNodeId = targetNodeId;
@@ -26,6 +36,8 @@ namespace ProjectArtOfAll.Core.Commands
             ForkDirections = new ReadOnlyCollection<int>(
                 new List<int>(forkDirections ?? Array.Empty<int>()).ToArray());
             AvoidEncounter = avoidEncounter;
+            UpgradeChoice = homeUpgradeChoice;
+            DeferHomeUpgrade = deferHomeUpgrade;
         }
 
         public int PlayerId { get; }
@@ -38,5 +50,15 @@ namespace ProjectArtOfAll.Core.Commands
         /// 两人同格（R-TILE-009），这一轮照常结束。
         /// </summary>
         public bool AvoidEncounter { get; }
+
+        /// <summary>
+        /// 停在 Home 格时的升级选择：Auto 按默认规则，Decline 不升级，SpendShards/SpendWins 分别扣除 C 或 P 升级。
+        /// </summary>
+        public HomeUpgradeChoice UpgradeChoice { get; }
+
+        /// <summary>
+        /// 停在 Home 格且先结算战斗时延后到战斗播完再确认升级。
+        /// </summary>
+        public bool DeferHomeUpgrade { get; }
     }
 }

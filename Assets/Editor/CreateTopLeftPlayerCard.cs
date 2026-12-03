@@ -75,7 +75,8 @@ namespace ProjectArtOfAll.Editor
             Transform cornerPanels = hud.transform.Find("BakedOverlays/PlayerCornerPanels");
             bool cornerActive = cornerPanels != null && cornerPanels.gameObject.activeSelf;
             RectTransform pauseRect = hud.transform.Find("GlobalPauseButton") as RectTransform;
-            bool pauseMissing = pauseRect == null || pauseRect.sizeDelta.x < 58f;
+            RectTransform iconToggleRect = hud.transform.Find("TileIconToggleButton") as RectTransform;
+            bool pauseMissing = pauseRect == null || pauseRect.sizeDelta.x < 70f || iconToggleRect == null || iconToggleRect.anchoredPosition.x > -110f;
             bool triMissing = tabRect != null && tabRect.Find("TriangleIcon") == null;
             bool cardBandNeedsStyle = cardBand != null && (cardBand.transform.Find("LeftAccentStrip") != null || cardBand.transform.parent?.Find("CardBandShadow") == null || tabRect == null || tabRect.sizeDelta.x < 50f || tabRect.sizeDelta.y < 28f || triMissing || cardBand.transform.Find("SellZoneLeft") == null || cardBand.transform.Find("Battle/LockedWingLeft") == null);
 
@@ -155,7 +156,14 @@ namespace ProjectArtOfAll.Editor
                 {
                     Object.DestroyImmediate(existingPause.gameObject);
                 }
-                BoardHudController.CreateGlobalPauseButton(hud.GetComponent<RectTransform>());
+                Transform existingIconToggle = hud.transform.Find("TileIconToggleButton");
+                if (existingIconToggle != null)
+                {
+                    Object.DestroyImmediate(existingIconToggle.gameObject);
+                }
+                RectTransform hudRect = hud.GetComponent<RectTransform>();
+                BoardHudController.CreateGlobalPauseButton(hudRect);
+                BoardHudController.CreateTileIconToggleButton(hudRect);
 
                 PauseOverlayView pauseOverlay = hud.GetComponentInChildren<PauseOverlayView>(true);
                 if (pauseOverlay != null)

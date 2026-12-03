@@ -155,24 +155,32 @@ namespace ProjectArtOfAll.Board
     }
 
     /// <summary>
-    /// 地块悬停说明（§2.1）：不用碰撞体，把鼠标射线打到棋盘平面上，
-    /// 再取最近的地块，因此场景板与运行时生成的板都能用。
+    /// 地块悬停说明（§2.1）：用相机射线精确命中棋盘 3D 地块（兼容带碰撞体与动态棋盘），
+    /// 并按右上角按钮的白底黑框阴影风格展示当前地块信息。
     /// </summary>
     public class BoardTileTooltip : MonoBehaviour
     {
-        private const float MaxWidth = 340f;
-        private const float PaddingX = 12f;
-        private const float PaddingY = 10f;
+        private const float MaxWidth = 320f;
+        private const float PaddingX = 14f;
+        private const float PaddingTop = 12f;
+        private const float TitleHeight = 24f;
+        private const float SwatchSize = 10f;
+        private const float SwatchGap = 8f;
+        private const float DividerGap = 6f;
+        private const float BodyTopGap = 8f;
+        private const float PaddingBottom = 12f;
         private const int TitleSize = 17;
         private const int BodySize = 13;
         private const float CursorOffsetX = 18f;
         private const float CursorOffsetY = -18f;
-        private const float EdgeMargin = 8f;
+        private const float EdgeMargin = 12f;
+        private const float RaycastMaxDistance = 1000f;
+        private const float TopNormalThreshold = 0.9f;
 
-        private static readonly Color PanelColor = new Color(0.075f, 0.068f, 0.058f, 0.98f);
-        private static readonly Color FrameColor = new Color(0.85f, 0.63f, 0.25f, 1f);
-        private static readonly Color TitleColor = new Color(0.97f, 0.94f, 0.86f, 1f);
-        private static readonly Color BodyColor = new Color(0.90f, 0.88f, 0.82f, 1f);
+        private static readonly Color InkBlack = new Color(0.07f, 0.08f, 0.10f, 1f);
+        private static readonly Color BodyColor = new Color(0.24f, 0.27f, 0.32f, 1f);
+        private static readonly Color DividerColor = new Color(0.84f, 0.86f, 0.89f, 1f);
+        private static readonly Color DropShadowColor = new Color(0f, 0f, 0f, 0.35f);
 
         [SerializeField] private RectTransform root;
         [SerializeField] private RectTransform canvasRect;
@@ -180,6 +188,9 @@ namespace ProjectArtOfAll.Board
         [SerializeField] private Text bodyLabel;
         [SerializeField] private CanvasGroup group;
         private BoardGameplayController gameplay;
+        private Image tileSwatch;
+        private Canvas parentCanvas;
+        private bool styleApplied;
         private bool visible;
 
         public static BoardTileTooltip Create(RectTransform parent, Font font)
@@ -189,6 +200,7 @@ namespace ProjectArtOfAll.Board
                 typeof(RectTransform),
                 typeof(Image),
                 typeof(Outline),
+                typeof(Shadow),
                 typeof(CanvasGroup));
             rootObject.transform.SetParent(parent, false);
 
@@ -196,15 +208,7 @@ namespace ProjectArtOfAll.Board
             rect.anchorMin = new Vector2(0f, 0f);
             rect.anchorMax = new Vector2(0f, 0f);
             rect.pivot = new Vector2(0f, 1f);
-            rect.sizeDelta = new Vector2(MaxWidth, 74f);
-
-            Image image = rootObject.GetComponent<Image>();
-            image.color = PanelColor;
-            image.raycastTarget = false;
-
-            Outline outline = rootObject.GetComponent<Outline>();
-            outline.effectColor = FrameColor;
-            outline.effectDistance = new Vector2(1.5f, -1.5f);
+            rect.sizeDelta = new Vector2(MaxWidth, 84f);
 
             BoardTileTooltip tooltip =
                 rootObject.AddComponent<BoardTileTooltipSceneView>();
@@ -215,29 +219,194 @@ namespace ProjectArtOfAll.Board
             tooltip.group.blocksRaycasts = false;
             tooltip.group.interactable = false;
             tooltip.Build(font);
+            tooltip.ApplyArknightsStyle();
             return tooltip;
+        }
+
+        private void Awake()
+        {
+            ApplyArknightsStyle();
         }
 
         private void Build(Font font)
         {
             titleLabel = BoardHudOverlayFactory.CreateText(
                 transform, "Title", "地块", font, TitleSize, FontStyle.Bold,
-                new Vector2(PaddingX, -PaddingY), new Vector2(MaxWidth - PaddingX * 2f, 24f),
-                TextAnchor.UpperLeft);
-            titleLabel.color = TitleColor;
+                new Vector2(PaddingX + SwatchSize + SwatchGap, -PaddingTop),
+                new Vector2(MaxWidth - PaddingX * 2f - SwatchSize - SwatchGap, TitleHeight),
+                TextAnchor.MiddleLeft);
 
             bodyLabel = BoardHudOverlayFactory.CreateText(
                 transform, "Body", string.Empty, font, BodySize, FontStyle.Normal,
-                new Vector2(PaddingX, -PaddingY - 24f),
-                new Vector2(MaxWidth - PaddingX * 2f, 60f), TextAnchor.UpperLeft);
-            bodyLabel.color = BodyColor;
-            bodyLabel.horizontalOverflow = HorizontalWrapMode.Wrap;
-            bodyLabel.lineSpacing = 1.12f;
+                new Vector2(PaddingX, -(PaddingTop + TitleHeight + DividerGap + BodyTopGap)),
+                new Vector2(MaxWidth - PaddingX * 2f, 40f), TextAnchor.UpperLeft);
         }
 
         public void Bind(BoardGameplayController controller)
         {
             gameplay = controller;
+            ApplyArknightsStyle();
+        }
+
+        public void ApplyArknightsStyle()
+        {
+            if (root == null)
+            {
+                root = GetComponent<RectTransform>();
+            }
+
+            if (root == null)
+            {
+                return;
+            }
+
+            if (canvasRect == null && transform.parent is RectTransform parentRect)
+            {
+                canvasRect = parentRect;
+            }
+
+            parentCanvas = canvasRect != null
+                ? canvasRect.GetComponentInParent<Canvas>()
+                : GetComponentInParent<Canvas>();
+
+            Image bg = GetComponent<Image>();
+            if (bg != null)
+            {
+                bg.color = Color.white;
+                bg.raycastTarget = false;
+            }
+
+            Outline border = GetComponent<Outline>();
+            if (border == null)
+            {
+                border = gameObject.AddComponent<Outline>();
+            }
+
+            border.effectColor = InkBlack;
+            border.effectDistance = new Vector2(2f, -2f);
+
+            Shadow shadow = GetComponent<Shadow>();
+            if (shadow == null)
+            {
+                shadow = gameObject.AddComponent<Shadow>();
+            }
+
+            shadow.effectColor = DropShadowColor;
+            shadow.effectDistance = new Vector2(5f, -6f);
+
+            Transform headerTransform = transform.Find("HeaderBar");
+            if (headerTransform != null)
+            {
+                if (Application.isPlaying)
+                {
+                    Destroy(headerTransform.gameObject);
+                }
+                else
+                {
+                    DestroyImmediate(headerTransform.gameObject);
+                }
+            }
+
+            Transform swatchTransform = transform.Find("TileSwatch");
+            if (swatchTransform == null)
+            {
+                GameObject swatchObj = new GameObject(
+                    "TileSwatch",
+                    typeof(RectTransform),
+                    typeof(Image));
+                swatchObj.transform.SetParent(transform, false);
+                swatchTransform = swatchObj.transform;
+            }
+
+            RectTransform swatchRect = swatchTransform as RectTransform;
+            if (swatchRect != null)
+            {
+                swatchRect.anchorMin = new Vector2(0f, 1f);
+                swatchRect.anchorMax = new Vector2(0f, 1f);
+                swatchRect.pivot = new Vector2(0f, 1f);
+                swatchRect.anchoredPosition = new Vector2(
+                    PaddingX,
+                    -(PaddingTop + (TitleHeight - SwatchSize) * 0.5f));
+                swatchRect.sizeDelta = new Vector2(SwatchSize, SwatchSize);
+            }
+
+            tileSwatch = swatchTransform.GetComponent<Image>();
+            if (tileSwatch != null)
+            {
+                tileSwatch.raycastTarget = false;
+            }
+
+            Transform dividerTransform = transform.Find("Divider");
+            if (dividerTransform == null)
+            {
+                GameObject divider = BoardHudOverlayFactory.CreateBar(
+                    transform,
+                    "Divider",
+                    new Vector2(0f, 1f),
+                    new Vector2(1f, 1f),
+                    new Vector2(PaddingX, -(PaddingTop + TitleHeight + DividerGap + 1f)),
+                    new Vector2(-PaddingX, -(PaddingTop + TitleHeight + DividerGap)),
+                    DividerColor);
+                dividerTransform = divider.transform;
+            }
+            else if (dividerTransform is RectTransform dividerRect)
+            {
+                dividerRect.anchoredPosition = Vector2.zero;
+                dividerRect.offsetMin = new Vector2(
+                    PaddingX,
+                    -(PaddingTop + TitleHeight + DividerGap + 1f));
+                dividerRect.offsetMax = new Vector2(
+                    -PaddingX,
+                    -(PaddingTop + TitleHeight + DividerGap));
+            }
+
+            if (titleLabel != null)
+            {
+                titleLabel.color = InkBlack;
+                titleLabel.fontSize = TitleSize;
+                titleLabel.fontStyle = FontStyle.Bold;
+                titleLabel.alignment = TextAnchor.MiddleLeft;
+                titleLabel.raycastTarget = false;
+                RectTransform titleRect = titleLabel.rectTransform;
+                titleRect.anchorMin = new Vector2(0f, 1f);
+                titleRect.anchorMax = new Vector2(1f, 1f);
+                titleRect.pivot = new Vector2(0f, 1f);
+                titleRect.anchoredPosition = new Vector2(
+                    PaddingX + SwatchSize + SwatchGap,
+                    -PaddingTop);
+                titleRect.sizeDelta = new Vector2(
+                    -(PaddingX * 2f + SwatchSize + SwatchGap),
+                    TitleHeight);
+            }
+
+            if (bodyLabel != null)
+            {
+                bodyLabel.color = BodyColor;
+                bodyLabel.fontSize = BodySize;
+                bodyLabel.fontStyle = FontStyle.Normal;
+                bodyLabel.horizontalOverflow = HorizontalWrapMode.Wrap;
+                bodyLabel.verticalOverflow = VerticalWrapMode.Overflow;
+                bodyLabel.lineSpacing = 1.18f;
+                bodyLabel.alignment = TextAnchor.UpperLeft;
+                bodyLabel.raycastTarget = false;
+                RectTransform bodyRect = bodyLabel.rectTransform;
+                bodyRect.anchorMin = new Vector2(0f, 1f);
+                bodyRect.anchorMax = new Vector2(0f, 1f);
+                bodyRect.pivot = new Vector2(0f, 1f);
+                bodyRect.anchoredPosition = new Vector2(
+                    PaddingX,
+                    -(PaddingTop + TitleHeight + DividerGap + BodyTopGap));
+                bodyRect.sizeDelta = new Vector2(MaxWidth - PaddingX * 2f, 40f);
+            }
+
+            root.anchorMin = Vector2.zero;
+            root.anchorMax = Vector2.zero;
+            root.pivot = new Vector2(0f, 1f);
+            if (!styleApplied)
+            {
+                root.sizeDelta = new Vector2(MaxWidth, 84f);
+                styleApplied = true;
+            }
         }
 
         private void Update()
@@ -271,7 +440,7 @@ namespace ProjectArtOfAll.Board
             Show(tile);
         }
 
-        /// <summary>把射线打到地块所在的水平面上，再取棋盘里离落点最近的一块。</summary>
+        /// <summary>检测视线最先命中的地块表面；仅当命中顶面时才显示介绍，悬停侧面不触发且不穿透。</summary>
         private bool TryFindTileAt(Camera camera, out BoardTileView tile)
         {
             tile = null;
@@ -281,36 +450,58 @@ namespace ProjectArtOfAll.Board
                 return false;
             }
 
-            float planeHeight = 0.1f;
-            Plane plane = new Plane(Vector3.up, new Vector3(0f, planeHeight, 0f));
             Ray ray = camera.ScreenPointToRay(Input.mousePosition);
-            if (!plane.Raycast(ray, out float distance) || distance <= 0f)
-            {
-                return false;
-            }
-
-            Vector3 hit = ray.GetPoint(distance);
-            float best = float.MaxValue;
+            float closestDistance = float.MaxValue;
+            bool closestOnTopFace = false;
             foreach (BoardTileView candidate in tiles)
             {
-                if (candidate == null)
+                if (candidate == null || !candidate.gameObject.activeInHierarchy)
                 {
                     continue;
                 }
 
-                Vector3 position = candidate.transform.position;
-                float deltaX = position.x - hit.x;
-                float deltaZ = position.z - hit.z;
-                float distanceSquared = deltaX * deltaX + deltaZ * deltaZ;
-                if (distanceSquared < best)
+                float hitDistance;
+                bool hitTopFace;
+                Collider collider = candidate.GetComponent<Collider>();
+                if (collider != null && collider.enabled)
                 {
-                    best = distanceSquared;
+                    if (!collider.Raycast(ray, out RaycastHit hit, RaycastMaxDistance))
+                    {
+                        continue;
+                    }
+
+                    hitDistance = hit.distance;
+                    hitTopFace = Vector3.Dot(hit.normal, candidate.transform.up) > TopNormalThreshold;
+                }
+                else
+                {
+                    Renderer renderer = candidate.GetComponent<Renderer>();
+                    Bounds bounds = renderer != null
+                        ? renderer.bounds
+                        : new Bounds(candidate.transform.position, candidate.transform.lossyScale);
+                    if (!bounds.IntersectRay(ray, out hitDistance) || hitDistance < 0f)
+                    {
+                        continue;
+                    }
+
+                    hitTopFace = ray.GetPoint(hitDistance).y >= bounds.max.y - 0.02f;
+                }
+
+                if (hitDistance < closestDistance)
+                {
+                    closestDistance = hitDistance;
                     tile = candidate;
+                    closestOnTopFace = hitTopFace;
                 }
             }
 
-            // 半格以内才算命中，避免鼠标挪到棋盘外面还在弹说明。
-            return tile != null && best <= 0.85f * 0.85f;
+            if (!closestOnTopFace)
+            {
+                tile = null;
+                return false;
+            }
+
+            return tile != null;
         }
 
         private void Show(BoardTileView tile)
@@ -318,6 +509,11 @@ namespace ProjectArtOfAll.Board
             if (root == null || titleLabel == null)
             {
                 return;
+            }
+
+            if (!styleApplied)
+            {
+                ApplyArknightsStyle();
             }
 
             bool bossEncounter =
@@ -328,14 +524,27 @@ namespace ProjectArtOfAll.Board
                 tile.OwnerPlayerId,
                 bossEncounter);
             string body = BodyOf(tile.TileType, bossEncounter);
+            bool textChanged = false;
             if (titleLabel.text != title)
             {
                 titleLabel.text = title;
+                textChanged = true;
             }
 
-            if (bodyLabel.text != body)
+            if (bodyLabel != null && bodyLabel.text != body)
             {
                 bodyLabel.text = body;
+                textChanged = true;
+            }
+
+            if (tileSwatch != null)
+            {
+                tileSwatch.color = SwatchColorOf(tile.TileType, bossEncounter);
+            }
+
+            if (textChanged || !visible)
+            {
+                ResizeToFit();
             }
 
             if (!visible)
@@ -348,36 +557,68 @@ namespace ProjectArtOfAll.Board
                 visible = true;
             }
 
+            root.SetAsLastSibling();
             PlaceAt(Input.mousePosition);
         }
 
-        private void PlaceAt(Vector2 screenPosition)
+        private void ResizeToFit()
         {
-            if (canvasRect == null)
-            {
-                return;
-            }
-
             if (root == null)
             {
                 return;
             }
+
+            float bodyWidth = MaxWidth - PaddingX * 2f;
+            float bodyHeight = 20f;
+            if (bodyLabel != null)
+            {
+                bodyLabel.rectTransform.sizeDelta = new Vector2(bodyWidth, 40f);
+                bodyHeight = Mathf.Max(20f, bodyLabel.preferredHeight);
+                bodyLabel.rectTransform.sizeDelta = new Vector2(bodyWidth, bodyHeight);
+            }
+
+            float totalHeight =
+                PaddingTop +
+                TitleHeight +
+                DividerGap +
+                BodyTopGap +
+                bodyHeight +
+                PaddingBottom;
+            root.sizeDelta = new Vector2(MaxWidth, totalHeight);
+        }
+
+        private void PlaceAt(Vector2 screenPosition)
+        {
+            if (canvasRect == null || root == null)
+            {
+                return;
+            }
+
+            if (parentCanvas == null)
+            {
+                parentCanvas = canvasRect.GetComponentInParent<Canvas>();
+            }
+
+            Camera uiCamera = parentCanvas != null &&
+                parentCanvas.renderMode != RenderMode.ScreenSpaceOverlay
+                ? parentCanvas.worldCamera
+                : null;
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(
-                    canvasRect, screenPosition, null, out Vector2 local))
+                    canvasRect, screenPosition, uiCamera, out Vector2 local))
             {
                 return;
             }
 
             Vector2 canvasSize = canvasRect.rect.size;
+            Vector2 point = local - canvasRect.rect.min;
+            float width = root.rect.width;
             float height = root.rect.height;
-            Vector2 origin = new Vector2(canvasSize.x * 0.5f, canvasSize.y * 0.5f);
-            Vector2 point = local + origin;
 
             float x = point.x + CursorOffsetX;
             float y = point.y + CursorOffsetY;
-            if (x + root.rect.width > canvasSize.x - EdgeMargin)
+            if (x + width > canvasSize.x - EdgeMargin)
             {
-                x = point.x - CursorOffsetX - root.rect.width;
+                x = point.x - CursorOffsetX - width;
             }
 
             if (y - height < EdgeMargin)
@@ -385,9 +626,36 @@ namespace ProjectArtOfAll.Board
                 y = point.y + Mathf.Abs(CursorOffsetY) + height;
             }
 
-            x = Mathf.Clamp(x, EdgeMargin, Mathf.Max(EdgeMargin, canvasSize.x - root.rect.width - EdgeMargin));
-            y = Mathf.Clamp(y, height + EdgeMargin, canvasSize.y - EdgeMargin);
+            x = Mathf.Clamp(x, EdgeMargin, Mathf.Max(EdgeMargin, canvasSize.x - width - EdgeMargin));
+            y = Mathf.Clamp(y, height + EdgeMargin, Mathf.Max(height + EdgeMargin, canvasSize.y - EdgeMargin));
             root.anchoredPosition = new Vector2(x, y);
+        }
+
+        private static Color SwatchColorOf(TileType type, bool bossEncounter)
+        {
+            if (bossEncounter && MatchState.IsMonsterTile(type))
+            {
+                return new Color(0.82f, 0.11f, 0.08f, 1f);
+            }
+
+            switch (type)
+            {
+                case TileType.Home:
+                    return new Color(0.90f, 0.44f, 0.43f, 1f);
+                case TileType.Reward:
+                    return new Color(0.96f, 0.70f, 0.16f, 1f);
+                case TileType.Shop:
+                    return new Color(0.48f, 0.28f, 0.68f, 1f);
+                case TileType.Monster:
+                case TileType.Boss:
+                    return new Color(0.56f, 0.15f, 0.13f, 1f);
+                case TileType.Warp:
+                    return new Color(0.18f, 0.28f, 0.70f, 1f);
+                case TileType.Event:
+                    return new Color(0.16f, 0.58f, 0.65f, 1f);
+                default:
+                    return new Color(0.06f, 0.46f, 0.43f, 1f);
+            }
         }
 
         private void Hide()

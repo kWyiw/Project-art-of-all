@@ -154,11 +154,12 @@ namespace ProjectArtOfAll.Board
             Text cVal = CreateOutlinedLabel(root, "CurrencyValue", "55", timesFont != null ? timesFont : font, 22, FontStyle.Bold, PureWhite, TextAnchor.MiddleLeft);
             SetBox(cVal.rectTransform, 188f, -94f, 84f, 26f);
 
-            // 6c. 目标进度行（P）+ 明日方舟蓝进度条
+            // 6c. 胜场进度行（P）+ 明日方舟蓝进度条
             CreateRectBar(root, "ProgressDot", RhodesCyan, 148f, -136f, 8f, 8f);
             Text pTag = CreateOutlinedLabel(root, "ProgressTag", "P", timesFont != null ? timesFont : font, 20, FontStyle.Bold, PureWhite, TextAnchor.MiddleLeft);
             SetBox(pTag.rectTransform, 162f, -127f, 24f, 26f);
-            Text pVal = CreateOutlinedLabel(root, "ProgressValue", "3", timesFont != null ? timesFont : font, 22, FontStyle.Bold, PureWhite, TextAnchor.MiddleLeft);
+            Text pVal = CreateOutlinedLabel(root, "ProgressValue", "0/1", timesFont != null ? timesFont : font, 22, FontStyle.Bold, PureWhite, TextAnchor.MiddleLeft);
+            pVal.horizontalOverflow = HorizontalWrapMode.Overflow;
             SetBox(pVal.rectTransform, 188f, -127f, 84f, 26f);
 
             // 进度条底槽 + 蓝色填充
@@ -170,7 +171,7 @@ namespace ProjectArtOfAll.Board
             fillImg.raycastTarget = false;
             RectTransform fillRect = fillImg.rectTransform;
             fillRect.anchorMin = Vector2.zero;
-            fillRect.anchorMax = new Vector2(3f / 7f, 1f);
+            fillRect.anchorMax = new Vector2(0f, 1f);
             fillRect.offsetMin = Vector2.zero;
             fillRect.offsetMax = Vector2.zero;
 
@@ -213,23 +214,23 @@ namespace ProjectArtOfAll.Board
                 currencyValueText.text = player.Shards.ToString();
             }
 
-            int progressValue = player.Norma == NormaType.Shard
-                ? player.Shards
-                : player.Wins;
+            int wins = player.Wins;
+            int target = player.Level >= 6
+                ? NormaRules.GetThreshold(5, NormaType.Wins)
+                : Mathf.Max(1, NormaRules.GetThreshold(player.Level, NormaType.Wins));
+
             if (progressValueText != null)
             {
-                progressValueText.text = progressValue.ToString();
+                progressValueText.horizontalOverflow = HorizontalWrapMode.Overflow;
+                progressValueText.text = string.Concat(
+                    wins.ToString(),
+                    "/",
+                    target.ToString());
             }
 
-            if (player.Level >= 6)
-            {
-                SetProgressRatio(1f);
-            }
-            else
-            {
-                int target = Mathf.Max(1, NormaRules.GetThreshold(player.Level, player.Norma));
-                SetProgressRatio(Mathf.Clamp01((float)progressValue / target));
-            }
+            SetProgressRatio(player.Level >= 6
+                ? 1f
+                : Mathf.Clamp01((float)wins / target));
         }
 
         private void ApplyCharacterTheme(int playerId)

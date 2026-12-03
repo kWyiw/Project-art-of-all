@@ -47,6 +47,10 @@ namespace ProjectArtOfAll.View
         private float panLimit =
             70f * BoardMapBuilder.TileScaleMultiplier * MaximumViewHeightMultiplier;
 
+        [Header("Fork Zoom")]
+        [SerializeField, Min(0.05f)] private float forkZoomSmoothTime = 0.22f;
+        [SerializeField, Range(0.05f, 0.8f)] private float forkZoomRatio = 0.28f;
+
         private Vector3 previousTargetPosition;
         private Vector3 followVelocity;
         private Vector3 previousMousePosition;
@@ -57,12 +61,25 @@ namespace ProjectArtOfAll.View
         private bool manualView;
         private bool viewInitialized;
         private float fullMapOrthographicSize;
+        private float scenePreviewOrthographicSize;
+        private bool hasScenePreviewOrthographicSize;
+        private Vector3 overviewFocusCenter;
+        private bool hasOverviewFocusCenter;
         private float overviewHeight;
         private float overviewPitch;
         private float overviewYaw;
         private float closeUpBlend;
         private float closeUpVelocity;
         private Vector3 groundFocus;
+        private bool forkZoomActive;
+        private bool restoringForkZoom;
+        private float savedUserOrthographicSize;
+        private bool savedManualView;
+        private Transform savedFollowTarget;
+        private Vector3 savedGroundFocus;
+        private float forkTargetOrthographicSize;
+        private float forkZoomVelocity;
+        private Vector3 restoreFocusVelocity;
 
         private void Awake()
         {
@@ -73,9 +90,16 @@ namespace ProjectArtOfAll.View
 
             minimumZoom = Mathf.Max(0.1f, minimumZoom);
             zoomStep = Mathf.Max(1.01f, zoomStep);
-            fullMapOrthographicSize = Mathf.Max(minimumZoom, maximumZoom);
             if (boardCamera != null)
             {
+                hasScenePreviewOrthographicSize =
+                    boardCamera.orthographic &&
+                    boardCamera.orthographicSize > minimumZoom + 0.01f;
+                scenePreviewOrthographicSize = hasScenePreviewOrthographicSize
+                    ? boardCamera.orthographicSize
+                    : Mathf.Max(minimumZoom, maximumZoom);
+                fullMapOrthographicSize = scenePreviewOrthographicSize;
+
                 Vector3 overviewEuler = boardCamera.transform.eulerAngles;
                 overviewHeight = boardCamera.transform.position.y;
                 overviewPitch = overviewEuler.x;
@@ -92,6 +116,10 @@ namespace ProjectArtOfAll.View
                 boardCamera.orthographicSize = minimumZoom;
                 groundFocus = GetGroundFocusPoint();
             }
+            else
+            {
+                fullMapOrthographicSize = Mathf.Max(minimumZoom, maximumZoom);
+            }
 
             CaptureTargetPosition();
         }
@@ -107,13 +135,116 @@ namespace ProjectArtOfAll.View
             RefreshZoomLimits();
             HandleZoomInput();
             HandleManualDrag();
+            UpdateForkZoom();
 
             if (!manualView && followTarget != null)
             {
                 FollowTarget();
             }
+            else if (restoringForkZoom && savedManualView)
+            {
+                groundFocus = Vector3.SmoothDamp(
+                    groundFocus,
+                    savedGroundFocus,
+                    ref restoreFocusVelocity,
+                    forkZoomSmoothTime,
+                    Mathf.Infinity,
+                    Time.unscaledDeltaTime);
+                ClampGroundFocus();
+            }
 
             ApplyZoomView();
+        }
+
+        public void EnterForkZoom(Transform focusTarget)
+        {
+            if (boardCamera == null)
+            {
+                return;
+            }
+
+            if (!forkZoomActive)
+            {
+                if (!restoringForkZoom)
+                {
+                    savedUserOrthographicSize = boardCamera.orthographicSize;
+                    savedManualView = manualView;
+                    savedFollowTarget = followTarget;
+                    savedGroundFocus = groundFocus;
+                }
+            }
+
+            forkZoomActive = true;
+            restoringForkZoom = false;
+            manualView = false;
+            if (focusTarget != null)
+            {
+                followTarget = focusTarget;
+                CaptureTargetPosition();
+            }
+
+            float preferredCloseUp = Mathf.Lerp(
+                minimumZoom,
+                fullMapOrthographicSize,
+                forkZoomRatio);
+            forkTargetOrthographicSize = Mathf.Clamp(
+                Mathf.Min(savedUserOrthographicSize, preferredCloseUp),
+                minimumZoom,
+                fullMapOrthographicSize);
+        }
+
+        public void ExitForkZoom()
+        {
+            if (!forkZoomActive)
+            {
+                return;
+            }
+
+            forkZoomActive = false;
+            restoringForkZoom = true;
+            followTarget = savedFollowTarget;
+            manualView = savedManualView;
+            CaptureTargetPosition();
+        }
+
+        private void UpdateForkZoom()
+        {
+            if (boardCamera == null)
+            {
+                return;
+            }
+
+            if (forkZoomActive)
+            {
+                boardCamera.orthographicSize = Mathf.SmoothDamp(
+                    boardCamera.orthographicSize,
+                    forkTargetOrthographicSize,
+                    ref forkZoomVelocity,
+                    forkZoomSmoothTime,
+                    Mathf.Infinity,
+                    Time.unscaledDeltaTime);
+            }
+            else if (restoringForkZoom)
+            {
+                float targetSize = Mathf.Clamp(
+                    savedUserOrthographicSize,
+                    minimumZoom,
+                    fullMapOrthographicSize);
+                boardCamera.orthographicSize = Mathf.SmoothDamp(
+                    boardCamera.orthographicSize,
+                    targetSize,
+                    ref forkZoomVelocity,
+                    forkZoomSmoothTime,
+                    Mathf.Infinity,
+                    Time.unscaledDeltaTime);
+                if (Mathf.Abs(boardCamera.orthographicSize - targetSize) <= 0.01f)
+                {
+                    boardCamera.orthographicSize = targetSize;
+                    restoringForkZoom = false;
+                    forkZoomVelocity = 0f;
+                    restoreFocusVelocity = Vector3.zero;
+                }
+            }
         }
 
         public void SetFollowTarget(Transform target)
@@ -150,8 +281,17 @@ namespace ProjectArtOfAll.View
         /// </summary>
         public void SetMapBounds(Bounds bounds)
         {
+            SetMapBounds(bounds, null);
+        }
+
+        public void SetMapBounds(Bounds bounds, Vector3? preferredOverviewFocus)
+        {
             mapBounds = bounds;
             hasMapBounds = bounds.size.sqrMagnitude > 0.000001f;
+            overviewFocusCenter = preferredOverviewFocus ?? (hasMapBounds
+                ? new Vector3(bounds.center.x, bounds.max.y, bounds.center.z)
+                : Vector3.zero);
+            hasOverviewFocusCenter = hasMapBounds || preferredOverviewFocus.HasValue;
             RefreshZoomLimits();
 
             if (boardCamera == null || !hasMapBounds)
@@ -159,13 +299,27 @@ namespace ProjectArtOfAll.View
                 return;
             }
 
-            boardCamera.orthographicSize = viewInitialized
-                ? Mathf.Clamp(
+            if (!viewInitialized)
+            {
+                boardCamera.orthographicSize = fullMapOrthographicSize;
+                groundFocus = new Vector3(
+                    overviewFocusCenter.x,
+                    0f,
+                    overviewFocusCenter.z);
+                ClampGroundFocus();
+                followVelocity = Vector3.zero;
+                closeUpBlend = 0f;
+                closeUpVelocity = 0f;
+                viewInitialized = true;
+                ApplyZoomView();
+            }
+            else
+            {
+                boardCamera.orthographicSize = Mathf.Clamp(
                     boardCamera.orthographicSize,
                     minimumZoom,
-                    fullMapOrthographicSize)
-                : fullMapOrthographicSize;
-            viewInitialized = true;
+                    fullMapOrthographicSize);
+            }
         }
 
         private void DetectTargetMovement()
@@ -233,8 +387,11 @@ namespace ProjectArtOfAll.View
                 0f,
                 1f,
                 Mathf.InverseLerp(OverviewFocusBlendStart, 1f, zoomProgress));
-            targetFocus.x = Mathf.Lerp(targetFocus.x, mapBounds.center.x, overviewWeight);
-            targetFocus.z = Mathf.Lerp(targetFocus.z, mapBounds.center.z, overviewWeight);
+            Vector3 overviewTarget = hasOverviewFocusCenter
+                ? overviewFocusCenter
+                : mapBounds.center;
+            targetFocus.x = Mathf.Lerp(targetFocus.x, overviewTarget.x, overviewWeight);
+            targetFocus.z = Mathf.Lerp(targetFocus.z, overviewTarget.z, overviewWeight);
             return targetFocus;
         }
 
@@ -247,12 +404,16 @@ namespace ProjectArtOfAll.View
             }
 
             // Wheel up magnifies by reducing the orthographic size.
-            float requestedSize = boardCamera.orthographicSize *
-                                  Mathf.Pow(zoomStep, -scroll);
-            boardCamera.orthographicSize = Mathf.Clamp(
-                requestedSize,
+            float requestedSize = Mathf.Clamp(
+                boardCamera.orthographicSize * Mathf.Pow(zoomStep, -scroll),
                 minimumZoom,
                 fullMapOrthographicSize);
+            boardCamera.orthographicSize = requestedSize;
+            restoringForkZoom = false;
+            if (forkZoomActive)
+            {
+                forkTargetOrthographicSize = requestedSize;
+            }
         }
 
         private void HandleManualDrag()
@@ -303,7 +464,13 @@ namespace ProjectArtOfAll.View
                 return;
             }
 
-            if (!hasMapBounds)
+            if (hasScenePreviewOrthographicSize)
+            {
+                fullMapOrthographicSize = Mathf.Max(
+                    minimumZoom,
+                    scenePreviewOrthographicSize);
+            }
+            else if (!hasMapBounds)
             {
                 fullMapOrthographicSize = Mathf.Max(minimumZoom, maximumZoom);
             }
@@ -410,7 +577,8 @@ namespace ProjectArtOfAll.View
                 overviewYaw,
                 0f);
             Vector3 focus = groundFocus;
-            focus.y = Mathf.Lerp(0f, minimumFocusHeight, easedBlend);
+            float overviewFocusY = hasOverviewFocusCenter ? overviewFocusCenter.y : 0f;
+            focus.y = Mathf.Lerp(overviewFocusY, minimumFocusHeight, easedBlend);
 
             Vector3 forward = rotation * Vector3.forward;
             float downward = Mathf.Max(0.001f, -forward.y);

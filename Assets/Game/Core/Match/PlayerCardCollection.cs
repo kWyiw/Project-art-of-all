@@ -248,6 +248,23 @@ namespace ProjectArtOfAll.Core.Match
             return TryMoveBetween(battleSlots, bagSlots, card, target);
         }
 
+        internal void ShiftBattleColumns(int delta)
+        {
+            if (delta <= 0 || battleSlots.Count == 0)
+            {
+                return;
+            }
+
+            for (int index = 0; index < battleSlots.Count; index++)
+            {
+                CardSlot slot = battleSlots[index];
+                if (slot.Card != null)
+                {
+                    battleSlots[index] = new CardSlot(slot.Column + delta, slot.Card);
+                }
+            }
+        }
+
         public bool TryUnequip(int cardUid)
         {
             CardInstance card = FindByUid(cardUid);

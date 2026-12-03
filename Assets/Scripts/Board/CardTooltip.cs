@@ -9,59 +9,125 @@ using UnityEngine.UI;
 namespace ProjectArtOfAll.Board
 {
     /// <summary>
-    /// 悬停卡牌的详情面板（规格 §6.1：卡面信息只有这一条通道，点选不再弹面板）。
-    /// 版式对齐卡牌本体：中文名 + 英文名、尺寸/冷却/标签、逐条效果（前面一枚铜色小标记）、
-    /// 一段关键词释义，文本里的关键词按语义上色（伤害红、护盾金、中毒与再生绿、灼烧橙…）。
-    /// 高度按内容自适应，靠近屏幕边缘时翻到鼠标另一侧。
+    /// 点击卡牌的详情面板（与地块介绍统一的明快白底墨黑框样式，淡入出现）。
+    /// 版式对齐卡牌本体：色块标记 + 中文名 + 尺寸角标 + 英文名/属性 + 细分隔线 +
+    /// 逐条效果（前面一枚色条）+ 关键词释义，关键词按白底高对比度上色。
+    /// 高度按内容自适应，靠近屏幕边缘时自动翻向内侧。
     /// </summary>
     public sealed class CardTooltipView : MonoBehaviour
     {
-        // 设计稿原文有长句（火堆的举例段），窄面板会把「）」这类收尾符号挤成孤行，所以给到 860。
-        private const float PanelWidth = 860f;
-        private const float PaddingX = 32f;
-        private const float PaddingTop = 28f;
-        private const float PaddingBottom = 28f;
-        private const float BadgeWidth = 124f;
+        private const float PanelWidth = 390f;
+        private const float PaddingX = 14f;
+        private const float PaddingTop = 12f;
+        private const float PaddingBottom = 12f;
+        private const float TitleHeight = 24f;
+        private const float SwatchSize = 10f;
+        private const float SwatchGap = 8f;
+        private const float BadgeWidth = 56f;
+        private const float EdgeMargin = 12f;
+        private const float CursorOffsetX = 16f;
+        private const float CursorOffsetY = 16f;
+        private const float FadeInDuration = 0.16f;
 
-        private static readonly Color PanelColor = new Color(0.075f, 0.068f, 0.058f, 0.985f);
-        private static readonly Color FrameColor = new Color(0.85f, 0.63f, 0.25f, 0.95f);
-        private static readonly Color TitleColor = new Color(0.97f, 0.94f, 0.86f, 1f);
-        private static readonly Color EnglishColor = new Color(0.62f, 0.60f, 0.54f, 1f);
-        private static readonly Color MetaColor = new Color(0.80f, 0.72f, 0.54f, 1f);
-        private static readonly Color BodyColor = new Color(0.90f, 0.88f, 0.82f, 1f);
-        private static readonly Color NoteColor = new Color(0.66f, 0.65f, 0.60f, 1f);
-        private static readonly Color BulletColor = new Color(0.92f, 0.69f, 0.27f, 0.95f);
-        private static readonly Color DividerColor = new Color(0.85f, 0.63f, 0.25f, 0.32f);
+        private static readonly Color InkBlack = new Color(0.07f, 0.08f, 0.10f, 1f);
+        private static readonly Color EnglishColor = new Color(0.45f, 0.48f, 0.54f, 1f);
+        private static readonly Color MetaColor = new Color(0.32f, 0.35f, 0.42f, 1f);
+        private static readonly Color BodyColor = new Color(0.24f, 0.27f, 0.32f, 1f);
+        private static readonly Color NoteColor = new Color(0.42f, 0.45f, 0.50f, 1f);
+        private static readonly Color DividerColor = new Color(0.84f, 0.86f, 0.89f, 1f);
+        private static readonly Color DropShadowColor = new Color(0f, 0f, 0f, 0.35f);
 
         [SerializeField] private RectTransform root;
         [SerializeField] private Font font;
+        [SerializeField] private CanvasGroup canvasGroup;
         private readonly List<GameObject> generated = new List<GameObject>();
         private float cursorY;
         private float contentWidth;
+        private float fadeTimer;
+        private bool isFadingIn;
+        private int shownAtFrame = -1;
+        private GameObject anchorObject;
+        private bool hasAnchorObject;
 
         public static CardTooltipView Create(RectTransform parent, Font font)
         {
-            GameObject rootObject = new GameObject("CardTooltip", typeof(RectTransform), typeof(Image));
+            GameObject rootObject = new GameObject(
+                "CardTooltip",
+                typeof(RectTransform),
+                typeof(Image),
+                typeof(Outline),
+                typeof(Shadow),
+                typeof(CanvasGroup));
             RectTransform rect = rootObject.GetComponent<RectTransform>();
             rect.SetParent(parent, false);
             rect.anchorMin = Vector2.zero;
             rect.anchorMax = Vector2.zero;
             rect.pivot = Vector2.zero;
-            rect.sizeDelta = new Vector2(PanelWidth, 120f);
-
-            Image background = rootObject.GetComponent<Image>();
-            background.color = PanelColor;
-            background.raycastTarget = false;
-
-            Outline frame = rootObject.AddComponent<Outline>();
-            frame.effectColor = FrameColor;
-            frame.effectDistance = new Vector2(1.5f, -1.5f);
+            rect.sizeDelta = new Vector2(PanelWidth, 92f);
 
             CardTooltipView view = rootObject.AddComponent<CardTooltipView>();
             view.root = rect;
             view.font = font;
+            view.EnsureStyle();
             rootObject.SetActive(false);
             return view;
+        }
+
+        private void Awake()
+        {
+            EnsureStyle();
+        }
+
+        private void EnsureStyle()
+        {
+            if (root == null)
+            {
+                root = GetComponent<RectTransform>();
+            }
+
+            if (root != null)
+            {
+                root.anchorMin = Vector2.zero;
+                root.anchorMax = Vector2.zero;
+                root.pivot = Vector2.zero;
+            }
+
+            Image background = GetComponent<Image>();
+            if (background != null)
+            {
+                background.color = Color.white;
+                background.raycastTarget = false;
+            }
+
+            Outline frame = GetComponent<Outline>();
+            if (frame == null)
+            {
+                frame = gameObject.AddComponent<Outline>();
+            }
+
+            frame.effectColor = InkBlack;
+            frame.effectDistance = new Vector2(2f, -2f);
+
+            Shadow dropShadow = GetComponent<Shadow>();
+            if (dropShadow == null)
+            {
+                dropShadow = gameObject.AddComponent<Shadow>();
+            }
+
+            dropShadow.effectColor = DropShadowColor;
+            dropShadow.effectDistance = new Vector2(5f, -6f);
+
+            if (canvasGroup == null)
+            {
+                canvasGroup = GetComponent<CanvasGroup>();
+                if (canvasGroup == null)
+                {
+                    canvasGroup = gameObject.AddComponent<CanvasGroup>();
+                }
+            }
+
+            canvasGroup.blocksRaycasts = false;
+            canvasGroup.interactable = false;
         }
 
         public void Show(
@@ -69,12 +135,18 @@ namespace ProjectArtOfAll.Board
             Vector2 screenPosition,
             RectTransform canvas,
             Camera screenCamera = null,
-            int? currentValue = null)
+            int? currentValue = null,
+            GameObject anchor = null)
         {
             if (card == null || canvas == null)
             {
                 return;
             }
+
+            EnsureStyle();
+            anchorObject = anchor;
+            hasAnchorObject = anchor != null;
+            shownAtFrame = Time.frameCount;
 
             gameObject.SetActive(true);
             transform.SetAsLastSibling();
@@ -83,23 +155,28 @@ namespace ProjectArtOfAll.Board
             contentWidth = PanelWidth - PaddingX * 2f;
             cursorY = PaddingTop;
 
-            AddText("Title", card.DisplayName, 42, TitleColor, FontStyle.Bold, 6f,
-                contentWidth - BadgeWidth, 0f, TextAnchor.UpperLeft);
-            AddBadge(card.SlotSize.ToString() + "c");
+            Color tierColor = CardRowRenderer.FrameColor(card.SlotSize);
+            Color accentColor = Color.Lerp(tierColor, InkBlack, 0.28f);
+
+            AddSwatch(tierColor);
+            AddText("Title", card.DisplayName, 17, InkBlack, FontStyle.Bold, 2f,
+                contentWidth - SwatchSize - SwatchGap - BadgeWidth,
+                SwatchSize + SwatchGap, TextAnchor.MiddleLeft, 24f);
+            AddBadge(card.SlotSize.ToString() + "c", accentColor);
 
             string english = CardTooltipText.EnglishName(card.Id);
             if (!string.IsNullOrEmpty(english))
             {
-                AddText("English", english, 24, EnglishColor, FontStyle.Normal, 6f,
-                    contentWidth - BadgeWidth, 0f, TextAnchor.UpperLeft);
+                AddText("English", english, 11, EnglishColor, FontStyle.Normal, 2f,
+                    contentWidth - BadgeWidth, 0f, TextAnchor.UpperLeft, 15f);
             }
 
             string meta = string.Concat(
                 CardText.Meta(card),
                 " · 价值 ",
                 (currentValue ?? card.Value).ToString());
-            AddText("Meta", meta, 24, MetaColor, FontStyle.Normal, 0f,
-                contentWidth, 0f, TextAnchor.UpperLeft);
+            AddText("Meta", meta, 12, MetaColor, FontStyle.Normal, 6f,
+                contentWidth, 0f, TextAnchor.UpperLeft, 16f);
 
             List<string> bodyRows = new List<string>();
             IReadOnlyList<string> designLines = CardDesignText.Lines(card);
@@ -145,22 +222,18 @@ namespace ProjectArtOfAll.Board
 
             bodyRows.RemoveAll(string.IsNullOrEmpty);
 
-            float effectsTop = cursorY;
+            AddDivider(2f);
             if (bodyRows.Count > 0)
             {
-                cursorY += 16f;
                 foreach (string row in bodyRows)
                 {
-                    AddBulletRow(CardTooltipText.Colorize(row));
+                    AddBulletRow(CardTooltipText.Colorize(row), accentColor);
                 }
-
-                AddInnerBox(effectsTop + 4f, cursorY - 8f);
             }
             else
             {
-                AddDivider(12f);
-                AddText("Plain", "这张牌没有触发效果。", 26, BodyColor, FontStyle.Normal, 0f,
-                    contentWidth, 16f, TextAnchor.UpperLeft);
+                AddText("Plain", "这张牌没有触发效果。", 13, BodyColor, FontStyle.Normal, 0f,
+                    contentWidth, 0f, TextAnchor.UpperLeft, 18f);
             }
 
             // 设计稿正文里已经用括号解释过的词条不再重复解释。
@@ -181,22 +254,77 @@ namespace ProjectArtOfAll.Board
 
             if (glossary.Count > 0)
             {
-                AddDivider(16f);
+                AddDivider(6f);
                 foreach (string line in glossary)
                 {
-                    AddText("Note", CardTooltipText.Colorize(line), 22, NoteColor, FontStyle.Normal, 4f,
-                        contentWidth, 10f, TextAnchor.UpperLeft);
+                    AddText("Note", CardTooltipText.Colorize(line), 11, NoteColor, FontStyle.Normal, 3f,
+                        contentWidth, 0f, TextAnchor.UpperLeft, 15f);
                 }
             }
 
-            float height = Mathf.Max(cursorY + PaddingBottom, 192f);
+            float height = Mathf.Max(cursorY + PaddingBottom, 92f);
             root.sizeDelta = new Vector2(PanelWidth, height);
             PlaceAt(screenPosition, canvas, height, screenCamera);
+
+            fadeTimer = 0f;
+            isFadingIn = true;
+            if (canvasGroup != null)
+            {
+                canvasGroup.alpha = 0f;
+            }
         }
 
         public void Hide()
         {
+            isFadingIn = false;
+            fadeTimer = 0f;
+            anchorObject = null;
+            hasAnchorObject = false;
+            if (canvasGroup != null)
+            {
+                canvasGroup.alpha = 0f;
+            }
+
             gameObject.SetActive(false);
+        }
+
+        private void Update()
+        {
+            if (!isFadingIn || canvasGroup == null)
+            {
+                return;
+            }
+
+            fadeTimer += Time.unscaledDeltaTime;
+            float progress = Mathf.Clamp01(fadeTimer / FadeInDuration);
+            canvasGroup.alpha = Mathf.SmoothStep(0f, 1f, progress);
+            if (progress >= 1f)
+            {
+                canvasGroup.alpha = 1f;
+                isFadingIn = false;
+            }
+        }
+
+        private void LateUpdate()
+        {
+            if (!gameObject.activeSelf)
+            {
+                return;
+            }
+
+            if (hasAnchorObject && (anchorObject == null || !anchorObject.activeInHierarchy))
+            {
+                CardTooltipHost.Hide();
+                return;
+            }
+
+            if (Time.frameCount > shownAtFrame &&
+                (Input.GetMouseButtonUp(0) ||
+                 Input.GetMouseButtonUp(1) ||
+                 Input.GetKeyDown(KeyCode.Escape)))
+            {
+                CardTooltipHost.Hide();
+            }
         }
 
         /// <summary>面板已经弹出、指针还在同一张牌上挪动时，只挪位置不重建内容。</summary>
@@ -242,51 +370,61 @@ namespace ProjectArtOfAll.Board
             }
 
             // 本地坐标是相对 canvas 轴心的，先换算成左下角原点的坐标系再夹取。
-            float width = canvas.rect.width;
-            float canvasHeight = canvas.rect.height;
-            float x = local.x + canvas.rect.width * canvas.pivot.x;
-            float y = local.y + canvas.rect.height * canvas.pivot.y;
+            Vector2 canvasSize = canvas.rect.size;
+            Vector2 point = local - canvas.rect.min;
 
-            float offset = 40f;
-            float targetX = x + offset;
-            if (targetX + PanelWidth > width - 8f)
+            float targetX = point.x + CursorOffsetX;
+            if (targetX + PanelWidth > canvasSize.x - EdgeMargin)
             {
-                targetX = x - PanelWidth - offset;
+                targetX = point.x - PanelWidth - CursorOffsetX;
             }
 
-            float targetY = y + 32f;
-            if (targetY + height > canvasHeight - 8f)
+            float targetY = point.y + CursorOffsetY;
+            if (targetY + height > canvasSize.y - EdgeMargin)
             {
-                targetY = y - height - 32f;
+                targetY = point.y - height - CursorOffsetY;
             }
 
             root.anchoredPosition = new Vector2(
-                Mathf.Clamp(targetX, 8f, Mathf.Max(8f, width - PanelWidth - 8f)),
-                Mathf.Clamp(targetY, 8f, Mathf.Max(8f, canvasHeight - height - 8f)));
+                Mathf.Clamp(targetX, EdgeMargin, Mathf.Max(EdgeMargin, canvasSize.x - PanelWidth - EdgeMargin)),
+                Mathf.Clamp(targetY, EdgeMargin, Mathf.Max(EdgeMargin, canvasSize.y - height - EdgeMargin)));
         }
 
-        private void AddBadge(string content)
+        private void AddSwatch(Color swatchColor)
+        {
+            GameObject swatch = BoardHudOverlayFactory.CreateBar(
+                transform,
+                "CardSwatch",
+                new Vector2(0f, 1f),
+                new Vector2(0f, 1f),
+                new Vector2(PaddingX, -(PaddingTop + (TitleHeight - SwatchSize) * 0.5f + SwatchSize)),
+                new Vector2(PaddingX + SwatchSize, -(PaddingTop + (TitleHeight - SwatchSize) * 0.5f)),
+                swatchColor);
+            generated.Add(swatch);
+        }
+
+        private void AddBadge(string content, Color badgeColor)
         {
             Text badge = BoardHudOverlayFactory.CreateText(
                 transform,
                 "Badge",
                 content,
                 font,
-                30,
+                14,
                 FontStyle.Bold,
                 new Vector2(-PaddingX, -PaddingTop),
-                new Vector2(BadgeWidth, 44f),
-                TextAnchor.UpperRight);
+                new Vector2(BadgeWidth, TitleHeight),
+                TextAnchor.MiddleRight);
             badge.rectTransform.anchorMin = new Vector2(1f, 1f);
             badge.rectTransform.anchorMax = new Vector2(1f, 1f);
             badge.rectTransform.pivot = new Vector2(1f, 1f);
             badge.rectTransform.anchoredPosition = new Vector2(-PaddingX, -PaddingTop);
-            badge.color = BulletColor;
+            badge.color = badgeColor;
             badge.raycastTarget = false;
             generated.Add(badge.gameObject);
         }
 
-        private void AddBulletRow(string content)
+        private void AddBulletRow(string content, Color barColor)
         {
             if (string.IsNullOrEmpty(content))
             {
@@ -294,23 +432,23 @@ namespace ProjectArtOfAll.Board
             }
 
             float top = cursorY;
-            Text text = AddText("Row", content, 26, BodyColor, FontStyle.Normal, 10f,
-                contentWidth - 32f, 24f, TextAnchor.UpperLeft);
+            Text text = AddText("Row", content, 13, BodyColor, FontStyle.Normal, 5f,
+                contentWidth - 11f, 11f, TextAnchor.UpperLeft, 18f);
             if (text == null)
             {
                 return;
             }
 
-            // 正文可能折行，左侧的色条要跟着文字高度走。
-            float barBottom = Mathf.Max(top + 8f + 20f, cursorY - 8f);
+            float barTop = top + 3f;
+            float barBottom = Mathf.Max(barTop + 12f, cursorY - 7f);
             generated.Add(BoardHudOverlayFactory.CreateBar(
                 transform,
                 "Bullet",
                 new Vector2(0f, 1f),
                 new Vector2(0f, 1f),
-                new Vector2(PaddingX, -(top + 8f)),
-                new Vector2(PaddingX + 6f, -barBottom),
-                BulletColor));
+                new Vector2(PaddingX, -barBottom),
+                new Vector2(PaddingX + 3f, -barTop),
+                barColor));
         }
 
         /// <summary>正文里已经用括号解释过这个关键词时，末尾的词条表不再重复。</summary>
@@ -344,14 +482,15 @@ namespace ProjectArtOfAll.Board
             float gap,
             float width,
             float indent,
-            TextAnchor alignment)
+            TextAnchor alignment,
+            float minLineHeight)
         {
             if (string.IsNullOrEmpty(content))
             {
                 return null;
             }
 
-            float textWidth = Mathf.Max(80f, width - indent);
+            float textWidth = Mathf.Max(60f, width);
             Text text = BoardHudOverlayFactory.CreateText(
                 transform,
                 name,
@@ -360,21 +499,21 @@ namespace ProjectArtOfAll.Board
                 size,
                 style,
                 new Vector2(PaddingX + indent, -cursorY),
-                new Vector2(textWidth, 20f),
+                new Vector2(textWidth, minLineHeight),
                 alignment);
             text.supportRichText = true;
             text.color = color;
             text.raycastTarget = false;
             text.horizontalOverflow = HorizontalWrapMode.Wrap;
             text.verticalOverflow = VerticalWrapMode.Overflow;
-            text.lineSpacing = 1.08f;
+            text.lineSpacing = 1.18f;
 
-            text.rectTransform.sizeDelta = new Vector2(textWidth, text.preferredHeight);
+            float height = Mathf.Max(minLineHeight, text.preferredHeight);
+            text.rectTransform.sizeDelta = new Vector2(textWidth, height);
             text.rectTransform.anchoredPosition = new Vector2(PaddingX + indent, -cursorY);
             generated.Add(text.gameObject);
 
-            cursorY += Mathf.Max(text.preferredHeight, 28f) + gap;
-            // 上一行创建的 bullet 条也记进 generated（由 AddBulletRow 负责），这里统一清理文本即可。
+            cursorY += height + gap;
             return text;
         }
 
@@ -386,31 +525,10 @@ namespace ProjectArtOfAll.Board
                 "Divider",
                 new Vector2(0f, 1f),
                 new Vector2(0f, 1f),
-                new Vector2(PaddingX + 12f, -(cursorY + 2f)),
-                new Vector2(PaddingX + contentWidth - 12f, -cursorY),
+                new Vector2(PaddingX, -(cursorY + 1f)),
+                new Vector2(PaddingX + contentWidth, -cursorY),
                 DividerColor));
-            cursorY += 16f;
-        }
-
-        /// <summary>效果区背后垫一层浅色内框，把「这块是效果」与标题、词条分开（参考图的红框区域）。</summary>
-        private void AddInnerBox(float top, float bottom)
-        {
-            float height = bottom - top;
-            if (height <= 8f)
-            {
-                return;
-            }
-
-            GameObject box = BoardHudOverlayFactory.CreateBar(
-                transform,
-                "InnerBox",
-                new Vector2(0f, 1f),
-                new Vector2(0f, 1f),
-                new Vector2(PaddingX - 4f, -top),
-                new Vector2(PaddingX + contentWidth + 4f, -bottom),
-                new Color(0.22f, 0.19f, 0.15f, 0.55f));
-            box.transform.SetSiblingIndex(1);
-            generated.Add(box);
+            cursorY += 9f;
         }
 
         private void ClearGenerated()
@@ -436,7 +554,27 @@ namespace ProjectArtOfAll.Board
         /// <summary>把关键字包上颜色与粗体；配色与匹配顺序都在内核 <see cref="CardKeywords"/> 里。</summary>
         public static string Colorize(string text)
         {
-            return CardKeywords.Colorize(text);
+            string colored = CardKeywords.Colorize(text);
+            if (string.IsNullOrEmpty(colored))
+            {
+                return string.Empty;
+            }
+
+            // CardKeywords 面向深色底板配色，白底介绍卡需替换为高对比度深色字色。
+            return colored
+                .Replace(CardKeywords.DamageColor, "#C93B2B")
+                .Replace(CardKeywords.ShieldColor, "#A86C00")
+                .Replace(CardKeywords.PoisonColor, "#2B7A30")
+                .Replace(CardKeywords.BurnColor, "#C65314")
+                .Replace(CardKeywords.HealColor, "#1E7D45")
+                .Replace(CardKeywords.RegenerationColor, "#157F58")
+                .Replace(CardKeywords.CooldownColor, "#156E96")
+                .Replace(CardKeywords.SlowColor, "#2E5BB0")
+                .Replace(CardKeywords.MultiplyColor, "#783EA3")
+                .Replace(CardKeywords.DiceColor, "#147568")
+                .Replace(CardKeywords.MutedColor, "#5B606A")
+                .Replace(CardKeywords.MascotColor, "#A66A00")
+                .Replace(CardKeywords.DiseaseColor, "#4F7723");
         }
 
         /// <summary>`nuclear_water` → `Nuclear Water`。</summary>
@@ -536,13 +674,14 @@ namespace ProjectArtOfAll.Board
         }
     }
 
-    /// <summary>每块画布上只留一个工具提示实例：指针扫到就立刻弹出，跟着指针走，离开就收。</summary>
+    /// <summary>每块画布上只留一个工具提示实例：点击卡牌淡入弹出，再点或点别处收起。</summary>
     public static class CardTooltipHost
     {
         private static CardTooltipView view;
         private static RectTransform hostedCanvas;
         private static CardDefinition visibleCard;
         private static int? visibleValue;
+        private static GameObject visibleAnchor;
         private static bool sceneHookInstalled;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -563,6 +702,7 @@ namespace ProjectArtOfAll.Board
                 : null;
             visibleCard = null;
             visibleValue = null;
+            visibleAnchor = null;
         }
 
         /// <summary>
@@ -577,14 +717,51 @@ namespace ProjectArtOfAll.Board
             }
         }
 
-        /// <summary>扫到卡牌立即显示（原先的 0.35 秒悬停延迟按玩家要求去掉）。</summary>
+        public static bool IsAnchor(GameObject anchor)
+        {
+            return anchor != null &&
+                view != null &&
+                view.IsShown &&
+                ReferenceEquals(visibleAnchor, anchor);
+        }
+
+        /// <summary>点击卡牌切换详情显示：同一张牌再次点击收起，否则淡入显示。</summary>
+        public static void Toggle(
+            RectTransform canvas,
+            Font font,
+            CardDefinition card,
+            Vector2 screenPosition,
+            Camera screenCamera = null,
+            int? currentValue = null,
+            GameObject anchor = null)
+        {
+            if (canvas == null || card == null)
+            {
+                return;
+            }
+
+            if (view != null &&
+                view.IsShown &&
+                hostedCanvas == canvas &&
+                visibleCard == card &&
+                visibleValue == currentValue &&
+                (anchor == null || ReferenceEquals(visibleAnchor, anchor)))
+            {
+                Hide();
+                return;
+            }
+
+            Show(canvas, font, card, screenPosition, screenCamera, currentValue, anchor);
+        }
+
         public static void Show(
             RectTransform canvas,
             Font font,
             CardDefinition card,
             Vector2 screenPosition,
             Camera screenCamera = null,
-            int? currentValue = null)
+            int? currentValue = null,
+            GameObject anchor = null)
         {
             if (canvas == null || card == null)
             {
@@ -598,6 +775,7 @@ namespace ProjectArtOfAll.Board
                 view = null;
                 visibleCard = null;
                 visibleValue = null;
+                visibleAnchor = null;
             }
 
             if (view == null)
@@ -606,27 +784,23 @@ namespace ProjectArtOfAll.Board
                 hostedCanvas = canvas;
                 if (view == null)
                 {
-                    // 场景里没烤进 tooltip（或刚被上面那条逻辑销毁了）：就地建一个，别让悬停整块失效。
+                    // 场景里没烤进 tooltip（或刚被上面那条逻辑销毁了）：就地建一个。
                     view = CardTooltipView.Create(canvas, font);
                     hostedCanvas = canvas;
                 }
             }
 
-            if (visibleCard == card && visibleValue == currentValue && view.IsShown)
-            {
-                view.Follow(screenPosition, canvas, screenCamera);
-                return;
-            }
-
             visibleCard = card;
             visibleValue = currentValue;
-            view.Show(card, screenPosition, canvas, screenCamera, currentValue);
+            visibleAnchor = anchor;
+            view.Show(card, screenPosition, canvas, screenCamera, currentValue, anchor);
         }
 
         public static void Hide()
         {
             visibleCard = null;
             visibleValue = null;
+            visibleAnchor = null;
 
             if (view != null)
             {
@@ -659,6 +833,7 @@ namespace ProjectArtOfAll.Board
             hostedCanvas = null;
             visibleCard = null;
             visibleValue = null;
+            visibleAnchor = null;
             CardHoverLift.ReleaseAll();
         }
 
@@ -801,11 +976,11 @@ namespace ProjectArtOfAll.Board
         }
     }
 
-    /// <summary>给任意可悬停的卡牌补上「立刻看详情 + 牌面放大」：商店、奖励、模拟战斗都用它。</summary>
+    /// <summary>给任意卡牌挂上「悬停微抬 + 点击淡入看详情」：商店、奖励、图鉴、战斗回放都用它。</summary>
     public class CardHoverTarget : MonoBehaviour,
         IPointerEnterHandler,
         IPointerExitHandler,
-        IPointerMoveHandler
+        IPointerClickHandler
     {
         private CardDefinition card;
         [SerializeField] private RectTransform canvas;
@@ -837,37 +1012,52 @@ namespace ProjectArtOfAll.Board
             {
                 CardHoverLift.Apply(transform as RectTransform);
             }
-
-            CardTooltipHost.Show(canvas, font, card, eventData.position, eventData.enterEventCamera);
-        }
-
-        public void OnPointerMove(PointerEventData eventData)
-        {
-            if (!hovering)
-            {
-                return;
-            }
-
-            CardTooltipHost.Show(canvas, font, card, eventData.position, eventData.enterEventCamera);
         }
 
         public void OnPointerExit(PointerEventData eventData)
         {
             hovering = false;
             CardHoverLift.Release(transform as RectTransform);
-            CardTooltipHost.Hide();
         }
 
-        private void OnDisable()
+        public void OnPointerClick(PointerEventData eventData)
         {
-            if (!hovering)
+            if (card == null || eventData == null || eventData.dragging)
             {
                 return;
             }
 
-            hovering = false;
-            CardHoverLift.Release(transform as RectTransform);
-            CardTooltipHost.Hide();
+            bool hasButton = GetComponent<Button>() != null;
+            PointerEventData.InputButton expectedButton = hasButton
+                ? PointerEventData.InputButton.Right
+                : PointerEventData.InputButton.Left;
+            if (eventData.button != expectedButton)
+            {
+                return;
+            }
+
+            CardTooltipHost.Toggle(
+                canvas,
+                font,
+                card,
+                eventData.position,
+                eventData.pressEventCamera,
+                null,
+                gameObject);
+        }
+
+        private void OnDisable()
+        {
+            if (hovering)
+            {
+                hovering = false;
+                CardHoverLift.Release(transform as RectTransform);
+            }
+
+            if (CardTooltipHost.IsAnchor(gameObject))
+            {
+                CardTooltipHost.Hide();
+            }
         }
     }
 }

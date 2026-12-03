@@ -159,6 +159,9 @@ namespace ProjectArtOfAll.Core.Match
                 case GrantCardCommand grant:
                     HandleDeveloperGrantCard(grant);
                     break;
+                case HomeUpgradeCommand homeUpgrade:
+                    HandleHomeUpgrade(homeUpgrade);
+                    break;
                 default:
                     throw new NotSupportedException(
                         $"Command type {command.GetType().Name} is not supported.");
@@ -335,12 +338,18 @@ namespace ProjectArtOfAll.Core.Match
                 ResolvePlayerEncounter(player, player.CurrentNode);
             }
 
-            ResolveArrivalEffect(player, arrival, isWarpDestination);
+            ResolveArrivalEffect(
+                player,
+                arrival,
+                isWarpDestination,
+                command.UpgradeChoice,
+                command.DeferHomeUpgrade);
 
             if (State.Phase != MatchPhase.AwaitNorma &&
                 State.Phase != MatchPhase.AwaitReward &&
                 State.Phase != MatchPhase.AwaitShop &&
                 State.Phase != MatchPhase.AwaitEvent &&
+                State.Phase != MatchPhase.AwaitHomeUpgrade &&
                 State.Phase != MatchPhase.Finished)
             {
                 EndCurrentTurn();
@@ -806,7 +815,9 @@ namespace ProjectArtOfAll.Core.Match
         private void ResolveArrivalEffect(
             MatchPlayerState player,
             MapNode arrival,
-            bool isWarpDestination)
+            bool isWarpDestination,
+            HomeUpgradeChoice upgradeChoice = HomeUpgradeChoice.Auto,
+            bool deferHomeUpgrade = false)
         {
             TriggerImmobilizeTrap(player, arrival.Id);
             switch (arrival.TileType)
@@ -815,7 +826,16 @@ namespace ProjectArtOfAll.Core.Match
                     // R-HOME-005: only a normal movement Arrival upgrades Home.
                     if (!isWarpDestination)
                     {
-                        TryUpgrade(player);
+                        if (deferHomeUpgrade && player.Level < 6)
+                        {
+                            State.Phase = MatchPhase.AwaitHomeUpgrade;
+                            break;
+                        }
+
+                        if (upgradeChoice != HomeUpgradeChoice.Decline)
+                        {
+                            TryUpgrade(player, upgradeChoice);
+                        }
                     }
 
                     break;
@@ -1519,15 +1539,71 @@ namespace ProjectArtOfAll.Core.Match
             player.LastArrivalNode = graph.NormalArrivalNode(targetNodeId);
         }
 
-        private void TryUpgrade(MatchPlayerState player)
+        private void HandleHomeUpgrade(HomeUpgradeCommand command)
         {
-            if (player.Level >= 6 || !player.MeetsCurrentNorma())
+            ValidateCurrentPlayer(command.PlayerId);
+            if (State.Phase != MatchPhase.AwaitHomeUpgrade)
+            {
+                throw new InvalidOperationException(
+                    $"HomeUpgradeCommand is invalid during phase {State.Phase}.");
+            }
+
+            MatchPlayerState player = State.CurrentPlayer;
+            if (command.Choice != HomeUpgradeChoice.Decline)
+            {
+                TryUpgrade(player, command.Choice);
+            }
+
+            if (State.Phase == MatchPhase.AwaitHomeUpgrade)
+            {
+                EndCurrentTurn();
+            }
+        }
+
+        private void TryUpgrade(
+            MatchPlayerState player,
+            HomeUpgradeChoice choice = HomeUpgradeChoice.Auto)
+        {
+            if (player.Level >= 6 || choice == HomeUpgradeChoice.Decline)
             {
                 return;
             }
 
+            int requiredShards = NormaRules.GetThreshold(player.Level, NormaType.Shard);
+            int requiredWins = NormaRules.GetThreshold(player.Level, NormaType.Wins);
+            HomeUpgradeChoice resolvedChoice = ResolveUpgradeChoice(
+                player,
+                choice,
+                requiredShards,
+                requiredWins);
+            if (resolvedChoice == HomeUpgradeChoice.Decline)
+            {
+                return;
+            }
+
+            if (resolvedChoice == HomeUpgradeChoice.SpendShards)
+            {
+                if (player.Shards < requiredShards)
+                {
+                    return;
+                }
+
+                AddShards(player, -requiredShards);
+            }
+            else if (resolvedChoice == HomeUpgradeChoice.SpendWins)
+            {
+                if (player.Wins < requiredWins)
+                {
+                    return;
+                }
+
+                AddWins(player, -requiredWins);
+            }
+
+            int previousLevel = player.Level;
             bool bossPhaseBefore = State.MonsterPhase == MonsterPhase.Late;
             player.Level++;
+            player.ShiftBattleColumnsOnLevelUp(previousLevel);
             Publish(new PlayerLeveledUpEvent(player.Id, player.Level));
 
             if (!bossPhaseBefore && State.MonsterPhase == MonsterPhase.Late)
@@ -1544,6 +1620,38 @@ namespace ProjectArtOfAll.Core.Match
             }
 
             State.Phase = MatchPhase.AwaitNorma;
+        }
+
+        private static HomeUpgradeChoice ResolveUpgradeChoice(
+            MatchPlayerState player,
+            HomeUpgradeChoice requested,
+            int requiredShards,
+            int requiredWins)
+        {
+            if (requested == HomeUpgradeChoice.SpendShards ||
+                requested == HomeUpgradeChoice.SpendWins)
+            {
+                return requested;
+            }
+
+            bool hasShards = player.Shards >= requiredShards;
+            bool hasWins = player.Wins >= requiredWins;
+            if (player.Norma == NormaType.Shard)
+            {
+                if (hasShards)
+                {
+                    return HomeUpgradeChoice.SpendShards;
+                }
+
+                return hasWins ? HomeUpgradeChoice.SpendWins : HomeUpgradeChoice.Decline;
+            }
+
+            if (hasWins)
+            {
+                return HomeUpgradeChoice.SpendWins;
+            }
+
+            return hasShards ? HomeUpgradeChoice.SpendShards : HomeUpgradeChoice.Decline;
         }
 
         private void EndCurrentTurn()

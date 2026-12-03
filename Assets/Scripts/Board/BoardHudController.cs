@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using ProjectArtOfAll.Core.Cards;
+using ProjectArtOfAll.Core.Commands;
 using ProjectArtOfAll.Core.Events;
 
 namespace ProjectArtOfAll.Board
@@ -70,14 +71,21 @@ namespace ProjectArtOfAll.Board
         private bool isCardViewOpen;
         private Action<int> forkSelectionHandler;
         private bool forkArrowsVisible;
-        private GameObject forkChoicePanel;
-        private Text forkChoicePanelTitle;
-        private Button[] forkChoicePanelButtons;
-        private Text[] forkChoicePanelLabels;
+        private IReadOnlyList<BoardForkChoice> activeForkChoices;
+        private CanvasGroup forkArrowCanvasGroup;
+        private Coroutine forkFadeCoroutine;
+        private Image[] forkArrowDirectionIcons;
 
-        /// <summary>岔路箭头的字形色：底色换成方向色后，深色箭头在所有配色上都清楚。</summary>
+        private const string DirectionArrowResourcePath = "UI/icon_direction_arrow";
+        private const float ForkFadeInSeconds = 0.22f;
+        private const float ForkFadeOutSeconds = 0.20f;
+        private const float ForkArrowButtonSize = 56f;
+        private const float ForkArrowIconSize = 32f;
         private static readonly Color ForkArrowInkColor =
-            new Color(0.10f, 0.10f, 0.11f);
+            new Color(0.07f, 0.08f, 0.10f, 1f);
+        private static readonly Color ForkHoverYellow =
+            new Color(0.97f, 0.78f, 0.06f, 1f);
+        private static Sprite cachedDirectionArrowSprite;
         private Action encounterAcceptedHandler;
         private Action encounterIgnoredHandler;
         private bool encounterVisible;
@@ -88,7 +96,9 @@ namespace ProjectArtOfAll.Board
         private Button developerCodexButton;
         private CardCodexView developerCodex;
         private CardBandController cardBand;
-        private Action<bool> homeStopHandler;
+        private Action<HomeUpgradeChoice> homeStopHandler;
+        private Button homeUpgradeWinsButton;
+        private Text homeUpgradeWinsLabel;
         private Action<NormaType> normaChoiceHandler;
         private Action<int> shopBuyHandler;
         private Action shopRerollHandler;
@@ -101,7 +111,11 @@ namespace ProjectArtOfAll.Board
         private GameObject quickPauseDimOverlay;
         private CanvasGroup warpFadeGroup;
         private Button globalPauseButton;
+        private Button tileIconToggleButton;
+        private Image tileIconToggleBackground;
+        private Image tileIconToggleGlyph;
         private bool isQuickPaused;
+        private bool tileIconsHidden;
 #if UNITY_EDITOR
         private bool debugStepArmed;
         private string debugStepBuffer = string.Empty;
@@ -181,7 +195,7 @@ namespace ProjectArtOfAll.Board
             diceRect.anchorMax = new Vector2(1f, 0f);
             diceRect.pivot = new Vector2(1f, 0f);
             diceRect.anchoredPosition = new Vector2(-24f, 24f);
-            diceRect.sizeDelta = new Vector2(164f, 136f);
+            diceRect.sizeDelta = new Vector2(205f, 170f);
 
             for (int i = diceRect.childCount - 1; i >= 0; i--)
             {
@@ -233,38 +247,64 @@ namespace ProjectArtOfAll.Board
                 oldTitle.gameObject.SetActive(false);
             }
 
-            if (diceRect.Find("HeaderBar") == null)
+            Transform headerTransform = diceRect.Find("HeaderBar");
+            if (headerTransform == null)
             {
                 GameObject header = BoardHudOverlayFactory.CreateBar(
                     diceRect, "HeaderBar",
                     new Vector2(0f, 1f), new Vector2(1f, 1f),
-                    new Vector2(0f, -28f), Vector2.zero,
+                    new Vector2(0f, -35f), Vector2.zero,
                     inkBlack);
+                headerTransform = header.transform;
                 Text headerLeft = BoardHudOverlayFactory.CreateText(
-                    header.transform, "HeaderTag", "DICE",
-                    timesFont != null ? timesFont : baseFont, 14, FontStyle.Bold,
-                    new Vector2(12f, 0f), new Vector2(80f, 28f), TextAnchor.MiddleLeft);
+                    headerTransform, "HeaderTag", "DICE",
+                    timesFont != null ? timesFont : baseFont, 18, FontStyle.Bold,
+                    new Vector2(15f, 0f), new Vector2(100f, 35f), TextAnchor.MiddleLeft);
                 headerLeft.color = Color.white;
 
                 Text headerRight = BoardHudOverlayFactory.CreateText(
-                    header.transform, "RollTag", "ROLL",
-                    baseFont, 11, FontStyle.Bold,
-                    new Vector2(84f, 0f), new Vector2(68f, 28f), TextAnchor.MiddleRight);
+                    headerTransform, "RollTag", "ROLL",
+                    baseFont, 14, FontStyle.Bold,
+                    new Vector2(105f, 0f), new Vector2(85f, 35f), TextAnchor.MiddleRight);
                 headerRight.color = tacticalYellow;
+            }
+            else
+            {
+                if (headerTransform is RectTransform headerRect)
+                {
+                    headerRect.offsetMin = new Vector2(0f, -35f);
+                    headerRect.offsetMax = Vector2.zero;
+                }
+
+                Text headerLeft = headerTransform.Find("HeaderTag")?.GetComponent<Text>();
+                if (headerLeft != null)
+                {
+                    headerLeft.fontSize = 18;
+                    headerLeft.rectTransform.anchoredPosition = new Vector2(15f, 0f);
+                    headerLeft.rectTransform.sizeDelta = new Vector2(100f, 35f);
+                }
+
+                Text headerRight = headerTransform.Find("RollTag")?.GetComponent<Text>();
+                if (headerRight != null)
+                {
+                    headerRight.fontSize = 14;
+                    headerRight.rectTransform.anchoredPosition = new Vector2(105f, 0f);
+                    headerRight.rectTransform.sizeDelta = new Vector2(85f, 35f);
+                }
             }
 
             if (diceResult != null)
             {
                 diceResult.font = timesFont != null ? timesFont : baseFont;
-                diceResult.fontSize = 44;
+                diceResult.fontSize = 55;
                 diceResult.fontStyle = FontStyle.Bold;
                 diceResult.color = inkBlack;
                 diceResult.alignment = TextAnchor.MiddleCenter;
                 RectTransform resRect = diceResult.rectTransform;
                 resRect.anchorMin = new Vector2(0f, 0f);
                 resRect.anchorMax = new Vector2(1f, 1f);
-                resRect.offsetMin = new Vector2(0f, 28f);
-                resRect.offsetMax = new Vector2(0f, -28f);
+                resRect.offsetMin = new Vector2(0f, 35f);
+                resRect.offsetMax = new Vector2(0f, -35f);
             }
 
             Transform hintTf = diceRect.Find("Hint");
@@ -274,14 +314,15 @@ namespace ProjectArtOfAll.Board
                 if (hintText != null)
                 {
                     hintText.color = mutedSlate;
+                    hintText.fontSize = 18;
                     hintText.text = "点击投骰";
                     hintText.alignment = TextAnchor.MiddleCenter;
                     RectTransform hRect = hintText.rectTransform;
                     hRect.anchorMin = new Vector2(0f, 0f);
                     hRect.anchorMax = new Vector2(1f, 0f);
                     hRect.pivot = new Vector2(0.5f, 0f);
-                    hRect.anchoredPosition = new Vector2(0f, 6f);
-                    hRect.sizeDelta = new Vector2(0f, 22f);
+                    hRect.anchoredPosition = new Vector2(0f, 8f);
+                    hRect.sizeDelta = new Vector2(0f, 28f);
                 }
             }
 
@@ -445,6 +486,16 @@ namespace ProjectArtOfAll.Board
                     1f,
                     Mathf.SmoothStep(0f, 1f, progress));
                 encounterPanel.localScale = Vector3.one * scale;
+            }
+        }
+
+        private void LateUpdate()
+        {
+            if (forkArrowLayer != null &&
+                forkArrowLayer.gameObject.activeSelf &&
+                activeForkChoices != null)
+            {
+                UpdateForkArrowPositions();
             }
         }
 
@@ -639,11 +690,30 @@ namespace ProjectArtOfAll.Board
             }
         }
 
+        public void ResetDiceResult()
+        {
+#if UNITY_EDITOR
+            if (debugStepArmed)
+            {
+                return;
+            }
+#endif
+            if (diceResult != null)
+            {
+                diceResult.text = "—";
+            }
+        }
+
         public void SetDiceInteractable(bool interactable)
         {
             if (diceButton != null)
             {
+                bool becameInteractable = !diceButton.interactable && interactable;
                 diceButton.interactable = interactable;
+                if (becameInteractable)
+                {
+                    ResetDiceResult();
+                }
             }
         }
 
@@ -935,7 +1005,6 @@ namespace ProjectArtOfAll.Board
             Action<int> onSelected)
         {
             EnsureForkArrowReferences();
-            EnsureForkChoicePanel();
             bool arrowsReady =
                 forkArrowLayer != null &&
                 forkArrowButtons != null &&
@@ -944,129 +1013,60 @@ namespace ProjectArtOfAll.Board
                 forkArrowLabels.Length >= forkArrowButtons.Length;
             if (!arrowsReady)
             {
-                Debug.LogWarning(
-                    "[BoardHUD] Fork arrows are unavailable; using the fork choice panel.");
-            }
-
-            forkArrowsVisible = true;
-            forkSelectionHandler = onSelected;
-
-            RectTransform arrowParent = arrowsReady ? forkArrowLayer : null;
-            Canvas canvas = arrowParent != null
-                ? arrowParent.GetComponentInParent<Canvas>()
-                : null;
-            Camera uiCamera = canvas != null &&
-                canvas.renderMode != RenderMode.ScreenSpaceOverlay
-                    ? canvas.worldCamera
-                    : null;
-
-            if (arrowsReady)
-            {
-                forkArrowLayer.gameObject.SetActive(true);
-                // 方向箭头是玩家正在做的操作：压过卡槽带等常驻面板（UI-2.5.4 的卡槽带永远在，
-                // 但可点的箭头必须浮在它上面，否则被抽屉盖住就选不了方向）。
-                forkArrowLayer.SetAsLastSibling();
-                for (int index = 0; index < forkArrowButtons.Length; index++)
-                {
-                    Button button = forkArrowButtons[index];
-                    if (button == null)
-                    {
-                        continue;
-                    }
-
-                    bool visible =
-                        index < choices.Count &&
-                        choices[index].ScreenPosition.z > 0f;
-                    if (visible)
-                    {
-                        RectTransform rect = button.GetComponent<RectTransform>();
-                        Vector2 localPoint;
-                        visible = RectTransformUtility.ScreenPointToLocalPointInRectangle(
-                            forkArrowLayer,
-                            choices[index].ScreenPosition,
-                            uiCamera,
-                            out localPoint);
-                        if (visible)
-                        {
-                            rect.localPosition = new Vector3(localPoint.x, localPoint.y, 0f);
-                            rect.localScale = Vector3.one;
-                        }
-                    }
-
-                    button.gameObject.SetActive(visible);
-                    if (!visible)
-                    {
-                        continue;
-                    }
-
-                    forkArrowLabels[index].text = choices[index].Arrow;
-                    // 箭头与它指向的地块用同一种颜色：淡色底 + 深色字形仍然清晰可读。
-                    Image arrowBack = button.targetGraphic as Image;
-                    if (arrowBack == null)
-                    {
-                        arrowBack = button.GetComponent<Image>();
-                    }
-
-                    if (arrowBack != null)
-                    {
-                        Color tint = choices[index].Color;
-                        tint.a = 1f;
-                        arrowBack.color = tint;
-                    }
-
-                    forkArrowLabels[index].color = ForkArrowInkColor;
-                    BindForkButton(button, index);
-                }
-            }
-
-            ShowForkChoicePanel(choices);
-        }
-
-        private void ShowForkChoicePanel(IReadOnlyList<BoardForkChoice> choices)
-        {
-            if (forkChoicePanel == null ||
-                forkChoicePanelButtons == null ||
-                forkChoicePanelLabels == null)
-            {
-                Debug.LogError("[BoardHUD] Fork choice panel is missing.");
+                Debug.LogWarning("[BoardHUD] Fork arrows are unavailable.");
                 return;
             }
 
-            forkChoicePanel.SetActive(true);
-            forkChoicePanel.transform.SetAsLastSibling();
-            if (forkChoicePanelTitle != null)
+            if (forkFadeCoroutine != null)
             {
-                forkChoicePanelTitle.text = "选择前进方向";
+                StopCoroutine(forkFadeCoroutine);
+                forkFadeCoroutine = null;
             }
 
-            int count = Mathf.Min(2, choices.Count);
-            for (int index = 0; index < forkChoicePanelButtons.Length; index++)
+            forkArrowsVisible = true;
+            activeForkChoices = choices;
+            forkSelectionHandler = onSelected;
+
+            forkArrowLayer.gameObject.SetActive(true);
+            // 方向箭头是玩家正在做的操作：压过卡槽带等常驻面板（UI-2.5.4 的卡槽带永远在，
+            // 但可点的箭头必须浮在它上面，否则被抽屉盖住就选不了方向）。
+            forkArrowLayer.SetAsLastSibling();
+            EnsureForkArrowCanvasGroup(forkArrowLayer.gameObject);
+
+            for (int index = 0; index < forkArrowButtons.Length; index++)
             {
-                Button button = forkChoicePanelButtons[index];
-                bool visible = index < count;
+                Button button = forkArrowButtons[index];
+                if (button == null)
+                {
+                    continue;
+                }
+
+                bool visible =
+                    choices != null &&
+                    index < choices.Count;
                 button.gameObject.SetActive(visible);
                 if (!visible)
                 {
                     continue;
                 }
 
-                RectTransform rect = button.GetComponent<RectTransform>();
-                rect.anchoredPosition = new Vector2(
-                    index == 0 ? -132f : 132f,
-                    18f);
-                Image image = button.targetGraphic as Image;
-                if (image != null)
-                {
-                    Color tint = choices[index].Color;
-                    tint.a = 1f;
-                    image.color = tint;
-                }
-
-                forkChoicePanelLabels[index].text =
-                    "方向 " + (index + 1).ToString() + "  " +
-                    choices[index].Arrow;
-                forkChoicePanelLabels[index].color = ForkArrowInkColor;
+                ApplyForkArrowButtonStyle(button, index, choices[index]);
                 BindForkButton(button, index);
+            }
+
+            UpdateForkArrowPositions();
+
+            if (Application.isPlaying)
+            {
+                SetForkGroupsInteractable(true);
+                SetForkGroupsAlpha(0f);
+                forkFadeCoroutine = StartCoroutine(
+                    FadeForkUi(0f, 1f, ForkFadeInSeconds, deactivateOnComplete: false));
+            }
+            else
+            {
+                SetForkGroupsInteractable(true);
+                SetForkGroupsAlpha(1f);
             }
         }
 
@@ -1078,95 +1078,305 @@ namespace ProjectArtOfAll.Board
                 () => forkSelectionHandler?.Invoke(capturedIndex));
         }
 
-        private void EnsureForkChoicePanel()
+        private void ApplyForkArrowButtonStyle(
+            Button button,
+            int index,
+            BoardForkChoice choice)
         {
-            if (forkChoicePanel != null)
+            if (button == null)
             {
                 return;
             }
 
-            forkChoicePanel = BoardHudOverlayFactory.CreateBar(
-                transform,
-                "ForkChoicePanel",
-                new Vector2(0.5f, 1f),
-                new Vector2(0.5f, 1f),
-                new Vector2(-320f, -172f),
-                new Vector2(320f, -20f),
-                new Color(0.055f, 0.075f, 0.085f, 0.97f));
-            Image panelImage = forkChoicePanel.GetComponent<Image>();
-            panelImage.raycastTarget = true;
-            Outline panelOutline = forkChoicePanel.AddComponent<Outline>();
-            panelOutline.effectColor = new Color(0.96f, 0.74f, 0.28f, 0.9f);
-            panelOutline.effectDistance = new Vector2(2f, -2f);
-
-            Font font = diceResult != null
-                ? diceResult.font
-                : BoardHudOverlayFactory.CreateFont();
-            forkChoicePanelTitle = BoardHudOverlayFactory.CreateText(
-                forkChoicePanel.transform,
-                "Title",
-                "选择前进方向",
-                font,
-                24,
-                FontStyle.Bold,
-                new Vector2(16f, -12f),
-                new Vector2(608f, 36f),
-                TextAnchor.MiddleCenter);
-            forkChoicePanelTitle.color = new Color(0.96f, 0.84f, 0.50f, 1f);
-
-            forkChoicePanelButtons = new Button[2];
-            forkChoicePanelLabels = new Text[2];
-            for (int index = 0; index < forkChoicePanelButtons.Length; index++)
+            RectTransform rect = button.GetComponent<RectTransform>();
+            if (rect != null)
             {
-                GameObject buttonObject = BoardHudOverlayFactory.CreateBar(
-                    forkChoicePanel.transform,
-                    "ForkChoice_" + (index + 1).ToString(),
-                    new Vector2(0.5f, 0f),
-                    new Vector2(0.5f, 0f),
-                    new Vector2(-125f, 18f),
-                    new Vector2(125f, 82f),
-                    Color.white);
-                RectTransform rect = buttonObject.GetComponent<RectTransform>();
-                rect.pivot = new Vector2(0.5f, 0f);
-                rect.sizeDelta = new Vector2(250f, 64f);
-
-                Image image = buttonObject.GetComponent<Image>();
-                image.raycastTarget = true;
-                Outline outline = buttonObject.AddComponent<Outline>();
-                outline.effectColor = new Color(1f, 0.95f, 0.74f, 0.86f);
-                outline.effectDistance = new Vector2(2f, -2f);
-
-                Button button = buttonObject.AddComponent<Button>();
-                button.targetGraphic = image;
-                ColorBlock colors = button.colors;
-                colors.normalColor = Color.white;
-                colors.highlightedColor = new Color(1f, 0.96f, 0.78f, 1f);
-                colors.pressedColor = new Color(0.78f, 0.60f, 0.24f, 1f);
-                button.colors = colors;
-
-                Text label = BoardHudOverlayFactory.CreateText(
-                    buttonObject.transform,
-                    "Label",
-                    "方向",
-                    font,
-                    20,
-                    FontStyle.Bold,
-                    Vector2.zero,
-                    new Vector2(250f, 64f),
-                    TextAnchor.MiddleCenter);
-                RectTransform labelRect = label.rectTransform;
-                labelRect.anchorMin = Vector2.zero;
-                labelRect.anchorMax = Vector2.one;
-                labelRect.offsetMin = Vector2.zero;
-                labelRect.offsetMax = Vector2.zero;
-                label.color = ForkArrowInkColor;
-
-                forkChoicePanelButtons[index] = button;
-                forkChoicePanelLabels[index] = label;
-                buttonObject.SetActive(false);
+                rect.sizeDelta = new Vector2(ForkArrowButtonSize, ForkArrowButtonSize);
+                rect.localScale = Vector3.one;
             }
 
-            forkChoicePanel.SetActive(false);
+            Image bg = button.targetGraphic as Image ?? button.GetComponent<Image>();
+            if (bg != null)
+            {
+                bg.color = Color.white;
+                bg.raycastTarget = true;
+            }
+
+            ApplyArknightsBoxChrome(button.gameObject, new Vector2(4f, -5f));
+
+            ColorBlock colors = button.colors;
+            colors.normalColor = Color.white;
+            colors.highlightedColor = ForkHoverYellow;
+            colors.pressedColor = new Color(0.84f, 0.66f, 0.05f, 1f);
+            colors.selectedColor = Color.white;
+            button.colors = colors;
+
+            Sprite arrowSprite = LoadDirectionArrowSprite();
+            if (forkArrowDirectionIcons == null ||
+                forkArrowDirectionIcons.Length != forkArrowButtons.Length)
+            {
+                forkArrowDirectionIcons = new Image[forkArrowButtons.Length];
+            }
+
+            Image dirIcon = forkArrowDirectionIcons[index];
+            if (dirIcon == null)
+            {
+                Transform existingIcon = button.transform.Find("DirectionIcon");
+                if (existingIcon == null)
+                {
+                    GameObject iconObj = new GameObject(
+                        "DirectionIcon",
+                        typeof(RectTransform),
+                        typeof(Image));
+                    iconObj.transform.SetParent(button.transform, false);
+                    existingIcon = iconObj.transform;
+                }
+
+                RectTransform iconRect = existingIcon as RectTransform;
+                if (iconRect != null)
+                {
+                    iconRect.anchorMin = new Vector2(0.5f, 0.5f);
+                    iconRect.anchorMax = new Vector2(0.5f, 0.5f);
+                    iconRect.pivot = new Vector2(0.5f, 0.5f);
+                    iconRect.anchoredPosition = Vector2.zero;
+                    iconRect.sizeDelta = new Vector2(ForkArrowIconSize, ForkArrowIconSize);
+                }
+
+                dirIcon = existingIcon.GetComponent<Image>();
+                forkArrowDirectionIcons[index] = dirIcon;
+            }
+
+            if (arrowSprite != null && dirIcon != null)
+            {
+                dirIcon.gameObject.SetActive(true);
+                dirIcon.sprite = arrowSprite;
+                dirIcon.preserveAspect = true;
+                dirIcon.color = ForkArrowInkColor;
+                dirIcon.raycastTarget = false;
+                dirIcon.rectTransform.localRotation =
+                    Quaternion.Euler(0f, 0f, choice.ScreenAngleDegrees);
+
+                if (forkArrowLabels != null &&
+                    index < forkArrowLabels.Length &&
+                    forkArrowLabels[index] != null)
+                {
+                    forkArrowLabels[index].gameObject.SetActive(false);
+                }
+            }
+            else
+            {
+                if (dirIcon != null)
+                {
+                    dirIcon.gameObject.SetActive(false);
+                }
+
+                if (forkArrowLabels != null &&
+                    index < forkArrowLabels.Length &&
+                    forkArrowLabels[index] != null)
+                {
+                    forkArrowLabels[index].gameObject.SetActive(true);
+                    forkArrowLabels[index].text = choice.Arrow;
+                    forkArrowLabels[index].color = ForkArrowInkColor;
+                }
+            }
+        }
+
+        private void UpdateForkArrowPositions()
+        {
+            if (forkArrowLayer == null ||
+                forkArrowButtons == null ||
+                activeForkChoices == null)
+            {
+                return;
+            }
+
+            Canvas canvas = forkArrowLayer.GetComponentInParent<Canvas>();
+            Camera uiCamera = canvas != null &&
+                canvas.renderMode != RenderMode.ScreenSpaceOverlay
+                    ? canvas.worldCamera
+                    : null;
+            Camera worldCamera = Camera.main;
+
+            for (int index = 0; index < forkArrowButtons.Length; index++)
+            {
+                Button button = forkArrowButtons[index];
+                if (button == null || index >= activeForkChoices.Count)
+                {
+                    continue;
+                }
+
+                BoardForkChoice choice = activeForkChoices[index];
+                Vector3 screenPos = choice.ScreenPosition;
+                float angleDeg = choice.ScreenAngleDegrees;
+                if (choice.HasWorldAnchor && worldCamera != null)
+                {
+                    screenPos = worldCamera.WorldToScreenPoint(choice.WorldAnchor);
+                    if (choice.HasOriginAnchor)
+                    {
+                        Vector3 originScreen =
+                            worldCamera.WorldToScreenPoint(choice.OriginAnchor);
+                        Vector2 dir2D = new Vector2(
+                            screenPos.x - originScreen.x,
+                            screenPos.y - originScreen.y);
+                        if (dir2D.sqrMagnitude > 0.001f)
+                        {
+                            angleDeg = Mathf.Atan2(dir2D.y, dir2D.x) * Mathf.Rad2Deg;
+                        }
+                    }
+                }
+
+                if (screenPos.z <= 0f ||
+                    !RectTransformUtility.ScreenPointToLocalPointInRectangle(
+                        forkArrowLayer,
+                        screenPos,
+                        uiCamera,
+                        out Vector2 localPoint))
+                {
+                    continue;
+                }
+
+                RectTransform rect = button.GetComponent<RectTransform>();
+                rect.localPosition = new Vector3(localPoint.x, localPoint.y, 0f);
+
+                if (forkArrowDirectionIcons != null &&
+                    index < forkArrowDirectionIcons.Length &&
+                    forkArrowDirectionIcons[index] != null)
+                {
+                    forkArrowDirectionIcons[index].rectTransform.localRotation =
+                        Quaternion.Euler(0f, 0f, angleDeg);
+                }
+            }
+        }
+
+        private void EnsureForkArrowCanvasGroup(GameObject target)
+        {
+            if (target == null)
+            {
+                return;
+            }
+
+            forkArrowCanvasGroup = target.GetComponent<CanvasGroup>();
+            if (forkArrowCanvasGroup == null)
+            {
+                forkArrowCanvasGroup = target.AddComponent<CanvasGroup>();
+            }
+        }
+
+        private void SetForkGroupsAlpha(float alpha)
+        {
+            if (forkArrowCanvasGroup != null)
+            {
+                forkArrowCanvasGroup.alpha = alpha;
+            }
+        }
+
+        private void SetForkGroupsInteractable(bool interactable)
+        {
+            if (forkArrowCanvasGroup != null)
+            {
+                forkArrowCanvasGroup.interactable = interactable;
+                forkArrowCanvasGroup.blocksRaycasts = interactable;
+            }
+        }
+
+        private System.Collections.IEnumerator FadeForkUi(
+            float fromAlpha,
+            float toAlpha,
+            float duration,
+            bool deactivateOnComplete)
+        {
+            float elapsed = 0f;
+            float safeDuration = Mathf.Max(0.01f, duration);
+            while (elapsed < safeDuration)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                float t = Mathf.Clamp01(elapsed / safeDuration);
+                SetForkGroupsAlpha(Mathf.Lerp(fromAlpha, toAlpha, t));
+                yield return null;
+            }
+
+            SetForkGroupsAlpha(toAlpha);
+            forkFadeCoroutine = null;
+            if (deactivateOnComplete)
+            {
+                DeactivateForkUiImmediate();
+            }
+        }
+
+        private void DeactivateForkUiImmediate()
+        {
+            activeForkChoices = null;
+            if (forkArrowButtons != null)
+            {
+                foreach (Button button in forkArrowButtons)
+                {
+                    if (button != null)
+                    {
+                        button.gameObject.SetActive(false);
+                    }
+                }
+            }
+
+            if (forkArrowLayer != null)
+            {
+                forkArrowLayer.gameObject.SetActive(false);
+            }
+        }
+
+        private static void ApplyArknightsBoxChrome(
+            GameObject target,
+            Vector2 shadowDistance)
+        {
+            if (target == null)
+            {
+                return;
+            }
+
+            Outline border = target.GetComponent<Outline>();
+            if (border == null)
+            {
+                border = target.AddComponent<Outline>();
+            }
+
+            border.effectColor = ForkArrowInkColor;
+            border.effectDistance = new Vector2(2f, -2f);
+
+            Shadow shadow = target.GetComponent<Shadow>();
+            if (shadow == null)
+            {
+                shadow = target.AddComponent<Shadow>();
+            }
+
+            shadow.effectColor = new Color(0f, 0f, 0f, 0.35f);
+            shadow.effectDistance = shadowDistance;
+        }
+
+        private static Sprite LoadDirectionArrowSprite()
+        {
+            if (cachedDirectionArrowSprite != null)
+            {
+                return cachedDirectionArrowSprite;
+            }
+
+            cachedDirectionArrowSprite =
+                Resources.Load<Sprite>(DirectionArrowResourcePath);
+            if (cachedDirectionArrowSprite != null)
+            {
+                return cachedDirectionArrowSprite;
+            }
+
+            Texture2D texture =
+                Resources.Load<Texture2D>(DirectionArrowResourcePath);
+            if (texture != null)
+            {
+                cachedDirectionArrowSprite = Sprite.Create(
+                    texture,
+                    new Rect(0f, 0f, texture.width, texture.height),
+                    new Vector2(0.5f, 0.5f),
+                    100f);
+            }
+
+            return cachedDirectionArrowSprite;
         }
 
         private void EnsureForkArrowReferences()
@@ -1204,10 +1414,18 @@ namespace ProjectArtOfAll.Board
         }
 
         /// <summary>
-        /// 经过自家 Home 时询问是否停步（R-HOME-002）。
-        /// 返回 false 表示浮层不可用，调用方应当按"不停"处理。
+        /// 经过或停在 Home 格时弹出升级询问浮层（支持消耗 C 或消耗 P 任选其一升级）。
+        /// 返回 false 表示浮层不可用。
         /// </summary>
-        public bool ShowHomeStopPrompt(Action<bool> onChosen)
+        public bool ShowHomeStopPrompt(
+            Action<HomeUpgradeChoice> onChosen,
+            string title,
+            string body,
+            string shardsLabel,
+            bool allowShardsUpgrade,
+            string winsLabel,
+            bool allowWinsUpgrade,
+            string continueLabel)
         {
             BindOverlayViews();
             if (homeStopView == null ||
@@ -1218,16 +1436,162 @@ namespace ProjectArtOfAll.Board
                 return false;
             }
 
+            EnsureHomeUpgradeWinsButton();
             homeStopHandler = onChosen;
+            if (homeStopView.Title != null)
+            {
+                homeStopView.Title.text = string.IsNullOrEmpty(title)
+                    ? "经过自己的家"
+                    : title;
+            }
+
+            if (homeStopView.Body != null)
+            {
+                homeStopView.Body.text = string.IsNullOrEmpty(body)
+                    ? "达到所需 C 或 P 即可升级。"
+                    : body;
+            }
+
+            StyleHomeUpgradeButton(
+                homeStopView.StopButton,
+                homeStopView.StopLabel,
+                string.IsNullOrEmpty(shardsLabel) ? "消耗 C 升级" : shardsLabel,
+                allowShardsUpgrade,
+                new Color(0.89f, 0.64f, 0.20f, 1f),
+                new Color(1f, 0.91f, 0.65f, 0.72f),
+                new Color(0.055f, 0.074f, 0.075f, 1f),
+                new Vector2(36f, -202f));
+
+            if (homeUpgradeWinsButton != null)
+            {
+                StyleHomeUpgradeButton(
+                    homeUpgradeWinsButton,
+                    homeUpgradeWinsLabel,
+                    string.IsNullOrEmpty(winsLabel) ? "消耗 P 升级" : winsLabel,
+                    allowWinsUpgrade,
+                    new Color(0.16f, 0.48f, 0.68f, 1f),
+                    new Color(0.45f, 0.82f, 0.96f, 0.78f),
+                    Color.white,
+                    new Vector2(243f, -202f));
+            }
+
+            if (homeStopView.ContinueButton != null)
+            {
+                RectTransform continueRect = homeStopView.ContinueButton.GetComponent<RectTransform>();
+                if (continueRect != null)
+                {
+                    continueRect.anchorMin = new Vector2(0f, 1f);
+                    continueRect.anchorMax = new Vector2(0f, 1f);
+                    continueRect.pivot = new Vector2(0f, 1f);
+                    continueRect.anchoredPosition = new Vector2(450f, -202f);
+                    continueRect.sizeDelta = new Vector2(194f, 60f);
+                }
+            }
+
+            if (homeStopView.ContinueLabel != null)
+            {
+                homeStopView.ContinueLabel.text = string.IsNullOrEmpty(continueLabel)
+                    ? "继续前进"
+                    : continueLabel;
+                homeStopView.ContinueLabel.fontSize = 19;
+            }
+
             homeStopView.Overlay.SetActive(true);
             FitModalAboveCardBand(homeStopView.Overlay);
             homeStopView.Overlay.transform.SetAsLastSibling();
 
             homeStopView.StopButton.onClick.RemoveAllListeners();
-            homeStopView.StopButton.onClick.AddListener(() => ResolveHomeStop(true));
+            homeStopView.StopButton.onClick.AddListener(
+                () => ResolveHomeStop(HomeUpgradeChoice.SpendShards));
+
+            if (homeUpgradeWinsButton != null)
+            {
+                homeUpgradeWinsButton.onClick.RemoveAllListeners();
+                homeUpgradeWinsButton.onClick.AddListener(
+                    () => ResolveHomeStop(HomeUpgradeChoice.SpendWins));
+            }
+
             homeStopView.ContinueButton.onClick.RemoveAllListeners();
-            homeStopView.ContinueButton.onClick.AddListener(() => ResolveHomeStop(false));
+            homeStopView.ContinueButton.onClick.AddListener(
+                () => ResolveHomeStop(HomeUpgradeChoice.Decline));
             return true;
+        }
+
+        private void EnsureHomeUpgradeWinsButton()
+        {
+            if (homeUpgradeWinsButton != null ||
+                homeStopView == null ||
+                homeStopView.Panel == null ||
+                homeStopView.StopButton == null)
+            {
+                return;
+            }
+
+            Transform existing = homeStopView.Panel.Find("SecondaryUpgradeButton");
+            GameObject buttonObj;
+            if (existing != null)
+            {
+                buttonObj = existing.gameObject;
+            }
+            else
+            {
+                buttonObj = Instantiate(homeStopView.StopButton.gameObject, homeStopView.Panel, false);
+                buttonObj.name = "SecondaryUpgradeButton";
+            }
+
+            homeUpgradeWinsButton = buttonObj.GetComponent<Button>();
+            homeUpgradeWinsLabel = buttonObj.GetComponentInChildren<Text>(true);
+        }
+
+        private static void StyleHomeUpgradeButton(
+            Button button,
+            Text label,
+            string text,
+            bool enabled,
+            Color activeBg,
+            Color activeOutline,
+            Color activeText,
+            Vector2 position)
+        {
+            if (button == null)
+            {
+                return;
+            }
+
+            RectTransform rect = button.GetComponent<RectTransform>();
+            if (rect != null)
+            {
+                rect.anchorMin = new Vector2(0f, 1f);
+                rect.anchorMax = new Vector2(0f, 1f);
+                rect.pivot = new Vector2(0f, 1f);
+                rect.anchoredPosition = position;
+                rect.sizeDelta = new Vector2(194f, 60f);
+            }
+
+            Image bg = button.GetComponent<Image>();
+            if (bg != null)
+            {
+                bg.color = enabled ? activeBg : new Color(0.24f, 0.25f, 0.26f, 1f);
+            }
+
+            Outline outline = button.GetComponent<Outline>();
+            if (outline != null)
+            {
+                outline.effectColor = enabled
+                    ? activeOutline
+                    : new Color(0.45f, 0.46f, 0.45f, 0.55f);
+            }
+
+            button.interactable = enabled;
+            if (label != null)
+            {
+                label.text = text;
+                label.fontSize = 18;
+                label.lineSpacing = 1.12f;
+                label.color = enabled
+                    ? activeText
+                    : new Color(0.60f, 0.61f, 0.59f, 1f);
+            }
         }
 
         public void HideHomeStopPrompt()
@@ -1239,11 +1603,11 @@ namespace ProjectArtOfAll.Board
             }
         }
 
-        private void ResolveHomeStop(bool stop)
+        private void ResolveHomeStop(HomeUpgradeChoice choice)
         {
-            Action<bool> handler = homeStopHandler;
+            Action<HomeUpgradeChoice> handler = homeStopHandler;
             HideHomeStopPrompt();
-            handler?.Invoke(stop);
+            handler?.Invoke(choice);
         }
 
         /// <summary>
@@ -1336,26 +1700,34 @@ namespace ProjectArtOfAll.Board
             forkArrowsVisible = false;
             forkSelectionHandler = null;
 
-            if (forkArrowButtons != null)
+            if (forkFadeCoroutine != null)
             {
-                foreach (Button button in forkArrowButtons)
-                {
-                    if (button != null)
-                    {
-                        button.gameObject.SetActive(false);
-                    }
-                }
+                StopCoroutine(forkFadeCoroutine);
+                forkFadeCoroutine = null;
             }
 
-            if (forkArrowLayer != null)
+            if (!Application.isPlaying)
             {
-                forkArrowLayer.gameObject.SetActive(false);
+                SetForkGroupsAlpha(0f);
+                DeactivateForkUiImmediate();
+                return;
             }
 
-            if (forkChoicePanel != null)
+            bool hasActiveUi =
+                forkArrowLayer != null &&
+                forkArrowLayer.gameObject.activeSelf;
+            if (!hasActiveUi)
             {
-                forkChoicePanel.SetActive(false);
+                DeactivateForkUiImmediate();
+                return;
             }
+
+            SetForkGroupsInteractable(false);
+            float startAlpha = forkArrowCanvasGroup != null
+                ? forkArrowCanvasGroup.alpha
+                : 1f;
+            forkFadeCoroutine = StartCoroutine(
+                FadeForkUi(startAlpha, 0f, ForkFadeOutSeconds, deactivateOnComplete: true));
         }
 
         /// <summary>
@@ -1719,6 +2091,7 @@ namespace ProjectArtOfAll.Board
             dossier.BindClose(HideDossier);
             pauseOverlay.Bind(TogglePause);
             EnsureGlobalPauseButton();
+            EnsureTileIconToggleButton();
             if (testUiButton != null)
             {
                 testUiButton.onClick.RemoveAllListeners();
@@ -1733,6 +2106,7 @@ namespace ProjectArtOfAll.Board
             if (existing != null)
             {
                 globalPauseButton = existing.GetComponent<Button>();
+                ApplyPauseButtonLayout(globalPauseButton);
             }
             else
             {
@@ -1743,6 +2117,72 @@ namespace ProjectArtOfAll.Board
             {
                 globalPauseButton.onClick.RemoveAllListeners();
                 globalPauseButton.onClick.AddListener(ToggleQuickPause);
+            }
+        }
+
+        private void EnsureTileIconToggleButton()
+        {
+            Transform existing = transform.Find("TileIconToggleButton");
+            if (existing != null)
+            {
+                tileIconToggleButton = existing.GetComponent<Button>();
+                ApplyCornerButtonLayout(
+                    tileIconToggleButton != null ? tileIconToggleButton.GetComponent<RectTransform>() : null,
+                    -(TopRightMargin + TopRightButtonSize + TopRightButtonGap));
+            }
+            else
+            {
+                tileIconToggleButton = CreateTileIconToggleButton((RectTransform)transform);
+            }
+
+            if (tileIconToggleButton != null)
+            {
+                tileIconToggleBackground = tileIconToggleButton.GetComponent<Image>();
+                Transform glyphTransform = tileIconToggleButton.transform.Find("EyeIcon");
+                tileIconToggleGlyph = glyphTransform != null ? glyphTransform.GetComponent<Image>() : null;
+                tileIconToggleButton.onClick.RemoveAllListeners();
+                tileIconToggleButton.onClick.AddListener(ToggleTileIcons);
+                UpdateTileIconToggleVisual();
+            }
+        }
+
+        public void ToggleTileIcons()
+        {
+            if (!Application.isPlaying)
+            {
+                return;
+            }
+
+            tileIconsHidden = !tileIconsHidden;
+            BoardTileIconVisual.SetTileIconsVisible(ResolveBoardTiles(), !tileIconsHidden);
+            UpdateTileIconToggleVisual();
+        }
+
+        private IReadOnlyCollection<BoardTileView> ResolveBoardTiles()
+        {
+            if (boardGameplay == null)
+            {
+                boardGameplay = FindObjectOfType<BoardGameplayController>();
+            }
+
+            if (boardGameplay != null && boardGameplay.Tiles.Count > 0)
+            {
+                return boardGameplay.Tiles;
+            }
+
+            return FindObjectsOfType<BoardTileView>(true);
+        }
+
+        private void UpdateTileIconToggleVisual()
+        {
+            if (tileIconToggleBackground != null)
+            {
+                tileIconToggleBackground.color = tileIconsHidden ? InkBlack : Color.white;
+            }
+
+            if (tileIconToggleGlyph != null)
+            {
+                tileIconToggleGlyph.color = tileIconsHidden ? Color.white : InkBlack;
             }
         }
 
@@ -1903,11 +2343,74 @@ namespace ProjectArtOfAll.Board
             }
         }
 
+        private const float TopRightButtonSize = 72f;
+        private const float TopRightMargin = 20f;
+        private const float TopRightButtonGap = 20f;
+        private const float PauseBarOffsetX = 9f;
+        private const float PauseBarWidth = 9f;
+        private const float PauseBarHeight = 33f;
+        private const float EyeIconSize = 44f;
+        private const string EyeSlashResourcePath = "UI/icon_eye_slash";
+        private static readonly Color InkBlack = new Color(0.07f, 0.08f, 0.10f, 1f);
+        private static Sprite cachedEyeSlashSprite;
+
         public static Button CreateGlobalPauseButton(RectTransform parent)
         {
-            Color inkBlack = new Color(0.07f, 0.08f, 0.10f, 1f);
-            GameObject btnObj = new GameObject(
+            Button btn = CreateTopRightCornerButton(
+                parent,
                 "GlobalPauseButton",
+                -TopRightMargin);
+
+            for (int i = 0; i < 2; i++)
+            {
+                GameObject bar = new GameObject("Bar_" + i, typeof(RectTransform), typeof(Image));
+                bar.transform.SetParent(btn.transform, false);
+                RectTransform barRect = bar.GetComponent<RectTransform>();
+                barRect.anchorMin = new Vector2(0.5f, 0.5f);
+                barRect.anchorMax = new Vector2(0.5f, 0.5f);
+                barRect.pivot = new Vector2(0.5f, 0.5f);
+                barRect.anchoredPosition = new Vector2(i == 0 ? -PauseBarOffsetX : PauseBarOffsetX, 0f);
+                barRect.sizeDelta = new Vector2(PauseBarWidth, PauseBarHeight);
+                Image barImg = bar.GetComponent<Image>();
+                barImg.color = InkBlack;
+                barImg.raycastTarget = false;
+            }
+
+            return btn;
+        }
+
+        public static Button CreateTileIconToggleButton(RectTransform parent)
+        {
+            Button btn = CreateTopRightCornerButton(
+                parent,
+                "TileIconToggleButton",
+                -(TopRightMargin + TopRightButtonSize + TopRightButtonGap));
+
+            GameObject iconObj = new GameObject("EyeIcon", typeof(RectTransform), typeof(Image));
+            iconObj.transform.SetParent(btn.transform, false);
+            RectTransform iconRect = iconObj.GetComponent<RectTransform>();
+            iconRect.anchorMin = new Vector2(0.5f, 0.5f);
+            iconRect.anchorMax = new Vector2(0.5f, 0.5f);
+            iconRect.pivot = new Vector2(0.5f, 0.5f);
+            iconRect.anchoredPosition = Vector2.zero;
+            iconRect.sizeDelta = new Vector2(EyeIconSize, EyeIconSize);
+
+            Image iconImg = iconObj.GetComponent<Image>();
+            iconImg.sprite = LoadEyeSlashSprite();
+            iconImg.preserveAspect = true;
+            iconImg.color = InkBlack;
+            iconImg.raycastTarget = false;
+
+            return btn;
+        }
+
+        private static Button CreateTopRightCornerButton(
+            RectTransform parent,
+            string objectName,
+            float offsetX)
+        {
+            GameObject btnObj = new GameObject(
+                objectName,
                 typeof(RectTransform),
                 typeof(Image),
                 typeof(Outline),
@@ -1915,42 +2418,84 @@ namespace ProjectArtOfAll.Board
                 typeof(Button));
             RectTransform rect = btnObj.GetComponent<RectTransform>();
             rect.SetParent(parent, false);
-            rect.anchorMin = new Vector2(1f, 1f);
-            rect.anchorMax = new Vector2(1f, 1f);
-            rect.pivot = new Vector2(1f, 1f);
-            rect.anchoredPosition = new Vector2(-20f, -20f);
-            rect.sizeDelta = new Vector2(60f, 60f);
+            ApplyCornerButtonLayout(rect, offsetX);
 
             Image bg = btnObj.GetComponent<Image>();
             bg.color = Color.white;
             bg.raycastTarget = true;
 
             Outline border = btnObj.GetComponent<Outline>();
-            border.effectColor = inkBlack;
+            border.effectColor = InkBlack;
             border.effectDistance = new Vector2(2f, -2f);
 
             Shadow shadow = btnObj.GetComponent<Shadow>();
             shadow.effectColor = new Color(0f, 0f, 0f, 0.35f);
             shadow.effectDistance = new Vector2(5f, -6f);
 
-            for (int i = 0; i < 2; i++)
-            {
-                GameObject bar = new GameObject("Bar_" + i, typeof(RectTransform), typeof(Image));
-                bar.transform.SetParent(rect, false);
-                RectTransform barRect = bar.GetComponent<RectTransform>();
-                barRect.anchorMin = new Vector2(0.5f, 0.5f);
-                barRect.anchorMax = new Vector2(0.5f, 0.5f);
-                barRect.pivot = new Vector2(0.5f, 0.5f);
-                barRect.anchoredPosition = new Vector2(i == 0 ? -7.5f : 7.5f, 0f);
-                barRect.sizeDelta = new Vector2(7.5f, 27.5f);
-                Image barImg = bar.GetComponent<Image>();
-                barImg.color = inkBlack;
-                barImg.raycastTarget = false;
-            }
-
             Button btn = btnObj.GetComponent<Button>();
             btn.transition = Selectable.Transition.ColorTint;
             return btn;
+        }
+
+        private static void ApplyCornerButtonLayout(RectTransform rect, float offsetX)
+        {
+            if (rect == null)
+            {
+                return;
+            }
+
+            rect.anchorMin = new Vector2(1f, 1f);
+            rect.anchorMax = new Vector2(1f, 1f);
+            rect.pivot = new Vector2(1f, 1f);
+            rect.anchoredPosition = new Vector2(offsetX, -TopRightMargin);
+            rect.sizeDelta = new Vector2(TopRightButtonSize, TopRightButtonSize);
+        }
+
+        private static void ApplyPauseButtonLayout(Button button)
+        {
+            if (button == null)
+            {
+                return;
+            }
+
+            ApplyCornerButtonLayout(button.GetComponent<RectTransform>(), -TopRightMargin);
+            for (int i = 0; i < 2; i++)
+            {
+                Transform bar = button.transform.Find("Bar_" + i);
+                if (bar is RectTransform barRect)
+                {
+                    barRect.anchoredPosition = new Vector2(
+                        i == 0 ? -PauseBarOffsetX : PauseBarOffsetX,
+                        0f);
+                    barRect.sizeDelta = new Vector2(PauseBarWidth, PauseBarHeight);
+                }
+            }
+        }
+
+        private static Sprite LoadEyeSlashSprite()
+        {
+            if (cachedEyeSlashSprite != null)
+            {
+                return cachedEyeSlashSprite;
+            }
+
+            cachedEyeSlashSprite = Resources.Load<Sprite>(EyeSlashResourcePath);
+            if (cachedEyeSlashSprite != null)
+            {
+                return cachedEyeSlashSprite;
+            }
+
+            Texture2D texture = Resources.Load<Texture2D>(EyeSlashResourcePath);
+            if (texture != null)
+            {
+                cachedEyeSlashSprite = Sprite.Create(
+                    texture,
+                    new Rect(0f, 0f, texture.width, texture.height),
+                    new Vector2(0.5f, 0.5f),
+                    100f);
+            }
+
+            return cachedEyeSlashSprite;
         }
 
         private void EnsureNormaChoiceView()

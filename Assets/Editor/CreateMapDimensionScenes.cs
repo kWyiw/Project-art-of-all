@@ -738,6 +738,7 @@ namespace ProjectArtOfAll.Editor
             }
 
             EnsureBootstrap(MapCatalog.ClassicId);
+            BakeHomeTileIconsScenes.BakeController(controller);
             EditorSceneManager.MarkSceneDirty(map1);
             EditorSceneManager.SaveScene(map1);
             return map1;
@@ -784,6 +785,7 @@ namespace ProjectArtOfAll.Editor
             }
 
             SnapTokensToHomes(controller);
+            BakeHomeTileIconsScenes.BakeController(controller);
         }
 
         private static void SnapTokensToHomes(BoardGameplayController controller)

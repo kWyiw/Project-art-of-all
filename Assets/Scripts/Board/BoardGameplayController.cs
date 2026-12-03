@@ -17,18 +17,35 @@ namespace ProjectArtOfAll.Board
 {
     public readonly struct BoardForkChoice
     {
-        public BoardForkChoice(Vector3 screenPosition, string arrow, Color color)
+        public BoardForkChoice(
+            Vector3 screenPosition,
+            string arrow,
+            Color color,
+            Vector3? worldAnchor = null,
+            Vector3? originAnchor = null,
+            float screenAngleDegrees = 0f)
         {
             ScreenPosition = screenPosition;
             Arrow = arrow;
             Color = color;
+            HasWorldAnchor = worldAnchor.HasValue;
+            WorldAnchor = worldAnchor ?? Vector3.zero;
+            HasOriginAnchor = originAnchor.HasValue;
+            OriginAnchor = originAnchor ?? Vector3.zero;
+            ScreenAngleDegrees = screenAngleDegrees;
         }
 
         public Vector3 ScreenPosition { get; }
         public string Arrow { get; }
 
-        /// <summary>这个方向在棋盘上的高亮色，与目标地块上的薄片同色。</summary>
+        /// <summary>这个方向在棋盘上的辅助配色。</summary>
         public Color Color { get; }
+
+        public bool HasWorldAnchor { get; }
+        public Vector3 WorldAnchor { get; }
+        public bool HasOriginAnchor { get; }
+        public Vector3 OriginAnchor { get; }
+        public float ScreenAngleDegrees { get; }
     }
 
     [DisallowMultipleComponent]
@@ -95,6 +112,7 @@ namespace ProjectArtOfAll.Board
             new Color(0.86f, 0.74f, 0.99f),
         };
         private int pendingForkSelection = -1;
+        private int lastDicePromptTurn = -1;
         private bool isMoving;
         private bool awaitingFork;
         private bool awaitingNormaChoice;
@@ -154,6 +172,7 @@ namespace ProjectArtOfAll.Board
             cameraController = Camera.main != null
                 ? Camera.main.GetComponent<BoardCameraController>()
                 : null;
+            BoardTileIconVisual.ApplyTileIcons(tilesByNode.Values);
             // Replace only player 1's visible block; movement data stays on the token.
             BoardStandeeVisual.ApplyMainCharacter(tokensByPlayer, Camera.main);
             ConfigureCameraMap();
@@ -202,7 +221,30 @@ namespace ProjectArtOfAll.Board
 
             if (hasBounds)
             {
-                cameraController.SetMapBounds(bounds);
+                Vector3 overviewFocus = new Vector3(
+                    bounds.center.x,
+                    bounds.max.y,
+                    bounds.center.z);
+                Transform centerDisc = transform.Find(BoardCenterDisc.ObjectName);
+                if (centerDisc != null)
+                {
+                    Renderer discRenderer = centerDisc.GetComponent<Renderer>();
+                    if (discRenderer != null)
+                    {
+                        Bounds discBounds = discRenderer.bounds;
+                        overviewFocus = new Vector3(
+                            discBounds.center.x,
+                            discBounds.max.y,
+                            discBounds.center.z);
+                    }
+                    else
+                    {
+                        overviewFocus = centerDisc.position +
+                            Vector3.up * Mathf.Abs(centerDisc.lossyScale.y);
+                    }
+                }
+
+                cameraController.SetMapBounds(bounds, overviewFocus);
             }
         }
 
@@ -514,6 +556,8 @@ namespace ProjectArtOfAll.Board
             List<int> forkDirections = new List<int>();
             int encounterNode = -1;
             bool avoidEncounter = false;
+            HomeUpgradeChoice homeUpgradeChoice = HomeUpgradeChoice.Auto;
+            bool deferHomeUpgrade = false;
             int[] plannedForks = plan != null ? plan.ForkDirections : null;
             int plannedForkCursor = 0;
             int targetNodeId = plan != null ? plan.NodeId : -1;
@@ -554,11 +598,11 @@ namespace ProjectArtOfAll.Board
                     pendingForkSelection = -1;
                     awaitingFork = true;
 
+                    cameraController?.EnterForkZoom(
+                        activeToken != null ? activeToken.transform : null);
                     hud?.ShowForkChoices(
                         CreateForkChoices(current, previous, legalEdges, steps - step),
                         SelectFork);
-                    // 每个可选方向对应的目标地块同时点亮，颜色与箭头一致。
-                    forkHighlight?.Show(forkTargetTiles, forkTargetColors);
 
                     while (pendingForkSelection < 0)
                     {
@@ -568,7 +612,7 @@ namespace ProjectArtOfAll.Board
                     selectedEdgeIndex = pendingForkSelection;
                     awaitingFork = false;
                     hud?.HideForkChoices();
-                    forkHighlight?.Clear();
+                    cameraController?.ExitForkZoom();
                     forkDirections.Add(selectedEdgeIndex);
                 }
 
@@ -590,117 +634,154 @@ namespace ProjectArtOfAll.Board
                     break;
                 }
 
-                // R-HOME-002：经过自家 Home 时给一次"停步做升级结算"的选择。
-                // 停下就放弃这一轮剩余的点数——内核走 TargetNodeId 重放这条更短的路径
-                // （MoveCommand 的候选本来就包含任意步数可达的自家 Home）。
-                if (!automaticPlayer &&
-                    step + 1 < steps &&
-                    current == movingPlayer.HomeNode)
-                {
-                    bool homeStopAnswered = false;
-                    bool stopAtHome = false;
-                    if (hud != null &&
-                        hud.ShowHomeStopPrompt(value =>
-                        {
-                            stopAtHome = value;
-                            homeStopAnswered = true;
-                        }))
-                    {
-                        while (!homeStopAnswered)
-                        {
-                            yield return null;
-                        }
-                    }
-
-                    if (stopAtHome)
-                    {
-                        targetNodeId = current;
-                        UpdateHudStatus("停在自己的家  ·  升级结算");
-                        break;
-                    }
-                }
-
+                MapNode currentNode = graph.GetNode(current);
+                bool isFinalStep = step + 1 >= steps;
+                bool isHomeTile = currentNode.TileType == TileType.Home;
                 MatchPlayerState defender = FindPlayerAtNode(
                     current,
                     movingPlayer.Id);
-                if (defender == null)
-                {
-                    continue;
-                }
 
-                // 只是路过（不是正好落在这一格）：给一次「开战 / 无视」的选择。
-                // 无视就继续走完这一轮，并且不给内核 TargetNodeId——
-                // 内核只在带 TargetNodeId 的 MoveCommand 上结算玩家战斗。
-                if (!automaticPlayer && step + 1 < steps && hud != null)
+                // 1. 先判断是否遭遇其他玩家并选择是否开战（无论是否 Home 格）。
+                if (!automaticPlayer && defender != null && hud != null)
                 {
-                    bool fight = true;
-                    bool answered = false;
-                    if (hud.ShowPlayerEncounter(
+                    if (!isFinalStep)
+                    {
+                        bool fight = true;
+                        bool answered = false;
+                        if (hud.ShowPlayerEncounter(
+                                movingPlayer,
+                                defender,
+                                () =>
+                                {
+                                    fight = true;
+                                    answered = true;
+                                },
+                                () =>
+                                {
+                                    fight = false;
+                                    answered = true;
+                                }))
+                        {
+                            while (!answered)
+                            {
+                                yield return null;
+                            }
+                        }
+
+                        if (fight)
+                        {
+                            targetNodeId = current;
+                            encounterNode = current;
+                            avoidEncounter = false;
+                            UpdateHudStatus("停下开战  ·  玩家 " + (defender.Id + 1).ToString());
+                        }
+                        else if (!isHomeTile)
+                        {
+                            continue;
+                        }
+                    }
+                    else
+                    {
+                        // 正好停在别人所在的格子上：应战之外还给一个「避开」——不结算战斗、两人同格（R-MOVE-009）。
+                        encounterNode = current;
+                        bool avoid = false;
+                        awaitingEncounterAcceptance = hud.ShowPlayerEncounter(
                             movingPlayer,
                             defender,
                             () =>
                             {
-                                fight = true;
-                                answered = true;
+                                avoid = false;
+                                awaitingEncounterAcceptance = false;
                             },
                             () =>
                             {
-                                fight = false;
-                                answered = true;
-                            }))
-                    {
-                        while (!answered)
+                                avoid = true;
+                                awaitingEncounterAcceptance = false;
+                            },
+                            "避开",
+                            string.Concat(
+                                "玩家 ",
+                                (movingPlayer.Id + 1).ToString(),
+                                " 停在玩家 ",
+                                (defender.Id + 1).ToString(),
+                                " 所在的地块。开战会立刻结算这场战斗；避开则两人同格，这一轮就结束。"));
+                        while (awaitingEncounterAcceptance)
                         {
                             yield return null;
                         }
-                    }
 
-                    if (!fight)
+                        avoidEncounter = avoid;
+                        if (avoid)
+                        {
+                            UpdateHudStatus(
+                                "避开  ·  玩家 " + (defender.Id + 1).ToString() + "  ·  两人同格");
+                        }
+                        else
+                        {
+                            targetNodeId = current;
+                        }
+                    }
+                }
+
+                // 2. 战斗判断结束后：若刚刚选择了开战，则先结算战斗并在战后再按最新 C/P 弹出升级窗口；
+                // 否则立即核对玩家持有的 C 和 P 并弹出升级窗口。
+                if (!automaticPlayer && isHomeTile && movingPlayer.Level < 6)
+                {
+                    if (encounterNode == current && !avoidEncounter)
                     {
-                        continue;
+                        deferHomeUpgrade = true;
+                        break;
                     }
 
-                    targetNodeId = current;
-                    UpdateHudStatus("停下开战  ·  玩家 " + (defender.Id + 1).ToString());
+                    bool stoppingAtHome = isFinalStep;
+                    HomeUpgradeChoice chosenUpgrade = HomeUpgradeChoice.Decline;
+                    yield return PromptHomeUpgradeDecision(
+                        movingPlayer,
+                        currentNode,
+                        stoppingAtHome,
+                        value => chosenUpgrade = value);
+
+                    if (chosenUpgrade == HomeUpgradeChoice.SpendShards ||
+                        chosenUpgrade == HomeUpgradeChoice.SpendWins)
+                    {
+                        homeUpgradeChoice = chosenUpgrade;
+                        targetNodeId = current;
+                        if (defender != null)
+                        {
+                            avoidEncounter = true;
+                        }
+
+                        UpdateHudStatus(
+                            current == movingPlayer.HomeNode
+                                ? "停在自己的家  ·  升级结算"
+                                : "停在 Home  ·  升级结算");
+                        break;
+                    }
+
+                    if (stoppingAtHome)
+                    {
+                        homeUpgradeChoice = HomeUpgradeChoice.Decline;
+                        if (defender != null)
+                        {
+                            avoidEncounter = true;
+                        }
+
+                        break;
+                    }
+
+                    // 经过 Home 且选择继续前进：清除临时状态继续走剩余步数
+                    avoidEncounter = false;
+                    continue;
+                }
+
+                if (encounterNode == current)
+                {
                     break;
                 }
 
-                // 正好停在别人所在的格子上：应战之外还给一个「避开」——不结算战斗、两人同格（R-MOVE-009）。
-                encounterNode = current;
-                if (!automaticPlayer && hud != null)
+                if (!isFinalStep)
                 {
-                    bool avoid = false;
-                    awaitingEncounterAcceptance = hud.ShowPlayerEncounter(
-                        movingPlayer,
-                        defender,
-                        () =>
-                        {
-                            avoid = false;
-                            awaitingEncounterAcceptance = false;
-                        },
-                        () =>
-                        {
-                            avoid = true;
-                            awaitingEncounterAcceptance = false;
-                        },
-                        "避开",
-                        string.Concat(
-                            "玩家 ",
-                            (movingPlayer.Id + 1).ToString(),
-                            " 停在玩家 ",
-                            (defender.Id + 1).ToString(),
-                            " 所在的地块。开战会立刻结算这场战斗；避开则两人同格，这一轮就结束。"));
-                    while (awaitingEncounterAcceptance)
-                    {
-                        yield return null;
-                    }
-
-                    avoidEncounter = avoid;
-                    if (avoid)
-                    {
-                        UpdateHudStatus(
-                            "避开  ·  玩家 " + (defender.Id + 1).ToString() + "  ·  两人同格");
-                    }
+                    continue;
                 }
 
                 break;
@@ -716,7 +797,9 @@ namespace ProjectArtOfAll.Board
                         ? targetNodeId
                         : encounterNode >= 0 ? encounterNode : (int?)null,
                     forkDirections: forkDirections,
-                    avoidEncounter: avoidEncounter));
+                    avoidEncounter: avoidEncounter,
+                    homeUpgradeChoice: homeUpgradeChoice,
+                    deferHomeUpgrade: deferHomeUpgrade));
 
             PlayerTeleportedEvent teleport = match.Events.History
                 .Skip(eventStart)
@@ -766,6 +849,8 @@ namespace ProjectArtOfAll.Board
             LogPlayerCells("移动结束");
             cameraController?.SetPlayerMoving(false);
             cameraController?.NotifyPlayerMoved();
+            hud?.RefreshCardBand(HumanPlayer);
+            UpdateHudStatus();
 
             CombatResolvedEvent combat = match.Events.History
                 .Skip(eventStart)
@@ -775,6 +860,26 @@ namespace ProjectArtOfAll.Board
             {
                 yield return PlayCombat(combat, movingPlayer);
                 hud?.RefreshCardBand(HumanPlayer);
+                UpdateHudStatus();
+                ReportCombat(combat, movingPlayer, shardsBefore, winsBefore);
+            }
+
+            if (match.State.Phase == MatchPhase.AwaitHomeUpgrade)
+            {
+                HomeUpgradeChoice postCombatUpgrade = HomeUpgradeChoice.Decline;
+                if (!automaticPlayer && IsHumanSeat(movingPlayer) && movingPlayer.Level < 6)
+                {
+                    MapNode arrivalNode = graph.GetNode(movingPlayer.CurrentNode);
+                    yield return PromptHomeUpgradeDecision(
+                        movingPlayer,
+                        arrivalNode,
+                        stoppingHere: true,
+                        value => postCombatUpgrade = value);
+                }
+
+                match.Submit(new HomeUpgradeCommand(playerId, postCombatUpgrade));
+                hud?.RefreshCardBand(HumanPlayer);
+                UpdateHudStatus();
             }
 
             ResolveDeferredCorePhase();
@@ -807,11 +912,92 @@ namespace ProjectArtOfAll.Board
             }
 
             UpdateHudStatus(action);
+        }
 
-            if (combat != null)
+        private IEnumerator PromptHomeUpgradeDecision(
+            MatchPlayerState player,
+            MapNode node,
+            bool stoppingHere,
+            Action<HomeUpgradeChoice> onResult)
+        {
+            if (player == null || player.Level >= 6 || hud == null)
             {
-                ReportCombat(combat, movingPlayer, shardsBefore, winsBefore);
+                onResult?.Invoke(HomeUpgradeChoice.Decline);
+                yield break;
             }
+
+            int requiredShards = NormaRules.GetThreshold(player.Level, NormaType.Shard);
+            int requiredWins = NormaRules.GetThreshold(player.Level, NormaType.Wins);
+            bool hasEnoughC = player.Shards >= requiredShards;
+            bool hasEnoughP = player.Wins >= requiredWins;
+            bool canUpgrade = hasEnoughC || hasEnoughP;
+
+            string title = node.Id == player.HomeNode
+                ? (stoppingHere ? "停在自己的家" : "经过自己的家")
+                : (node.OwnerPlayerId >= 0
+                    ? (stoppingHere
+                        ? $"停在 P{node.OwnerPlayerId + 1} 的家"
+                        : $"经过 P{node.OwnerPlayerId + 1} 的家")
+                    : (stoppingHere ? "停在 Home" : "经过 Home"));
+
+            int nextLevel = Mathf.Min(6, player.Level + 1);
+            int nextCapacity = nextLevel >= 6
+                ? LoadoutRules.BagCapacity
+                : LoadoutRules.GetBattleCapacity(nextLevel);
+            string requirementSummary =
+                $"持有 C {player.Shards}/{requiredShards}（碎片）  或  P {player.Wins}/{requiredWins}（胜场）";
+            string body;
+            if (canUpgrade)
+            {
+                body = stoppingHere
+                    ? $"{requirementSummary}\n任一项达标即可扣除对应点数升级：Lv.{player.Level} → Lv.{nextLevel}（战斗栏开放至 {nextCapacity}c）。"
+                    : $"{requirementSummary}\n任一项达标即可停下并扣除对应点数升级为 Lv.{nextLevel}（战斗栏开放至 {nextCapacity}c，会放弃本轮剩余步数）。";
+            }
+            else
+            {
+                body = stoppingHere
+                    ? $"{requirementSummary}\nC 与 P 均未达到升级要求，当前无法升级。"
+                    : $"{requirementSummary}\nC 与 P 均未达到升级要求，当前无法升级（继续前进可保留剩余步数）。";
+            }
+
+            string shardsBtnLabel = $"消耗 {requiredShards} C\n升级";
+            string winsBtnLabel = $"消耗 {requiredWins} P\n升级";
+            string skipBtnLabel = stoppingHere
+                ? (canUpgrade ? "暂不升级" : "跳过")
+                : "继续前进";
+
+            bool answered = false;
+            HomeUpgradeChoice chosen = HomeUpgradeChoice.Decline;
+            if (hud.ShowHomeStopPrompt(
+                    value =>
+                    {
+                        chosen = value;
+                        answered = true;
+                    },
+                    title,
+                    body,
+                    shardsBtnLabel,
+                    hasEnoughC,
+                    winsBtnLabel,
+                    hasEnoughP,
+                    skipBtnLabel))
+            {
+                while (!answered)
+                {
+                    yield return null;
+                }
+            }
+
+            if (chosen == HomeUpgradeChoice.SpendShards && !hasEnoughC)
+            {
+                chosen = HomeUpgradeChoice.Decline;
+            }
+            else if (chosen == HomeUpgradeChoice.SpendWins && !hasEnoughP)
+            {
+                chosen = HomeUpgradeChoice.Decline;
+            }
+
+            onResult?.Invoke(chosen);
         }
 
         /// <summary>
@@ -1421,35 +1607,76 @@ namespace ProjectArtOfAll.Board
             Vector2Int currentCell = UnityMapGraphFactory.CellFromNodeId(currentNodeId);
             forkTargetTiles.Clear();
             forkTargetColors.Clear();
+            BoardTileView originTile = tilesByNode.TryGetValue(currentNodeId, out BoardTileView origin)
+                ? origin
+                : null;
+            Camera camera = Camera.main;
+            Vector3 originAnchor = originTile != null
+                ? originTile.transform.position +
+                  Vector3.up * (Mathf.Abs(originTile.transform.lossyScale.y) * 0.5f + 0.85f)
+                : Vector3.zero;
+            Vector3 originScreen = camera != null && originTile != null
+                ? camera.WorldToScreenPoint(originAnchor)
+                : Vector3.zero;
 
             foreach (int edge in edges)
             {
                 Vector2Int targetCell = UnityMapGraphFactory.CellFromNodeId(edge);
-                int landingNodeId = remainingSteps > 1 && graph != null
-                    ? MovementSolver.PredictLanding(
-                        graph,
-                        currentNodeId,
-                        previousNodeId,
-                        remainingSteps,
-                        edge,
-                        stopAtWarp: true)
-                    : edge;
-                BoardTileView targetTile = tilesByNode.ContainsKey(landingNodeId)
-                    ? tilesByNode[landingNodeId]
-                    : tilesByNode[edge];
-                Vector3 screen = Camera.main.WorldToScreenPoint(
-                    targetTile.transform.position + Vector3.up * 1.2f);
+                BoardTileView branchTile = tilesByNode[edge];
+                Vector3 worldAnchor = branchTile.transform.position +
+                    Vector3.up * (Mathf.Abs(branchTile.transform.lossyScale.y) * 0.5f + 0.85f);
+                Vector3 screen = camera != null
+                    ? camera.WorldToScreenPoint(worldAnchor)
+                    : Vector3.zero;
+                Vector2 screenDir = new Vector2(
+                    screen.x - originScreen.x,
+                    screen.y - originScreen.y);
+                float angleDeg = screenDir.sqrMagnitude > 0.001f
+                    ? Mathf.Atan2(screenDir.y, screenDir.x) * Mathf.Rad2Deg
+                    : 0f;
+                string arrowSymbol = screenDir.sqrMagnitude > 0.001f
+                    ? GetScreenArrowSymbol(angleDeg)
+                    : GetArrowSymbol(currentCell, targetCell);
+
                 Color color = ForkChoiceColors[choices.Count % ForkChoiceColors.Length];
                 choices.Add(
                     new BoardForkChoice(
                         screen,
-                        GetArrowSymbol(currentCell, targetCell),
-                        color));
-                forkTargetTiles.Add(targetTile);
+                        arrowSymbol,
+                        color,
+                        worldAnchor,
+                        originTile != null ? originAnchor : (Vector3?)null,
+                        angleDeg));
+                forkTargetTiles.Add(branchTile);
                 forkTargetColors.Add(color);
             }
 
             return choices;
+        }
+
+        private static string GetScreenArrowSymbol(float angleDeg)
+        {
+            float normalized = Mathf.Repeat(angleDeg + 22.5f, 360f);
+            int sector = Mathf.FloorToInt(normalized / 45f);
+            switch (sector)
+            {
+                case 0:
+                    return "→";
+                case 1:
+                    return "↗";
+                case 2:
+                    return "↑";
+                case 3:
+                    return "↖";
+                case 4:
+                    return "←";
+                case 5:
+                    return "↙";
+                case 6:
+                    return "↓";
+                default:
+                    return "↘";
+            }
         }
 
         private IEnumerator AnimateStep(
@@ -1664,12 +1891,19 @@ namespace ProjectArtOfAll.Board
             cameraController?.SetFollowTarget(
                 cameraFollowEnabled ? activeToken.transform : null);
 
-            hud?.SetDiceInteractable(
+            bool canRoll =
                 !match.IsFinished &&
                 !awaitingRewardChoice &&
                 !awaitingShop &&
                 IsHumanSeat(actor) &&
-                match.State.Phase == MatchPhase.AwaitRoll);
+                match.State.Phase == MatchPhase.AwaitRoll;
+            if (canRoll && lastDicePromptTurn != match.State.TurnNumber)
+            {
+                lastDicePromptTurn = match.State.TurnNumber;
+                hud?.ResetDiceResult();
+            }
+
+            hud?.SetDiceInteractable(canRoll);
         }
 
         /// <summary>当前席位是否由玩家操作（无 CPU 测试模式下恒为真）。</summary>

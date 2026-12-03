@@ -267,6 +267,24 @@ namespace ProjectArtOfAll.Core.Match
                 : cards.TryMoveToBag(cardUid, column);
         }
 
+        internal void ShiftBattleColumnsOnLevelUp(int previousLevel)
+        {
+            if (previousLevel < 1 || previousLevel >= 5 || Level <= previousLevel)
+            {
+                return;
+            }
+
+            int oldCapacity = LoadoutRules.GetBattleCapacity(previousLevel);
+            int newCapacity = Level >= 6
+                ? LoadoutRules.BagCapacity
+                : LoadoutRules.GetBattleCapacity(Level);
+            int deltaLeft = Math.Max(
+                0,
+                (LoadoutRules.BagCapacity - oldCapacity) / 2 -
+                (LoadoutRules.BagCapacity - newCapacity) / 2);
+            cards.ShiftBattleColumns(deltaLeft);
+        }
+
         internal bool TryUnequipCard(int cardUid)
         {
             return cards.TryUnequip(cardUid);

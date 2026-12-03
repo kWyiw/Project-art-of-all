@@ -184,4 +184,17 @@ namespace ProjectArtOfAll.Core.Match
         public int PlayerId { get; }
         public int TargetNodeId { get; }
     }
+
+    /// <summary>Home 格战斗结算完成后提交升级路线的确认命令。</summary>
+    public sealed class HomeUpgradeCommand : IMatchCommand
+    {
+        public HomeUpgradeCommand(int playerId, HomeUpgradeChoice choice)
+        {
+            PlayerId = playerId;
+            Choice = choice;
+        }
+
+        public int PlayerId { get; }
+        public HomeUpgradeChoice Choice { get; }
+    }
 }
