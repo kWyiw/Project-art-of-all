@@ -25,6 +25,9 @@ namespace ProjectArtOfAll.Board
 
         private const float MaxScale = 2.2f;
         private const int HandleHeight = 22;
+        private const float CombatBandWidth = 1004f;
+        private const float CombatSellWidth = 88f;
+        private const float CombatRevealDuration = 0.30f;
 
         private static readonly Color BagColor = new Color(0.92f, 0.94f, 0.96f, 1f);
         private static readonly Color BattleColor = new Color(0.98f, 0.97f, 0.93f, 1f);
@@ -57,6 +60,7 @@ namespace ProjectArtOfAll.Board
         private readonly List<GameObject> battleCells = new List<GameObject>();
 
         private CardInstance dragging;
+        private CardBandDragHandler draggingHandler;
         private bool pendingRefreshDuringDrag;
         private List<CardSlot> battleSlots = new List<CardSlot>();
 
@@ -72,6 +76,62 @@ namespace ProjectArtOfAll.Board
         private bool isAnimatingDrawer;
         private Vector3 dragPointerOffset;
         private RectTransform slotDropHighlight;
+
+        private bool isCombatMode;
+        private bool isPrepAdjustmentLocked;
+        private float combatRevealT;
+        private CombatHealthBarStrip combatHealthBar;
+        private readonly List<CombatCardRuntime> selfCombatCards = new List<CombatCardRuntime>();
+        private IReadOnlyList<CardSlot> combatOverrideSlots;
+        private int combatOverrideLevel = 1;
+        private bool sellZonesDetached;
+
+        public bool IsCombatLocked => isCombatMode || combatRevealT > 0.001f;
+        public bool IsCardAdjustmentLocked => IsCombatLocked || isPrepAdjustmentLocked;
+        public CombatHealthBarStrip CombatHealthBar => combatHealthBar;
+        public List<CombatCardRuntime> CombatCards => selfCombatCards;
+
+        public void SetPrepAdjustmentLocked(bool locked)
+        {
+            if (isPrepAdjustmentLocked == locked)
+            {
+                return;
+            }
+
+            isPrepAdjustmentLocked = locked;
+            if (locked)
+            {
+                CardHoverLift.ReleaseAll();
+                if (dragging != null)
+                {
+                    CancelActiveDrag();
+                }
+            }
+        }
+
+        public bool IsDragging(CardBandDragHandler handler)
+        {
+            return handler != null && draggingHandler == handler;
+        }
+
+        public void CancelActiveDrag()
+        {
+            HideSlotDropHighlight();
+            if (draggingHandler != null)
+            {
+                draggingHandler.ResetAfterCancelledDrag();
+            }
+
+            UpdateSellZoneVisual(sellImage, sellLabel, false, true);
+            UpdateSellZoneVisual(sellImageLeft, sellLabelLeft, false, true);
+            dragging = null;
+            draggingHandler = null;
+            pendingRefreshDuringDrag = false;
+            if (!isCombatMode && lastPlayer != null)
+            {
+                Refresh(lastPlayer);
+            }
+        }
 
         private CardBandController(BoardGameplayController gameplay, RectTransform root, Font font)
         {
@@ -189,7 +249,7 @@ namespace ProjectArtOfAll.Board
             rect.anchorMax = new Vector2(0.5f, 0f);
             rect.pivot = new Vector2(0.5f, 0f);
             rect.sizeDelta = new Vector2(1180f, BaseBandHeight);
-            rect.anchoredPosition = new Vector2(0f, 10f);
+            rect.anchoredPosition = new Vector2(0f, 0f);
             Image background = rootObject.GetComponent<Image>();
             background.color = new Color(0.03f, 0.05f, 0.06f, 0.94f);
             background.raycastTarget = false;
@@ -223,6 +283,11 @@ namespace ProjectArtOfAll.Board
         /// <summary>卡槽带固定使用与编辑器预览一致的基准尺寸（1180 × 272）。</summary>
         public void ApplyScreenLayout()
         {
+            if (IsCombatLocked)
+            {
+                return;
+            }
+
             float width = BaseBandWidth;
             float height = BaseBandHeight;
             scale = Mathf.Clamp(UserScale, 0.75f, 1.25f)
@@ -275,8 +340,8 @@ namespace ProjectArtOfAll.Board
         private void SetBandHeight(float height)
         {
             RectTransform rect = root;
-            rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, -4f);
-            rect.sizeDelta = new Vector2(rect.sizeDelta.x, height + 4f);
+            rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, 0f);
+            rect.sizeDelta = new Vector2(rect.sizeDelta.x, height);
             sceneView?.SyncContinuousShadow();
         }
 
@@ -324,6 +389,7 @@ namespace ProjectArtOfAll.Board
                 sellLabel.rectTransform.offsetMax = Vector2.zero;
             }
 
+            root.Find("Handle")?.SetAsLastSibling();
             slotWidth = CellWidthFor(bagRow.rect.width, 10);
         }
 
@@ -374,6 +440,11 @@ namespace ProjectArtOfAll.Board
 
         public void ToggleCollapsed()
         {
+            if (IsCombatLocked)
+            {
+                return;
+            }
+
             collapsed = !collapsed;
             handleLabel.text = collapsed ? "▴" : "▾";
             TriangleGraphic tri = root.Find("Handle/DrawerHandleTab/TriangleIcon")?.GetComponent<TriangleGraphic>();
@@ -393,6 +464,11 @@ namespace ProjectArtOfAll.Board
 
         internal void TickDrawerAnimation()
         {
+            if (IsCombatLocked)
+            {
+                return;
+            }
+
             if (!isAnimatingDrawer)
             {
                 return;
@@ -428,6 +504,11 @@ namespace ProjectArtOfAll.Board
         public void Refresh(MatchPlayerState player)
         {
             lastPlayer = player;
+            if (isCombatMode)
+            {
+                return;
+            }
+
             if (dragging != null)
             {
                 pendingRefreshDuringDrag = true;
@@ -437,6 +518,7 @@ namespace ProjectArtOfAll.Board
             pendingRefreshDuringDrag = false;
             ClearWidgets(bagWidgets);
             ClearWidgets(battleWidgets);
+            selfCombatCards.Clear();
             if (player == null)
             {
                 battleCapacityLabel.text = "—";
@@ -708,6 +790,10 @@ namespace ProjectArtOfAll.Board
             widget.GetComponent<Image>().color = plateColor;
             CardArtLibrary.Attach(widget.transform, card.Definition.SlotSize, plateColor);
 
+            RectTransform shadeRect = inBattle && isCombatMode
+                ? CombatCardRuntime.AttachCooldownShade(widget.transform)
+                : null;
+
             float thickness = Mathf.Max(2f, 2.2f * scale);
             AddFramedBorder(widget.transform, FrameColor(card.Definition.SlotSize), thickness, 13f * scale);
             int displayedValue = lastPlayer != null
@@ -763,6 +849,24 @@ namespace ProjectArtOfAll.Board
             CardBandDragHandler drag = widget.AddComponent<CardBandDragHandler>();
             drag.Bind(this, card, inBattle);
             bucket.Add(widget);
+
+            if (inBattle && isCombatMode)
+            {
+                selfCombatCards.Add(new CombatCardRuntime
+                {
+                    CardUid = card.Uid,
+                    CardName = card.Definition.DisplayName,
+                    Rect = rect,
+                    BasePosition = new Vector2(x, 0f),
+                    BaseSize = new Vector2(width, CardHeight),
+                    BaseSiblingIndex = rect.GetSiblingIndex(),
+                    PlateImage = widget.GetComponent<Image>(),
+                    Group = widget.GetComponent<CanvasGroup>(),
+                    ShadeRect = shadeRect,
+                    CooldownTicks = card.Definition.IsActive ? card.Definition.CooldownTicks : 0,
+                    AnchorTick = 0
+                });
+            }
         }
 
         /// <summary>相邻加成的角标文字：骰值 +N / 额外 N 颗骰 / MAX。</summary>
@@ -856,8 +960,14 @@ namespace ProjectArtOfAll.Board
 
         public void BeginDrag(CardBandDragHandler handler, PointerEventData eventData)
         {
+            if (IsCardAdjustmentLocked)
+            {
+                return;
+            }
+
             HideTooltip();
             dragging = handler.Card;
+            draggingHandler = handler;
             RectTransform rect = (RectTransform)handler.transform;
             if (RectTransformUtility.ScreenPointToWorldPointInRectangle(
                     root,
@@ -1037,6 +1147,17 @@ namespace ProjectArtOfAll.Board
 
             CardInstance card = handler.Card;
             dragging = null;
+            draggingHandler = null;
+            if (IsCardAdjustmentLocked)
+            {
+                if (!isCombatMode && lastPlayer != null)
+                {
+                    Refresh(lastPlayer);
+                }
+
+                return;
+            }
+
             if (card == null)
             {
                 if (pendingRefreshDuringDrag)
@@ -1211,6 +1332,313 @@ namespace ProjectArtOfAll.Board
 
             return null;
         }
+
+        // ---- combat mode -------------------------------------------------
+
+        public void EnterCombatMode(
+            int maxHealth,
+            int level,
+            IReadOnlyList<CardSlot> combatSlots)
+        {
+            HideTooltip();
+            CardHoverLift.ReleaseAll();
+            if (dragging != null)
+            {
+                if (draggingHandler != null)
+                {
+                    draggingHandler.ResetAfterCancelledDrag();
+                }
+
+                UpdateSellZoneVisual(sellImage, sellLabel, false, true);
+                UpdateSellZoneVisual(sellImageLeft, sellLabelLeft, false, true);
+                dragging = null;
+                draggingHandler = null;
+                HideSlotDropHighlight();
+            }
+
+            if (collapsed)
+            {
+                collapsed = false;
+                isAnimatingDrawer = false;
+                animatedBandHeight = expandedBandHeight;
+                targetBandHeight = expandedBandHeight;
+                handleLabel.text = "▾";
+                TriangleGraphic tri = root.Find("Handle/DrawerHandleTab/TriangleIcon")?.GetComponent<TriangleGraphic>();
+                tri?.SetPointUp(false);
+                SetDrawerContentsActive(true);
+                SetBandHeight(expandedBandHeight);
+                LayoutRows(expandedBandHeight);
+            }
+
+            isCombatMode = true;
+            combatOverrideSlots = combatSlots;
+            combatOverrideLevel = Mathf.Max(1, level);
+
+            RectMask2D mask = root.GetComponent<RectMask2D>();
+            if (mask != null)
+            {
+                mask.enabled = false;
+            }
+
+            EnsureCombatHealthBar();
+            EnsureHealthBarBehindBattleRow();
+            combatHealthBar?.SetValues(maxHealth, maxHealth, 0);
+            DetachSellZonesBehindBand();
+
+            int capacity = combatOverrideLevel >= 6
+                ? 10
+                : LoadoutRules.GetBattleCapacity(combatOverrideLevel);
+            battleCellCount = capacity;
+            ClearWidgets(battleWidgets);
+            selfCombatCards.Clear();
+            List<CardSlot> renderSlots = combatOverrideSlots != null
+                ? combatOverrideSlots.ToList()
+                : new List<CardSlot>();
+            RenderRow(battleRow, battleCells, battleWidgets, renderSlots, true, capacity);
+            ApplyCombatGeometry(combatRevealT);
+        }
+
+        public void ExitCombatMode()
+        {
+            if (!isCombatMode)
+            {
+                return;
+            }
+
+            isCombatMode = false;
+            combatOverrideSlots = null;
+            for (int i = 0; i < selfCombatCards.Count; i++)
+            {
+                selfCombatCards[i]?.ResetTransform();
+            }
+
+            selfCombatCards.Clear();
+            if (lastPlayer != null)
+            {
+                Refresh(lastPlayer);
+            }
+        }
+
+        public void ForceExitCombatImmediate()
+        {
+            isCombatMode = false;
+            combatRevealT = 0f;
+            combatOverrideSlots = null;
+            selfCombatCards.Clear();
+            if (combatHealthBar != null)
+            {
+                combatHealthBar.SetRevealedHeight(0f);
+            }
+
+            ReattachSellZones();
+            RectMask2D mask = root.GetComponent<RectMask2D>();
+            if (mask != null)
+            {
+                mask.enabled = true;
+            }
+
+            ApplyScreenLayout();
+            if (lastPlayer != null)
+            {
+                Refresh(lastPlayer);
+            }
+        }
+
+        public void TickCombatCards(int currentTick, float dt)
+        {
+            CombatCardRuntime.TickList(selfCombatCards, currentTick, dt, popDirectionY: 1f);
+        }
+
+        internal void TickCombatTransition()
+        {
+            float target = isCombatMode ? 1f : 0f;
+            if (!isCombatMode && combatRevealT <= 0f)
+            {
+                return;
+            }
+
+            if (!Mathf.Approximately(combatRevealT, target))
+            {
+                float step = Time.unscaledDeltaTime / CombatRevealDuration;
+                combatRevealT = isCombatMode
+                    ? Mathf.Min(1f, combatRevealT + step)
+                    : Mathf.Max(0f, combatRevealT - step);
+                ApplyCombatGeometry(combatRevealT);
+            }
+
+            if (!isCombatMode && combatRevealT <= 0f)
+            {
+                combatRevealT = 0f;
+                if (combatHealthBar != null)
+                {
+                    combatHealthBar.SetRevealedHeight(0f);
+                }
+
+                ReattachSellZones();
+                RectMask2D mask = root.GetComponent<RectMask2D>();
+                if (mask != null)
+                {
+                    mask.enabled = true;
+                }
+
+                ApplyScreenLayout();
+                if (lastPlayer != null)
+                {
+                    Refresh(lastPlayer);
+                }
+            }
+        }
+
+        private void EnsureCombatHealthBar()
+        {
+            if (combatHealthBar == null)
+            {
+                combatHealthBar = CombatHealthBarStrip.Create(root, font, "SelfHealthBar");
+                combatHealthBar.Rect.anchorMin = new Vector2(0f, 1f);
+                combatHealthBar.Rect.anchorMax = new Vector2(1f, 1f);
+                combatHealthBar.Rect.pivot = new Vector2(0.5f, 1f);
+                combatHealthBar.Rect.anchoredPosition = new Vector2(0f, -HandleHeight);
+                combatHealthBar.Rect.sizeDelta = new Vector2(0f, 0f);
+            }
+
+            EnsureHealthBarBehindBattleRow();
+        }
+
+        private void EnsureHealthBarBehindBattleRow()
+        {
+            if (combatHealthBar == null || combatHealthBar.Rect == null || battleRow == null)
+            {
+                return;
+            }
+
+            // 血条必须排在 Battle 行之前（渲染在卡牌下方），
+            // 否则战斗中我方卡牌施放腾起/放大时会被血条盖住。
+            int battleIndex = battleRow.GetSiblingIndex();
+            if (combatHealthBar.Rect.GetSiblingIndex() > battleIndex)
+            {
+                combatHealthBar.Rect.SetSiblingIndex(battleIndex);
+            }
+        }
+
+        private void DetachSellZonesBehindBand()
+        {
+            if (sellZonesDetached || root.parent == null)
+            {
+                return;
+            }
+
+            sellZonesDetached = true;
+            int rootIdx = root.GetSiblingIndex();
+            float sellH = expandedBandHeight - HandleHeight;
+            if (sellZoneLeft != null)
+            {
+                sellZoneLeft.SetParent(root.parent, false);
+                sellZoneLeft.SetSiblingIndex(rootIdx);
+                sellZoneLeft.anchorMin = new Vector2(0.5f, 0f);
+                sellZoneLeft.anchorMax = new Vector2(0.5f, 0f);
+                sellZoneLeft.pivot = new Vector2(0f, 0f);
+                sellZoneLeft.sizeDelta = new Vector2(CombatSellWidth, sellH);
+                sellZoneLeft.anchoredPosition = new Vector2(-BaseBandWidth * 0.5f, 0f);
+                rootIdx = root.GetSiblingIndex();
+            }
+
+            if (sellZone != null)
+            {
+                sellZone.SetParent(root.parent, false);
+                sellZone.SetSiblingIndex(rootIdx);
+                sellZone.anchorMin = new Vector2(0.5f, 0f);
+                sellZone.anchorMax = new Vector2(0.5f, 0f);
+                sellZone.pivot = new Vector2(1f, 0f);
+                sellZone.sizeDelta = new Vector2(CombatSellWidth, sellH);
+                sellZone.anchoredPosition = new Vector2(BaseBandWidth * 0.5f, 0f);
+            }
+        }
+
+        private void ReattachSellZones()
+        {
+            if (!sellZonesDetached)
+            {
+                return;
+            }
+
+            sellZonesDetached = false;
+            if (sellZoneLeft != null)
+            {
+                sellZoneLeft.SetParent(root, false);
+            }
+
+            if (sellZone != null)
+            {
+                sellZone.SetParent(root, false);
+            }
+        }
+
+        private void ApplyCombatGeometry(float t)
+        {
+            float inv = 1f - Mathf.Clamp01(t);
+            float eased = 1f - (inv * inv * inv);
+
+            float revealedHealth = CombatHealthBarStrip.StripHeight * eased;
+            float bandWidth = Mathf.Lerp(BaseBandWidth, CombatBandWidth, eased);
+            float inset = Mathf.Lerp(CombatSellWidth, 0f, eased);
+            float rowHeight = (expandedBandHeight - HandleHeight) * 0.5f;
+
+            root.anchoredPosition = new Vector2(root.anchoredPosition.x, -4f);
+            root.sizeDelta = new Vector2(bandWidth, expandedBandHeight + 4f + revealedHealth);
+
+            if (combatHealthBar != null)
+            {
+                combatHealthBar.Rect.anchoredPosition = new Vector2(0f, -HandleHeight);
+                combatHealthBar.SetRevealedHeight(revealedHealth);
+            }
+
+            if (battleRow != null)
+            {
+                battleRow.anchoredPosition = new Vector2(inset, -(HandleHeight + revealedHealth));
+                battleRow.sizeDelta = new Vector2(-inset * 2f, rowHeight);
+            }
+
+            if (bagRow != null)
+            {
+                bagRow.anchoredPosition = new Vector2(inset, -(HandleHeight + revealedHealth + rowHeight));
+                bagRow.sizeDelta = new Vector2(-inset * 2f, rowHeight);
+            }
+
+            if (sellZonesDetached && root.parent != null)
+            {
+                if (sellZoneLeft != null)
+                {
+                    sellZoneLeft.anchoredPosition = new Vector2(
+                        Mathf.Lerp(-BaseBandWidth * 0.5f, -CombatBandWidth * 0.5f + 16f, eased),
+                        0f);
+                }
+
+                if (sellZone != null)
+                {
+                    sellZone.anchoredPosition = new Vector2(
+                        Mathf.Lerp(BaseBandWidth * 0.5f, CombatBandWidth * 0.5f - 16f, eased),
+                        0f);
+                }
+
+                Transform shadowTf = root.parent.Find("CardBandShadow");
+                if (shadowTf is RectTransform shadowRect)
+                {
+                    int firstSellIdx = sellZoneLeft != null && sellZoneLeft.parent == root.parent
+                        ? sellZoneLeft.GetSiblingIndex()
+                        : (sellZone != null && sellZone.parent == root.parent ? sellZone.GetSiblingIndex() : root.GetSiblingIndex());
+                    if (shadowRect.GetSiblingIndex() >= firstSellIdx)
+                    {
+                        shadowRect.SetSiblingIndex(Mathf.Max(0, firstSellIdx));
+                    }
+
+                    shadowRect.anchorMin = root.anchorMin;
+                    shadowRect.anchorMax = root.anchorMax;
+                    shadowRect.pivot = root.pivot;
+                    shadowRect.anchoredPosition = new Vector2(root.anchoredPosition.x + 2f, -40f);
+                    shadowRect.sizeDelta = new Vector2(bandWidth + 24f, expandedBandHeight + revealedHealth + 44f);
+                }
+            }
+        }
     }
 
     /// <summary>画布尺寸变了（改窗口大小 / 分辨率）就重排一次，避免卡槽带错位。</summary>
@@ -1236,6 +1664,7 @@ namespace ProjectArtOfAll.Board
             }
 
             owner.TickDrawerAnimation();
+            owner.TickCombatTransition();
             if (Screen.width == lastWidth && Screen.height == lastHeight)
             {
                 return;
@@ -1279,17 +1708,42 @@ namespace ProjectArtOfAll.Board
 
         public void OnBeginDrag(PointerEventData eventData)
         {
+            if (owner != null && owner.IsCardAdjustmentLocked)
+            {
+                return;
+            }
+
             draggedSinceDown = true;
             owner?.BeginDrag(this, eventData);
         }
 
         public void OnDrag(PointerEventData eventData)
         {
+            if (owner != null && owner.IsCardAdjustmentLocked)
+            {
+                if (owner.IsDragging(this))
+                {
+                    owner.CancelActiveDrag();
+                }
+
+                return;
+            }
+
             owner?.Drag(this, eventData);
         }
 
         public void OnEndDrag(PointerEventData eventData)
         {
+            if (owner != null && owner.IsCardAdjustmentLocked)
+            {
+                if (owner.IsDragging(this))
+                {
+                    owner.CancelActiveDrag();
+                }
+
+                return;
+            }
+
             owner?.EndDrag(this, eventData);
         }
 
@@ -1308,12 +1762,34 @@ namespace ProjectArtOfAll.Board
 
         public void OnPointerEnter(PointerEventData eventData)
         {
+            if (owner != null && owner.IsCardAdjustmentLocked)
+            {
+                return;
+            }
+
             CardHoverLift.Apply(transform as RectTransform);
         }
 
         public void OnPointerExit(PointerEventData eventData)
         {
             CardHoverLift.Release(transform as RectTransform);
+        }
+
+        public void ResetAfterCancelledDrag()
+        {
+            draggedSinceDown = false;
+            transform.localScale = Vector3.one;
+            Shadow dragShadow = GetComponent<Shadow>();
+            if (dragShadow != null)
+            {
+                dragShadow.enabled = false;
+            }
+
+            CanvasGroup group = GetComponent<CanvasGroup>();
+            if (group != null)
+            {
+                group.blocksRaycasts = true;
+            }
         }
     }
 }

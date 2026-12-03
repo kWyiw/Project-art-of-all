@@ -1189,7 +1189,7 @@ namespace ProjectArtOfAll.Core.Match
 
         private void RerollShop(MatchPlayerState player)
         {
-            if (CurrentShop.RerollUsed)
+            if (CurrentShop.RemainingRerolls <= 0)
             {
                 throw new InvalidOperationException(
                     "This shop visit has already been rerolled.");
@@ -1202,7 +1202,7 @@ namespace ProjectArtOfAll.Core.Match
 
             AddShards(player, -ShopRerollCost);
             CurrentShop.ReplaceOffers(CreateShopOffers());
-            CurrentShop.RerollUsed = true;
+            CurrentShop.RemainingRerolls = Math.Max(0, CurrentShop.RemainingRerolls - 1);
         }
 
         private IReadOnlyList<ShopOffer> CreateShopOffers()

@@ -110,6 +110,8 @@ namespace ProjectArtOfAll.Board
         private StandeeClickPopupController standeeClickPopup;
         private CombatIntroOverlayView combatIntroOverlay;
         private TopRightEnemyCardView topRightEnemyCard;
+        private TopEnemyCardBandView topEnemyCardBand;
+        private CombatArenaPlaybackController combatArenaPlayback;
         private MatchPlayerState combatLeftPlayer;
         private bool combatCornerActive;
         private float combatCornerSlideT;
@@ -176,6 +178,23 @@ namespace ProjectArtOfAll.Board
             SetTestUiVisible(false);
         }
 
+        private RectTransform ResolveOverlayParent()
+        {
+            Transform baked = transform.Find("BakedOverlays");
+            return baked is RectTransform bakedRect ? bakedRect : (RectTransform)transform;
+        }
+
+        private T FindOverlayComponent<T>(RectTransform parent, string childName) where T : Component
+        {
+            Transform existing = parent != null ? parent.Find(childName) : null;
+            if (existing == null && parent != transform)
+            {
+                existing = transform.Find(childName);
+            }
+
+            return existing != null ? existing.GetComponent<T>() : null;
+        }
+
         private void EnsureTestUiButton()
         {
             if (testUiButton != null)
@@ -183,9 +202,104 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
-            testUiButton = BoardHudOverlayFactory.CreateDebugToggleButton(
-                (RectTransform)transform,
-                BoardHudOverlayFactory.CreateFont());
+            RectTransform parent = ResolveOverlayParent();
+            testUiButton = FindOverlayComponent<Button>(parent, "TestUiToggle");
+            if (testUiButton == null)
+            {
+                testUiButton = BoardHudOverlayFactory.CreateDebugToggleButton(
+                    parent,
+                    HudFont ?? BoardHudOverlayFactory.CreateFont());
+            }
+
+            if (testUiButton != null)
+            {
+                testUiButton.gameObject.SetActive(false);
+            }
+        }
+
+        private void EnsureTileTooltip()
+        {
+            if (tileTooltip != null)
+            {
+                return;
+            }
+
+            RectTransform parent = ResolveOverlayParent();
+            tileTooltip = FindOverlayComponent<BoardTileTooltip>(parent, "BoardTileTooltip");
+            if (tileTooltip == null)
+            {
+                tileTooltip = BoardTileTooltip.Create(
+                    parent,
+                    HudFont ?? BoardHudOverlayFactory.CreateFont());
+            }
+        }
+
+        private void EnsureRoundBanner()
+        {
+            if (roundBanner != null)
+            {
+                return;
+            }
+
+            RectTransform parent = ResolveOverlayParent();
+            roundBanner = FindOverlayComponent<BoardRoundBanner>(parent, "BoardRoundBanner");
+            if (roundBanner == null)
+            {
+                roundBanner = BoardRoundBanner.Create(
+                    parent,
+                    HudFont ?? BoardHudOverlayFactory.CreateFont());
+            }
+        }
+
+        private void EnsureShopView()
+        {
+            if (shopView != null &&
+                shopView.Overlay != null &&
+                shopView.Title != null &&
+                shopView.Subtitle != null &&
+                HasValidButtons(shopView.Buttons) &&
+                shopView.RerollButton != null &&
+                shopView.RerollLabel != null &&
+                shopView.LeaveButton != null &&
+                shopView.LeaveLabel != null)
+            {
+                return;
+            }
+
+            if (shopView != null && shopView.Overlay != null)
+            {
+                shopView.Overlay.SetActive(false);
+                if (Application.isPlaying)
+                {
+                    Destroy(shopView.Overlay);
+                }
+                else
+                {
+                    DestroyImmediate(shopView.Overlay);
+                }
+            }
+
+            shopView = BoardHudOverlayFactory.CreateShopView(
+                ResolveOverlayParent(),
+                HudFont ?? BoardHudOverlayFactory.CreateFont());
+        }
+
+        private static bool HasValidButtons(Button[] buttons)
+        {
+            if (buttons == null || buttons.Length == 0)
+            {
+                return false;
+            }
+
+            for (int index = 0; index < buttons.Length; index++)
+            {
+                if (buttons[index] == null)
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         public void ApplyDicePanelArknightsStyle()
@@ -472,6 +586,7 @@ namespace ProjectArtOfAll.Board
 
             RefreshModalFit();
             SyncActiveModalLayering();
+            SyncPrepCardAdjustmentLock();
 
             TickAutoQuality();
 
@@ -509,6 +624,22 @@ namespace ProjectArtOfAll.Board
             }
 
             TickCombatCornerSlide();
+            SyncPrepCardAdjustmentLock();
+        }
+
+        public bool IsCardAdjustmentLocked =>
+            (cardBand != null && cardBand.IsCardAdjustmentLocked) ||
+            (combatIntroOverlay != null && combatIntroOverlay.IsCardAdjustmentLocked);
+
+        private void SyncPrepCardAdjustmentLock()
+        {
+            if (cardBand == null)
+            {
+                return;
+            }
+
+            bool prepLocked = combatIntroOverlay != null && combatIntroOverlay.IsCardAdjustmentLocked;
+            cardBand.SetPrepAdjustmentLocked(prepLocked);
         }
 
 #if UNITY_EDITOR
@@ -775,10 +906,6 @@ namespace ProjectArtOfAll.Board
             }
 
             cardBand.Refresh(player ?? boardGameplay?.HumanPlayer);
-            if (cornerPanels != null)
-            {
-                cornerPanels.ApplyBandTop(cardBand.CurrentBandHeight);
-            }
         }
 
         /// <summary>开局三句提示：让没看过规则书的人也知道该按什么、能拖什么。</summary>
@@ -810,7 +937,7 @@ namespace ProjectArtOfAll.Board
             }
         }
 
-        /// <summary>PlayCombat：把这一场战斗按事件时间轴重播一遍，播完回调 onComplete。</summary>
+        /// <summary>PlayCombat：直接在当前双卡槽+立绘战斗界面上按事件时间轴重播战斗，播完回调 onComplete。</summary>
         public void PlayCombat(
             CombatResolvedEvent combat,
             string leftTitle,
@@ -822,6 +949,25 @@ namespace ProjectArtOfAll.Board
             {
                 onComplete?.Invoke();
                 return;
+            }
+
+            if (Application.isPlaying && cardBand != null)
+            {
+                EnsureCombatIntroOverlay();
+                EnsureTopEnemyCardBand();
+                EnsureCombatArenaPlayback();
+                if (combatArenaPlayback != null && topEnemyCardBand != null)
+                {
+                    ArrangeCombatIntroLayering();
+                    combatArenaPlayback.Play(
+                        combat,
+                        leftIsHuman,
+                        cardBand,
+                        topEnemyCardBand,
+                        combatIntroOverlay,
+                        onComplete);
+                    return;
+                }
             }
 
             if (combatPlayback == null)
@@ -846,6 +992,7 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
+            BoardHudOverlayFactory.ApplyCombatResultStyle(combatResultView);
             combatResultView.Title.text = title;
             combatResultView.Subtitle.text = subtitle;
             combatResultView.Body.text = body;
@@ -1803,7 +1950,6 @@ namespace ProjectArtOfAll.Board
                         defender,
                         () =>
                         {
-                            RestoreNormalHudLayering();
                             onAccepted?.Invoke();
                         },
                         () =>
@@ -1812,7 +1958,13 @@ namespace ProjectArtOfAll.Board
                             onIgnored?.Invoke();
                         },
                         ignoreLabel,
-                        subtitle);
+                        subtitle,
+                        onCountdownStart: () =>
+                        {
+                            EnsureTopEnemyCardBand();
+                            topEnemyCardBand?.ShowForPlayer(defender);
+                            ArrangeCombatIntroLayering();
+                        });
                     ArrangeCombatIntroLayering();
                     return true;
                 }
@@ -2002,12 +2154,14 @@ namespace ProjectArtOfAll.Board
 
             if (cardTooltip != null && cardTooltip.gameObject.activeSelf)
             {
-                if (cardTooltip.transform.parent != transform)
+                RectTransform tooltipCanvas = CardTooltipHost.CanvasRect(transform);
+                Transform targetParent = tooltipCanvas != null ? (Transform)tooltipCanvas : transform;
+                if (cardTooltip.transform.parent != targetParent)
                 {
-                    cardTooltip.transform.SetParent(transform, true);
+                    cardTooltip.transform.SetParent(targetParent, false);
                 }
 
-                if (cardTooltip.transform.GetSiblingIndex() < transform.childCount - 1)
+                if (cardTooltip.transform.GetSiblingIndex() < targetParent.childCount - 1)
                 {
                     cardTooltip.transform.SetAsLastSibling();
                 }
@@ -2091,9 +2245,11 @@ namespace ProjectArtOfAll.Board
 
                 if (cardTooltip != null && cardTooltip.gameObject.activeSelf)
                 {
-                    if (cardTooltip.transform.parent != transform)
+                    RectTransform tooltipCanvas = CardTooltipHost.CanvasRect(transform);
+                    Transform targetParent = tooltipCanvas != null ? (Transform)tooltipCanvas : transform;
+                    if (cardTooltip.transform.parent != targetParent)
                     {
-                        cardTooltip.transform.SetParent(transform, true);
+                        cardTooltip.transform.SetParent(targetParent, false);
                     }
 
                     cardTooltip.transform.SetAsLastSibling();
@@ -2127,7 +2283,9 @@ namespace ProjectArtOfAll.Board
                     }
                 }
 
-                if (cardTooltip != null && cardTooltip.transform.parent != bakedOverlaysParent)
+                if (cardTooltip != null &&
+                    !cardTooltip.gameObject.activeSelf &&
+                    cardTooltip.transform.parent != bakedOverlaysParent)
                 {
                     cardTooltip.transform.SetParent(bakedOverlaysParent, true);
                 }
@@ -2248,15 +2406,16 @@ namespace ProjectArtOfAll.Board
         }
 
         /// <summary>
-        /// 直接调出屏幕中央 5 秒倒计时（05:00）与两侧滑入立绘。
+        /// 直接调出屏幕中央 7 秒倒计时（07:00）与两侧滑入立绘。
         /// </summary>
         public void ShowCombatCountdown(
             MatchPlayerState leftPlayer,
             MatchPlayerState rightPlayer,
             string opponentDisplayName,
-            int monsterLevel,
+            int enemyLevel,
             int monsterMaxHealth,
             bool isBoss,
+            IReadOnlyList<CardSlot> enemySlots,
             Action onCompleted)
         {
             if (!Application.isPlaying)
@@ -2277,9 +2436,22 @@ namespace ProjectArtOfAll.Board
                 leftPlayer,
                 rightPlayer,
                 opponentDisplayName,
-                monsterLevel,
+                enemyLevel,
                 monsterMaxHealth,
                 isBoss);
+            EnsureTopEnemyCardBand();
+            if (topEnemyCardBand != null)
+            {
+                if (rightPlayer != null)
+                {
+                    topEnemyCardBand.ShowForPlayer(rightPlayer);
+                }
+                else
+                {
+                    int cap = enemyLevel >= 6 ? 10 : LoadoutRules.GetBattleCapacity(Mathf.Max(1, enemyLevel));
+                    topEnemyCardBand.ShowSlots(cap, enemySlots, isPvp: false);
+                }
+            }
             combatIntroOverlay.ShowCountdownDirect(
                 leftPlayer != null ? leftPlayer.Id : 0,
                 rightPlayer != null ? rightPlayer.Id : -1,
@@ -2287,7 +2459,6 @@ namespace ProjectArtOfAll.Board
                 isBoss,
                 () =>
                 {
-                    RestoreNormalHudLayering();
                     onCompleted?.Invoke();
                 });
             ArrangeCombatIntroLayering();
@@ -2332,6 +2503,41 @@ namespace ProjectArtOfAll.Board
                 topRightEnemyCard = TopRightEnemyCardView.Create(
                     (RectTransform)transform,
                     HudFont ?? BoardHudOverlayFactory.CreateFont());
+            }
+        }
+
+        private void EnsureTopEnemyCardBand()
+        {
+            if (topEnemyCardBand != null || !Application.isPlaying)
+            {
+                return;
+            }
+
+            Transform existing = transform.Find("TopEnemyCardBand");
+            if (existing != null)
+            {
+                topEnemyCardBand = existing.GetComponent<TopEnemyCardBandView>();
+            }
+
+            if (topEnemyCardBand == null)
+            {
+                topEnemyCardBand = TopEnemyCardBandView.Create(
+                    (RectTransform)transform,
+                    HudFont ?? BoardHudOverlayFactory.CreateFont());
+            }
+        }
+
+        private void EnsureCombatArenaPlayback()
+        {
+            if (combatArenaPlayback != null || !Application.isPlaying)
+            {
+                return;
+            }
+
+            combatArenaPlayback = gameObject.GetComponent<CombatArenaPlaybackController>();
+            if (combatArenaPlayback == null)
+            {
+                combatArenaPlayback = gameObject.AddComponent<CombatArenaPlaybackController>();
             }
         }
 
@@ -2392,6 +2598,7 @@ namespace ProjectArtOfAll.Board
             combatCornerActive = false;
             combatLeftPlayer = null;
             topRightEnemyCard?.SlideOut();
+            topEnemyCardBand?.SlideOut();
 
             if (globalPauseButton != null)
             {
@@ -2437,6 +2644,11 @@ namespace ProjectArtOfAll.Board
                 cardBandView.transform.SetAsLastSibling();
             }
 
+            if (topEnemyCardBand != null)
+            {
+                topEnemyCardBand.transform.SetAsLastSibling();
+            }
+
             // 3. 左上角玩家卡、右上角敌人镜像卡及正在收起的角落按钮置顶于底幕之上
             Transform topLeftCard = transform.Find("TopLeftPlayerCard");
             if (topLeftCard != null)
@@ -2466,6 +2678,13 @@ namespace ProjectArtOfAll.Board
 
             if (cardTooltip != null && cardTooltip.gameObject.activeSelf)
             {
+                RectTransform tooltipCanvas = CardTooltipHost.CanvasRect(transform);
+                Transform targetParent = tooltipCanvas != null ? (Transform)tooltipCanvas : transform;
+                if (cardTooltip.transform.parent != targetParent)
+                {
+                    cardTooltip.transform.SetParent(targetParent, false);
+                }
+
                 cardTooltip.transform.SetAsLastSibling();
             }
 
@@ -2485,6 +2704,11 @@ namespace ProjectArtOfAll.Board
             if (cardBandView != null)
             {
                 cardBandView.transform.SetAsFirstSibling();
+            }
+
+            if (topEnemyCardBand != null)
+            {
+                topEnemyCardBand.transform.SetAsFirstSibling();
             }
 
             Transform shadow = transform.Find("CardBandShadow");
@@ -2583,9 +2807,11 @@ namespace ProjectArtOfAll.Board
             encounterVisible = false;
             encounterAcceptedHandler = null;
             encounterIgnoredHandler = null;
+            combatArenaPlayback?.CancelImmediate();
             combatIntroOverlay?.HideImmediate();
             ExitCombatCornerMode();
             topRightEnemyCard?.HideImmediate();
+            topEnemyCardBand?.HideImmediate();
             if (encounterOverlay != null)
             {
                 encounterOverlay.SetActive(false);
@@ -2653,29 +2879,19 @@ namespace ProjectArtOfAll.Board
         private void BindOverlayViews()
         {
             EnsureNormaChoiceView();
-            if (encounterOverlay == null ||
-                cardView == null ||
-                homeStopView == null ||
-                normaChoiceView == null ||
-                rewardView == null ||
-                shopView == null ||
-                eventView == null ||
-                combatResultView == null ||
-                cornerPanels == null ||
-                dossier == null ||
-                eventFeed == null ||
-                fieldInfo == null ||
-                tileTooltip == null ||
-                roundBanner == null ||
-                pauseOverlay == null ||
-                combatPlayback == null ||
-                cardTooltip == null ||
-                cardBandView == null)
+            EnsureTileTooltip();
+            EnsureRoundBanner();
+            EnsureTestUiButton();
+            EnsureShopView();
+
+            string missingOverlays = DescribeMissingOverlays();
+            if (!string.IsNullOrEmpty(missingOverlays))
             {
                 Debug.LogError(
-                    "[BoardHUD] Baked overlay references are incomplete. " +
-                    "Run Tools/Project Art of All/Rebake Gameplay UI.");
-                return;
+                    string.Concat(
+                        "[BoardHUD] Baked overlay references are incomplete (",
+                        missingOverlays,
+                        "). Run Tools/Project Art of All/Rebake Gameplay UI."));
             }
 
             if (encounterAcceptButton != null)
@@ -2690,46 +2906,86 @@ namespace ProjectArtOfAll.Board
                 encounterIgnoreButton.onClick.AddListener(IgnoreEncounter);
             }
 
-            if (cardView.CloseButton != null)
+            if (cardView != null && cardView.CloseButton != null)
             {
                 cardView.CloseButton.onClick.RemoveAllListeners();
                 cardView.CloseButton.onClick.AddListener(ToggleCardView);
             }
 
-            for (int index = 0; index < rewardView.Buttons.Length; index++)
+            if (rewardView != null && rewardView.Buttons != null)
             {
-                int captured = index;
-                rewardView.Buttons[index].onClick.RemoveAllListeners();
-                rewardView.Buttons[index].onClick.AddListener(
-                    () => OnRewardChosen(captured));
+                for (int index = 0; index < rewardView.Buttons.Length; index++)
+                {
+                    if (rewardView.Buttons[index] == null)
+                    {
+                        continue;
+                    }
+
+                    int captured = index;
+                    rewardView.Buttons[index].onClick.RemoveAllListeners();
+                    rewardView.Buttons[index].onClick.AddListener(
+                        () => OnRewardChosen(captured));
+                }
             }
 
-            for (int index = 0; index < shopView.Buttons.Length; index++)
+            if (shopView != null)
             {
-                int captured = index;
-                shopView.Buttons[index].onClick.RemoveAllListeners();
-                shopView.Buttons[index].onClick.AddListener(
-                    () => OnShopBuy(captured));
+                if (shopView.Buttons != null)
+                {
+                    for (int index = 0; index < shopView.Buttons.Length; index++)
+                    {
+                        if (shopView.Buttons[index] == null)
+                        {
+                            continue;
+                        }
+
+                        int captured = index;
+                        shopView.Buttons[index].onClick.RemoveAllListeners();
+                        shopView.Buttons[index].onClick.AddListener(
+                            () => OnShopBuy(captured));
+                    }
+                }
+
+                if (shopView.RerollButton != null)
+                {
+                    shopView.RerollButton.onClick.RemoveAllListeners();
+                    shopView.RerollButton.onClick.AddListener(OnShopReroll);
+                }
+
+                if (shopView.LeaveButton != null)
+                {
+                    shopView.LeaveButton.onClick.RemoveAllListeners();
+                    shopView.LeaveButton.onClick.AddListener(OnShopLeave);
+                }
             }
 
-            shopView.RerollButton.onClick.RemoveAllListeners();
-            shopView.RerollButton.onClick.AddListener(OnShopReroll);
-            shopView.LeaveButton.onClick.RemoveAllListeners();
-            shopView.LeaveButton.onClick.AddListener(OnShopLeave);
-
-            for (int index = 0; index < eventView.Buttons.Length; index++)
+            if (eventView != null)
             {
-                int captured = index;
-                eventView.Buttons[index].onClick.RemoveAllListeners();
-                eventView.Buttons[index].onClick.AddListener(
-                    () => OnEventOptionChosen(captured));
+                if (eventView.Buttons != null)
+                {
+                    for (int index = 0; index < eventView.Buttons.Length; index++)
+                    {
+                        if (eventView.Buttons[index] == null)
+                        {
+                            continue;
+                        }
+
+                        int captured = index;
+                        eventView.Buttons[index].onClick.RemoveAllListeners();
+                        eventView.Buttons[index].onClick.AddListener(
+                            () => OnEventOptionChosen(captured));
+                    }
+                }
+
+                if (eventView.LeaveButton != null)
+                {
+                    eventView.LeaveButton.onClick.RemoveAllListeners();
+                    eventView.LeaveButton.onClick.AddListener(
+                        () => OnEventOptionChosen(-1));
+                }
             }
 
-            eventView.LeaveButton.onClick.RemoveAllListeners();
-            eventView.LeaveButton.onClick.AddListener(
-                () => OnEventOptionChosen(-1));
-
-            if (combatResultView.CloseButton != null)
+            if (combatResultView != null && combatResultView.CloseButton != null)
             {
                 combatResultView.CloseButton.onClick.RemoveAllListeners();
                 combatResultView.CloseButton.onClick.AddListener(HideCombatResult);
@@ -2737,10 +2993,20 @@ namespace ProjectArtOfAll.Board
 
             if (cornerPanels != null)
             {
-                cornerPanels.Bind(ShowDossier);
+                Destroy(cornerPanels.gameObject);
+                cornerPanels = null;
             }
-            dossier.BindClose(HideDossier);
-            pauseOverlay.Bind(TogglePause);
+
+            if (dossier != null)
+            {
+                dossier.BindClose(HideDossier);
+            }
+
+            if (pauseOverlay != null)
+            {
+                pauseOverlay.Bind(TogglePause);
+            }
+
             EnsureGlobalPauseButton();
             EnsureTileIconToggleButton();
             if (testUiButton != null)
@@ -2748,7 +3014,46 @@ namespace ProjectArtOfAll.Board
                 testUiButton.onClick.RemoveAllListeners();
                 testUiButton.onClick.AddListener(ToggleTestUi);
             }
-            CardTooltipHost.Register(cardTooltip);
+
+            if (cardTooltip != null)
+            {
+                CardTooltipHost.Register(cardTooltip);
+            }
+        }
+
+        private string DescribeMissingOverlays()
+        {
+            List<string> missing = null;
+            void Check(bool isMissing, string name)
+            {
+                if (!isMissing)
+                {
+                    return;
+                }
+
+                missing ??= new List<string>();
+                missing.Add(name);
+            }
+
+            Check(encounterOverlay == null, nameof(encounterOverlay));
+            Check(cardView == null || cardView.Overlay == null, nameof(cardView));
+            Check(homeStopView == null || homeStopView.Overlay == null, nameof(homeStopView));
+            Check(normaChoiceView == null || normaChoiceView.Overlay == null, nameof(normaChoiceView));
+            Check(rewardView == null || rewardView.Overlay == null, nameof(rewardView));
+            Check(shopView == null || shopView.Overlay == null, nameof(shopView));
+            Check(eventView == null || eventView.Overlay == null, nameof(eventView));
+            Check(combatResultView == null || combatResultView.Overlay == null, nameof(combatResultView));
+            Check(dossier == null, nameof(dossier));
+            Check(eventFeed == null, nameof(eventFeed));
+            Check(fieldInfo == null, nameof(fieldInfo));
+            Check(tileTooltip == null, nameof(tileTooltip));
+            Check(roundBanner == null, nameof(roundBanner));
+            Check(pauseOverlay == null, nameof(pauseOverlay));
+            Check(combatPlayback == null, nameof(combatPlayback));
+            Check(cardTooltip == null, nameof(cardTooltip));
+            Check(cardBandView == null, nameof(cardBandView));
+
+            return missing == null ? string.Empty : string.Join(", ", missing);
         }
 
         private void EnsureGlobalPauseButton()
@@ -3163,11 +3468,7 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
-            Transform parent = transform.Find("BakedOverlays");
-            if (parent == null)
-            {
-                parent = transform;
-            }
+            Transform parent = ResolveOverlayParent();
 
             if (normaChoiceView != null && normaChoiceView.Overlay != null)
             {
@@ -3301,6 +3602,7 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
+            CardTooltipHost.Hide();
             if (pauseOverlay.transform.parent != transform)
             {
                 pauseOverlay.transform.SetParent(transform, true);
@@ -3393,9 +3695,17 @@ namespace ProjectArtOfAll.Board
             }
 
             cachedState = state;
-            if (cornerPanels == null)
+            if (cornerPanels != null)
             {
-                return;
+                if (Application.isPlaying)
+                {
+                    Destroy(cornerPanels.gameObject);
+                }
+                else
+                {
+                    DestroyImmediate(cornerPanels.gameObject);
+                }
+                cornerPanels = null;
             }
 
             if (humanPlayerId < 0 && boardGameplay != null && boardGameplay.HumanPlayer != null)
@@ -3403,14 +3713,6 @@ namespace ProjectArtOfAll.Board
                 humanPlayerId = boardGameplay.HumanPlayer.Id;
             }
 
-            if (cornerPanels != null && cornerPanels.gameObject.activeSelf)
-            {
-                cornerPanels.Refresh(state, humanPlayerId);
-                if (cardBand != null)
-                {
-                    cornerPanels.ApplyBandTop(cardBand.CurrentBandHeight);
-                }
-            }
             TopLeftPlayerCardView topLeftCard = GetComponentInChildren<TopLeftPlayerCardView>(true);
             if (topLeftCard != null)
             {
@@ -3469,17 +3771,15 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
+            BoardHudOverlayFactory.ApplyRewardChoiceStyle(rewardView);
             rewardChoiceHandler = onChosen;
-            rewardView.Title.text = string.Concat(
-                "奖励 · 玩家 ",
-                (player.Id + 1).ToString(),
-                " · 选一张");
+            rewardView.Title.text = "奖励 · 选一张";
             rewardView.Subtitle.text = string.Concat(
                 "免费获得 · 背包 ",
                 player.BagCardWidth.ToString(),
                 "/",
                 LoadoutRules.BagCapacity.ToString(),
-                "c · 装不下的牌会置灰（R-TILE-006、R-ECO-006）");
+                "c · 装不下的牌会置灰");
 
             for (int index = 0; index < rewardView.Buttons.Length; index++)
             {
@@ -3500,8 +3800,18 @@ namespace ProjectArtOfAll.Board
                         "  ·  装不下（需要 ",
                         definition.SlotSize.ToString(),
                         "c）");
+                rewardView.Metas[index].color = fits
+                    ? new Color(0.42f, 0.46f, 0.52f, 1f)
+                    : new Color(0.84f, 0.22f, 0.20f, 1f);
                 rewardView.Details[index].text = CardText.Description(definition);
                 rewardView.Buttons[index].interactable = fits;
+                UnityEngine.UI.Text take = rewardView.Buttons[index].transform.Find("Take")?.GetComponent<UnityEngine.UI.Text>();
+                if (take != null)
+                {
+                    take.color = fits
+                        ? new Color(0.76f, 0.49f, 0.02f, 1f)
+                        : new Color(0.55f, 0.58f, 0.62f, 1f);
+                }
                 BindHover(rewardView.Buttons[index].gameObject, definition);
             }
 
@@ -3529,20 +3839,13 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
+            BoardHudOverlayFactory.ApplyEventStyle(eventView);
             shownEvent = session;
             eventChoiceHandler = onChosen;
 
             MatchEventDefinition definition = session.Definition;
             eventView.Title.text = definition.Title;
-            eventView.Subtitle.text = string.Concat(
-                definition.Description,
-                "  ·  碎片 ",
-                player.Shards.ToString(),
-                "  ·  背包 ",
-                player.BagCardWidth.ToString(),
-                "/",
-                LoadoutRules.BagCapacity.ToString(),
-                "c");
+            eventView.Subtitle.text = definition.Description;
 
             for (int index = 0; index < eventView.Buttons.Length; index++)
             {
@@ -3571,9 +3874,11 @@ namespace ProjectArtOfAll.Board
                     : player.Shards < shardCost
                         ? string.Concat("差 ", (shardCost - player.Shards).ToString(), " 碎片")
                         : string.Concat("需要 ", option.WinsCost.ToString(), " 胜场");
-                eventView.Costs[index].color = affordable
-                    ? new Color(0.92f, 0.69f, 0.27f, 1f)
-                    : new Color(0.86f, 0.44f, 0.40f, 1f);
+                eventView.Costs[index].color = !affordable
+                    ? new Color(0.84f, 0.22f, 0.20f, 1f)
+                    : (shardCost == 0 && option.WinsCost == 0)
+                        ? new Color(0.12f, 0.56f, 0.28f, 1f)
+                        : new Color(0.76f, 0.49f, 0.02f, 1f);
 
                 if (option.CardWidth > 0 && !fits)
                 {
@@ -3708,6 +4013,7 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
+            BoardHudOverlayFactory.ApplyShopStyle(shopView);
             shopBuyHandler = onBuy;
             shopRerollHandler = onReroll;
             shopLeaveHandler = onLeave;
@@ -3751,18 +4057,8 @@ namespace ProjectArtOfAll.Board
 
         private void RenderShop(MatchPlayerState player, ShopSession shop)
         {
-            shopView.Title.text = string.Concat(
-                "商店 · 玩家 ",
-                (player.Id + 1).ToString(),
-                " · 停留结算");
-            shopView.Subtitle.text = string.Concat(
-                "持有 ",
-                player.Shards.ToString(),
-                " 碎片 · 背包 ",
-                player.BagCardWidth.ToString(),
-                "/",
-                LoadoutRules.BagCapacity.ToString(),
-                "c · 价格 1c=2 / 2c=4 / 3c=8 碎片 · 每次停留刷新一次（§2.5）");
+            shopView.Title.text = "商店";
+            shopView.Subtitle.text = "珍宝售价 1c=2碎片 2c=4碎片 3c=8碎片";
 
             for (int index = 0; index < shopView.Buttons.Length; index++)
             {
@@ -3801,22 +4097,47 @@ namespace ProjectArtOfAll.Board
                     ? string.Concat(offer.Price.ToString(), " 碎片")
                     : "已买下";
                 shopView.Prices[index].color = purchasable
-                    ? new Color(0.92f, 0.69f, 0.27f, 1f)
-                    : new Color(0.6f, 0.58f, 0.54f, 1f);
+                    ? new Color(0.76f, 0.49f, 0.02f, 1f)
+                    : new Color(0.55f, 0.58f, 0.62f, 1f);
                 shopView.Buttons[index].interactable = purchasable;
                 BindHover(shopView.Buttons[index].gameObject, definition);
             }
 
-            bool canReroll = !shop.RerollUsed &&
+            int remainingRerolls = Mathf.Max(0, shop.RemainingRerolls);
+            bool canReroll = remainingRerolls > 0 &&
                 player.Shards >= MatchController.ShopRerollCost;
             shopView.RerollButton.interactable = canReroll;
             shopView.RerollLabel.text = string.Concat(
-                "重掷 · ",
+                "重掷*",
+                remainingRerolls.ToString(),
+                " · ",
                 MatchController.ShopRerollCost.ToString(),
                 " 碎片");
-            shopView.RerollHint.text = shop.RerollUsed
-                ? "本次停留已经重掷过（R-ECO-004）"
-                : "每次停留只能重掷 1 次";
+
+            UnityEngine.UI.Image rerollImage = shopView.RerollButton.GetComponent<UnityEngine.UI.Image>();
+            if (rerollImage != null)
+            {
+                rerollImage.color = canReroll
+                    ? new Color(0.97f, 0.78f, 0.06f, 1f)
+                    : new Color(0.84f, 0.86f, 0.89f, 1f);
+            }
+
+            UnityEngine.UI.Outline rerollOutline = shopView.RerollButton.GetComponent<UnityEngine.UI.Outline>();
+            if (rerollOutline != null)
+            {
+                rerollOutline.effectColor = canReroll
+                    ? new Color(0.07f, 0.08f, 0.10f, 1f)
+                    : new Color(0.55f, 0.58f, 0.62f, 0.8f);
+            }
+
+            shopView.RerollLabel.color = canReroll
+                ? new Color(0.07f, 0.08f, 0.10f, 1f)
+                : new Color(0.45f, 0.48f, 0.52f, 1f);
+
+            if (shopView.LeaveLabel != null)
+            {
+                shopView.LeaveLabel.text = "不买了";
+            }
         }
 
         private void OnShopBuy(int offerIndex)

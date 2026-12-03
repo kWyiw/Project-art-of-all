@@ -57,7 +57,7 @@ namespace ProjectArtOfAll.Board
             root.anchorMax = new Vector2(0.5f, 0f);
             root.pivot = new Vector2(0.5f, 0f);
             root.sizeDelta = new Vector2(1180f, CardBandController.BaseBandHeight);
-            root.anchoredPosition = new Vector2(0f, 10f);
+            root.anchoredPosition = new Vector2(0f, 0f);
 
             Image background = rootObject.GetComponent<Image>();
             background.color = new Color(0.03f, 0.05f, 0.06f, 0.94f);
@@ -152,7 +152,8 @@ namespace ProjectArtOfAll.Board
 
             if (bandRoot != null)
             {
-                bandRoot.anchoredPosition = new Vector2(bandRoot.anchoredPosition.x, -4f);
+                bandRoot.anchoredPosition = new Vector2(bandRoot.anchoredPosition.x, 0f);
+                bandRoot.sizeDelta = new Vector2(bandRoot.sizeDelta.x, CardBandController.BaseBandHeight);
                 Image bg = bandRoot.GetComponent<Image>();
                 if (bg != null)
                 {
@@ -165,7 +166,7 @@ namespace ProjectArtOfAll.Board
                 {
                     mask = bandRoot.gameObject.AddComponent<RectMask2D>();
                 }
-                mask.padding = new Vector4(0f, 0f, 0f, -36f);
+                mask.padding = new Vector4(-4f, -4f, -4f, -36f);
 
                 Outline border = bandRoot.GetComponent<Outline>();
                 if (border == null)
@@ -213,8 +214,8 @@ namespace ProjectArtOfAll.Board
                     RectTransform handleRect = handleTf as RectTransform;
                     if (handleRect != null)
                     {
-                        handleRect.offsetMin = new Vector2(0f, -22f);
-                        handleRect.offsetMax = Vector2.zero;
+                        handleRect.offsetMin = new Vector2(-2f, -22f);
+                        handleRect.offsetMax = new Vector2(2f, 0f);
                     }
 
                     Image handleBg = handleTf.GetComponent<Image>();
@@ -223,7 +224,7 @@ namespace ProjectArtOfAll.Board
                         handleBg.color = inkBlack;
                     }
 
-                    // 顶部居中突出把手块（4:3 比例：40x30）
+                    // 顶部居中突出把手块（与敌方手牌区把手比例一致：52x22）
                     Transform tabTf = handleTf.Find("DrawerHandleTab");
                     if (tabTf == null)
                     {
@@ -234,7 +235,7 @@ namespace ProjectArtOfAll.Board
                         tabRect.anchorMax = new Vector2(0.5f, 1f);
                         tabRect.pivot = new Vector2(0.5f, 0f);
                         tabRect.anchoredPosition = new Vector2(0f, 0f);
-                        tabRect.sizeDelta = new Vector2(52f, 30f);
+                        tabRect.sizeDelta = new Vector2(52f, 22f);
                         Image tabImg = tabObj.GetComponent<Image>();
                         tabImg.color = inkBlack;
                         tabImg.raycastTarget = true;
@@ -259,8 +260,11 @@ namespace ProjectArtOfAll.Board
                         RectTransform tabRect = tabTf as RectTransform;
                         if (tabRect != null)
                         {
+                            tabRect.anchorMin = new Vector2(0.5f, 1f);
+                            tabRect.anchorMax = new Vector2(0.5f, 1f);
+                            tabRect.pivot = new Vector2(0.5f, 0f);
                             tabRect.anchoredPosition = new Vector2(0f, 0f);
-                            tabRect.sizeDelta = new Vector2(52f, 30f);
+                            tabRect.sizeDelta = new Vector2(52f, 22f);
                         }
                         if (tabTf.GetComponent<Button>() == null)
                         {
@@ -282,20 +286,37 @@ namespace ProjectArtOfAll.Board
                         triRect.anchorMax = new Vector2(0.5f, 0.5f);
                         triRect.pivot = new Vector2(0.5f, 0.5f);
                         triRect.anchoredPosition = new Vector2(0f, -1f);
-                        triRect.sizeDelta = new Vector2(20f, 12f);
+                        triRect.sizeDelta = new Vector2(18f, 10f);
                         tri = triObj.GetComponent<TriangleGraphic>();
-                        tri.color = Color.white;
-                        tri.raycastTarget = false;
+                        triTf = triObj.transform;
                     }
                     else
                     {
                         tri = triTf.GetComponent<TriangleGraphic>();
+                        if (tri == null)
+                        {
+                            tri = triTf.gameObject.AddComponent<TriangleGraphic>();
+                        }
+                        if (triTf is RectTransform triRect)
+                        {
+                            triRect.anchorMin = new Vector2(0.5f, 0.5f);
+                            triRect.anchorMax = new Vector2(0.5f, 0.5f);
+                            triRect.pivot = new Vector2(0.5f, 0.5f);
+                            triRect.anchoredPosition = new Vector2(0f, -1f);
+                            triRect.sizeDelta = new Vector2(18f, 10f);
+                        }
                     }
 
+                    triTf.SetAsLastSibling();
                     if (tri != null)
                     {
+                        tri.enabled = true;
+                        tri.color = Color.white;
+                        tri.raycastTarget = false;
+                        tri.maskable = false;
                         bool isUp = handleLabel.text.Contains("▸") || handleLabel.text.Contains("▴");
                         tri.SetPointUp(isUp);
+                        tri.SetAllDirty();
                     }
                 }
             }
@@ -343,6 +364,12 @@ namespace ProjectArtOfAll.Board
             {
                 ApplySwappedEditModeLayout();
                 BuildContinuousPreviewTracks();
+            }
+
+            Transform handleTop = bandRoot != null ? bandRoot.Find("Handle") : null;
+            if (handleTop != null)
+            {
+                handleTop.SetAsLastSibling();
             }
         }
 
@@ -520,13 +547,13 @@ namespace ProjectArtOfAll.Board
             shadowRect.pivot = bandRoot.pivot;
             if (bandRoot.anchorMin.x == 0f && bandRoot.anchorMax.x == 1f)
             {
-                shadowRect.offsetMin = new Vector2(bandRoot.offsetMin.x - 10f, -80f);
+                shadowRect.offsetMin = new Vector2(bandRoot.offsetMin.x - 10f, 0f);
                 shadowRect.offsetMax = new Vector2(bandRoot.offsetMax.x + 14f, bandRoot.offsetMax.y + 4f);
             }
             else
             {
-                shadowRect.anchoredPosition = new Vector2(bandRoot.anchoredPosition.x + 2f, -40f);
-                shadowRect.sizeDelta = new Vector2(bandRoot.sizeDelta.x + 24f, bandRoot.sizeDelta.y + 44f);
+                shadowRect.anchoredPosition = new Vector2(bandRoot.anchoredPosition.x + 2f, 0f);
+                shadowRect.sizeDelta = new Vector2(bandRoot.sizeDelta.x + 24f, bandRoot.sizeDelta.y + 4f);
             }
         }
 
@@ -788,9 +815,11 @@ namespace ProjectArtOfAll.Board
         }
     }
 
-    /// <summary>未解锁手牌区域的缓慢斜条纹滚动动画。</summary>
+    /// <summary>未解锁手牌区域的斜条纹滚动动画。</summary>
     public sealed class LockedStripeScroller : MonoBehaviour
     {
+        private const float ScrollSpeed = 0.20f;
+
         private RawImage rawImage;
 
         private void Awake()
@@ -806,54 +835,8 @@ namespace ProjectArtOfAll.Board
             }
 
             Rect uv = rawImage.uvRect;
-            uv.x = Mathf.Repeat(uv.x - Time.unscaledDeltaTime * 0.10f, 1f);
+            uv.x = Mathf.Repeat(uv.x - Time.unscaledDeltaTime * ScrollSpeed, 1f);
             rawImage.uvRect = uv;
-        }
-    }
-
-    /// <summary>纯矢量上下三角形图标，避免字体字形缺失或被行高裁切。</summary>
-    [RequireComponent(typeof(CanvasRenderer))]
-    public sealed class TriangleGraphic : MaskableGraphic
-    {
-        [SerializeField] private bool pointUp;
-
-        public void SetPointUp(bool up)
-        {
-            if (pointUp == up)
-            {
-                return;
-            }
-
-            pointUp = up;
-            SetVerticesDirty();
-        }
-
-        protected override void OnPopulateMesh(VertexHelper vh)
-        {
-            vh.Clear();
-            Rect rect = GetPixelAdjustedRect();
-            Color32 c = color;
-
-            Vector2 v0;
-            Vector2 v1;
-            Vector2 v2;
-            if (pointUp)
-            {
-                v0 = new Vector2(rect.xMin, rect.yMin);
-                v1 = new Vector2(rect.center.x, rect.yMax);
-                v2 = new Vector2(rect.xMax, rect.yMin);
-            }
-            else
-            {
-                v0 = new Vector2(rect.xMin, rect.yMax);
-                v1 = new Vector2(rect.xMax, rect.yMax);
-                v2 = new Vector2(rect.center.x, rect.yMin);
-            }
-
-            vh.AddVert(v0, c, Vector2.zero);
-            vh.AddVert(v1, c, Vector2.zero);
-            vh.AddVert(v2, c, Vector2.zero);
-            vh.AddTriangle(0, 1, 2);
         }
     }
 }

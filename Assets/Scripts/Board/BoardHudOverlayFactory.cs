@@ -202,7 +202,6 @@ namespace ProjectArtOfAll.Board
         [SerializeField] private Text[] prices;
         [SerializeField] private Button rerollButton;
         [SerializeField] private Text rerollLabel;
-        [SerializeField] private Text rerollHint;
         [SerializeField] private Button leaveButton;
         [SerializeField] private Text leaveLabel;
 
@@ -217,7 +216,6 @@ namespace ProjectArtOfAll.Board
             Text[] prices,
             Button rerollButton,
             Text rerollLabel,
-            Text rerollHint,
             Button leaveButton,
             Text leaveLabel)
         {
@@ -231,7 +229,6 @@ namespace ProjectArtOfAll.Board
             this.prices = prices;
             this.rerollButton = rerollButton;
             this.rerollLabel = rerollLabel;
-            this.rerollHint = rerollHint;
             this.leaveButton = leaveButton;
             this.leaveLabel = leaveLabel;
         }
@@ -246,7 +243,6 @@ namespace ProjectArtOfAll.Board
         public Text[] Prices => prices;
         public Button RerollButton => rerollButton;
         public Text RerollLabel => rerollLabel;
-        public Text RerollHint => rerollHint;
         public Button LeaveButton => leaveButton;
         public Text LeaveLabel => leaveLabel;
     }
@@ -888,8 +884,7 @@ namespace ProjectArtOfAll.Board
                 buttons[index] = button;
             }
 
-            overlay.SetActive(false);
-            return new BoardHudRewardChoiceView(
+            BoardHudRewardChoiceView view = new BoardHudRewardChoiceView(
                 overlay,
                 title,
                 subtitle,
@@ -897,6 +892,160 @@ namespace ProjectArtOfAll.Board
                 names,
                 metas,
                 details);
+            ApplyRewardChoiceStyle(view);
+            overlay.SetActive(false);
+            return view;
+        }
+
+        public static void ApplyRewardChoiceStyle(BoardHudRewardChoiceView view)
+        {
+            if (view == null || view.Overlay == null)
+            {
+                return;
+            }
+
+            Color inkBlack = new Color(0.07f, 0.08f, 0.10f, 1f);
+            Color tacticalYellow = new Color(0.97f, 0.78f, 0.06f, 1f);
+            Color mutedSlate = new Color(0.42f, 0.46f, 0.52f, 1f);
+            Color bodyInk = new Color(0.22f, 0.25f, 0.30f, 1f);
+            Color cardBg = new Color(0.95f, 0.96f, 0.98f, 1f);
+            Color cardOutline = new Color(0.07f, 0.08f, 0.10f, 0.85f);
+
+            Transform panelTf = view.Overlay.transform.Find("RewardChoicePanel");
+            if (panelTf is RectTransform panel)
+            {
+                panel.sizeDelta = new Vector2(860f, 520f);
+
+                Image panelImage = panel.GetComponent<Image>();
+                if (panelImage != null)
+                {
+                    panelImage.color = Color.white;
+                    panelImage.raycastTarget = true;
+                }
+
+                Outline panelOutline = panel.GetComponent<Outline>();
+                if (panelOutline == null)
+                {
+                    panelOutline = panel.gameObject.AddComponent<Outline>();
+                }
+                panelOutline.effectColor = inkBlack;
+                panelOutline.effectDistance = new Vector2(2f, -2f);
+
+                Shadow panelShadow = panel.GetComponent<Shadow>();
+                if (panelShadow == null)
+                {
+                    panelShadow = panel.gameObject.AddComponent<Shadow>();
+                }
+                panelShadow.effectColor = new Color(0f, 0f, 0f, 0.42f);
+                panelShadow.effectDistance = new Vector2(8f, -10f);
+
+                Transform rule = panel.Find("BrassRule");
+                if (rule is RectTransform ruleRect)
+                {
+                    ruleRect.anchorMin = new Vector2(0f, 1f);
+                    ruleRect.anchorMax = new Vector2(1f, 1f);
+                    ruleRect.offsetMin = new Vector2(0f, -6f);
+                    ruleRect.offsetMax = Vector2.zero;
+                    Image ruleImage = rule.GetComponent<Image>();
+                    if (ruleImage != null)
+                    {
+                        ruleImage.color = tacticalYellow;
+                    }
+                }
+            }
+
+            if (view.Title != null)
+            {
+                view.Title.rectTransform.anchoredPosition = new Vector2(34f, -24f);
+                view.Title.rectTransform.sizeDelta = new Vector2(792f, 40f);
+                view.Title.color = inkBlack;
+            }
+
+            if (view.Subtitle != null)
+            {
+                view.Subtitle.rectTransform.anchoredPosition = new Vector2(34f, -68f);
+                view.Subtitle.rectTransform.sizeDelta = new Vector2(792f, 24f);
+                view.Subtitle.fontSize = 16;
+                view.Subtitle.color = mutedSlate;
+            }
+
+            if (view.Buttons != null)
+            {
+                for (int i = 0; i < view.Buttons.Length; i++)
+                {
+                    Button btn = view.Buttons[i];
+                    if (btn == null)
+                    {
+                        continue;
+                    }
+
+                    RectTransform optRect = btn.GetComponent<RectTransform>();
+                    if (optRect != null)
+                    {
+                        optRect.anchoredPosition = new Vector2(34f, -106f - (i * 194f));
+                        optRect.sizeDelta = new Vector2(792f, 176f);
+                    }
+
+                    Image optImage = btn.GetComponent<Image>();
+                    if (optImage != null)
+                    {
+                        optImage.color = cardBg;
+                    }
+
+                    Outline optOutline = btn.GetComponent<Outline>();
+                    if (optOutline == null)
+                    {
+                        optOutline = btn.gameObject.AddComponent<Outline>();
+                    }
+                    optOutline.effectColor = cardOutline;
+                    optOutline.effectDistance = new Vector2(1.5f, -1.5f);
+
+                    ColorBlock colors = btn.colors;
+                    colors.normalColor = Color.white;
+                    colors.highlightedColor = new Color(1f, 0.98f, 0.90f, 1f);
+                    colors.pressedColor = new Color(0.90f, 0.89f, 0.86f, 1f);
+                    colors.disabledColor = new Color(0.78f, 0.78f, 0.80f, 0.72f);
+                    btn.colors = colors;
+
+                    Transform accent = btn.transform.Find("Accent");
+                    if (accent != null)
+                    {
+                        Image accentImg = accent.GetComponent<Image>();
+                        if (accentImg != null)
+                        {
+                            accentImg.color = tacticalYellow;
+                        }
+                    }
+
+                    if (view.Names != null && i < view.Names.Length && view.Names[i] != null)
+                    {
+                        view.Names[i].rectTransform.anchoredPosition = new Vector2(24f, -14f);
+                        view.Names[i].fontSize = 24;
+                        view.Names[i].color = inkBlack;
+                    }
+
+                    if (view.Metas != null && i < view.Metas.Length && view.Metas[i] != null)
+                    {
+                        view.Metas[i].rectTransform.anchoredPosition = new Vector2(24f, -50f);
+                        view.Metas[i].color = mutedSlate;
+                    }
+
+                    if (view.Details != null && i < view.Details.Length && view.Details[i] != null)
+                    {
+                        view.Details[i].rectTransform.anchoredPosition = new Vector2(24f, -78f);
+                        view.Details[i].color = bodyInk;
+                    }
+
+                    Text take = btn.transform.Find("Take")?.GetComponent<Text>();
+                    if (take != null)
+                    {
+                        take.rectTransform.anchoredPosition = new Vector2(620f, -16f);
+                        take.color = btn.interactable
+                            ? new Color(0.76f, 0.49f, 0.02f, 1f)
+                            : new Color(0.55f, 0.58f, 0.62f, 1f);
+                    }
+                }
+            }
         }
 
         /// <summary>事件面板：标题 + 三个可选项 + 「走开」（R-EVT-002、R-EVT-003）。</summary>
@@ -1078,12 +1227,10 @@ namespace ProjectArtOfAll.Board
                 "走开",
                 font,
                 new Vector2(646f, -504f),
-                new Vector2(160f, 48f),
+                new Vector2(160f, 46f),
                 out Text leaveLabel);
-            leaveButton.GetComponent<Image>().color = new Color(0.22f, 0.24f, 0.25f, 1f);
 
-            overlay.SetActive(false);
-            return new BoardHudEventView(
+            BoardHudEventView view = new BoardHudEventView(
                 overlay,
                 title,
                 subtitle,
@@ -1094,6 +1241,200 @@ namespace ProjectArtOfAll.Board
                 costs,
                 leaveButton,
                 leaveLabel);
+            ApplyEventStyle(view);
+            overlay.SetActive(false);
+            return view;
+        }
+
+        public static void ApplyEventStyle(BoardHudEventView view)
+        {
+            if (view == null || view.Overlay == null)
+            {
+                return;
+            }
+
+            Color inkBlack = new Color(0.07f, 0.08f, 0.10f, 1f);
+            Color tacticalYellow = new Color(0.97f, 0.78f, 0.06f, 1f);
+            Color mutedSlate = new Color(0.42f, 0.46f, 0.52f, 1f);
+            Color bodyInk = new Color(0.22f, 0.25f, 0.30f, 1f);
+            Color cardBg = new Color(0.95f, 0.96f, 0.98f, 1f);
+            Color cardOutline = new Color(0.07f, 0.08f, 0.10f, 0.85f);
+            Color secondaryBtnBg = new Color(0.94f, 0.95f, 0.97f, 1f);
+
+            Transform panelTf = view.Overlay.transform.Find("EventPanel");
+            if (panelTf is RectTransform panel)
+            {
+                panel.sizeDelta = new Vector2(840f, 564f);
+
+                Image panelImage = panel.GetComponent<Image>();
+                if (panelImage != null)
+                {
+                    panelImage.color = Color.white;
+                    panelImage.raycastTarget = true;
+                }
+
+                Outline panelOutline = panel.GetComponent<Outline>();
+                if (panelOutline == null)
+                {
+                    panelOutline = panel.gameObject.AddComponent<Outline>();
+                }
+                panelOutline.effectColor = inkBlack;
+                panelOutline.effectDistance = new Vector2(2f, -2f);
+
+                Shadow panelShadow = panel.GetComponent<Shadow>();
+                if (panelShadow == null)
+                {
+                    panelShadow = panel.gameObject.AddComponent<Shadow>();
+                }
+                panelShadow.effectColor = new Color(0f, 0f, 0f, 0.42f);
+                panelShadow.effectDistance = new Vector2(8f, -10f);
+
+                Transform rule = panel.Find("BrassRule");
+                if (rule is RectTransform ruleRect)
+                {
+                    ruleRect.anchorMin = new Vector2(0f, 1f);
+                    ruleRect.anchorMax = new Vector2(1f, 1f);
+                    ruleRect.offsetMin = new Vector2(0f, -6f);
+                    ruleRect.offsetMax = Vector2.zero;
+                    Image ruleImage = rule.GetComponent<Image>();
+                    if (ruleImage != null)
+                    {
+                        ruleImage.color = tacticalYellow;
+                    }
+                }
+            }
+
+            if (view.Title != null)
+            {
+                view.Title.rectTransform.anchoredPosition = new Vector2(34f, -24f);
+                view.Title.rectTransform.sizeDelta = new Vector2(772f, 40f);
+                view.Title.color = inkBlack;
+            }
+
+            if (view.Subtitle != null)
+            {
+                view.Subtitle.rectTransform.anchoredPosition = new Vector2(34f, -68f);
+                view.Subtitle.rectTransform.sizeDelta = new Vector2(772f, 24f);
+                view.Subtitle.fontSize = 16;
+                view.Subtitle.color = mutedSlate;
+            }
+
+            if (view.Buttons != null)
+            {
+                for (int i = 0; i < view.Buttons.Length; i++)
+                {
+                    Button btn = view.Buttons[i];
+                    if (btn == null)
+                    {
+                        continue;
+                    }
+
+                    RectTransform optRect = btn.GetComponent<RectTransform>();
+                    if (optRect != null)
+                    {
+                        optRect.anchoredPosition = new Vector2(34f, -104f - (i * 124f));
+                        optRect.sizeDelta = new Vector2(772f, 114f);
+                    }
+
+                    Image optImage = btn.GetComponent<Image>();
+                    if (optImage != null)
+                    {
+                        optImage.color = cardBg;
+                    }
+
+                    Outline optOutline = btn.GetComponent<Outline>();
+                    if (optOutline == null)
+                    {
+                        optOutline = btn.gameObject.AddComponent<Outline>();
+                    }
+                    optOutline.effectColor = cardOutline;
+                    optOutline.effectDistance = new Vector2(1.5f, -1.5f);
+
+                    ColorBlock colors = btn.colors;
+                    colors.normalColor = Color.white;
+                    colors.highlightedColor = new Color(1f, 0.98f, 0.90f, 1f);
+                    colors.pressedColor = new Color(0.90f, 0.89f, 0.86f, 1f);
+                    colors.disabledColor = new Color(0.78f, 0.78f, 0.80f, 0.72f);
+                    btn.colors = colors;
+
+                    Transform accent = btn.transform.Find("Accent");
+                    if (accent != null)
+                    {
+                        Image accentImg = accent.GetComponent<Image>();
+                        if (accentImg != null)
+                        {
+                            accentImg.color = tacticalYellow;
+                        }
+                    }
+
+                    if (view.Names != null && i < view.Names.Length && view.Names[i] != null)
+                    {
+                        view.Names[i].rectTransform.anchoredPosition = new Vector2(24f, -12f);
+                        view.Names[i].fontSize = 22;
+                        view.Names[i].color = inkBlack;
+                    }
+
+                    if (view.Metas != null && i < view.Metas.Length && view.Metas[i] != null)
+                    {
+                        view.Metas[i].rectTransform.anchoredPosition = new Vector2(24f, -44f);
+                        view.Metas[i].color = mutedSlate;
+                    }
+
+                    if (view.Details != null && i < view.Details.Length && view.Details[i] != null)
+                    {
+                        view.Details[i].rectTransform.anchoredPosition = new Vector2(24f, -70f);
+                        view.Details[i].color = bodyInk;
+                    }
+                }
+            }
+
+            if (view.LeaveButton != null)
+            {
+                RectTransform leaveRect = view.LeaveButton.GetComponent<RectTransform>();
+                if (leaveRect != null)
+                {
+                    leaveRect.anchorMin = new Vector2(1f, 0f);
+                    leaveRect.anchorMax = new Vector2(1f, 0f);
+                    leaveRect.pivot = new Vector2(1f, 0f);
+                    leaveRect.anchoredPosition = new Vector2(-34f, 26f);
+                    leaveRect.sizeDelta = new Vector2(160f, 46f);
+                }
+
+                Image leaveImg = view.LeaveButton.GetComponent<Image>();
+                if (leaveImg != null)
+                {
+                    leaveImg.color = secondaryBtnBg;
+                }
+
+                Outline leaveOutline = view.LeaveButton.GetComponent<Outline>();
+                if (leaveOutline == null)
+                {
+                    leaveOutline = view.LeaveButton.gameObject.AddComponent<Outline>();
+                }
+                leaveOutline.effectColor = inkBlack;
+                leaveOutline.effectDistance = new Vector2(2f, -2f);
+
+                ColorBlock leaveColors = view.LeaveButton.colors;
+                leaveColors.normalColor = Color.white;
+                leaveColors.highlightedColor = new Color(1f, 0.98f, 0.90f, 1f);
+                leaveColors.pressedColor = new Color(0.86f, 0.87f, 0.89f, 1f);
+                leaveColors.disabledColor = new Color(0.75f, 0.75f, 0.76f, 0.7f);
+                view.LeaveButton.colors = leaveColors;
+            }
+
+            if (view.LeaveLabel != null)
+            {
+                view.LeaveLabel.text = "走开";
+                view.LeaveLabel.fontSize = 20;
+                view.LeaveLabel.fontStyle = FontStyle.Bold;
+                view.LeaveLabel.alignment = TextAnchor.MiddleCenter;
+                view.LeaveLabel.color = inkBlack;
+                view.LeaveLabel.horizontalOverflow = HorizontalWrapMode.Overflow;
+                view.LeaveLabel.verticalOverflow = VerticalWrapMode.Overflow;
+                RectTransform labelRect = view.LeaveLabel.rectTransform;
+                labelRect.pivot = new Vector2(0.5f, 0.5f);
+                Stretch(labelRect);
+            }
         }
 
         /// <summary>商店面板。3 张货 + 重掷 + 离开，价格与刷新规则取自规则书 §2.5。</summary>
@@ -1158,7 +1499,7 @@ namespace ProjectArtOfAll.Board
             Text subtitle = CreateText(
                 panel,
                 "Subtitle",
-                "",
+                "珍宝售价 1c=2碎片 2c=4碎片 3c=8碎片",
                 font,
                 16,
                 FontStyle.Normal,
@@ -1284,10 +1625,16 @@ namespace ProjectArtOfAll.Board
             rerollObject.GetComponent<Outline>().effectColor =
                 new Color(0.86f, 0.68f, 0.35f, 0.42f);
             Button rerollButton = rerollObject.GetComponent<Button>();
+            ColorBlock rerollColors = rerollButton.colors;
+            rerollColors.normalColor = Color.white;
+            rerollColors.highlightedColor = new Color(1.12f, 1.12f, 1.04f, 1f);
+            rerollColors.pressedColor = new Color(0.84f, 0.80f, 0.70f, 1f);
+            rerollColors.disabledColor = new Color(0.75f, 0.75f, 0.75f, 0.90f);
+            rerollButton.colors = rerollColors;
             Text rerollLabel = CreateText(
                 rerollObject.transform,
                 "Label",
-                "重掷",
+                "重掷*1 · 2 碎片",
                 font,
                 18,
                 FontStyle.Bold,
@@ -1299,18 +1646,6 @@ namespace ProjectArtOfAll.Board
             rerollLabel.rectTransform.offsetMin = Vector2.zero;
             rerollLabel.rectTransform.offsetMax = Vector2.zero;
             rerollLabel.color = new Color(0.92f, 0.84f, 0.66f, 1f);
-
-            Text rerollHint = CreateText(
-                panel,
-                "RerollHint",
-                "",
-                font,
-                15,
-                FontStyle.Normal,
-                new Vector2(300f, 44f),
-                new Vector2(360f, 22f),
-                TextAnchor.UpperLeft);
-            rerollHint.color = new Color(0.66f, 0.64f, 0.58f, 1f);
 
             GameObject leaveObject = new GameObject(
                 "LeaveButton",
@@ -1332,7 +1667,7 @@ namespace ProjectArtOfAll.Board
             Text leaveLabel = CreateText(
                 leaveObject.transform,
                 "Label",
-                "离开商店",
+                "不买了",
                 font,
                 18,
                 FontStyle.Bold,
@@ -1345,8 +1680,7 @@ namespace ProjectArtOfAll.Board
             leaveLabel.rectTransform.offsetMax = Vector2.zero;
             leaveLabel.color = new Color(0.96f, 0.88f, 0.69f, 1f);
 
-            overlay.SetActive(false);
-            return new BoardHudShopView(
+            BoardHudShopView view = new BoardHudShopView(
                 overlay,
                 title,
                 subtitle,
@@ -1357,9 +1691,197 @@ namespace ProjectArtOfAll.Board
                 prices,
                 rerollButton,
                 rerollLabel,
-                rerollHint,
                 leaveButton,
                 leaveLabel);
+            ApplyShopStyle(view);
+            overlay.SetActive(false);
+            return view;
+        }
+
+        public static void ApplyShopStyle(BoardHudShopView view)
+        {
+            if (view == null || view.Overlay == null)
+            {
+                return;
+            }
+
+            Color inkBlack = new Color(0.07f, 0.08f, 0.10f, 1f);
+            Color tacticalYellow = new Color(0.97f, 0.78f, 0.06f, 1f);
+            Color mutedSlate = new Color(0.42f, 0.46f, 0.52f, 1f);
+            Color bodyInk = new Color(0.22f, 0.25f, 0.30f, 1f);
+            Color cardBg = new Color(0.95f, 0.96f, 0.98f, 1f);
+            Color cardOutline = new Color(0.07f, 0.08f, 0.10f, 0.85f);
+            Color secondaryBtnBg = new Color(0.94f, 0.95f, 0.97f, 1f);
+
+            Transform panelTf = view.Overlay.transform.Find("ShopPanel");
+            if (panelTf is RectTransform panel)
+            {
+                panel.sizeDelta = new Vector2(900f, 620f);
+
+                Image panelImage = panel.GetComponent<Image>();
+                if (panelImage != null)
+                {
+                    panelImage.color = Color.white;
+                    panelImage.raycastTarget = true;
+                }
+
+                Outline panelOutline = panel.GetComponent<Outline>();
+                if (panelOutline == null)
+                {
+                    panelOutline = panel.gameObject.AddComponent<Outline>();
+                }
+                panelOutline.effectColor = inkBlack;
+                panelOutline.effectDistance = new Vector2(2f, -2f);
+
+                Shadow panelShadow = panel.GetComponent<Shadow>();
+                if (panelShadow == null)
+                {
+                    panelShadow = panel.gameObject.AddComponent<Shadow>();
+                }
+                panelShadow.effectColor = new Color(0f, 0f, 0f, 0.42f);
+                panelShadow.effectDistance = new Vector2(8f, -10f);
+
+                Transform rule = panel.Find("BrassRule");
+                if (rule is RectTransform ruleRect)
+                {
+                    ruleRect.anchorMin = new Vector2(0f, 1f);
+                    ruleRect.anchorMax = new Vector2(1f, 1f);
+                    ruleRect.offsetMin = new Vector2(0f, -6f);
+                    ruleRect.offsetMax = Vector2.zero;
+                    Image ruleImage = rule.GetComponent<Image>();
+                    if (ruleImage != null)
+                    {
+                        ruleImage.color = tacticalYellow;
+                    }
+                }
+            }
+
+            if (view.Title != null)
+            {
+                view.Title.color = inkBlack;
+            }
+
+            if (view.Subtitle != null)
+            {
+                view.Subtitle.color = mutedSlate;
+            }
+
+            if (view.Buttons != null)
+            {
+                for (int i = 0; i < view.Buttons.Length; i++)
+                {
+                    Button btn = view.Buttons[i];
+                    if (btn == null)
+                    {
+                        continue;
+                    }
+
+                    Image optImage = btn.GetComponent<Image>();
+                    if (optImage != null)
+                    {
+                        optImage.color = cardBg;
+                    }
+
+                    Outline optOutline = btn.GetComponent<Outline>();
+                    if (optOutline == null)
+                    {
+                        optOutline = btn.gameObject.AddComponent<Outline>();
+                    }
+                    optOutline.effectColor = cardOutline;
+                    optOutline.effectDistance = new Vector2(1.5f, -1.5f);
+
+                    ColorBlock colors = btn.colors;
+                    colors.normalColor = Color.white;
+                    colors.highlightedColor = new Color(1f, 0.98f, 0.90f, 1f);
+                    colors.pressedColor = new Color(0.90f, 0.89f, 0.86f, 1f);
+                    colors.disabledColor = new Color(0.78f, 0.78f, 0.80f, 0.72f);
+                    btn.colors = colors;
+
+                    Transform accent = btn.transform.Find("Accent");
+                    if (accent != null)
+                    {
+                        Image accentImg = accent.GetComponent<Image>();
+                        if (accentImg != null)
+                        {
+                            accentImg.color = tacticalYellow;
+                        }
+                    }
+
+                    if (view.Names != null && i < view.Names.Length && view.Names[i] != null)
+                    {
+                        view.Names[i].color = inkBlack;
+                    }
+
+                    if (view.Metas != null && i < view.Metas.Length && view.Metas[i] != null)
+                    {
+                        view.Metas[i].color = mutedSlate;
+                    }
+
+                    if (view.Details != null && i < view.Details.Length && view.Details[i] != null)
+                    {
+                        view.Details[i].color = bodyInk;
+                    }
+                }
+            }
+
+            if (view.RerollButton != null)
+            {
+                Outline rerollOutline = view.RerollButton.GetComponent<Outline>();
+                if (rerollOutline == null)
+                {
+                    rerollOutline = view.RerollButton.gameObject.AddComponent<Outline>();
+                }
+                rerollOutline.effectColor = inkBlack;
+                rerollOutline.effectDistance = new Vector2(2f, -2f);
+
+                ColorBlock rerollColors = view.RerollButton.colors;
+                rerollColors.normalColor = Color.white;
+                rerollColors.highlightedColor = new Color(1f, 0.94f, 0.72f, 1f);
+                rerollColors.pressedColor = new Color(0.84f, 0.67f, 0.05f, 1f);
+                rerollColors.disabledColor = Color.white;
+                view.RerollButton.colors = rerollColors;
+            }
+
+            if (view.RerollLabel != null)
+            {
+                view.RerollLabel.alignment = TextAnchor.MiddleCenter;
+                view.RerollLabel.verticalOverflow = VerticalWrapMode.Overflow;
+                view.RerollLabel.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+                Stretch(view.RerollLabel.rectTransform);
+            }
+
+            if (view.LeaveButton != null)
+            {
+                Image leaveImg = view.LeaveButton.GetComponent<Image>();
+                if (leaveImg != null)
+                {
+                    leaveImg.color = secondaryBtnBg;
+                }
+
+                Outline leaveOutline = view.LeaveButton.GetComponent<Outline>();
+                if (leaveOutline == null)
+                {
+                    leaveOutline = view.LeaveButton.gameObject.AddComponent<Outline>();
+                }
+                leaveOutline.effectColor = inkBlack;
+                leaveOutline.effectDistance = new Vector2(2f, -2f);
+
+                ColorBlock leaveColors = view.LeaveButton.colors;
+                leaveColors.normalColor = Color.white;
+                leaveColors.highlightedColor = new Color(1f, 0.98f, 0.90f, 1f);
+                leaveColors.pressedColor = new Color(0.86f, 0.87f, 0.89f, 1f);
+                leaveColors.disabledColor = new Color(0.75f, 0.75f, 0.76f, 0.7f);
+                view.LeaveButton.colors = leaveColors;
+            }
+
+            if (view.LeaveLabel != null)
+            {
+                view.LeaveLabel.color = inkBlack;
+                view.LeaveLabel.alignment = TextAnchor.MiddleCenter;
+                view.LeaveLabel.verticalOverflow = VerticalWrapMode.Overflow;
+                view.LeaveLabel.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+                Stretch(view.LeaveLabel.rectTransform);
+            }
         }
 
         public static BoardHudCombatResultView CreateCombatResultView(
@@ -1391,24 +1913,28 @@ namespace ProjectArtOfAll.Board
             panel.anchorMax = new Vector2(0.5f, 0.5f);
             panel.pivot = new Vector2(0.5f, 0.5f);
             panel.anchoredPosition = Vector2.zero;
-            panel.sizeDelta = new Vector2(720f, 470f);
+            panel.sizeDelta = new Vector2(560f, 300f);
 
             Image panelImage = panelObject.GetComponent<Image>();
-            panelImage.color = new Color(0.048f, 0.078f, 0.09f, 0.99f);
+            panelImage.color = Color.white;
             panelImage.raycastTarget = true;
 
             Outline panelOutline = panelObject.GetComponent<Outline>();
-            panelOutline.effectColor = new Color(0.86f, 0.68f, 0.35f, 0.72f);
+            panelOutline.effectColor = new Color(0.07f, 0.08f, 0.10f, 1f);
             panelOutline.effectDistance = new Vector2(2f, -2f);
+
+            Shadow panelShadow = panelObject.AddComponent<Shadow>();
+            panelShadow.effectColor = new Color(0f, 0f, 0f, 0.42f);
+            panelShadow.effectDistance = new Vector2(8f, -10f);
 
             CreateBar(
                 panel,
                 "BrassRule",
                 new Vector2(0f, 1f),
                 new Vector2(1f, 1f),
-                new Vector2(0f, 5f),
+                new Vector2(0f, -6f),
                 new Vector2(0f, 0f),
-                new Color(0.92f, 0.69f, 0.27f, 1f));
+                new Color(0.97f, 0.78f, 0.06f, 1f));
 
             Text title = CreateText(
                 panel,
@@ -1417,49 +1943,48 @@ namespace ProjectArtOfAll.Board
                 font,
                 34,
                 FontStyle.Bold,
-                new Vector2(40f, -28f),
-                new Vector2(640f, 48f),
+                new Vector2(40f, -34f),
+                new Vector2(480f, 46f),
                 TextAnchor.UpperLeft);
-            title.color = new Color(0.96f, 0.88f, 0.69f, 1f);
+            title.color = new Color(0.12f, 0.56f, 0.28f, 1f);
 
             Text subtitle = CreateText(
                 panel,
                 "Subtitle",
                 string.Empty,
                 font,
-                18,
+                20,
                 FontStyle.Normal,
-                new Vector2(40f, -80f),
-                new Vector2(640f, 26f),
+                new Vector2(40f, -92f),
+                new Vector2(480f, 30f),
                 TextAnchor.UpperLeft);
-            subtitle.color = new Color(0.8f, 0.78f, 0.7f, 1f);
+            subtitle.color = new Color(0.42f, 0.46f, 0.52f, 1f);
 
             Text body = CreateText(
                 panel,
                 "Body",
                 string.Empty,
                 font,
-                19,
-                FontStyle.Normal,
-                new Vector2(40f, -120f),
-                new Vector2(640f, 250f),
+                22,
+                FontStyle.Bold,
+                new Vector2(40f, -138f),
+                new Vector2(480f, 36f),
                 TextAnchor.UpperLeft);
-            body.color = new Color(0.9f, 0.9f, 0.86f, 1f);
+            body.color = new Color(0.07f, 0.08f, 0.10f, 1f);
             body.horizontalOverflow = HorizontalWrapMode.Wrap;
             body.verticalOverflow = VerticalWrapMode.Truncate;
-            body.lineSpacing = 1.3f;
+            body.lineSpacing = 1.2f;
 
             Button closeButton = CreateButton(
                 panel,
                 "CloseButton",
                 "继续",
                 font,
-                new Vector2(270f, -392f),
-                new Vector2(180f, 52f),
+                new Vector2(190f, -214f),
+                new Vector2(180f, 50f),
                 out Text closeLabel);
 
-            overlay.SetActive(false);
-            return new BoardHudCombatResultView(
+            BoardHudCombatResultView view = new BoardHudCombatResultView(
                 overlay,
                 panel,
                 title,
@@ -1467,6 +1992,127 @@ namespace ProjectArtOfAll.Board
                 body,
                 closeButton,
                 closeLabel);
+            ApplyCombatResultStyle(view);
+            overlay.SetActive(false);
+            return view;
+        }
+
+        public static void ApplyCombatResultStyle(BoardHudCombatResultView view)
+        {
+            if (view == null || view.Panel == null)
+            {
+                return;
+            }
+
+            Color inkBlack = new Color(0.07f, 0.08f, 0.10f, 1f);
+            Color tacticalYellow = new Color(0.97f, 0.78f, 0.06f, 1f);
+            Color mutedSlate = new Color(0.42f, 0.46f, 0.52f, 1f);
+
+            RectTransform panel = view.Panel;
+            panel.sizeDelta = new Vector2(560f, 300f);
+
+            Image panelImage = panel.GetComponent<Image>();
+            if (panelImage != null)
+            {
+                panelImage.color = Color.white;
+                panelImage.raycastTarget = true;
+            }
+
+            Outline panelOutline = panel.GetComponent<Outline>();
+            if (panelOutline == null)
+            {
+                panelOutline = panel.gameObject.AddComponent<Outline>();
+            }
+            panelOutline.effectColor = inkBlack;
+            panelOutline.effectDistance = new Vector2(2f, -2f);
+
+            Shadow panelShadow = panel.GetComponent<Shadow>();
+            if (panelShadow == null)
+            {
+                panelShadow = panel.gameObject.AddComponent<Shadow>();
+            }
+            panelShadow.effectColor = new Color(0f, 0f, 0f, 0.42f);
+            panelShadow.effectDistance = new Vector2(8f, -10f);
+
+            Transform rule = panel.Find("BrassRule");
+            if (rule is RectTransform ruleRect)
+            {
+                ruleRect.anchorMin = new Vector2(0f, 1f);
+                ruleRect.anchorMax = new Vector2(1f, 1f);
+                ruleRect.offsetMin = new Vector2(0f, -6f);
+                ruleRect.offsetMax = Vector2.zero;
+                Image ruleImage = rule.GetComponent<Image>();
+                if (ruleImage != null)
+                {
+                    ruleImage.color = tacticalYellow;
+                }
+            }
+
+            if (view.Title != null)
+            {
+                view.Title.rectTransform.anchoredPosition = new Vector2(40f, -34f);
+                view.Title.rectTransform.sizeDelta = new Vector2(480f, 46f);
+                view.Title.fontSize = 34;
+                view.Title.fontStyle = FontStyle.Bold;
+                view.Title.alignment = TextAnchor.UpperLeft;
+            }
+
+            if (view.Subtitle != null)
+            {
+                view.Subtitle.rectTransform.anchoredPosition = new Vector2(40f, -92f);
+                view.Subtitle.rectTransform.sizeDelta = new Vector2(480f, 30f);
+                view.Subtitle.fontSize = 20;
+                view.Subtitle.fontStyle = FontStyle.Normal;
+                view.Subtitle.alignment = TextAnchor.UpperLeft;
+                view.Subtitle.color = mutedSlate;
+            }
+
+            if (view.Body != null)
+            {
+                view.Body.rectTransform.anchoredPosition = new Vector2(40f, -138f);
+                view.Body.rectTransform.sizeDelta = new Vector2(480f, 36f);
+                view.Body.fontSize = 22;
+                view.Body.fontStyle = FontStyle.Bold;
+                view.Body.alignment = TextAnchor.UpperLeft;
+                view.Body.color = inkBlack;
+            }
+
+            if (view.CloseButton != null)
+            {
+                RectTransform closeRect = view.CloseButton.GetComponent<RectTransform>();
+                if (closeRect != null)
+                {
+                    closeRect.anchoredPosition = new Vector2(190f, -214f);
+                    closeRect.sizeDelta = new Vector2(180f, 50f);
+                }
+
+                Image closeImage = view.CloseButton.GetComponent<Image>();
+                if (closeImage != null)
+                {
+                    closeImage.color = tacticalYellow;
+                }
+
+                Outline closeOutline = view.CloseButton.GetComponent<Outline>();
+                if (closeOutline == null)
+                {
+                    closeOutline = view.CloseButton.gameObject.AddComponent<Outline>();
+                }
+                closeOutline.effectColor = inkBlack;
+                closeOutline.effectDistance = new Vector2(2f, -2f);
+
+                ColorBlock colors = view.CloseButton.colors;
+                colors.normalColor = Color.white;
+                colors.highlightedColor = new Color(1f, 0.94f, 0.72f, 1f);
+                colors.pressedColor = new Color(0.84f, 0.67f, 0.05f, 1f);
+                colors.disabledColor = new Color(0.55f, 0.55f, 0.55f, 0.8f);
+                view.CloseButton.colors = colors;
+            }
+
+            if (view.CloseLabel != null)
+            {
+                view.CloseLabel.text = "继续";
+                view.CloseLabel.color = inkBlack;
+            }
         }
 
         public static GameObject CreateCardSectionHeader(
@@ -1682,7 +2328,10 @@ namespace ProjectArtOfAll.Board
                 size,
                 TextAnchor.MiddleCenter);
             label.color = new Color(0.055f, 0.074f, 0.075f, 1f);
-            Stretch(label.GetComponent<RectTransform>());
+            label.verticalOverflow = VerticalWrapMode.Overflow;
+            RectTransform labelRect = label.rectTransform;
+            labelRect.pivot = new Vector2(0.5f, 0.5f);
+            Stretch(labelRect);
             return button;
         }
 

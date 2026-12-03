@@ -166,9 +166,9 @@ namespace ProjectArtOfAll.Board
 
             // 6b. 货币/碎片行（C）或野怪 HP：[55] [C] [■]
             Text cVal = CreateOutlinedLabel(root, "CurrencyValue", "0", numFont, 22, FontStyle.Bold, PureWhite, TextAnchor.MiddleRight);
-            SetBox(cVal.rectTransform, 28f, -94f, 80f, 26f);
-            Text cTag = CreateOutlinedLabel(root, "CurrencyTag", "C", numFont, 20, FontStyle.Bold, PureWhite, TextAnchor.MiddleRight);
-            SetBox(cTag.rectTransform, 110f, -94f, 22f, 26f);
+            SetBox(cVal.rectTransform, 20f, -94f, 74f, 26f);
+            Text cTag = CreateOutlinedLabel(root, "CurrencyTag", "C", numFont, 18, FontStyle.Bold, PureWhite, TextAnchor.MiddleRight);
+            SetBox(cTag.rectTransform, 96f, -94f, 36f, 26f);
             GameObject cDotObj = CreateRectBar(root, "CurrencyDot", TacticalYellow, 136f, -103f, 8f, 8f);
 
             // 6c. 胜场进度行（P）+ 镜像从右向左填充进度条：[0/1] [P] [■]

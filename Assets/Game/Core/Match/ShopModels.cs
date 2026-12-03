@@ -30,7 +30,8 @@ namespace ProjectArtOfAll.Core.Match
         }
 
         public IReadOnlyList<ShopOffer> Offers { get; }
-        public bool RerollUsed { get; internal set; }
+        public int RemainingRerolls { get; internal set; } = 1;
+        public bool RerollUsed => RemainingRerolls <= 0;
 
         internal void ReplaceOffers(IEnumerable<ShopOffer> newOffers)
         {

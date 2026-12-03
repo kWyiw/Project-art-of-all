@@ -213,6 +213,7 @@ namespace ProjectArtOfAll.Editor
             DestroyChild(controller.transform, "CardDrawerScrim");
             DestroyChild(controller.transform, "PlayerEncounterOverlay");
             DestroyChild(controller.transform, BakedRootName);
+            DestroyChild(controller.transform, "CardBandShadow");
             DestroyChild(controller.transform, "CardBand");
 
             Font font = BoardHudOverlayFactory.CreateFont();
@@ -238,8 +239,6 @@ namespace ProjectArtOfAll.Editor
                 BoardHudOverlayFactory.CreateEventView(bakedRect, font);
             BoardHudCombatResultView combatResult =
                 BoardHudOverlayFactory.CreateCombatResultView(bakedRect, font);
-            PlayerCornerPanels cornerPanels =
-                PlayerCornerPanels.Create(bakedRect, font, null);
             OpponentDossierView dossier =
                 OpponentDossierView.Create(bakedRect, font, null);
             BoardEventFeed eventFeed = BoardEventFeed.Create(bakedRect, font);
@@ -257,6 +256,7 @@ namespace ProjectArtOfAll.Editor
             CardTooltipView cardTooltip = CardTooltipView.Create(bakedRect, font);
             CardBandSceneView cardBand = CardBandSceneView.Create((RectTransform)controller.transform, font);
             cardBand.transform.SetAsFirstSibling();
+            cardBand.SyncContinuousShadow();
 
             SerializedObject serialized = new SerializedObject(controller);
             SetDirect(serialized, "encounterOverlay", encounter.Overlay);
@@ -274,7 +274,7 @@ namespace ProjectArtOfAll.Editor
             SetDirect(serialized, "encounterAcceptLabel", encounter.AcceptLabel);
             SetDirect(serialized, "encounterIgnoreButton", encounter.IgnoreButton);
             SetDirect(serialized, "encounterIgnoreLabel", encounter.IgnoreLabel);
-            SetDirect(serialized, "cornerPanels", cornerPanels);
+            SetDirect(serialized, "cornerPanels", null);
             SetDirect(serialized, "dossier", dossier);
             SetDirect(serialized, "eventFeed", eventFeed);
             SetDirect(serialized, "fieldInfo", fieldInfo);
@@ -384,7 +384,6 @@ namespace ProjectArtOfAll.Editor
                 "encounterPanel",
                 "encounterAcceptButton",
                 "encounterIgnoreButton",
-                "cornerPanels",
                 "dossier",
                 "eventFeed",
                 "fieldInfo",
@@ -546,7 +545,6 @@ namespace ProjectArtOfAll.Editor
             SetRelativeArray(root, "shopView", "prices", view.Prices);
             SetRelative(root, "shopView", "rerollButton", view.RerollButton);
             SetRelative(root, "shopView", "rerollLabel", view.RerollLabel);
-            SetRelative(root, "shopView", "rerollHint", view.RerollHint);
             SetRelative(root, "shopView", "leaveButton", view.LeaveButton);
             SetRelative(root, "shopView", "leaveLabel", view.LeaveLabel);
         }

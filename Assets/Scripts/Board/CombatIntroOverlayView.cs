@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ProjectArtOfAll.Core.Combat;
 using ProjectArtOfAll.Core.Match;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -12,8 +13,8 @@ namespace ProjectArtOfAll.Board
     /// 1. 触发战斗时直接从左右两侧滑入立绘（2/3/4P 直接调用对应立绘，野怪右侧留空）；
     ///    立绘位于下方卡槽两侧（允许卡槽遮挡部分立绘），脸部对齐卡槽与屏幕边缘的中线。
     /// 2. 屏幕中间弹出窗口：
-    ///    - 与 2/3/4P 交战时先弹出「是否应战」选项框，选择「应战」后切入 5 秒倒计时（05:00）；
-    ///    - 与野怪（或被动接战）交战时直接调出 5 秒倒计时（05:00）。
+    ///    - 与 2/3/4P 交战时先弹出「是否应战」选项框，选择「应战」后切入 7 秒倒计时（07:00）；
+    ///    - 与野怪（或被动接战）交战时直接调出 7 秒倒计时（07:00）。
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class CombatIntroOverlayView : MonoBehaviour
@@ -22,10 +23,14 @@ namespace ProjectArtOfAll.Board
         {
             Hidden = 0,
             Prompt = 1,
-            Countdown = 2
+            Countdown = 2,
+            CombatActive = 3
         }
 
-        private const float CountdownDuration = 5.0f;
+        private const float CountdownDuration = 7.0f;
+        private const float CardAdjustmentLockSeconds = 2.0f;
+        private const float CombatDisplayMaxSeconds =
+            CombatSimulation.TimeoutStartTick / (float)CombatSimulation.TicksPerSecond;
         private const float PortraitSlideDuration = 0.42f;
         private const float ScrimFadeDuration = 0.16f;
         private const float CountdownEndHoldSeconds = 0.08f;
@@ -85,6 +90,15 @@ namespace ProjectArtOfAll.Board
         private RectTransform countdownProgressFill;
         private Text countdownHintText;
 
+        // Combat active compact strip
+        private GameObject combatStripObj;
+        private Text combatClockText;
+        private Text combatSpeedText;
+        private Button combatSpeedButton;
+        private Button combatSkipButton;
+        private Action onCombatSpeedToggle;
+        private Action onCombatSkip;
+
         private IntroState state = IntroState.Hidden;
         private float scrimElapsed;
         private float slideElapsed;
@@ -100,9 +114,13 @@ namespace ProjectArtOfAll.Board
 
         private Action onPromptAccepted;
         private Action onPromptIgnored;
+        private Action onCountdownStarted;
         private Action onCountdownCompleted;
 
         public bool IsOpen => state != IntroState.Hidden && gameObject.activeSelf;
+        public bool IsCardAdjustmentLocked =>
+            state == IntroState.CombatActive ||
+            (state == IntroState.Countdown && countdownRemaining <= CardAdjustmentLockSeconds);
 
         public static CombatIntroOverlayView Create(Transform parent, Font font)
         {
@@ -135,7 +153,7 @@ namespace ProjectArtOfAll.Board
 
         /// <summary>
         /// 和 2/3/4P 交战时：触发战斗即滑入左右立绘，并在屏幕中央弹出「是否应战」选项框；
-        /// 点击「应战」后切入 5 秒倒计时（05:00），倒计时结束回调 <paramref name="onAccepted"/>。
+        /// 点击「应战」后切入 7 秒倒计时（07:00），倒计时结束回调 <paramref name="onAccepted"/>。
         /// </summary>
         public void ShowPlayerEncounterPrompt(
             MatchPlayerState attacker,
@@ -143,7 +161,8 @@ namespace ProjectArtOfAll.Board
             Action onAccepted,
             Action onIgnored = null,
             string ignoreLabel = null,
-            string subtitle = null)
+            string subtitle = null,
+            Action onCountdownStart = null)
         {
             if (attacker == null || defender == null)
             {
@@ -158,6 +177,7 @@ namespace ProjectArtOfAll.Board
 
             onPromptAccepted = onAccepted;
             onPromptIgnored = onIgnored;
+            onCountdownStarted = onCountdownStart;
             onCountdownCompleted = null;
 
             state = IntroState.Prompt;
@@ -174,8 +194,14 @@ namespace ProjectArtOfAll.Board
 
             if (centerWindow != null)
             {
+                centerWindow.gameObject.SetActive(true);
                 centerWindow.sizeDelta = new Vector2(580f, 278f);
                 centerWindow.localScale = Vector3.one * 0.94f;
+            }
+
+            if (combatStripObj != null)
+            {
+                combatStripObj.SetActive(false);
             }
 
             if (headerTagText != null)
@@ -247,7 +273,7 @@ namespace ProjectArtOfAll.Board
         }
 
         /// <summary>
-        /// 直接调出屏幕中央 5 秒倒计时（05:00）并从左右两侧滑入立绘。
+        /// 直接调出屏幕中央 7 秒倒计时（07:00）并从左右两侧滑入立绘。
         /// <paramref name="rightPlayerId"/> 为 0~3 时展示对应玩家立绘；小于 0（野怪）时右侧立绘留空。
         /// </summary>
         public void ShowCountdownDirect(
@@ -266,6 +292,7 @@ namespace ProjectArtOfAll.Board
 
             onPromptAccepted = null;
             onPromptIgnored = null;
+            onCountdownStarted = null;
             onCountdownCompleted = onCompleted;
 
             scrimElapsed = 0f;
@@ -285,10 +312,65 @@ namespace ProjectArtOfAll.Board
             state = IntroState.Hidden;
             onPromptAccepted = null;
             onPromptIgnored = null;
+            onCountdownStarted = null;
             onCountdownCompleted = null;
+            onCombatSpeedToggle = null;
+            onCombatSkip = null;
+            if (combatStripObj != null)
+            {
+                combatStripObj.SetActive(false);
+            }
+
+            if (centerWindow != null)
+            {
+                centerWindow.gameObject.SetActive(true);
+            }
+
             if (gameObject.activeSelf)
             {
                 gameObject.SetActive(false);
+            }
+        }
+
+        public void ShowCombatStrip(Action onSpeedToggle, Action onSkip)
+        {
+            state = IntroState.CombatActive;
+            onCombatSpeedToggle = onSpeedToggle;
+            onCombatSkip = onSkip;
+            if (centerWindow != null)
+            {
+                centerWindow.gameObject.SetActive(false);
+            }
+
+            if (combatStripObj != null)
+            {
+                combatStripObj.SetActive(true);
+                combatStripObj.transform.SetAsLastSibling();
+            }
+
+            if (combatClockText != null)
+            {
+                combatClockText.color = InkBlack;
+            }
+        }
+
+        public void UpdateCombatStrip(float elapsedSeconds, float totalSeconds, float speed)
+        {
+            if (combatClockText != null)
+            {
+                bool isOvertime = elapsedSeconds >= CombatDisplayMaxSeconds;
+                float shownElapsed = Mathf.Min(elapsedSeconds, CombatDisplayMaxSeconds);
+                combatClockText.text = string.Concat(
+                    shownElapsed.ToString("0.0"),
+                    "s / ",
+                    CombatDisplayMaxSeconds.ToString("0.0"),
+                    "s");
+                combatClockText.color = isOvertime ? CombatCrimson : InkBlack;
+            }
+
+            if (combatSpeedText != null)
+            {
+                combatSpeedText.text = string.Concat("x", Mathf.RoundToInt(speed).ToString());
             }
         }
 
@@ -325,6 +407,11 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
+            if (state == IntroState.CombatActive)
+            {
+                return;
+            }
+
             TickCountdown(dt);
         }
 
@@ -337,8 +424,14 @@ namespace ProjectArtOfAll.Board
 
             if (centerWindow != null)
             {
+                centerWindow.gameObject.SetActive(true);
                 centerWindow.sizeDelta = new Vector2(540f, 278f);
                 centerWindow.localScale = Vector3.one;
+            }
+
+            if (combatStripObj != null)
+            {
+                combatStripObj.SetActive(false);
             }
 
             if (promptGroup != null)
@@ -371,7 +464,8 @@ namespace ProjectArtOfAll.Board
 
             if (countdownHintText != null)
             {
-                countdownHintText.text = "战斗即将开始";
+                countdownHintText.text = "可调整卡牌 · 最后 2 秒锁定";
+                countdownHintText.color = MutedSlate;
             }
 
             ApplyCountdownVisual(CountdownDuration);
@@ -491,17 +585,26 @@ namespace ProjectArtOfAll.Board
             }
 
             Action completion = onCountdownCompleted ?? onPromptAccepted;
-            HideImmediate();
+            onCountdownCompleted = null;
+            onPromptAccepted = null;
+            state = IntroState.CombatActive;
+            if (centerWindow != null)
+            {
+                centerWindow.gameObject.SetActive(false);
+            }
+
             completion?.Invoke();
         }
 
         private void ApplyCountdownVisual(float remainingSeconds)
         {
-            int totalCentis = Mathf.Clamp(Mathf.CeilToInt(remainingSeconds * 100f), 0, 500);
+            int maxCentis = Mathf.RoundToInt(CountdownDuration * 100f);
+            int totalCentis = Mathf.Clamp(Mathf.CeilToInt(remainingSeconds * 100f), 0, maxCentis);
             int sec = totalCentis / 100;
             int centi = totalCentis % 100;
+            bool locked = remainingSeconds <= CardAdjustmentLockSeconds;
 
-            Color digitColor = sec < 1 ? CombatCrimson : InkBlack;
+            Color digitColor = locked ? CombatCrimson : InkBlack;
 
             if (countdownSecondsText != null)
             {
@@ -527,8 +630,16 @@ namespace ProjectArtOfAll.Board
                 Image fillImg = countdownProgressFill.GetComponent<Image>();
                 if (fillImg != null)
                 {
-                    fillImg.color = sec < 1 ? CombatCrimson : TacticalYellow;
+                    fillImg.color = locked ? CombatCrimson : TacticalYellow;
                 }
+            }
+
+            if (countdownHintText != null)
+            {
+                countdownHintText.text = locked
+                    ? "最后 2 秒无法调整卡牌 · 战斗即将开始"
+                    : "可调整卡牌 · 最后 2 秒锁定";
+                countdownHintText.color = locked ? CombatCrimson : MutedSlate;
             }
         }
 
@@ -550,9 +661,12 @@ namespace ProjectArtOfAll.Board
             }
 
             onCountdownCompleted = onPromptAccepted;
+            Action countdownStart = onCountdownStarted;
             onPromptAccepted = null;
             onPromptIgnored = null;
+            onCountdownStarted = null;
             EnterCountdownState();
+            countdownStart?.Invoke();
         }
 
         private void HandleIgnoreClicked()
@@ -585,7 +699,7 @@ namespace ProjectArtOfAll.Board
                 isLeft: false,
                 out rightPortraitImage);
 
-            // 3. 屏幕中间窗口（选项框 & 5秒倒计时共用）
+            // 3. 屏幕中间窗口（选项框 & 7秒倒计时共用）
             GameObject windowObj = new GameObject(
                 "CenterWindow",
                 typeof(RectTransform),
@@ -662,6 +776,132 @@ namespace ProjectArtOfAll.Board
 
             BuildPromptGroup(centerWindow, font);
             BuildCountdownGroup(centerWindow, font, numFont);
+            BuildCombatStrip(root, font, numFont);
+        }
+
+        private void BuildCombatStrip(RectTransform parent, Font font, Font numFont)
+        {
+            combatStripObj = new GameObject(
+                "CombatHudStrip",
+                typeof(RectTransform),
+                typeof(Image),
+                typeof(Outline),
+                typeof(Shadow));
+            combatStripObj.transform.SetParent(parent, false);
+            RectTransform rect = combatStripObj.GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(0.5f, 0.5f);
+            rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = Vector2.zero;
+            rect.sizeDelta = new Vector2(540f, 84f);
+
+            Image bg = combatStripObj.GetComponent<Image>();
+            bg.color = PureWhite;
+            bg.raycastTarget = true;
+
+            Outline outline = combatStripObj.GetComponent<Outline>();
+            outline.effectColor = new Color(0.54f, 0.57f, 0.62f, 1f);
+            outline.effectDistance = new Vector2(2f, -2f);
+
+            Shadow shadow = combatStripObj.GetComponent<Shadow>();
+            shadow.effectColor = new Color(0f, 0f, 0f, 0.36f);
+            shadow.effectDistance = new Vector2(7f, -9f);
+
+            // 左侧强调竖条，呼应中间弹窗设计
+            BoardHudOverlayFactory.CreateBar(
+                rect,
+                "LeftAccentStrip",
+                new Vector2(0f, 0f),
+                new Vector2(0f, 1f),
+                Vector2.zero,
+                new Vector2(6f, 0f),
+                CombatCrimson);
+
+            combatClockText = BoardHudOverlayFactory.CreateText(
+                rect,
+                "CombatClock",
+                "0.0s / 0.0s",
+                numFont != null ? numFont : font,
+                28,
+                FontStyle.Bold,
+                new Vector2(24f, 0f),
+                new Vector2(250f, 84f),
+                TextAnchor.MiddleLeft);
+            combatClockText.color = InkBlack;
+
+            combatSpeedButton = CreateStripButton(
+                rect,
+                "SpeedButton",
+                "x2",
+                font,
+                new Vector2(-170f, 0f),
+                new Vector2(78f, 42f),
+                SoftPanelGray,
+                InkBlack,
+                out combatSpeedText);
+            combatSpeedButton.onClick.AddListener(() => onCombatSpeedToggle?.Invoke());
+
+            combatSkipButton = CreateStripButton(
+                rect,
+                "SkipButton",
+                "直接结束",
+                font,
+                new Vector2(-20f, 0f),
+                new Vector2(136f, 42f),
+                InkBlack,
+                TacticalYellow,
+                out _);
+            combatSkipButton.onClick.AddListener(() => onCombatSkip?.Invoke());
+
+            combatStripObj.SetActive(false);
+        }
+
+        private static Button CreateStripButton(
+            RectTransform parent,
+            string name,
+            string text,
+            Font font,
+            Vector2 anchoredPos,
+            Vector2 size,
+            Color bgColor,
+            Color textColor,
+            out Text label)
+        {
+            GameObject go = new GameObject(
+                name,
+                typeof(RectTransform),
+                typeof(Image),
+                typeof(Outline),
+                typeof(Button));
+            go.transform.SetParent(parent, false);
+            RectTransform rect = go.GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(1f, 0.5f);
+            rect.anchorMax = new Vector2(1f, 0.5f);
+            rect.pivot = new Vector2(1f, 0.5f);
+            rect.anchoredPosition = anchoredPos;
+            rect.sizeDelta = size;
+
+            go.GetComponent<Image>().color = bgColor;
+            Outline btnOutline = go.GetComponent<Outline>();
+            btnOutline.effectColor = new Color(0.54f, 0.57f, 0.62f, 1f);
+            btnOutline.effectDistance = new Vector2(1.5f, -1.5f);
+
+            Button btn = go.GetComponent<Button>();
+            btn.transition = Selectable.Transition.ColorTint;
+
+            GameObject lblObj = new GameObject("Label", typeof(RectTransform), typeof(Text));
+            lblObj.transform.SetParent(rect, false);
+            RectTransform lblRect = lblObj.GetComponent<RectTransform>();
+            Stretch(lblRect);
+            label = lblObj.GetComponent<Text>();
+            label.text = text;
+            label.font = font;
+            label.fontSize = 18;
+            label.fontStyle = FontStyle.Bold;
+            label.color = textColor;
+            label.alignment = TextAnchor.MiddleCenter;
+            label.raycastTarget = false;
+            return btn;
         }
 
         private void BuildPromptGroup(RectTransform parent, Font font)
@@ -744,7 +984,7 @@ namespace ProjectArtOfAll.Board
             vsRect.anchoredPosition = new Vector2(0f, -14f);
             vsRect.sizeDelta = new Vector2(0f, 30f);
 
-            // 中央倒计时 05:00（秒 : 毫秒拆分固定位置，冒号绝对居中不抖动）
+            // 中央倒计时 07:00（秒 : 毫秒拆分固定位置，冒号绝对居中不抖动）
             GameObject clockRow = new GameObject("ClockRow", typeof(RectTransform));
             clockRow.transform.SetParent(rect, false);
             RectTransform clockRect = clockRow.GetComponent<RectTransform>();
@@ -755,7 +995,7 @@ namespace ProjectArtOfAll.Board
             clockRect.sizeDelta = new Vector2(360f, 104f);
 
             countdownSecondsText = CreateClockPart(
-                clockRect, "Seconds", "05", numFont, 84,
+                clockRect, "Seconds", "07", numFont, 84,
                 new Vector2(-92f, 0f), new Vector2(140f, 100f), TextAnchor.MiddleRight);
 
             countdownColonText = CreateClockPart(

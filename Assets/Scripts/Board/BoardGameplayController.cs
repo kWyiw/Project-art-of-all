@@ -328,6 +328,12 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
+            if (hud != null && hud.IsCardAdjustmentLocked)
+            {
+                hud.RefreshCardBand(HumanPlayer);
+                return;
+            }
+
             try
             {
                 match.Submit(new MoveCardCommand(humanPlayerId, cardUid, toBattle, column));
@@ -352,6 +358,12 @@ namespace ProjectArtOfAll.Board
             if (match.IsFinished)
             {
                 hud?.SetMatchStatus("对局已经结束，不能再出售卡牌。");
+                return;
+            }
+
+            if (hud != null && hud.IsCardAdjustmentLocked)
+            {
+                hud.RefreshCardBand(HumanPlayer);
                 return;
             }
 
@@ -698,6 +710,8 @@ namespace ProjectArtOfAll.Board
                         // 正好停在别人所在的格子上：应战之外还给一个「避开」——不结算战斗、两人同格（R-MOVE-009）。
                         encounterNode = current;
                         bool avoid = false;
+                        bool onMonsterTile = currentNode.TileType == TileType.Monster ||
+                                             currentNode.TileType == TileType.Boss;
                         awaitingEncounterAcceptance = hud.ShowPlayerEncounter(
                             movingPlayer,
                             defender,
@@ -712,12 +726,19 @@ namespace ProjectArtOfAll.Board
                                 awaitingEncounterAcceptance = false;
                             },
                             "避开",
-                            string.Concat(
-                                "玩家 ",
-                                (movingPlayer.Id + 1).ToString(),
-                                " 停在玩家 ",
-                                (defender.Id + 1).ToString(),
-                                " 所在的地块。开战会立刻结算这场战斗；避开则两人同格，这一轮就结束。"));
+                            onMonsterTile
+                                ? string.Concat(
+                                    "玩家 ",
+                                    (movingPlayer.Id + 1).ToString(),
+                                    " 与玩家 ",
+                                    (defender.Id + 1).ToString(),
+                                    " 在怪物地块相遇。应战会先与玩家战斗，再触发与野怪的战斗；避开则只触发野怪战斗。")
+                                : string.Concat(
+                                    "玩家 ",
+                                    (movingPlayer.Id + 1).ToString(),
+                                    " 停在玩家 ",
+                                    (defender.Id + 1).ToString(),
+                                    " 所在的地块。开战会立刻结算这场战斗；避开则两人同格，这一轮就结束。"));
                         while (awaitingEncounterAcceptance)
                         {
                             yield return null;
@@ -735,6 +756,10 @@ namespace ProjectArtOfAll.Board
                             countdownPlayedForDefenderId = defender.Id;
                         }
                     }
+                }
+                else if (automaticPlayer && isFinalStep && defender != null && targetNodeId < 0)
+                {
+                    targetNodeId = current;
                 }
 
                 // 2. 战斗判断结束后：若刚刚选择了开战，则先结算战斗并在战后再按最新 C/P 弹出升级窗口；
@@ -802,8 +827,6 @@ namespace ProjectArtOfAll.Board
             }
 
             int eventStart = match.Events.History.Count;
-            int shardsBefore = movingPlayer.Shards;
-            int winsBefore = movingPlayer.Wins;
             match.Submit(
                 new MoveCommand(
                     playerId,
@@ -866,16 +889,46 @@ namespace ProjectArtOfAll.Board
             hud?.RefreshCardBand(HumanPlayer);
             UpdateHudStatus();
 
-            CombatResolvedEvent combat = match.Events.History
+            List<GameEvent> turnEvents = match.Events.History
                 .Skip(eventStart)
-                .OfType<CombatResolvedEvent>()
-                .LastOrDefault();
-            if (combat != null)
+                .ToList();
+            List<int> combatEventIndices = new List<int>();
+            for (int index = 0; index < turnEvents.Count; index++)
             {
+                if (turnEvents[index] is CombatResolvedEvent)
+                {
+                    combatEventIndices.Add(index);
+                }
+            }
+
+            CombatResolvedEvent lastCombat = null;
+            for (int combatIdx = 0; combatIdx < combatEventIndices.Count; combatIdx++)
+            {
+                int eventIndex = combatEventIndices[combatIdx];
+                int sliceEnd = combatIdx + 1 < combatEventIndices.Count
+                    ? combatEventIndices[combatIdx + 1]
+                    : turnEvents.Count;
+                CombatResolvedEvent combat = (CombatResolvedEvent)turnEvents[eventIndex];
+                lastCombat = combat;
+
+                int shardDelta = 0;
+                int winDelta = 0;
+                for (int k = eventIndex + 1; k < sliceEnd; k++)
+                {
+                    if (turnEvents[k] is ShardsChangedEvent sc && sc.PlayerId == movingPlayer.Id)
+                    {
+                        shardDelta += sc.Delta;
+                    }
+                    else if (turnEvents[k] is WinsChangedEvent wc && wc.PlayerId == movingPlayer.Id)
+                    {
+                        winDelta += wc.Delta;
+                    }
+                }
+
                 yield return PlayCombat(combat, movingPlayer, countdownPlayedForDefenderId);
                 hud?.RefreshCardBand(HumanPlayer);
                 UpdateHudStatus();
-                ReportCombat(combat, movingPlayer, shardsBefore, winsBefore);
+                ReportCombat(combat, movingPlayer, shardDelta, winDelta);
                 while (hud != null && hud.IsCombatResultVisible)
                 {
                     yield return null;
@@ -914,11 +967,11 @@ namespace ProjectArtOfAll.Board
                 ActivateCurrentPlayer();
             }
 
-            string action = combat == null
+            string action = lastCombat == null
                 ? null
-                : combat.Result.IsDraw
+                : lastCombat.Result.IsDraw
                     ? "战斗平局"
-                    : $"战斗胜者：玩家 {combat.Result.WinnerPlayerId + 1}";
+                    : $"战斗胜者：玩家 {lastCombat.Result.WinnerPlayerId + 1}";
 
             bool rewardFailed = match.Events.History
                 .Skip(eventStart)
@@ -1064,19 +1117,23 @@ namespace ProjectArtOfAll.Board
                     ? rightTitle
                     : $"玩家 {defenderPlayer.Id + 1}";
 
+                CombatantSnapshot enemySnapshot = combat.Result.Battle != null
+                    ? combat.Result.Battle.Right
+                    : null;
                 if (defenderPlayer != null && humanSeat >= 0 && defenderPlayer.Id == humanSeat)
                 {
                     leftPlayer = defenderPlayer;
                     rightPlayer = attacker;
                     countdownOpponentName = $"玩家 {attacker.Id + 1}";
+                    if (combat.Result.Battle != null)
+                    {
+                        enemySnapshot = combat.Result.Battle.Left;
+                    }
                 }
 
-                int monsterLevel = combat.Result.Battle != null && combat.Result.Battle.Right != null
-                    ? combat.Result.Battle.Right.Level
-                    : 1;
-                int monsterMaxHealth = combat.Result.Battle != null && combat.Result.Battle.Right != null
-                    ? combat.Result.Battle.Right.MaxHealth
-                    : 0;
+                int monsterLevel = enemySnapshot != null ? enemySnapshot.Level : 1;
+                int monsterMaxHealth = enemySnapshot != null ? enemySnapshot.MaxHealth : 0;
+                var enemySlots = enemySnapshot != null ? enemySnapshot.BattleSlots : null;
 
                 bool countdownDone = false;
                 hud.ShowCombatCountdown(
@@ -1086,6 +1143,7 @@ namespace ProjectArtOfAll.Board
                     monsterLevel,
                     monsterMaxHealth,
                     isBossMonster,
+                    enemySlots,
                     () => countdownDone = true);
                 while (!countdownDone)
                 {
@@ -1093,9 +1151,11 @@ namespace ProjectArtOfAll.Board
                 }
             }
 
-            bool attackerIsHuman = IsHumanSeat(attacker);
+            bool selfIsLeftInBattle = !(defenderPlayer != null &&
+                humanSeat >= 0 &&
+                defenderPlayer.Id == humanSeat);
             bool done = false;
-            hud.PlayCombat(combat, leftTitle, rightTitle, attackerIsHuman, () => done = true);
+            hud.PlayCombat(combat, leftTitle, rightTitle, selfIsLeftInBattle, () => done = true);
             while (!done)
             {
                 yield return null;
@@ -1107,8 +1167,8 @@ namespace ProjectArtOfAll.Board
         private void ReportCombat(
             CombatResolvedEvent combat,
             MatchPlayerState player,
-            int shardsBefore,
-            int winsBefore)
+            int shardDelta,
+            int winDelta)
         {
             if (hud == null)
             {
@@ -1116,51 +1176,28 @@ namespace ProjectArtOfAll.Board
             }
 
             CombatResult result = combat.Result;
-            bool opponentIsPlayer = match.State.Players
-                .Any(other => other.Id == combat.DefenderId);
-            string defenderLabel = opponentIsPlayer
-                ? string.Concat("玩家 ", (combat.DefenderId + 1).ToString())
-                : string.Concat(
-                    CurrentMonsterPhase == MonsterPhase.Late ? "首领 · " : string.Empty,
-                    combat.Result.Battle.Right.DisplayName);
+            bool isVictory = !result.IsDraw && result.WinnerPlayerId == player.Id;
+            bool isDefeat = !result.IsDraw && result.WinnerPlayerId != player.Id;
             string title = result.IsDraw
                 ? "战斗平局"
-                : result.WinnerPlayerId == player.Id
+                : isVictory
                     ? "战斗胜利"
                     : "战斗失败";
-            string subtitle = string.Concat(
-                "用时 ",
-                result.EndSecond.ToString(),
-                " 秒 · ",
-                ReasonLabel(result.Reason),
-                opponentIsPlayer ? " · 玩家对战" : " · 怪物战",
-                " · 防守方 ",
-                defenderLabel);
+            string subtitle = string.Concat("用时", result.EndSecond.ToString(), "秒");
 
-            int shardDelta = player.Shards - shardsBefore;
-            int winDelta = player.Wins - winsBefore;
-            System.Text.StringBuilder body = new System.Text.StringBuilder();
-            body.AppendLine(string.Concat(
-                "玩家 ",
-                (player.Id + 1).ToString(),
-                "　生命 ",
-                result.LeftHealth.ToString(),
-                "　护盾 ",
-                result.LeftShield.ToString()));
-            body.AppendLine(string.Concat(
-                defenderLabel,
-                "　生命 ",
-                result.RightHealth.ToString(),
-                "　护盾 ",
-                result.RightShield.ToString()));
-            body.AppendLine();
-            body.AppendLine(string.Concat(
-                "碎片 ",
-                Signed(shardDelta),
-                "　　胜场 ",
-                Signed(winDelta)));
-            body.AppendLine();
-            body.Append(string.Concat("装配：", FormatLoadout(player)));
+            string shardText = shardDelta > 0
+                ? string.Concat("获得", shardDelta.ToString(), "碎片")
+                : shardDelta < 0
+                    ? string.Concat("失去", (-shardDelta).ToString(), "碎片")
+                    : isDefeat
+                        ? "失去0碎片"
+                        : "获得0碎片";
+            string winText = winDelta > 0
+                ? string.Concat("胜场+", winDelta.ToString())
+                : winDelta < 0
+                    ? string.Concat("胜场", winDelta.ToString())
+                    : "胜场0";
+            string body = string.Concat(shardText, " ", winText);
 
             if (!IsHumanSeat(player))
             {
@@ -1169,50 +1206,13 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
-            hud.ShowCombatResult(title, subtitle, body.ToString());
+            hud.ShowCombatResult(title, subtitle, body);
             hud.SetCombatResultTint(
                 result.IsDraw
-                    ? new Color(0.86f, 0.82f, 0.66f, 1f)
-                    : result.WinnerPlayerId == player.Id
-                        ? new Color(0.62f, 0.88f, 0.58f, 1f)
-                        : new Color(0.92f, 0.52f, 0.46f, 1f));
-        }
-
-        private static string Signed(int value)
-        {
-            return value > 0 ? string.Concat("+", value.ToString()) : value.ToString();
-        }
-
-        private static string ReasonLabel(Core.Events.CombatEndReason reason)
-        {
-            switch (reason)
-            {
-                case Core.Events.CombatEndReason.Knockout:
-                    return "击倒";
-                case Core.Events.CombatEndReason.TimeoutKnockout:
-                    return "超时击倒";
-                case Core.Events.CombatEndReason.HardTimeoutDraw:
-                    return "超时平局";
-                default:
-                    return "结算";
-            }
-        }
-
-        private static string FormatLoadout(MatchPlayerState player)
-        {
-            if (player.BattleCards.Count == 0)
-            {
-                return "没有装配战斗卡牌";
-            }
-
-            return string.Join(
-                "  ·  ",
-                player.BattleCards.Select(
-                    card => string.Concat(
-                        card.Definition.DisplayName,
-                        " ",
-                        card.Definition.SlotSize.ToString(),
-                        "c")));
+                    ? new Color(0.42f, 0.46f, 0.52f, 1f)
+                    : isVictory
+                        ? new Color(0.12f, 0.56f, 0.28f, 1f)
+                        : new Color(0.84f, 0.22f, 0.20f, 1f));
         }
 
         private MatchPlayerState FindPlayerAtNode(int nodeId, int movingPlayerId)

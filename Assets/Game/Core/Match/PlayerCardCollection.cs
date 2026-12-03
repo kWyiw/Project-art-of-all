@@ -162,7 +162,7 @@ namespace ProjectArtOfAll.Core.Match
 
             // R-ECO-006 的容量口径是背包总宽度。零散空格可能拼不出连续位置，
             // 此时按原顺序做最小位移重排，避免“还剩 5c 却收不下 2c 牌”。
-            return TryRepackWithCard(card);
+            return TryRepackWithCard(bagSlots, LoadoutRules.BagCapacity, card, null);
         }
 
         public bool TryEquip(int cardUid, int battleCapacity)
@@ -188,7 +188,14 @@ namespace ProjectArtOfAll.Core.Match
                 card.Definition.SlotSize,
                 battleCapacity,
                 preferredColumn: column);
-            return target >= 0 && TryMoveBetween(bagSlots, battleSlots, card, target);
+            if (target >= 0)
+            {
+                return TryMoveBetween(bagSlots, battleSlots, card, target);
+            }
+
+            // 升级扩槽（ShiftBattleColumns）或中途出售/拆牌会在战斗栏留下零散空格，
+            // 自动装配（column < 0）遇到碎片化空位时紧凑重排后再装入。
+            return column < 0 && TryRepackWithCard(battleSlots, battleCapacity, card, bagSlots);
         }
 
         /// <summary>
@@ -382,13 +389,17 @@ namespace ProjectArtOfAll.Core.Match
             return true;
         }
 
-        private bool TryRepackWithCard(CardInstance card)
+        private bool TryRepackWithCard(
+            List<CardSlot> targetSlots,
+            int capacity,
+            CardInstance card,
+            List<CardSlot> removeFrom)
         {
-            List<CardSlot> existing = bagSlots
+            List<CardSlot> existing = targetSlots
                 .OrderBy(slot => slot.Column)
                 .ToList();
             int usedWidth = existing.Sum(slot => slot.Card.Definition.SlotSize);
-            if (usedWidth + card.Definition.SlotSize > LoadoutRules.BagCapacity)
+            if (usedWidth + card.Definition.SlotSize > capacity)
             {
                 return false;
             }
@@ -418,7 +429,7 @@ namespace ProjectArtOfAll.Core.Match
                         column += slot.Card.Definition.SlotSize;
                     }
 
-                    if (column > LoadoutRules.BagCapacity)
+                    if (column > capacity)
                     {
                         valid = false;
                         break;
@@ -445,11 +456,16 @@ namespace ProjectArtOfAll.Core.Match
                 .ToList();
             ordered.Insert(bestInsertion, card);
 
-            bagSlots.Clear();
+            if (removeFrom != null)
+            {
+                Remove(removeFrom, card.Uid);
+            }
+
+            targetSlots.Clear();
             int packedColumn = 0;
             foreach (CardInstance packed in ordered)
             {
-                bagSlots.Add(new CardSlot(packedColumn, packed));
+                targetSlots.Add(new CardSlot(packedColumn, packed));
                 packedColumn += packed.Definition.SlotSize;
             }
 

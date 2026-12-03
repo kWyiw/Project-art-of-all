@@ -1259,12 +1259,17 @@ namespace ProjectArtOfAll.Board
 
         private void RefreshClock()
         {
+            const float displayMaxSeconds =
+                CombatSimulation.TimeoutStartTick / (float)TicksPerSecond;
+            bool isOvertime = clock >= displayMaxSeconds;
+            float shownElapsed = Mathf.Min(clock, displayMaxSeconds);
             clockLabel.text = string.Concat(
-                Mathf.Min(clock, duration).ToString("0.0"),
+                shownElapsed.ToString("0.0"),
                 "s / ",
-                duration.ToString("0.0"),
+                displayMaxSeconds.ToString("0.0"),
                 "s　x",
                 speed.ToString("0"));
+            clockLabel.color = isOvertime ? new Color(0.92f, 0.32f, 0.28f, 1f) : InkColor;
         }
 
         private void RefreshChips()

@@ -148,6 +148,11 @@ namespace ProjectArtOfAll.Board
             hasAnchorObject = anchor != null;
             shownAtFrame = Time.frameCount;
 
+            if (transform.parent != canvas)
+            {
+                transform.SetParent(canvas, false);
+            }
+
             gameObject.SetActive(true);
             transform.SetAsLastSibling();
             ClearGenerated();
@@ -333,6 +338,11 @@ namespace ProjectArtOfAll.Board
             if (!gameObject.activeSelf)
             {
                 return;
+            }
+
+            if (canvas != null && transform.parent != canvas)
+            {
+                transform.SetParent(canvas, false);
             }
 
             // 商店/结算这类浮层会在显示时提到最前；tooltip 跟着指针时要重新压回它们上面。

@@ -73,12 +73,20 @@ namespace ProjectArtOfAll.Editor
             CardBandSceneView cardBand = hud.GetComponentInChildren<CardBandSceneView>(true);
             RectTransform tabRect = cardBand != null ? cardBand.transform.Find("Handle/DrawerHandleTab") as RectTransform : null;
             Transform cornerPanels = hud.transform.Find("BakedOverlays/PlayerCornerPanels");
-            bool cornerActive = cornerPanels != null && cornerPanels.gameObject.activeSelf;
+            bool cornerExists = cornerPanels != null;
+            Transform cardBandShadow = hud.transform.Find("CardBandShadow");
+            bool shadowWrongOrder = cardBand != null && cardBandShadow != null &&
+                cardBandShadow.GetSiblingIndex() >= cardBand.transform.GetSiblingIndex();
             RectTransform pauseRect = hud.transform.Find("GlobalPauseButton") as RectTransform;
             RectTransform iconToggleRect = hud.transform.Find("TileIconToggleButton") as RectTransform;
             bool pauseMissing = pauseRect == null || pauseRect.sizeDelta.x < 70f || iconToggleRect == null || iconToggleRect.anchoredPosition.x > -110f;
-            bool triMissing = tabRect != null && tabRect.Find("TriangleIcon") == null;
-            bool cardBandNeedsStyle = cardBand != null && (cardBand.transform.Find("LeftAccentStrip") != null || cardBand.transform.parent?.Find("CardBandShadow") == null || tabRect == null || tabRect.sizeDelta.x < 50f || tabRect.sizeDelta.y < 28f || triMissing || cardBand.transform.Find("SellZoneLeft") == null || cardBand.transform.Find("Battle/LockedWingLeft") == null);
+            Transform triTf = tabRect != null ? tabRect.Find("TriangleIcon") : null;
+            bool triMissing = tabRect != null && (triTf == null || triTf.GetSiblingIndex() != tabRect.childCount - 1);
+            RectTransform bandRect = cardBand != null ? cardBand.GetComponent<RectTransform>() : null;
+            RectTransform handleRect = cardBand != null ? cardBand.transform.Find("Handle") as RectTransform : null;
+            UnityEngine.UI.RectMask2D bandMask = cardBand != null ? cardBand.GetComponent<UnityEngine.UI.RectMask2D>() : null;
+            bool handleTooNarrow = handleRect != null && (handleRect.offsetMin.x > -1f || handleRect.offsetMax.x < 1f);
+            bool cardBandNeedsStyle = cardBand != null && (cardBand.transform.Find("LeftAccentStrip") != null || cardBandShadow == null || shadowWrongOrder || tabRect == null || tabRect.sizeDelta.x < 50f || tabRect.sizeDelta.y < 20f || triMissing || handleTooNarrow || cardBand.transform.Find("SellZoneLeft") == null || cardBand.transform.Find("Battle/LockedWingLeft") == null || (bandRect != null && Mathf.Abs(bandRect.anchoredPosition.y) > 0.5f) || (bandMask != null && bandMask.padding.x > -1f));
 
             Transform existing = hud.transform.Find(CardName);
             if (existing == null)
@@ -94,7 +102,7 @@ namespace ProjectArtOfAll.Editor
             bool diceNeedsStyle = diceTf != null && (diceTf.Find("HeaderBar") == null || diceTf.Find("DeveloperRollControls") != null);
 
             var view = existing.GetComponent<TopLeftPlayerCardView>();
-            if (view == null || !view.HasPortraitSprite || view.CardRevision < 6 || cardBandNeedsStyle || cornerActive || pauseMissing || pauseNeedsStyle || diceNeedsStyle)
+            if (view == null || !view.HasPortraitSprite || view.CardRevision < 6 || cardBandNeedsStyle || cornerExists || pauseMissing || pauseNeedsStyle || diceNeedsStyle)
             {
                 CreateInMap2();
             }
@@ -143,12 +151,13 @@ namespace ProjectArtOfAll.Editor
                 if (cardBand != null)
                 {
                     cardBand.ApplyArknightsStyle();
+                    cardBand.SyncContinuousShadow();
                 }
 
                 Transform cornerPanels = hud.transform.Find("BakedOverlays/PlayerCornerPanels");
                 if (cornerPanels != null)
                 {
-                    cornerPanels.gameObject.SetActive(false);
+                    Object.DestroyImmediate(cornerPanels.gameObject);
                 }
 
                 Transform existingPause = hud.transform.Find("GlobalPauseButton");
