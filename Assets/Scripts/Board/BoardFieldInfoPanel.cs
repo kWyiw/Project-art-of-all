@@ -495,13 +495,34 @@ namespace ProjectArtOfAll.Board
                 }
             }
 
-            if (!closestOnTopFace)
+            if (!closestOnTopFace || tile == null || IsOccludedByStandee(ray, closestDistance))
             {
                 tile = null;
                 return false;
             }
 
-            return tile != null;
+            return true;
+        }
+
+        private static bool IsOccludedByStandee(Ray ray, float maxDistance)
+        {
+            RaycastHit[] hits = Physics.RaycastAll(ray, maxDistance);
+            if (hits == null || hits.Length == 0)
+            {
+                return false;
+            }
+
+            for (int index = 0; index < hits.Length; index++)
+            {
+                Collider hitCollider = hits[index].collider;
+                if (hitCollider != null &&
+                    hitCollider.GetComponentInParent<BoardPlayerToken>() != null)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private void Show(BoardTileView tile)
@@ -717,18 +738,18 @@ namespace ProjectArtOfAll.Board
             switch (type)
             {
                 case TileType.Home:
-                    return "经过这里算一圈；达标时停在这里可以升级装配等级。";
+                    return "抵达此处可以升级";
                 case TileType.Reward:
-                    return "两张随机卡里挑一张带走，背包放不下就拿不到。";
+                    return "随机珍宝二选一";
                 case TileType.Shop:
-                    return "三张随机货可买，每件有标价；可花 2 碎片重掷一次。";
+                    return "买买买";
                 case TileType.Monster:
                 case TileType.Boss:
-                    return "打一场：赢了拿战利品和 1 点胜场，输了碎片减半。";
+                    return "战斗！赢了有奖励，输了没惩罚";
                 case TileType.Warp:
-                    return "随机传送到另一处传送格，并在落点再结算一次。";
+                    return "落点在随机其他的传送地块";
                 case TileType.Event:
-                    return "本章版本暂未配置效果。";
+                    return "“随机惊喜”";
                 case TileType.Neutral:
                     return "无事发生。";
                 default:

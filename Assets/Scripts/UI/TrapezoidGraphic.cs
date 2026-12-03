@@ -14,6 +14,7 @@ namespace ProjectArtOfAll.UI
     {
         [SerializeField] private float rightSlant = 16f;
         [SerializeField] private float bottomLeftLift = 0f;
+        [SerializeField] private bool mirrorHorizontal = false;
         [SerializeField, Range(0f, 1f)] private float wipeStart;
         [SerializeField, Range(0f, 1f)] private float wipeEnd = 1f;
 
@@ -46,6 +47,21 @@ namespace ProjectArtOfAll.UI
                 }
 
                 bottomLeftLift = Mathf.Max(0f, value);
+                SetVerticesDirty();
+            }
+        }
+
+        public bool MirrorHorizontal
+        {
+            get => mirrorHorizontal;
+            set
+            {
+                if (mirrorHorizontal == value)
+                {
+                    return;
+                }
+
+                mirrorHorizontal = value;
                 SetVerticesDirty();
             }
         }
@@ -85,6 +101,12 @@ namespace ProjectArtOfAll.UI
 
             float slant = Mathf.Min(rightSlant, rect.width * 0.45f);
             float t = Mathf.InverseLerp(rect.yMin, rect.yMax, local.y);
+            if (mirrorHorizontal)
+            {
+                float minX = Mathf.Lerp(rect.xMin + slant, rect.xMin, t);
+                return local.x >= minX;
+            }
+
             float maxX = Mathf.Lerp(rect.xMax - slant, rect.xMax, t);
             return local.x <= maxX;
         }
@@ -97,10 +119,20 @@ namespace ProjectArtOfAll.UI
 
             polygon.Clear();
             float clampedLift = Mathf.Clamp(bottomLeftLift, 0f, rect.height * 0.45f);
-            polygon.Add(new Vector2(rect.xMin, rect.yMin + clampedLift));
-            polygon.Add(new Vector2(rect.xMin, rect.yMax));
-            polygon.Add(new Vector2(rect.xMax, rect.yMax));
-            polygon.Add(new Vector2(rect.xMax - slant, rect.yMin));
+            if (mirrorHorizontal)
+            {
+                polygon.Add(new Vector2(rect.xMin + slant, rect.yMin));
+                polygon.Add(new Vector2(rect.xMin, rect.yMax));
+                polygon.Add(new Vector2(rect.xMax, rect.yMax));
+                polygon.Add(new Vector2(rect.xMax, rect.yMin + clampedLift));
+            }
+            else
+            {
+                polygon.Add(new Vector2(rect.xMin, rect.yMin + clampedLift));
+                polygon.Add(new Vector2(rect.xMin, rect.yMax));
+                polygon.Add(new Vector2(rect.xMax, rect.yMax));
+                polygon.Add(new Vector2(rect.xMax - slant, rect.yMin));
+            }
 
             float minX = Mathf.Lerp(rect.xMin, rect.xMax, wipeStart);
             float maxX = Mathf.Lerp(rect.xMin, rect.xMax, wipeEnd);

@@ -12,6 +12,7 @@ namespace ProjectArtOfAll.Board
     public sealed class StandeeClickPopupController : MonoBehaviour
     {
         private const float PopupScale = 0.82f;
+        private const float ClickOffsetX = 84f;
         private const float SlideOffsetX = 64f;
         private const float AnimDuration = 0.18f;
         private const float PulseSpeed = 4.5f;
@@ -221,8 +222,14 @@ namespace ProjectArtOfAll.Board
             float minY = bounds.yMin + scaledSize.y + 16f;
             float maxY = bounds.yMax - 12f;
 
+            float desiredX = localPoint.x + ClickOffsetX;
+            if (desiredX > maxX)
+            {
+                desiredX = localPoint.x - ClickOffsetX - scaledSize.x;
+            }
+
             targetPos = new Vector2(
-                Mathf.Clamp(localPoint.x + 14f, minX, Mathf.Max(minX, maxX)),
+                Mathf.Clamp(desiredX, minX, Mathf.Max(minX, maxX)),
                 Mathf.Clamp(localPoint.y + scaledSize.y * 0.45f, Mathf.Min(minY, maxY), maxY));
 
             cardView.gameObject.SetActive(true);
@@ -236,7 +243,7 @@ namespace ProjectArtOfAll.Board
             animTime = 0f;
         }
 
-        private void ClosePopup()
+        public void ClosePopup()
         {
             if (!isOpen || cardView == null)
             {

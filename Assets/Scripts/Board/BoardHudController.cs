@@ -108,6 +108,15 @@ namespace ProjectArtOfAll.Board
         private MatchEventSession shownEvent;
         private MatchPlayerState cachedPlayer;
         private StandeeClickPopupController standeeClickPopup;
+        private CombatIntroOverlayView combatIntroOverlay;
+        private TopRightEnemyCardView topRightEnemyCard;
+        private MatchPlayerState combatLeftPlayer;
+        private bool combatCornerActive;
+        private float combatCornerSlideT;
+        private const float CombatCornerSlideDuration = 0.28f;
+        private const float TopRightHiddenY = 100f;
+        private const float DiceHiddenY = -210f;
+        private GameObject modalDimOverlay;
         private GameObject quickPauseDimOverlay;
         private CanvasGroup warpFadeGroup;
         private Button globalPauseButton;
@@ -462,6 +471,7 @@ namespace ProjectArtOfAll.Board
 #endif
 
             RefreshModalFit();
+            SyncActiveModalLayering();
 
             TickAutoQuality();
 
@@ -497,6 +507,8 @@ namespace ProjectArtOfAll.Board
             {
                 UpdateForkArrowPositions();
             }
+
+            TickCombatCornerSlide();
         }
 
 #if UNITY_EDITOR
@@ -822,6 +834,11 @@ namespace ProjectArtOfAll.Board
             combatPlayback.Play(combat, leftTitle, rightTitle, leftIsHuman, onComplete);
         }
 
+        public bool IsCombatResultVisible =>
+            combatResultView != null &&
+            combatResultView.Overlay != null &&
+            combatResultView.Overlay.activeSelf;
+
         public void ShowCombatResult(string title, string subtitle, string body)
         {
             if (combatResultView == null)
@@ -844,6 +861,8 @@ namespace ProjectArtOfAll.Board
             {
                 combatResultView.Overlay.SetActive(false);
             }
+
+            RefreshModalLayering();
         }
 
         public void SetCombatResultTint(Color color)
@@ -1601,6 +1620,8 @@ namespace ProjectArtOfAll.Board
             {
                 homeStopView.Overlay.SetActive(false);
             }
+
+            RefreshModalLayering();
         }
 
         private void ResolveHomeStop(HomeUpgradeChoice choice)
@@ -1686,6 +1707,8 @@ namespace ProjectArtOfAll.Board
             {
                 normaChoiceView.Overlay.SetActive(false);
             }
+
+            RefreshModalLayering();
         }
 
         private void ResolveNormaChoice(NormaType norma)
@@ -1753,6 +1776,48 @@ namespace ProjectArtOfAll.Board
             }
 
             BindOverlayViews();
+            if (Application.isPlaying)
+            {
+                EnsureCombatIntroOverlay();
+                if (combatIntroOverlay != null)
+                {
+                    encounterVisible = false;
+                    encounterAcceptedHandler = null;
+                    encounterIgnoredHandler = null;
+                    if (encounterOverlay != null)
+                    {
+                        encounterOverlay.SetActive(false);
+                    }
+
+                    RefreshModalLayering();
+                    HideForkChoices();
+                    EnterCombatCornerMode(
+                        attacker,
+                        defender,
+                        monsterName: null,
+                        monsterLevel: 1,
+                        monsterMaxHealth: 0,
+                        isBoss: false);
+                    combatIntroOverlay.ShowPlayerEncounterPrompt(
+                        attacker,
+                        defender,
+                        () =>
+                        {
+                            RestoreNormalHudLayering();
+                            onAccepted?.Invoke();
+                        },
+                        () =>
+                        {
+                            ExitCombatCornerMode();
+                            onIgnored?.Invoke();
+                        },
+                        ignoreLabel,
+                        subtitle);
+                    ArrangeCombatIntroLayering();
+                    return true;
+                }
+            }
+
             if (encounterOverlay == null || encounterAcceptButton == null)
             {
                 return false;
@@ -1868,6 +1933,7 @@ namespace ProjectArtOfAll.Board
             float bandHeight = CurrentCardBandHeight();
             BoardHudOverlayFactory.FitAboveCardBand(overlay, bandHeight);
             lastFittedBandHeight = bandHeight;
+            RefreshModalLayering();
         }
 
         private float CurrentCardBandHeight()
@@ -1888,6 +1954,253 @@ namespace ProjectArtOfAll.Board
             foreach (GameObject overlay in ActiveModalOverlays())
             {
                 BoardHudOverlayFactory.FitAboveCardBand(overlay, bandHeight);
+            }
+        }
+
+        private void EnsureModalDimOverlay()
+        {
+            if (modalDimOverlay != null || !Application.isPlaying)
+            {
+                return;
+            }
+
+            GameObject dimObj = new GameObject("ModalDimOverlay", typeof(RectTransform), typeof(Image));
+            RectTransform dimRect = dimObj.GetComponent<RectTransform>();
+            dimRect.SetParent(transform, false);
+            dimRect.anchorMin = Vector2.zero;
+            dimRect.anchorMax = Vector2.one;
+            dimRect.offsetMin = Vector2.zero;
+            dimRect.offsetMax = Vector2.zero;
+
+            Image dimImg = dimObj.GetComponent<Image>();
+            dimImg.color = new Color(0.01f, 0.018f, 0.022f, 0.68f);
+            dimImg.raycastTarget = true;
+
+            modalDimOverlay = dimObj;
+            modalDimOverlay.SetActive(false);
+        }
+
+        private void SyncActiveModalLayering()
+        {
+            if (!Application.isPlaying || modalDimOverlay == null || !modalDimOverlay.activeSelf)
+            {
+                return;
+            }
+
+            bool anyActive = false;
+            foreach (GameObject _ in ActiveModalOverlays())
+            {
+                anyActive = true;
+                break;
+            }
+
+            if (!anyActive)
+            {
+                RefreshModalLayering();
+                return;
+            }
+
+            if (cardTooltip != null && cardTooltip.gameObject.activeSelf)
+            {
+                if (cardTooltip.transform.parent != transform)
+                {
+                    cardTooltip.transform.SetParent(transform, true);
+                }
+
+                if (cardTooltip.transform.GetSiblingIndex() < transform.childCount - 1)
+                {
+                    cardTooltip.transform.SetAsLastSibling();
+                }
+            }
+
+            if (pauseOverlay != null && pauseOverlay.IsOpen)
+            {
+                if (pauseOverlay.transform.parent != transform)
+                {
+                    pauseOverlay.transform.SetParent(transform, true);
+                }
+
+                if (pauseOverlay.transform.GetSiblingIndex() < transform.childCount - 1)
+                {
+                    pauseOverlay.transform.SetAsLastSibling();
+                }
+            }
+        }
+
+        /// <summary>
+        /// 选择弹窗弹出时，使用全屏遮罩覆盖除「选择UI本身、左上角信息栏、下方卡槽」之外的所有元素。
+        /// </summary>
+        private void RefreshModalLayering()
+        {
+            if (!Application.isPlaying)
+            {
+                return;
+            }
+
+            List<GameObject> activeModals = ActiveModalOverlays().ToList();
+            Transform bakedOverlaysParent = transform.Find("BakedOverlays");
+
+            if (activeModals.Count > 0)
+            {
+                EnsureModalDimOverlay();
+                if (modalDimOverlay != null)
+                {
+                    modalDimOverlay.SetActive(true);
+                    modalDimOverlay.transform.SetAsLastSibling();
+                }
+
+                Transform topLeftCard = transform.Find("TopLeftPlayerCard");
+                if (topLeftCard != null)
+                {
+                    topLeftCard.SetAsLastSibling();
+                }
+
+                Transform cardBandShadow = transform.Find("CardBandShadow");
+                if (cardBandShadow != null)
+                {
+                    cardBandShadow.SetAsLastSibling();
+                }
+
+                if (cardBandView != null)
+                {
+                    cardBandView.transform.SetAsLastSibling();
+                }
+
+                for (int i = 0; i < activeModals.Count; i++)
+                {
+                    GameObject modal = activeModals[i];
+                    if (modal == null)
+                    {
+                        continue;
+                    }
+
+                    Image backdrop = modal.GetComponent<Image>();
+                    if (backdrop != null)
+                    {
+                        backdrop.color = Color.clear;
+                        backdrop.raycastTarget = false;
+                    }
+
+                    if (modal.transform.parent != transform)
+                    {
+                        modal.transform.SetParent(transform, true);
+                    }
+
+                    modal.transform.SetAsLastSibling();
+                }
+
+                if (cardTooltip != null && cardTooltip.gameObject.activeSelf)
+                {
+                    if (cardTooltip.transform.parent != transform)
+                    {
+                        cardTooltip.transform.SetParent(transform, true);
+                    }
+
+                    cardTooltip.transform.SetAsLastSibling();
+                }
+
+                if (pauseOverlay != null && pauseOverlay.IsOpen)
+                {
+                    if (pauseOverlay.transform.parent != transform)
+                    {
+                        pauseOverlay.transform.SetParent(transform, true);
+                    }
+
+                    pauseOverlay.transform.SetAsLastSibling();
+                }
+
+                return;
+            }
+
+            if (modalDimOverlay != null && modalDimOverlay.activeSelf)
+            {
+                modalDimOverlay.SetActive(false);
+            }
+
+            if (bakedOverlaysParent != null)
+            {
+                foreach (GameObject modal in AllModalOverlays())
+                {
+                    if (modal != null && modal.transform.parent != bakedOverlaysParent)
+                    {
+                        modal.transform.SetParent(bakedOverlaysParent, true);
+                    }
+                }
+
+                if (cardTooltip != null && cardTooltip.transform.parent != bakedOverlaysParent)
+                {
+                    cardTooltip.transform.SetParent(bakedOverlaysParent, true);
+                }
+            }
+
+            if (cardBandView != null)
+            {
+                cardBandView.transform.SetAsFirstSibling();
+            }
+
+            Transform shadow = transform.Find("CardBandShadow");
+            if (shadow != null)
+            {
+                shadow.SetAsFirstSibling();
+            }
+
+            Transform topLeft = transform.Find("TopLeftPlayerCard");
+            if (topLeft != null)
+            {
+                topLeft.SetAsLastSibling();
+            }
+
+            if (globalPauseButton != null)
+            {
+                globalPauseButton.transform.SetAsLastSibling();
+            }
+
+            if (tileIconToggleButton != null)
+            {
+                tileIconToggleButton.transform.SetAsLastSibling();
+            }
+
+            if (pauseOverlay != null && pauseOverlay.IsOpen)
+            {
+                pauseOverlay.transform.SetAsLastSibling();
+            }
+        }
+
+        private IEnumerable<GameObject> AllModalOverlays()
+        {
+            if (encounterOverlay != null)
+            {
+                yield return encounterOverlay;
+            }
+
+            if (homeStopView != null && homeStopView.Overlay != null)
+            {
+                yield return homeStopView.Overlay;
+            }
+
+            if (normaChoiceView != null && normaChoiceView.Overlay != null)
+            {
+                yield return normaChoiceView.Overlay;
+            }
+
+            if (rewardView != null && rewardView.Overlay != null)
+            {
+                yield return rewardView.Overlay;
+            }
+
+            if (shopView != null && shopView.Overlay != null)
+            {
+                yield return shopView.Overlay;
+            }
+
+            if (eventView != null && eventView.Overlay != null)
+            {
+                yield return eventView.Overlay;
+            }
+
+            if (combatResultView != null && combatResultView.Overlay != null)
+            {
+                yield return combatResultView.Overlay;
             }
         }
 
@@ -1934,15 +2247,351 @@ namespace ProjectArtOfAll.Board
             return overlay != null && overlay.activeSelf;
         }
 
+        /// <summary>
+        /// 直接调出屏幕中央 5 秒倒计时（05:00）与两侧滑入立绘。
+        /// </summary>
+        public void ShowCombatCountdown(
+            MatchPlayerState leftPlayer,
+            MatchPlayerState rightPlayer,
+            string opponentDisplayName,
+            int monsterLevel,
+            int monsterMaxHealth,
+            bool isBoss,
+            Action onCompleted)
+        {
+            if (!Application.isPlaying)
+            {
+                onCompleted?.Invoke();
+                return;
+            }
+
+            EnsureCombatIntroOverlay();
+            if (combatIntroOverlay == null)
+            {
+                onCompleted?.Invoke();
+                return;
+            }
+
+            HideForkChoices();
+            EnterCombatCornerMode(
+                leftPlayer,
+                rightPlayer,
+                opponentDisplayName,
+                monsterLevel,
+                monsterMaxHealth,
+                isBoss);
+            combatIntroOverlay.ShowCountdownDirect(
+                leftPlayer != null ? leftPlayer.Id : 0,
+                rightPlayer != null ? rightPlayer.Id : -1,
+                opponentDisplayName,
+                isBoss,
+                () =>
+                {
+                    RestoreNormalHudLayering();
+                    onCompleted?.Invoke();
+                });
+            ArrangeCombatIntroLayering();
+        }
+
+        private void EnsureCombatIntroOverlay()
+        {
+            if (combatIntroOverlay != null || !Application.isPlaying)
+            {
+                return;
+            }
+
+            Transform existing = transform.Find("CombatIntroOverlay");
+            if (existing != null)
+            {
+                combatIntroOverlay = existing.GetComponent<CombatIntroOverlayView>();
+            }
+
+            if (combatIntroOverlay == null)
+            {
+                combatIntroOverlay = CombatIntroOverlayView.Create(
+                    transform,
+                    HudFont ?? BoardHudOverlayFactory.CreateFont());
+            }
+        }
+
+        private void EnsureTopRightEnemyCard()
+        {
+            if (topRightEnemyCard != null || !Application.isPlaying)
+            {
+                return;
+            }
+
+            Transform existing = transform.Find("TopRightEnemyCard");
+            if (existing != null)
+            {
+                topRightEnemyCard = existing.GetComponent<TopRightEnemyCardView>();
+            }
+
+            if (topRightEnemyCard == null)
+            {
+                topRightEnemyCard = TopRightEnemyCardView.Create(
+                    (RectTransform)transform,
+                    HudFont ?? BoardHudOverlayFactory.CreateFont());
+            }
+        }
+
+        private void EnterCombatCornerMode(
+            MatchPlayerState leftPlayer,
+            MatchPlayerState rightPlayer,
+            string monsterName,
+            int monsterLevel,
+            int monsterMaxHealth,
+            bool isBoss)
+        {
+            if (!Application.isPlaying)
+            {
+                return;
+            }
+
+            EnsureTopRightEnemyCard();
+            standeeClickPopup?.ClosePopup();
+            combatCornerActive = true;
+            combatLeftPlayer = leftPlayer;
+
+            if (leftPlayer != null)
+            {
+                TopLeftPlayerCardView topLeftCard = GetComponentInChildren<TopLeftPlayerCardView>(true);
+                topLeftCard?.Refresh(leftPlayer);
+            }
+
+            if (topRightEnemyCard != null)
+            {
+                if (rightPlayer != null)
+                {
+                    topRightEnemyCard.ShowPlayer(rightPlayer);
+                }
+                else
+                {
+                    topRightEnemyCard.ShowMonster(monsterName, monsterLevel, monsterMaxHealth, isBoss);
+                }
+            }
+
+            if (globalPauseButton != null)
+            {
+                globalPauseButton.interactable = false;
+            }
+
+            if (tileIconToggleButton != null)
+            {
+                tileIconToggleButton.interactable = false;
+            }
+        }
+
+        public void ExitCombatCornerMode()
+        {
+            if (!Application.isPlaying)
+            {
+                return;
+            }
+
+            combatCornerActive = false;
+            combatLeftPlayer = null;
+            topRightEnemyCard?.SlideOut();
+
+            if (globalPauseButton != null)
+            {
+                globalPauseButton.interactable = true;
+            }
+
+            if (tileIconToggleButton != null)
+            {
+                tileIconToggleButton.interactable = true;
+            }
+
+            if (cachedState != null)
+            {
+                TopLeftPlayerCardView topLeftCard = GetComponentInChildren<TopLeftPlayerCardView>(true);
+                topLeftCard?.Refresh(cachedState.CurrentPlayer);
+            }
+
+            RestoreNormalHudLayering();
+        }
+
+        private void ArrangeCombatIntroLayering()
+        {
+            if (!Application.isPlaying)
+            {
+                return;
+            }
+
+            // 1. 先放 CombatIntroOverlay（底幕 + 两侧立绘 + 中央窗口）
+            if (combatIntroOverlay != null)
+            {
+                combatIntroOverlay.transform.SetAsLastSibling();
+            }
+
+            // 2. 下方卡槽保持在立绘之上（不收起、不被遮挡，允许遮挡部分立绘）
+            Transform cardBandShadow = transform.Find("CardBandShadow");
+            if (cardBandShadow != null)
+            {
+                cardBandShadow.SetAsLastSibling();
+            }
+
+            if (cardBandView != null)
+            {
+                cardBandView.transform.SetAsLastSibling();
+            }
+
+            // 3. 左上角玩家卡、右上角敌人镜像卡及正在收起的角落按钮置顶于底幕之上
+            Transform topLeftCard = transform.Find("TopLeftPlayerCard");
+            if (topLeftCard != null)
+            {
+                topLeftCard.SetAsLastSibling();
+            }
+
+            if (topRightEnemyCard != null)
+            {
+                topRightEnemyCard.transform.SetAsLastSibling();
+            }
+
+            if (globalPauseButton != null)
+            {
+                globalPauseButton.transform.SetAsLastSibling();
+            }
+
+            if (tileIconToggleButton != null)
+            {
+                tileIconToggleButton.transform.SetAsLastSibling();
+            }
+
+            if (diceButton != null)
+            {
+                diceButton.transform.SetAsLastSibling();
+            }
+
+            if (cardTooltip != null && cardTooltip.gameObject.activeSelf)
+            {
+                cardTooltip.transform.SetAsLastSibling();
+            }
+
+            if (pauseOverlay != null && pauseOverlay.IsOpen)
+            {
+                pauseOverlay.transform.SetAsLastSibling();
+            }
+        }
+
+        private void RestoreNormalHudLayering()
+        {
+            if (!Application.isPlaying)
+            {
+                return;
+            }
+
+            if (cardBandView != null)
+            {
+                cardBandView.transform.SetAsFirstSibling();
+            }
+
+            Transform shadow = transform.Find("CardBandShadow");
+            if (shadow != null)
+            {
+                shadow.SetAsFirstSibling();
+            }
+
+            Transform topLeft = transform.Find("TopLeftPlayerCard");
+            if (topLeft != null)
+            {
+                topLeft.SetAsLastSibling();
+            }
+
+            if (topRightEnemyCard != null && topRightEnemyCard.gameObject.activeSelf)
+            {
+                topRightEnemyCard.transform.SetAsLastSibling();
+            }
+
+            if (globalPauseButton != null)
+            {
+                globalPauseButton.transform.SetAsLastSibling();
+            }
+
+            if (tileIconToggleButton != null)
+            {
+                tileIconToggleButton.transform.SetAsLastSibling();
+            }
+
+            if (pauseOverlay != null && pauseOverlay.IsOpen)
+            {
+                pauseOverlay.transform.SetAsLastSibling();
+            }
+        }
+
+        private void TickCombatCornerSlide()
+        {
+            if (!Application.isPlaying)
+            {
+                return;
+            }
+
+            float target = combatCornerActive ? 1f : 0f;
+            if (!combatCornerActive && combatCornerSlideT <= 0f)
+            {
+                return;
+            }
+
+            if (!Mathf.Approximately(combatCornerSlideT, target))
+            {
+                float step = Time.deltaTime / CombatCornerSlideDuration;
+                combatCornerSlideT = combatCornerActive
+                    ? Mathf.Min(1f, combatCornerSlideT + step)
+                    : Mathf.Max(0f, combatCornerSlideT - step);
+            }
+
+            float inv = 1f - Mathf.Clamp01(combatCornerSlideT);
+            float eased = 1f - (inv * inv * inv);
+
+            if (globalPauseButton != null)
+            {
+                RectTransform pauseRect = globalPauseButton.GetComponent<RectTransform>();
+                if (pauseRect != null)
+                {
+                    pauseRect.anchoredPosition = new Vector2(
+                        -TopRightMargin,
+                        Mathf.Lerp(-TopRightMargin, TopRightHiddenY, eased));
+                }
+            }
+
+            if (tileIconToggleButton != null)
+            {
+                RectTransform toggleRect = tileIconToggleButton.GetComponent<RectTransform>();
+                if (toggleRect != null)
+                {
+                    toggleRect.anchoredPosition = new Vector2(
+                        -(TopRightMargin + TopRightButtonSize + TopRightButtonGap),
+                        Mathf.Lerp(-TopRightMargin, TopRightHiddenY, eased));
+                }
+            }
+
+            if (diceButton != null)
+            {
+                RectTransform diceRect = diceButton.GetComponent<RectTransform>();
+                if (diceRect != null)
+                {
+                    diceRect.anchoredPosition = new Vector2(
+                        -24f,
+                        Mathf.Lerp(24f, DiceHiddenY, eased));
+                }
+            }
+        }
+
         public void HideEncounter()
         {
             encounterVisible = false;
             encounterAcceptedHandler = null;
             encounterIgnoredHandler = null;
+            combatIntroOverlay?.HideImmediate();
+            ExitCombatCornerMode();
+            topRightEnemyCard?.HideImmediate();
             if (encounterOverlay != null)
             {
                 encounterOverlay.SetActive(false);
             }
+
+            RefreshModalLayering();
         }
 
         private void AcceptEncounter()
@@ -1966,6 +2615,7 @@ namespace ProjectArtOfAll.Board
                 encounterOverlay.SetActive(false);
             }
 
+            RefreshModalLayering();
             accepted?.Invoke();
         }
 
@@ -1996,6 +2646,7 @@ namespace ProjectArtOfAll.Board
                 encounterOverlay.SetActive(false);
             }
 
+            RefreshModalLayering();
             ignored?.Invoke();
         }
 
@@ -2763,7 +3414,9 @@ namespace ProjectArtOfAll.Board
             TopLeftPlayerCardView topLeftCard = GetComponentInChildren<TopLeftPlayerCardView>(true);
             if (topLeftCard != null)
             {
-                topLeftCard.Refresh(state.CurrentPlayer);
+                topLeftCard.Refresh(combatCornerActive && combatLeftPlayer != null
+                    ? combatLeftPlayer
+                    : state.CurrentPlayer);
             }
             standeeClickPopup?.RefreshIfOpen(state);
 
@@ -2949,6 +3602,7 @@ namespace ProjectArtOfAll.Board
             CardTooltipHost.Hide();
             shownEvent = null;
             eventChoiceHandler = null;
+            RefreshModalLayering();
         }
 
         /// <summary>选项 -1 表示「走开」。</summary>
@@ -3032,6 +3686,7 @@ namespace ProjectArtOfAll.Board
             CardTooltipHost.Hide();
 
             rewardChoiceHandler = null;
+            RefreshModalLayering();
         }
 
         /// <summary>商店面板：3 张货 + 重掷一次 + 离开（规则书 §2.5、R-ECO-004）。</summary>
@@ -3070,6 +3725,7 @@ namespace ProjectArtOfAll.Board
             }
 
             CardTooltipHost.Hide();
+            RefreshModalLayering();
         }
 
         private Font HudFont =>

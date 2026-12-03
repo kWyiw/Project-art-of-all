@@ -246,6 +246,7 @@ namespace ProjectArtOfAll.Editor
             }
 
             importer.textureType = TextureImporterType.Default;
+            importer.npotScale = TextureImporterNPOTScale.None;
             importer.sRGBTexture = true;
             importer.alphaIsTransparency = true;
             importer.wrapMode = TextureWrapMode.Clamp;

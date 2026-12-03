@@ -146,6 +146,7 @@ namespace ProjectArtOfAll.Board
             if (GameSession.SelectedMapId == MapCatalog.SweetRingId)
             {
                 BoardCenterDisc.Ensure(transform, tilesByNode.Values);
+                BoardOuterBorder.Ensure(transform, tilesByNode.Values);
                 RefreshCenterRuntimeVisuals();
             }
             // 甜点回廊带非默认连线/传送配对，仍从地图数据取规则；视觉地块来自 Map2。
@@ -267,6 +268,16 @@ namespace ProjectArtOfAll.Board
                 if (shadows[index] != null)
                 {
                     shadows[index].Rebuild();
+                }
+            }
+
+            BoardOuterBorder[] borders =
+                GetComponentsInChildren<BoardOuterBorder>(true);
+            for (int index = 0; index < borders.Length; index++)
+            {
+                if (borders[index] != null)
+                {
+                    borders[index].Rebuild();
                 }
             }
         }
@@ -556,6 +567,7 @@ namespace ProjectArtOfAll.Board
             List<int> forkDirections = new List<int>();
             int encounterNode = -1;
             bool avoidEncounter = false;
+            int countdownPlayedForDefenderId = -1;
             HomeUpgradeChoice homeUpgradeChoice = HomeUpgradeChoice.Auto;
             bool deferHomeUpgrade = false;
             int[] plannedForks = plan != null ? plan.ForkDirections : null;
@@ -673,6 +685,7 @@ namespace ProjectArtOfAll.Board
                             targetNodeId = current;
                             encounterNode = current;
                             avoidEncounter = false;
+                            countdownPlayedForDefenderId = defender.Id;
                             UpdateHudStatus("停下开战  ·  玩家 " + (defender.Id + 1).ToString());
                         }
                         else if (!isHomeTile)
@@ -719,6 +732,7 @@ namespace ProjectArtOfAll.Board
                         else
                         {
                             targetNodeId = current;
+                            countdownPlayedForDefenderId = defender.Id;
                         }
                     }
                 }
@@ -858,10 +872,14 @@ namespace ProjectArtOfAll.Board
                 .LastOrDefault();
             if (combat != null)
             {
-                yield return PlayCombat(combat, movingPlayer);
+                yield return PlayCombat(combat, movingPlayer, countdownPlayedForDefenderId);
                 hud?.RefreshCardBand(HumanPlayer);
                 UpdateHudStatus();
                 ReportCombat(combat, movingPlayer, shardsBefore, winsBefore);
+                while (hud != null && hud.IsCombatResultVisible)
+                {
+                    yield return null;
+                }
             }
 
             if (match.State.Phase == MatchPhase.AwaitHomeUpgrade)
@@ -1006,7 +1024,8 @@ namespace ProjectArtOfAll.Board
         /// </summary>
         private IEnumerator PlayCombat(
             CombatResolvedEvent combat,
-            MatchPlayerState attacker)
+            MatchPlayerState attacker,
+            int countdownPlayedForDefenderId = -1)
         {
             if (hud == null || combat == null || combat.Result == null)
             {
@@ -1026,15 +1045,53 @@ namespace ProjectArtOfAll.Board
                 (attacker.Id + 1).ToString(),
                 " · Lv.",
                 attacker.Level.ToString());
+            bool isBossMonster = defenderPlayer == null && CurrentMonsterPhase == MonsterPhase.Late;
             string rightTitle = defenderPlayer == null
                 ? string.Concat(
-                    CurrentMonsterPhase == MonsterPhase.Late ? "首领 · " : string.Empty,
+                    isBossMonster ? "首领 · " : string.Empty,
                     combat.Result.Battle.Right.DisplayName)
                 : string.Concat(
                     "玩家 ",
                     (defenderPlayer.Id + 1).ToString(),
                     " · Lv.",
                     defenderPlayer.Level.ToString());
+
+            if (combat.DefenderId != countdownPlayedForDefenderId)
+            {
+                MatchPlayerState leftPlayer = attacker;
+                MatchPlayerState rightPlayer = defenderPlayer;
+                string countdownOpponentName = defenderPlayer == null
+                    ? rightTitle
+                    : $"玩家 {defenderPlayer.Id + 1}";
+
+                if (defenderPlayer != null && humanSeat >= 0 && defenderPlayer.Id == humanSeat)
+                {
+                    leftPlayer = defenderPlayer;
+                    rightPlayer = attacker;
+                    countdownOpponentName = $"玩家 {attacker.Id + 1}";
+                }
+
+                int monsterLevel = combat.Result.Battle != null && combat.Result.Battle.Right != null
+                    ? combat.Result.Battle.Right.Level
+                    : 1;
+                int monsterMaxHealth = combat.Result.Battle != null && combat.Result.Battle.Right != null
+                    ? combat.Result.Battle.Right.MaxHealth
+                    : 0;
+
+                bool countdownDone = false;
+                hud.ShowCombatCountdown(
+                    leftPlayer,
+                    rightPlayer,
+                    countdownOpponentName,
+                    monsterLevel,
+                    monsterMaxHealth,
+                    isBossMonster,
+                    () => countdownDone = true);
+                while (!countdownDone)
+                {
+                    yield return null;
+                }
+            }
 
             bool attackerIsHuman = IsHumanSeat(attacker);
             bool done = false;
@@ -1043,6 +1100,8 @@ namespace ProjectArtOfAll.Board
             {
                 yield return null;
             }
+
+            hud.ExitCombatCornerMode();
         }
 
         private void ReportCombat(
