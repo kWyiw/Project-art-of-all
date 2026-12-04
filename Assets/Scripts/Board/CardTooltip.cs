@@ -160,7 +160,7 @@ namespace ProjectArtOfAll.Board
             contentWidth = PanelWidth - PaddingX * 2f;
             cursorY = PaddingTop;
 
-            Color tierColor = CardRowRenderer.FrameColor(card.SlotSize);
+            Color tierColor = CardArtLibrary.ResolveFrameColor(card, CardRowRenderer.FrameColor(card.SlotSize));
             Color accentColor = Color.Lerp(tierColor, InkBlack, 0.28f);
 
             AddSwatch(tierColor);

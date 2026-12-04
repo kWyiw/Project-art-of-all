@@ -19,7 +19,8 @@ namespace ProjectArtOfAll.Core.Cards
         Resource = 1 << 8,
         Mascot = 1 << 9,
         Disease = 1 << 10,
-        Event = 1 << 11
+        Event = 1 << 11,
+        Vehicle = 1 << 12
     }
 
     public enum CardScope
@@ -74,7 +75,8 @@ namespace ProjectArtOfAll.Core.Cards
         PerOtherMatchingTag = 2,
         SelfAndAdjacentValue = 3,
         PerOwnerRegeneration = 4,
-        PerOwnerWins = 5
+        PerOwnerWins = 5,
+        PerOwnerShards = 6
     }
 
     public sealed class AuraDefinition
@@ -130,7 +132,9 @@ namespace ProjectArtOfAll.Core.Cards
             IEnumerable<PassiveDefinition> passives = null,
             string baseId = null,
             bool isUpgraded = false,
-            bool cannotSell = false)
+            bool cannotSell = false,
+            bool allowNoEffects = false,
+            bool isTokenOnly = false)
         {
             if (string.IsNullOrWhiteSpace(id))
             {
@@ -164,7 +168,8 @@ namespace ProjectArtOfAll.Core.Cards
             PassiveDefinition[] passiveArray =
                 ToArray(passives ?? Array.Empty<PassiveDefinition>());
 
-            if (effects.Length == 0 && passiveArray.Length == 0 && auraArray.Length == 0)
+            if (!allowNoEffects && !isTokenOnly &&
+                effects.Length == 0 && passiveArray.Length == 0 && auraArray.Length == 0)
             {
                 throw new ArgumentException(
                     $"Card '{id}' has no effect, aura or passive and can never do anything.",
@@ -179,6 +184,7 @@ namespace ProjectArtOfAll.Core.Cards
             }
 
             Id = id;
+            DefaultDisplayName = displayName;
             DisplayName = displayName;
             SlotSize = slotSize;
             CooldownTicks = cooldownTicks;
@@ -193,6 +199,7 @@ namespace ProjectArtOfAll.Core.Cards
                 ? (string.IsNullOrEmpty(baseId) ? id : baseId)
                 : id;
             CannotSell = cannotSell;
+            IsTokenOnly = isTokenOnly;
             if (isUpgraded && BaseId == id)
             {
                 throw new ArgumentException(
@@ -202,8 +209,26 @@ namespace ProjectArtOfAll.Core.Cards
         }
 
         public string Id { get; }
-        public string DisplayName { get; }
+        public string DefaultDisplayName { get; }
+        public string DisplayName { get; private set; }
         public int SlotSize { get; }
+
+        internal void SetDisplayName(string displayName)
+        {
+            if (string.IsNullOrWhiteSpace(displayName))
+            {
+                throw new ArgumentException(
+                    "Card display name is required.",
+                    nameof(displayName));
+            }
+
+            DisplayName = displayName;
+        }
+
+        internal void ResetDisplayName()
+        {
+            DisplayName = DefaultDisplayName;
+        }
         public int CooldownTicks { get; }
         public CardTag Tags { get; }
         public int Value { get; }
@@ -220,6 +245,9 @@ namespace ProjectArtOfAll.Core.Cards
 
         /// <summary>事件牌可以由设计稿禁止出售；核心命令与 UI 都必须拒绝出售。</summary>
         public bool CannotSell { get; }
+
+        /// <summary>纯衍生物卡牌（如「零钱」）：仅由特定卡牌生成，不进入商店/奖励随机池。</summary>
+        public bool IsTokenOnly { get; }
 
         /// <summary>
         /// 基础牌对应的升级版；已经升级的牌、以及没有设计升级版的牌都是 null。

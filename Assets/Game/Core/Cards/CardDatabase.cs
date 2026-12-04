@@ -81,6 +81,64 @@ namespace ProjectArtOfAll.Core.Cards
             return byId.TryGetValue(id ?? string.Empty, out definition);
         }
 
+        /// <summary>
+        /// 用外部映射覆写卡牌显示名；未在映射中的基础卡恢复默认名。
+        /// 升级版若未单独指定 id+，则自动跟随基础版变成「新名称+」。
+        /// </summary>
+        public void ApplyDisplayNameOverrides(IReadOnlyDictionary<string, string> overrides)
+        {
+            foreach (CardDefinition card in allDefinitions)
+            {
+                card.ResetDisplayName();
+            }
+
+            if (overrides == null || overrides.Count == 0)
+            {
+                return;
+            }
+
+            foreach (CardDefinition card in allDefinitions)
+            {
+                if (card.IsUpgraded)
+                {
+                    continue;
+                }
+
+                if (overrides.TryGetValue(card.Id, out string customName) &&
+                    !string.IsNullOrWhiteSpace(customName))
+                {
+                    card.SetDisplayName(customName.Trim());
+                }
+            }
+
+            foreach (CardDefinition card in allDefinitions)
+            {
+                if (!card.IsUpgraded)
+                {
+                    continue;
+                }
+
+                if (overrides.TryGetValue(card.Id, out string customUpgradeName) &&
+                    !string.IsNullOrWhiteSpace(customUpgradeName))
+                {
+                    card.SetDisplayName(customUpgradeName.Trim());
+                }
+                else if (TryGet(card.BaseId, out CardDefinition baseCard) &&
+                         !string.Equals(baseCard.DisplayName, baseCard.DefaultDisplayName, StringComparison.Ordinal))
+                {
+                    card.SetDisplayName(baseCard.DisplayName + "+");
+                }
+            }
+        }
+
+        public void ResetDisplayNames()
+        {
+            foreach (CardDefinition card in allDefinitions)
+            {
+                card.ResetDisplayName();
+            }
+        }
+
         /// <summary>Default sale value: 1c = 1g, 2c = 2g, 3c = 4g (卡牌示例.txt).</summary>
         public static int DefaultValueForSize(int slotSize)
         {
@@ -852,6 +910,164 @@ namespace ProjectArtOfAll.Core.Cards
                     },
                     cannotSell: true));
 
+            // ── 七、第三套：载具 / 吉祥物 / 经济扩展 ─────────────────────────
+            Add(
+                all,
+                Card(
+                    "offroad_vehicle", "越野车", 2, 4, CardTag.Vehicle, 2, battle,
+                    effects: new[]
+                    {
+                        Damage(1, 20),
+                        new CardEffect(
+                            EffectOp.Haste,
+                            EffectAmount.Flat(1),
+                            EffectTarget.SelfCard,
+                            cardCount: 1,
+                            durationTicks: 1 * TicksPerSecond)
+                    },
+                    passives: new[]
+                    {
+                        new PassiveDefinition(
+                            PassiveTrigger.ShieldGained,
+                            ModifyDiceModifier(2))
+                    }),
+                new Upgrade(cooldownSeconds: 3));
+
+            Add(
+                all,
+                Card(
+                    "shattered_blade", "破碎之刃", 2, 8, CardTag.Weapon, 2, battle,
+                    effects: new[]
+                    {
+                        Damage(1, 10),
+                        GainShards(1)
+                    }),
+                new Upgrade(effects: new[]
+                {
+                    Damage(1, 10),
+                    GainShards(2)
+                }));
+
+            Add(
+                all,
+                Card(
+                    "lucky_die", "好运骰", 2, 0, CardTag.Mascot, 2, both,
+                    allowNoEffects: true),
+                new Upgrade());
+
+            Add(
+                all,
+                Card(
+                    "battle_die", "战斗骰", 2, 0, CardTag.Mascot, 2, battle,
+                    auras: new[]
+                    {
+                        new AuraDefinition(
+                            AuraTarget.AllByTag,
+                            AuraStat.DiceFlatModifier,
+                            1)
+                    }),
+                new Upgrade(auras: new[]
+                {
+                    new AuraDefinition(
+                        AuraTarget.AllByTag,
+                        AuraStat.DiceFlatModifier,
+                        2)
+                }));
+
+            Add(
+                all,
+                Card(
+                    "production_line", "生产线", 3, 0, CardTag.Estate, 4, both,
+                    allowNoEffects: true),
+                new Upgrade());
+
+            all.Add(
+                Card(
+                    "black_market", "黑市", 3, 6, CardTag.Estate, 4, both,
+                    effects: new[] { Shield(1, 100) },
+                    auras: new[]
+                    {
+                        new AuraDefinition(
+                            AuraTarget.Self,
+                            AuraStat.ShieldBonus,
+                            1,
+                            scaling: AuraScaling.PerOwnerShards)
+                    }));
+
+            Add(
+                all,
+                Card(
+                    "points_card", "积分卡", 1, 0, CardTag.Mascot, 1, both,
+                    allowNoEffects: true),
+                new Upgrade());
+
+            Add(
+                all,
+                Card(
+                    "member_card", "会员卡", 1, 0, CardTag.Mascot, 1, both,
+                    allowNoEffects: true),
+                new Upgrade());
+
+            all.Add(
+                Card(
+                    "piggy_bank", "存钱罐", 1, 5, CardTag.Mascot, 1, both,
+                    effects: new[] { Damage(1, 10) }));
+
+            all.Add(
+                Card(
+                    "loose_change", "零钱", 1, 0, CardTag.Mascot, 1, both,
+                    allowNoEffects: true,
+                    isTokenOnly: true));
+
+            Add(
+                all,
+                Card(
+                    "pay_to_win_arcade", "氪金游戏机", 3, 11, CardTag.Estate | CardTag.Weapon, 4, battle,
+                    effects: new[]
+                    {
+                        Damage(1, 20),
+                        Shield(1, 20)
+                    },
+                    passives: new[]
+                    {
+                        new PassiveDefinition(
+                            PassiveTrigger.BattleStart,
+                            new CardEffect(
+                                EffectOp.ReduceCooldownPerBagTag,
+                                EffectAmount.Flat(1),
+                                EffectTarget.SelfCard,
+                                requiredTag: CardTag.Mascot,
+                                durationTicks: TicksPerSecond))
+                    }),
+                new Upgrade(effects: new[]
+                {
+                    Damage(1, 30),
+                    Shield(1, 30)
+                }));
+
+            Add(
+                all,
+                Card(
+                    "savings_fund", "储蓄金", 2, 0, CardTag.Mascot, 2, both,
+                    passives: new[]
+                    {
+                        new PassiveDefinition(
+                            PassiveTrigger.BattleStart,
+                            new CardEffect(
+                                EffectOp.IncreaseMaxHealth,
+                                EffectAmount.FromCardValue(10),
+                                EffectTarget.Self))
+                    }),
+                new Upgrade(passives: new[]
+                {
+                    new PassiveDefinition(
+                        PassiveTrigger.BattleStart,
+                        new CardEffect(
+                            EffectOp.IncreaseMaxHealth,
+                            EffectAmount.FromCardValue(15),
+                            EffectTarget.Self))
+                }));
+
             return all;
         }
 
@@ -904,7 +1120,14 @@ namespace ProjectArtOfAll.Core.Cards
                 upgrade.Passives ?? baseCard.Passives,
                 baseId: baseCard.Id,
                 isUpgraded: true,
-                cannotSell: baseCard.CannotSell);
+                cannotSell: baseCard.CannotSell,
+                allowNoEffects: baseCard.ActiveEffects.Count == 0 &&
+                                baseCard.Auras.Count == 0 &&
+                                baseCard.Passives.Count == 0 &&
+                                (upgrade.Effects == null || upgrade.Effects.Length == 0) &&
+                                (upgrade.Auras == null || upgrade.Auras.Length == 0) &&
+                                (upgrade.Passives == null || upgrade.Passives.Length == 0),
+                isTokenOnly: baseCard.IsTokenOnly);
             baseCard.LinkUpgrade(upgraded);
             all.Add(upgraded);
         }
@@ -920,7 +1143,9 @@ namespace ProjectArtOfAll.Core.Cards
             CardEffect[] effects = null,
             AuraDefinition[] auras = null,
             PassiveDefinition[] passives = null,
-            bool cannotSell = false)
+            bool cannotSell = false,
+            bool allowNoEffects = false,
+            bool isTokenOnly = false)
         {
             return new CardDefinition(
                 id,
@@ -933,7 +1158,17 @@ namespace ProjectArtOfAll.Core.Cards
                 effects ?? Array.Empty<CardEffect>(),
                 auras,
                 passives,
-                cannotSell: cannotSell);
+                cannotSell: cannotSell,
+                allowNoEffects: allowNoEffects,
+                isTokenOnly: isTokenOnly);
+        }
+
+        private static CardEffect GainShards(int amount)
+        {
+            return new CardEffect(
+                EffectOp.GainShards,
+                EffectAmount.Flat(amount),
+                EffectTarget.Self);
         }
 
         private static CardEffect Damage(int count, int faces)

@@ -28,7 +28,9 @@ namespace ProjectArtOfAll.Core.Cards
             new Dictionary<string, string>
             {
                 { "生命再生", HealColor },
+                { "最大生命", HealColor },
                 { "再生", RegenerationColor },
+                { "冷却时间", CooldownColor },
                 { "多重释放", MultiplyColor },
                 { "额外施放", MultiplyColor },
                 { "骰值", DiceColor },
@@ -49,6 +51,7 @@ namespace ProjectArtOfAll.Core.Cards
                 { "销毁", MutedColor },
                 { "价值", ShieldColor },
                 { "吉祥物", MascotColor },
+                { "载具", DiceColor },
                 { "疾病", DiseaseColor },
                 { "吸血", HealColor },
                 { "伤害", DamageColor }

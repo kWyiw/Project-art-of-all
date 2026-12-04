@@ -24,6 +24,14 @@ namespace ProjectArtOfAll.Core.Match
         public const string SixSixStreakId = "six_six_streak";
         public const string ValuePlaceholder7Id = "placeholder_7";
         public const string DamageCompanionId = "placeholder_1";
+        public const string LuckyDieId = "lucky_die";
+        public const string ProductionLineId = "production_line";
+        public const string BlackMarketId = "black_market";
+        public const string PointsCardId = "points_card";
+        public const string MemberCardId = "member_card";
+        public const string PiggyBankId = "piggy_bank";
+        public const string LooseChangeId = "loose_change";
+        public const string SavingsFundId = "savings_fund";
 
         /// <summary>出售这张牌时，给「最左侧的某类牌」加多少永久修正（升级版翻倍）。</summary>
         public static int SaleBuffAmount(CardDefinition sold)
@@ -124,15 +132,156 @@ namespace ProjectArtOfAll.Core.Match
 
             foreach (CardInstance owned in seller.OwnedCards)
             {
-                if (string.Equals(
-                        owned.Definition.BaseId,
-                        GoldenChariotId,
-                        StringComparison.Ordinal) &&
-                    !ReferenceEquals(owned, sold))
+                if (ReferenceEquals(owned, sold))
+                {
+                    continue;
+                }
+
+                string ownedBaseId = owned.Definition.BaseId;
+                if (string.Equals(ownedBaseId, GoldenChariotId, StringComparison.Ordinal) ||
+                    string.Equals(ownedBaseId, SavingsFundId, StringComparison.Ordinal))
                 {
                     owned.ModifyValue(1);
                 }
             }
+        }
+
+        /// <summary>好运骰：战斗外掷骰总修正（含背包与战斗栏）。</summary>
+        public static int NonCombatRollModifier(MatchPlayerState player)
+        {
+            if (player == null)
+            {
+                return 0;
+            }
+
+            int total = 0;
+            foreach (CardInstance owned in player.OwnedCards)
+            {
+                if (string.Equals(owned.Definition.BaseId, LuckyDieId, StringComparison.Ordinal))
+                {
+                    total += owned.IsUpgraded ? 2 : 1;
+                }
+            }
+
+            return total;
+        }
+
+        /// <summary>生产线：回合开始随机生成 1c 牌及对应的价值加成列表。</summary>
+        public static List<int> ProductionLineGrants(MatchPlayerState player)
+        {
+            List<int> bonuses = new List<int>();
+            if (player == null)
+            {
+                return bonuses;
+            }
+
+            foreach (CardInstance owned in player.OwnedCards)
+            {
+                if (string.Equals(
+                        owned.Definition.BaseId,
+                        ProductionLineId,
+                        StringComparison.Ordinal))
+                {
+                    bonuses.Add(owned.IsUpgraded ? 2 : 1);
+                }
+            }
+
+            return bonuses;
+        }
+
+        /// <summary>会员卡：每张会员卡/会员卡+提供的商店单品折扣额。</summary>
+        public static List<int> ShopDiscounts(MatchPlayerState player)
+        {
+            List<int> discounts = new List<int>();
+            if (player == null)
+            {
+                return discounts;
+            }
+
+            foreach (CardInstance owned in player.OwnedCards)
+            {
+                if (string.Equals(owned.Definition.BaseId, MemberCardId, StringComparison.Ordinal))
+                {
+                    discounts.Add(owned.IsUpgraded ? 3 : 2);
+                }
+            }
+
+            return discounts;
+        }
+
+        /// <summary>积分卡：在商店每次消费碎片后，已拥有的积分卡价值 +1/+2。</summary>
+        public static void OnShopSpent(
+            MatchPlayerState player,
+            int spentShards,
+            int excludeCardUid = -1)
+        {
+            if (player == null || spentShards <= 0)
+            {
+                return;
+            }
+
+            foreach (CardInstance owned in player.OwnedCards)
+            {
+                if (owned.Uid == excludeCardUid)
+                {
+                    continue;
+                }
+
+                if (string.Equals(owned.Definition.BaseId, PointsCardId, StringComparison.Ordinal))
+                {
+                    owned.ModifyValue(owned.IsUpgraded ? 2 : 1);
+                }
+            }
+        }
+
+        /// <summary>统计背包中拥有指定标签的牌数量（氪金游戏机减冷却等）。</summary>
+        public static int BagTagCount(MatchPlayerState player, CardTag tag)
+        {
+            if (player == null)
+            {
+                return 0;
+            }
+
+            int count = 0;
+            foreach (CardSlot slot in player.BagSlots)
+            {
+                if (slot.Card != null &&
+                    (tag == CardTag.None || slot.Card.Definition.HasTag(tag)))
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+
+        public static int CountCards(MatchPlayerState player, string baseId)
+        {
+            if (player == null || string.IsNullOrEmpty(baseId))
+            {
+                return 0;
+            }
+
+            return player.OwnedCards.Count(card =>
+                string.Equals(card.Definition.BaseId, baseId, StringComparison.Ordinal));
+        }
+
+        public static CardInstance LeftmostBagCard(MatchPlayerState player)
+        {
+            if (player == null)
+            {
+                return null;
+            }
+
+            foreach (CardSlot slot in player.BagSlots)
+            {
+                if (slot.Card != null)
+                {
+                    return slot.Card;
+                }
+            }
+
+            return null;
         }
 
         /// <summary>

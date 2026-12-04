@@ -142,10 +142,14 @@ namespace ProjectArtOfAll.Board
             rect.anchoredPosition = new Vector2(x, -TopInset);
             Color plateColor = InBattle ? BattleColor : BagColor;
             widget.GetComponent<Image>().color = plateColor;
-            CardArtLibrary.Attach(widget.transform, card.Definition.SlotSize, plateColor);
+            CardArtLibrary.Attach(widget.transform, card.Definition, plateColor);
 
             float thickness = Mathf.Max(2f, 2.2f * Scale);
-            AddFramedBorder(widget.transform, FrameColor(card.Definition.SlotSize), thickness, 13f * Scale);
+            AddFramedBorder(
+                widget.transform,
+                CardArtLibrary.ResolveFrameColor(card.Definition, FrameColor(card.Definition.SlotSize)),
+                thickness,
+                13f * Scale);
             if (!string.IsNullOrEmpty(bonusBadge))
             {
                 AddBonusBadge(widget.transform, width, bonusBadge);

@@ -20,6 +20,7 @@ namespace ProjectArtOfAll.Core.Cards
             CardTag.Craft,
             CardTag.Resource,
             CardTag.Mascot,
+            CardTag.Vehicle,
             CardTag.Disease,
             CardTag.Event
         };
@@ -52,6 +53,8 @@ namespace ProjectArtOfAll.Core.Cards
                     return "疾病";
                 case CardTag.Event:
                     return "事件";
+                case CardTag.Vehicle:
+                    return "载具";
                 default:
                     return "无";
             }
@@ -113,7 +116,9 @@ namespace ProjectArtOfAll.Core.Cards
                 case AmountKind.ValueScaledDice:
                     return string.Concat("Xd", amount.Faces.ToString());
                 case AmountKind.CardValue:
-                    return "X";
+                    return amount.Constant > 1
+                        ? string.Concat("X*", amount.Constant.ToString())
+                        : "X";
                 case AmountKind.TriggerAmount:
                     return "触发值";
                 default:
@@ -204,6 +209,19 @@ namespace ProjectArtOfAll.Core.Cards
                     break;
                 case EffectOp.HalveCurrentCooldownOnce:
                     body = "首次使用后冷却减半";
+                    break;
+                case EffectOp.GainShards:
+                    body = string.Concat("获得 ", amount, "g");
+                    break;
+                case EffectOp.IncreaseMaxHealth:
+                    body = string.Concat("最大生命 +", amount);
+                    break;
+                case EffectOp.ReduceCooldownPerBagTag:
+                    body = string.Concat(
+                        "背包每有1张",
+                        effect.RequiredTag == CardTag.None ? string.Empty : TagName(effect.RequiredTag),
+                        "牌冷却 -",
+                        Seconds(effect.DurationTicks));
                     break;
                 default:
                     body = effect.Operation.ToString();
@@ -413,6 +431,32 @@ namespace ProjectArtOfAll.Core.Cards
                     return "棋盘层：每次战斗后，将双方背包中一张 1c 牌转化为生化病毒；无法出售。";
                 case "mother":
                     return "棋盘层：此牌无法出售。";
+                case "lucky_die":
+                    return card.IsUpgraded
+                        ? "棋盘层：战斗外的所有掷骰获得 +2 修正。"
+                        : "棋盘层：战斗外的所有掷骰获得 +1 修正。";
+                case "production_line":
+                    return card.IsUpgraded
+                        ? "棋盘层：每当你的回合开始时，随机生成 1 张 1c 牌，其价值 +2。"
+                        : "棋盘层：每当你的回合开始时，随机生成 1 张 1c 牌，其价值 +1。";
+                case "black_market":
+                    return "棋盘层：每当你的回合结束时，永久摧毁背包最左侧的卡牌，根据其大小获得 2/4/6 碎片。";
+                case "points_card":
+                    return card.IsUpgraded
+                        ? "棋盘层：每次在商店消费，其价值 +2。"
+                        : "棋盘层：每次在商店消费，其价值 +1。";
+                case "member_card":
+                    return card.IsUpgraded
+                        ? "棋盘层：商店中随机一张卡牌售价 -3。"
+                        : "棋盘层：商店中随机一张卡牌售价 -2。";
+                case "piggy_bank":
+                    return "棋盘层：回合结束失去 1g 使此牌价值 +1；出售时向手中加入等于其价值张「零钱」。";
+                case "loose_change":
+                    return "无额外被动。";
+                case "pay_to_win_arcade":
+                    return "棋盘层：背包中每有一张吉祥物牌，战斗开始时冷却时间 -1 秒。";
+                case "savings_fund":
+                    return "棋盘层：每次出售卡牌时，此牌价值 +1。";
                 default:
                     return string.Empty;
             }

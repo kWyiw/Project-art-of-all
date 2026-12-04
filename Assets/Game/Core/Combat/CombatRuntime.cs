@@ -29,8 +29,12 @@ namespace ProjectArtOfAll.Core.Combat
         public CombatantSnapshot Snapshot { get; }
         public int PlayerId => Snapshot.PlayerId;
         public int Wins => Snapshot.Wins;
+        public int Shards => Snapshot.Shards;
+        public int BagMascotCount => Snapshot.BagMascotCount;
         public int BaseMaximumHealth { get; }
+        public int BattleMaxHealthBonus { get; private set; }
         public int MaximumHealth { get; private set; }
+        public int ShardsGained { get; set; }
         public int Health { get; set; }
         public int Shield { get; set; }
         public int Poison { get; set; }
@@ -62,10 +66,31 @@ namespace ProjectArtOfAll.Core.Combat
 
         public bool IsKnockedOut => Health <= 0;
 
-        internal void RefreshMaximumHealth(int bonus)
+        public int BagTagCount(CardTag tag)
         {
-            MaximumHealth = Math.Max(1, BaseMaximumHealth + Math.Max(0, bonus));
+            return tag == CardTag.Mascot ? BagMascotCount : 0;
+        }
+
+        internal void RefreshMaximumHealth(int auraBonus)
+        {
+            MaximumHealth = Math.Max(
+                1,
+                BaseMaximumHealth + BattleMaxHealthBonus + Math.Max(0, auraBonus));
             Health = Math.Min(Health, MaximumHealth);
+        }
+
+        internal void AddBattleMaxHealthBonus(int added, int auraBonus)
+        {
+            if (added <= 0)
+            {
+                return;
+            }
+
+            BattleMaxHealthBonus += added;
+            MaximumHealth = Math.Max(
+                1,
+                BaseMaximumHealth + BattleMaxHealthBonus + Math.Max(0, auraBonus));
+            Health = Math.Min(MaximumHealth, Health + added);
         }
 
         public IReadOnlyList<CombatCardRuntime> ActiveCards()
@@ -156,6 +181,19 @@ namespace ProjectArtOfAll.Core.Combat
         {
             BattleCooldownTicks = System.Math.Max(0, BattleCooldownTicks / 2);
             Cooldown.HalveRemaining();
+        }
+
+        public void ReduceBattleCooldown(int reductionTicks, int minTicks)
+        {
+            if (reductionTicks <= 0 || BattleCooldownTicks <= 0)
+            {
+                return;
+            }
+
+            BattleCooldownTicks = System.Math.Max(
+                Math.Max(1, minTicks),
+                BattleCooldownTicks - reductionTicks);
+            Cooldown.Reset(BattleCooldownTicks);
         }
     }
 }

@@ -90,6 +90,14 @@ namespace ProjectArtOfAll.Board
 
         public bool IsCombatLocked => isCombatMode || combatRevealT > 0.001f;
         public bool IsCardAdjustmentLocked => IsCombatLocked || isPrepAdjustmentLocked;
+
+        internal void RefreshFromPresentationChange()
+        {
+            if (root != null && !isCombatMode && lastPlayer != null && dragging == null)
+            {
+                Refresh(lastPlayer);
+            }
+        }
         public CombatHealthBarStrip CombatHealthBar => combatHealthBar;
         public List<CombatCardRuntime> CombatCards => selfCombatCards;
 
@@ -758,14 +766,18 @@ namespace ProjectArtOfAll.Board
             rect.anchoredPosition = new Vector2(x, 0f);
             Color plateColor = inBattle ? BattleColor : BagColor;
             widget.GetComponent<Image>().color = plateColor;
-            CardArtLibrary.Attach(widget.transform, card.Definition.SlotSize, plateColor);
+            CardArtLibrary.Attach(widget.transform, card.Definition, plateColor);
 
             RectTransform shadeRect = inBattle && isCombatMode
                 ? CombatCardRuntime.AttachCooldownShade(widget.transform)
                 : null;
 
             float thickness = Mathf.Max(2f, 2.2f * scale);
-            AddFramedBorder(widget.transform, FrameColor(card.Definition.SlotSize), thickness, 13f * scale);
+            AddFramedBorder(
+                widget.transform,
+                CardArtLibrary.ResolveFrameColor(card.Definition, FrameColor(card.Definition.SlotSize)),
+                thickness,
+                13f * scale);
             if (inBattle)
             {
                 int ownerWins = isCombatMode
@@ -1650,6 +1662,21 @@ namespace ProjectArtOfAll.Board
             lastWidth = Screen.width;
             lastHeight = Screen.height;
             owner.ApplyScreenLayout();
+        }
+
+        private void OnEnable()
+        {
+            CardPresentationRuntime.Changed += OnPresentationChanged;
+        }
+
+        private void OnDisable()
+        {
+            CardPresentationRuntime.Changed -= OnPresentationChanged;
+        }
+
+        private void OnPresentationChanged()
+        {
+            owner?.RefreshFromPresentationChange();
         }
 
         private void Update()

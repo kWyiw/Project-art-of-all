@@ -48,11 +48,23 @@ namespace ProjectArtOfAll.Core.Combat
             if (left.Shield > 0)
             {
                 eventBus.Publish(0L, new ShieldGainedEvent(left.PlayerId, left.Shield));
+                TriggerPassives(
+                    left,
+                    null,
+                    PassiveTrigger.ShieldGained,
+                    CardTag.None,
+                    triggerAmount: left.Shield);
             }
 
             if (right.Shield > 0)
             {
                 eventBus.Publish(0L, new ShieldGainedEvent(right.PlayerId, right.Shield));
+                TriggerPassives(
+                    right,
+                    null,
+                    PassiveTrigger.ShieldGained,
+                    CardTag.None,
+                    triggerAmount: right.Shield);
             }
 
             TriggerPassives(left, null, PassiveTrigger.BattleStart, CardTag.None);
@@ -167,6 +179,45 @@ namespace ProjectArtOfAll.Core.Combat
 
             target.Shield += granted;
             Publish(new ShieldGainedEvent(target.PlayerId, granted));
+            TriggerPassives(
+                target,
+                sourceCard,
+                PassiveTrigger.ShieldGained,
+                sourceCard?.Definition.Tags ?? CardTag.None,
+                triggerAmount: granted);
+        }
+
+        internal void AddBattleShards(
+            CombatantRuntime owner,
+            CombatCardRuntime sourceCard,
+            int amount)
+        {
+            int gained = Math.Max(0, amount);
+            if (gained <= 0 || owner == null)
+            {
+                return;
+            }
+
+            owner.ShardsGained += gained;
+            Publish(new CombatShardsGainedEvent(
+                owner.PlayerId,
+                sourceCard?.Instance.Uid ?? -1,
+                gained));
+        }
+
+        internal void IncreaseMaxHealth(CombatantRuntime target, int bonus)
+        {
+            int added = Math.Max(0, bonus);
+            if (added <= 0 || target == null)
+            {
+                return;
+            }
+
+            target.AddBattleMaxHealthBonus(added, auraResolver.GetMaxHealthBonus(target));
+            Publish(new MaxHealthChangedEvent(
+                target.PlayerId,
+                target.MaximumHealth,
+                target.Health));
         }
 
         internal void ApplyHealing(CombatantRuntime target, int amount)
@@ -406,7 +457,9 @@ namespace ProjectArtOfAll.Core.Combat
                 left.Health,
                 right.Health,
                 left.Shield,
-                right.Shield);
+                right.Shield,
+                left.ShardsGained,
+                right.ShardsGained);
             Result.Battle = battleSnapshot;
             Publish(new CombatEndedEvent(winnerPlayerId, reason));
             Result.Timeline = eventBus.History.ToArray();

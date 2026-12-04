@@ -337,6 +337,8 @@ namespace ProjectArtOfAll.Core.Cards
                     return Math.Max(0, ownerRegeneration);
                 case AuraScaling.PerOwnerWins:
                     return Math.Max(0, ownerWins);
+                case AuraScaling.PerOwnerShards:
+                    return 0;
                 case AuraScaling.Flat:
                     return 1;
                 default:

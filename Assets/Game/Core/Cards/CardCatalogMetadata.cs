@@ -27,6 +27,7 @@ namespace ProjectArtOfAll.Core.Cards
             CardTag.Craft,
             CardTag.Resource,
             CardTag.Mascot,
+            CardTag.Vehicle,
             CardTag.Disease,
             CardTag.Event
         };

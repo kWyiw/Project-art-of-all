@@ -222,14 +222,21 @@ namespace ProjectArtOfAll.Core.Match
             if (roller.ImmobileRounds > 0)
             {
                 // 铁丝网：掷骰照常，但不进入移动阶段。
-                RecordRoll(roller.Id, random.NextD6());
+                RecordRoll(roller.Id, RollD6(roller));
                 roller.ImmobileRounds--;
                 Publish(new PlayerImmobilizedEvent(roller.Id, roller.ImmobileRounds));
                 EndCurrentTurn();
                 return;
             }
 
-            ApplyRoll(command.PlayerId, random.NextD6());
+            ApplyRoll(command.PlayerId, RollD6(roller));
+        }
+
+        private int RollD6(MatchPlayerState roller)
+        {
+            int raw = random.NextD6();
+            int modifier = BoardCardEconomy.NonCombatRollModifier(roller);
+            return Math.Max(1, Math.Min(6, raw + modifier));
         }
 
         private void HandleDebugRoll(DebugRollCommand command)
@@ -458,6 +465,31 @@ namespace ProjectArtOfAll.Core.Match
                     refund));
             BoardCardEconomy.OnCardSold(actor, removed);
             PlaceTrap(actor, removed);
+
+            if (string.Equals(
+                    removed.Definition.BaseId,
+                    BoardCardEconomy.PiggyBankId,
+                    StringComparison.Ordinal))
+            {
+                int looseChangeCount = Math.Max(0, removed.Value);
+                if (looseChangeCount > 0)
+                {
+                    CardDefinition looseChange = cardCatalog.Get(BoardCardEconomy.LooseChangeId);
+                    for (int index = 0; index < looseChangeCount; index++)
+                    {
+                        if (AcquireOrUpgrade(
+                                actor,
+                                looseChange,
+                                "PiggyBank",
+                                null,
+                                required: false,
+                                equipIfPossible: false) == null)
+                        {
+                            break;
+                        }
+                    }
+                }
+            }
         }
 
         private void HandleDeveloperGrantCard(GrantCardCommand command)
@@ -919,7 +951,7 @@ namespace ProjectArtOfAll.Core.Match
         private void BeginShop(MatchPlayerState player)
         {
             currentRewardChoices.Clear();
-            CurrentShop = new ShopSession(CreateShopOffers());
+            CurrentShop = new ShopSession(CreateShopOffers(player));
             State.Phase = MatchPhase.AwaitShop;
         }
 
@@ -1083,8 +1115,7 @@ namespace ProjectArtOfAll.Core.Match
                 .Where(
                     definition =>
                         definition.SlotSize == option.SlotSize &&
-                        !definition.HasTag(CardTag.Event) &&
-                        !MatchEventCatalog.IsEventOnlyCard(definition.Id))
+                        !IsPoolExcluded(definition))
                 .ToList();
             if (pool.Count == 0)
             {
@@ -1108,10 +1139,75 @@ namespace ProjectArtOfAll.Core.Match
                 "The event reward does not fit in the player's Bag.");
         }
 
-        /// <summary>该玩家回合结束：结算只属于该玩家的棋盘成长与产牌。</summary>
+        /// <summary>该玩家回合开始：生产线等棋盘层回合开始被动。</summary>
+        private void ApplyTurnStartEconomy(MatchPlayerState player)
+        {
+            List<int> valueBonuses = BoardCardEconomy.ProductionLineGrants(player);
+            if (valueBonuses.Count == 0)
+            {
+                return;
+            }
+
+            List<CardDefinition> pool = cardCatalog.All
+                .Where(definition => definition.SlotSize == 1 && !IsPoolExcluded(definition))
+                .ToList();
+            if (pool.Count == 0)
+            {
+                return;
+            }
+
+            foreach (int valueBonus in valueBonuses)
+            {
+                CardDefinition picked = pool[rewardRandom.NextInt(pool.Count)];
+                CardInstance acquired = AcquireOrUpgrade(
+                    player,
+                    picked,
+                    "ProductionLine",
+                    null,
+                    required: false);
+                if (acquired != null && valueBonus > 0)
+                {
+                    acquired.ModifyValue(valueBonus);
+                }
+            }
+        }
+
+        /// <summary>该玩家回合结束：结算只属于该玩家的棋盘成长、存钱罐、黑市与产牌。</summary>
         private void ApplyTurnEndEconomy(MatchPlayerState player)
         {
-            foreach (CardDefinition produced in BoardCardEconomy.OnTurnEnded(player))
+            List<CardDefinition> producedCards = BoardCardEconomy.OnTurnEnded(player);
+
+            foreach (CardInstance owned in player.OwnedCards)
+            {
+                if (string.Equals(
+                        owned.Definition.BaseId,
+                        BoardCardEconomy.PiggyBankId,
+                        StringComparison.Ordinal) &&
+                    player.Shards >= 1)
+                {
+                    AddShards(player, -1);
+                    owned.ModifyValue(1);
+                }
+            }
+
+            int blackMarketCount = BoardCardEconomy.CountCards(player, BoardCardEconomy.BlackMarketId);
+            for (int index = 0; index < blackMarketCount; index++)
+            {
+                CardInstance leftmost = BoardCardEconomy.LeftmostBagCard(player);
+                if (leftmost == null || !player.TryConsumeCard(leftmost.Uid, out CardInstance removed))
+                {
+                    break;
+                }
+
+                AddShards(player, removed.Definition.SlotSize * 2);
+                Publish(new CardConsumedEvent(
+                    player.Id,
+                    removed.Uid,
+                    removed.Definition.Id,
+                    "BlackMarket"));
+            }
+
+            foreach (CardDefinition produced in producedCards)
             {
                 AcquireOrUpgrade(player, produced, "Purifier", null, required: false);
             }
@@ -1145,17 +1241,36 @@ namespace ProjectArtOfAll.Core.Match
             CardDefinition definition,
             string source,
             string failureMessage,
-            bool required = true)
+            bool required = true,
+            bool equipIfPossible = true)
+        {
+            return AcquireOrUpgradeWithResult(
+                    player,
+                    definition,
+                    source,
+                    failureMessage,
+                    required,
+                    equipIfPossible)
+                .Card;
+        }
+
+        private CardAcquisition AcquireOrUpgradeWithResult(
+            MatchPlayerState player,
+            CardDefinition definition,
+            string source,
+            string failureMessage,
+            bool required = true,
+            bool equipIfPossible = true)
         {
             CardAcquisition acquisition = player.AcquireCard(
                 definition,
                 nextCardUid,
-                equipIfPossible: true);
+                equipIfPossible: equipIfPossible);
             if (!acquisition.Succeeded)
             {
                 if (!required)
                 {
-                    return null;
+                    return CardAcquisition.Failed();
                 }
 
                 throw new InvalidOperationException(failureMessage);
@@ -1170,7 +1285,7 @@ namespace ProjectArtOfAll.Core.Match
                         definition.BaseId,
                         acquisition.Card.Definition.Id,
                         source));
-                return acquisition.Card;
+                return acquisition;
             }
 
             nextCardUid = Math.Max(nextCardUid + 1, acquisition.Card.Uid + 1);
@@ -1180,7 +1295,7 @@ namespace ProjectArtOfAll.Core.Match
                     acquisition.Card.Uid,
                     acquisition.Card.Definition.Id,
                     source));
-            return acquisition.Card;
+            return acquisition;
         }
 
         private void FinishEvent(MatchPlayerState player, int optionIndex, int shardCost)
@@ -1211,13 +1326,21 @@ namespace ProjectArtOfAll.Core.Match
                 throw new InvalidOperationException("Not enough Shards.");
             }
 
-            AcquireOrUpgrade(
+            CardAcquisition acquisition = AcquireOrUpgradeWithResult(
                 player,
                 offer.Definition,
                 "Shop",
-                "The card does not fit in the player's Bag.");
+                "The card does not fit in the player's Bag.",
+                equipIfPossible: true);
             AddShards(player, -offer.Price);
             offer.IsAvailable = false;
+            if (offer.Price > 0)
+            {
+                int excludeUid = acquisition.Kind == CardAcquisitionKind.Added
+                    ? acquisition.Card.Uid
+                    : -1;
+                BoardCardEconomy.OnShopSpent(player, offer.Price, excludeUid);
+            }
         }
 
         private void RerollShop(MatchPlayerState player)
@@ -1234,17 +1357,28 @@ namespace ProjectArtOfAll.Core.Match
             }
 
             AddShards(player, -ShopRerollCost);
-            CurrentShop.ReplaceOffers(CreateShopOffers());
+            BoardCardEconomy.OnShopSpent(player, ShopRerollCost);
+            CurrentShop.ReplaceOffers(CreateShopOffers(player));
             CurrentShop.RemainingRerolls = Math.Max(0, CurrentShop.RemainingRerolls - 1);
         }
 
-        private IReadOnlyList<ShopOffer> CreateShopOffers()
+        private IReadOnlyList<ShopOffer> CreateShopOffers(MatchPlayerState player)
         {
-            return CreateRandomDefinitions(ShopOfferCount, shopRandom)
+            List<ShopOffer> offers = CreateRandomDefinitions(ShopOfferCount, shopRandom)
                 .Select(definition => new ShopOffer(
                     definition,
                     GetShopPrice(definition.SlotSize)))
-                .ToArray();
+                .ToList();
+            if (player != null && offers.Count > 0)
+            {
+                foreach (int discount in BoardCardEconomy.ShopDiscounts(player))
+                {
+                    int targetIndex = shopRandom.NextInt(offers.Count);
+                    offers[targetIndex].Price = Math.Max(0, offers[targetIndex].Price - discount);
+                }
+            }
+
+            return offers.ToArray();
         }
 
         private IReadOnlyList<CardDefinition> CreateRandomDefinitions(
@@ -1252,12 +1386,16 @@ namespace ProjectArtOfAll.Core.Match
             Pcg32 source)
         {
             List<CardDefinition> pool = cardCatalog.All.ToList();
-            pool.RemoveAll(
-                definition =>
-                    definition.HasTag(CardTag.Event) ||
-                    MatchEventCatalog.IsEventOnlyCard(definition.Id));
+            pool.RemoveAll(IsPoolExcluded);
             Shuffle(pool, source);
             return pool.Take(Math.Min(count, pool.Count)).ToArray();
+        }
+
+        private static bool IsPoolExcluded(CardDefinition definition)
+        {
+            return definition.HasTag(CardTag.Event) ||
+                   MatchEventCatalog.IsEventOnlyCard(definition.Id) ||
+                   definition.IsTokenOnly;
         }
 
         /// <summary>Fisher-Yates，随机源由调用方给，互不干扰。</summary>
@@ -1464,7 +1602,9 @@ namespace ProjectArtOfAll.Core.Match
                 null,
                 ToCombatBonus(left.CombinedBattleModifier()),
                 left.Name,
-                left.Wins);
+                left.Wins,
+                left.Shards,
+                BoardCardEconomy.BagTagCount(left, CardTag.Mascot));
             CombatantSnapshot rightSnapshot = rightPlayer != null
                 ? new CombatantSnapshot(
                     rightPlayerId,
@@ -1473,7 +1613,9 @@ namespace ProjectArtOfAll.Core.Match
                     null,
                     ToCombatBonus(rightPlayer.CombinedBattleModifier()),
                     rightPlayer.Name,
-                    rightPlayer.Wins)
+                    rightPlayer.Wins,
+                    rightPlayer.Shards,
+                    BoardCardEconomy.BagTagCount(rightPlayer, CardTag.Mascot))
                 : new CombatantSnapshot(
                     rightPlayerId,
                     rightLevel,
@@ -1489,6 +1631,16 @@ namespace ProjectArtOfAll.Core.Match
                 NextCombatSeed());
             CombatResult result = simulation.RunToCompletion();
             LastCombatResult = result;
+
+            if (result.LeftShardsGained > 0)
+            {
+                AddShards(left, result.LeftShardsGained);
+            }
+
+            if (rightPlayer != null && result.RightShardsGained > 0)
+            {
+                AddShards(rightPlayer, result.RightShardsGained);
+            }
 
             // 事件增益按「场」计数（R-EVT-003）：打完就从两边各消耗一场。
             left.ConsumeBattleModifiers();
@@ -1739,6 +1891,7 @@ namespace ProjectArtOfAll.Core.Match
                     State.CurrentPlayer.Id,
                     State.RoundNumber,
                     State.TurnNumber));
+            ApplyTurnStartEconomy(State.CurrentPlayer);
         }
 
         private void Publish(GameEvent gameEvent)

@@ -794,6 +794,19 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
+            if (gameEvent is MaxHealthChangedEvent maxHealthChanged)
+            {
+                SideRuntime side = SideOf(maxHealthChanged.PlayerId);
+                if (side != null)
+                {
+                    side.MaxHealth = Mathf.Max(1, maxHealthChanged.MaximumHealth);
+                    side.Health = Mathf.Clamp(maxHealthChanged.Health, 0, side.MaxHealth);
+                    RefreshMeters();
+                }
+
+                return;
+            }
+
             if (gameEvent is DamageDealtEvent damage)
             {
                 SideRuntime target = SideOf(damage.TargetPlayerId);

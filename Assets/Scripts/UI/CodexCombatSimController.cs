@@ -625,6 +625,19 @@ namespace ProjectArtOfAll.UI
                 return;
             }
 
+            if (gameEvent is MaxHealthChangedEvent maxHealthChanged)
+            {
+                SideState side = SideOf(maxHealthChanged.PlayerId);
+                if (side != null)
+                {
+                    side.MaxHealth = Mathf.Max(1, maxHealthChanged.MaximumHealth);
+                    side.Health = Mathf.Clamp(maxHealthChanged.Health, 0, side.MaxHealth);
+                    RefreshStrip(side);
+                }
+
+                return;
+            }
+
             if (gameEvent is ChargeAppliedEvent charge)
             {
                 BoardCombatCardRuntime card = FindCard(SideOf(charge.PlayerId), charge.CardUid);

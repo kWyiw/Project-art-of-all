@@ -35,7 +35,16 @@ namespace ProjectArtOfAll.Core.Cards
         ModifyCardShieldBonus = 15,
 
         /// <summary>Chainsaw: halve the remaining cooldown after its first cast.</summary>
-        HalveCurrentCooldownOnce = 16
+        HalveCurrentCooldownOnce = 16,
+
+        /// <summary>破碎之刃: gain Shards directly on cast.</summary>
+        GainShards = 17,
+
+        /// <summary>储蓄金: increase max health at battle start.</summary>
+        IncreaseMaxHealth = 18,
+
+        /// <summary>氪金游戏机: reduce cooldown ticks per matching card in the bag.</summary>
+        ReduceCooldownPerBagTag = 19
     }
 
     /// <summary>Who or what an effect lands on.</summary>
@@ -115,10 +124,15 @@ namespace ProjectArtOfAll.Core.Cards
             return new EffectAmount(AmountKind.ValueScaledDice, 0, faces, 0);
         }
 
-        /// <summary>Uses the card's current value directly as the resolved amount.</summary>
-        public static EffectAmount FromCardValue()
+        /// <summary>Uses the card's current value multiplied by <paramref name="multiplier"/>.</summary>
+        public static EffectAmount FromCardValue(int multiplier = 1)
         {
-            return new EffectAmount(AmountKind.CardValue, 0, 0, 0);
+            if (multiplier < 1)
+            {
+                throw new ArgumentOutOfRangeException(nameof(multiplier));
+            }
+
+            return new EffectAmount(AmountKind.CardValue, 0, 0, multiplier);
         }
 
         /// <summary>Uses the amount carried by the event that triggered this passive.</summary>
@@ -156,7 +170,8 @@ namespace ProjectArtOfAll.Core.Cards
         {
             if (Kind == AmountKind.CardValue)
             {
-                return Math.Max(0, value);
+                int multiplier = Constant > 0 ? Constant : 1;
+                return Math.Max(0, value * multiplier);
             }
 
             if (!IsDice)

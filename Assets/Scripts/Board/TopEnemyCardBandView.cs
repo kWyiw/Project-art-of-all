@@ -522,13 +522,17 @@ namespace ProjectArtOfAll.Board
             Image plate = widget.GetComponent<Image>();
             plate.color = BattlePlateColor;
             plate.raycastTarget = true;
-            CardArtLibrary.Attach(widget.transform, card.Definition.SlotSize, BattlePlateColor);
+            CardArtLibrary.Attach(widget.transform, card.Definition, BattlePlateColor);
 
             RectTransform shadeRect = attachCooldownShade
                 ? CombatCardRuntime.AttachCooldownShade(widget.transform)
                 : null;
 
-            AddFramedBorder(widget.transform, FrameColor(card.Definition.SlotSize), 2.2f, 13f);
+            AddFramedBorder(
+                widget.transform,
+                CardArtLibrary.ResolveFrameColor(card.Definition, FrameColor(card.Definition.SlotSize)),
+                2.2f,
+                13f);
             if (!string.IsNullOrEmpty(bonus))
             {
                 AddBonusBadge(widget.transform, width, bonus);

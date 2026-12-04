@@ -133,6 +133,9 @@ namespace ProjectArtOfAll.Core.Combat
                         case AuraScaling.PerOwnerWins:
                             total += aura.Amount * Math.Max(0, side.Wins);
                             break;
+                        case AuraScaling.PerOwnerShards:
+                            total += aura.Amount * Math.Max(0, side.Shards);
+                            break;
                         default:
                             total += aura.Amount;
                             break;

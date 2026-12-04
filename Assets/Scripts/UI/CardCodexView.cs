@@ -267,6 +267,7 @@ namespace ProjectArtOfAll.UI
                 root.Find("CodexHub") == null ||
                 root.Find("BackToHub") == null ||
                 FindButton("TypeUpgraded") == null ||
+                FindButton("Type_" + CardTag.Vehicle) == null ||
                 (Application.isEditor && root.Find("CombatSim") == null))
             {
                 RebuildHierarchyForMap2Style();
@@ -945,10 +946,10 @@ namespace ProjectArtOfAll.UI
 
             AddDivider(panel, 182f);
             AddSectionLabel(panel, "类型", 200f);
-            AddFilterButton(panel, "TypeAll", "全部", 18f, 230f, 114f, 32f,
+            AddFilterButton(panel, "TypeAll", "全部", 18f, 230f, 114f, 30f,
                 () => tagFilter == CardTag.None,
                 () => { tagFilter = CardTag.None; RefreshGallery(); });
-            AddFilterButton(panel, "TypeUpgraded", "✦ 强化", 146f, 230f, 114f, 32f,
+            AddFilterButton(panel, "TypeUpgraded", "✦ 强化", 146f, 230f, 114f, 30f,
                 () => upgradedOnly,
                 () =>
                 {
@@ -967,6 +968,7 @@ namespace ProjectArtOfAll.UI
                 });
 
             IReadOnlyList<CardTag> tags = CardCatalogMetadata.TypeFilters;
+            const float typeRowStep = 34f;
             for (int index = 0; index < tags.Count; index++)
             {
                 CardTag captured = tags[index];
@@ -977,26 +979,27 @@ namespace ProjectArtOfAll.UI
                     "Type_" + captured,
                     CardText.TagName(captured),
                     18f + column * 128f,
-                    230f + (row + 1) * 38f,
+                    230f + (row + 1) * typeRowStep,
                     114f,
-                    32f,
+                    30f,
                     () => tagFilter == captured,
                     () => { tagFilter = captured; RefreshGallery(); });
             }
 
-            float acquisitionTop = 488f;
+            int typeRowCount = (tags.Count + 1) / 2;
+            float acquisitionTop = 230f + (typeRowCount + 1) * typeRowStep + 8f;
             AddDivider(panel, acquisitionTop);
-            AddSectionLabel(panel, "获取方式", acquisitionTop + 18f);
-            AddFilterButton(panel, "AcqAll", "全部", 18f, acquisitionTop + 48f, 242f, 34f,
+            AddSectionLabel(panel, "获取方式", acquisitionTop + 14f);
+            AddFilterButton(panel, "AcqAll", "全部", 18f, acquisitionTop + 42f, 242f, 30f,
                 () => !acquisitionFilter.HasValue,
                 () => { acquisitionFilter = null; RefreshGallery(); });
-            AddFilterButton(panel, "AcqNormal", "正常获得", 18f, acquisitionTop + 90f, 242f, 34f,
+            AddFilterButton(panel, "AcqNormal", "正常获得", 18f, acquisitionTop + 78f, 242f, 30f,
                 () => acquisitionFilter == CardUnlockKind.Normal,
                 () => { acquisitionFilter = CardUnlockKind.Normal; RefreshGallery(); });
-            AddFilterButton(panel, "AcqEvent", "事件限定", 18f, acquisitionTop + 132f, 242f, 34f,
+            AddFilterButton(panel, "AcqEvent", "事件限定", 18f, acquisitionTop + 114f, 242f, 30f,
                 () => acquisitionFilter == CardUnlockKind.EventLimited,
                 () => { acquisitionFilter = CardUnlockKind.EventLimited; RefreshGallery(); });
-            AddFilterButton(panel, "AcqUpgrade", "融合升级", 18f, acquisitionTop + 174f, 242f, 34f,
+            AddFilterButton(panel, "AcqUpgrade", "融合升级", 18f, acquisitionTop + 150f, 242f, 30f,
                 () => acquisitionFilter == CardUnlockKind.FusionUpgrade,
                 () => { acquisitionFilter = CardUnlockKind.FusionUpgrade; RefreshGallery(); });
 

@@ -249,8 +249,11 @@ namespace ProjectArtOfAll.Board
                         + CardName(transformed.FromCardId) + "】被转化为【"
                         + CardName(transformed.ToCardId) + "】";
                 case CardConsumedEvent consumed:
-                    return "玩家 " + (consumed.PlayerId + 1) + " 的粉碎机吃掉了【"
-                        + CardName(consumed.CardId) + "】";
+                    return string.Equals(consumed.Reason, "BlackMarket", System.StringComparison.Ordinal)
+                        ? "玩家 " + (consumed.PlayerId + 1) + " 的黑市摧毁了【"
+                            + CardName(consumed.CardId) + "】"
+                        : "玩家 " + (consumed.PlayerId + 1) + " 的粉碎机吃掉了【"
+                            + CardName(consumed.CardId) + "】";
                 case CardSoldEvent sold:
                     return "玩家 " + (sold.PlayerId + 1) + " 卖掉【" + CardName(sold.CardId)
                         + "】+" + sold.Shards + " 碎片";
@@ -319,6 +322,12 @@ namespace ProjectArtOfAll.Board
                     return "（起始牌组）";
                 case "Generate":
                     return "（生成）";
+                case "ProductionLine":
+                    return "（生产线）";
+                case "PiggyBank":
+                    return "（存钱罐）";
+                case "Purifier":
+                    return "（净化器）";
                 default:
                     return string.Empty;
             }

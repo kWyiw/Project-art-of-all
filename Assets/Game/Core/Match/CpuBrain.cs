@@ -735,6 +735,8 @@ namespace ProjectArtOfAll.Core.Match
                     return 2.0;
                 case EffectOp.ModifyShieldBonus:
                     return 1.0;
+                case EffectOp.GainShards:
+                    return average * 1.5;
                 default:
                     return 0.0;
             }

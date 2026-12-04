@@ -13,7 +13,9 @@ namespace ProjectArtOfAll.Core.Combat
             int leftHealth,
             int rightHealth,
             int leftShield,
-            int rightShield)
+            int rightShield,
+            int leftShardsGained = 0,
+            int rightShardsGained = 0)
         {
             WinnerPlayerId = winnerPlayerId;
             Reason = reason;
@@ -22,6 +24,8 @@ namespace ProjectArtOfAll.Core.Combat
             RightHealth = rightHealth;
             LeftShield = leftShield;
             RightShield = rightShield;
+            LeftShardsGained = leftShardsGained;
+            RightShardsGained = rightShardsGained;
         }
 
         public int WinnerPlayerId { get; }
@@ -31,6 +35,8 @@ namespace ProjectArtOfAll.Core.Combat
         public int RightHealth { get; }
         public int LeftShield { get; }
         public int RightShield { get; }
+        public int LeftShardsGained { get; }
+        public int RightShardsGained { get; }
         /// <summary>战前快照：表现层据此画出双方的战斗栏。</summary>
         public BattleSnapshot Battle { get; internal set; }
 

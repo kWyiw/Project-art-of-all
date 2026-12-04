@@ -15,7 +15,9 @@ namespace ProjectArtOfAll.Core.Combat
             int? maxHealth = null,
             CombatBonus? bonus = null,
             string displayName = null,
-            int wins = 0)
+            int wins = 0,
+            int shards = 0,
+            int bagMascotCount = 0)
             : this(
                 playerId,
                 level,
@@ -23,7 +25,9 @@ namespace ProjectArtOfAll.Core.Combat
                 maxHealth,
                 bonus,
                 displayName,
-                wins)
+                wins,
+                shards,
+                bagMascotCount)
         {
         }
 
@@ -37,7 +41,9 @@ namespace ProjectArtOfAll.Core.Combat
             int? maxHealth = null,
             CombatBonus? bonus = null,
             string displayName = null,
-            int wins = 0)
+            int wins = 0,
+            int shards = 0,
+            int bagMascotCount = 0)
         {
             if (playerId < 0)
             {
@@ -103,6 +109,8 @@ namespace ProjectArtOfAll.Core.Combat
             MaxHealth = maxHealth ?? defaultHealth;
             Bonus = bonus ?? default(CombatBonus);
             Wins = Math.Max(0, wins);
+            Shards = Math.Max(0, shards);
+            BagMascotCount = Math.Max(0, bagMascotCount);
             BattleSlots = Array.AsReadOnly(
                 slots.OrderBy(slot => slot.Column).ToArray());
             BattleCards = Array.AsReadOnly(
@@ -125,6 +133,12 @@ namespace ProjectArtOfAll.Core.Combat
 
         /// <summary> accrued wins used by event cards such as 凶器. </summary>
         public int Wins { get; }
+
+        /// <summary>持有碎片数（黑市等按碎片缩放护盾）。</summary>
+        public int Shards { get; }
+
+        /// <summary>背包中带有吉祥物词条的牌数量（氪金游戏机开战减冷却）。</summary>
+        public int BagMascotCount { get; }
 
         /// <summary>战斗栏的占位（按列排序，中间可能有空列）。</summary>
         public IReadOnlyList<CardSlot> BattleSlots { get; }

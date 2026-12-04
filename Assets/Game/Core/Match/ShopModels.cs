@@ -15,7 +15,7 @@ namespace ProjectArtOfAll.Core.Match
         }
 
         public CardDefinition Definition { get; }
-        public int Price { get; }
+        public int Price { get; internal set; }
         public bool IsAvailable { get; internal set; } = true;
     }
 

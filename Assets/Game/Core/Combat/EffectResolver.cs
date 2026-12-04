@@ -89,6 +89,12 @@ namespace ProjectArtOfAll.Core.Combat
                     }
 
                     return;
+                case EffectOp.GainShards:
+                    simulation.AddBattleShards(owner, card, RollFlat(effect));
+                    return;
+                case EffectOp.ReduceCooldownPerBagTag:
+                    ReduceBattleCooldownPerBagTag(simulation, owner, card, effect);
+                    return;
                 default:
                     break;
             }
@@ -177,6 +183,10 @@ namespace ProjectArtOfAll.Core.Combat
                     card.BattleDiceBonus += Math.Max(1, amount);
                     break;
 
+                case EffectOp.IncreaseMaxHealth:
+                    simulation.IncreaseMaxHealth(target, amount);
+                    break;
+
                 default:
                     throw new InvalidOperationException(
                         $"Effect {effect.Operation} is not handled.");
@@ -232,6 +242,26 @@ namespace ProjectArtOfAll.Core.Combat
         {
             int count = Math.Max(1, (int)effect.Amount.Constant);
             int duration = Math.Max(0, effect.DurationTicks);
+
+            if (effect.Target == EffectTarget.SelfCard)
+            {
+                if (card != null && !card.IsDestroyed)
+                {
+                    card.Cooldown.ApplyHaste(duration);
+                    simulation.Publish(new HasteAppliedEvent(
+                        owner.PlayerId,
+                        card.Instance.Uid,
+                        duration));
+                    simulation.TriggerPassives(
+                        owner,
+                        card,
+                        PassiveTrigger.HasteApplied,
+                        CardTag.None,
+                        card);
+                }
+
+                return;
+            }
 
             List<CombatCardRuntime> candidates = owner.ActiveCards()
                 .Where(target =>
@@ -337,6 +367,36 @@ namespace ProjectArtOfAll.Core.Combat
             simulation.Publish(new CardDestroyedEvent(
                 owner.PlayerId,
                 card.Instance.Uid));
+        }
+
+        private static void ReduceBattleCooldownPerBagTag(
+            CombatSimulation simulation,
+            CombatantRuntime owner,
+            CombatCardRuntime card,
+            CardEffect effect)
+        {
+            if (owner == null || card == null || card.IsDestroyed || effect.DurationTicks <= 0)
+            {
+                return;
+            }
+
+            int count = owner.BagTagCount(effect.RequiredTag);
+            if (count <= 0)
+            {
+                return;
+            }
+
+            int previousCooldown = card.BattleCooldownTicks;
+            card.ReduceBattleCooldown(
+                count * effect.DurationTicks,
+                CombatSimulation.TicksPerSecond);
+            if (card.BattleCooldownTicks != previousCooldown)
+            {
+                simulation.Publish(new CooldownChangedEvent(
+                    owner.PlayerId,
+                    card.Instance.Uid,
+                    card.BattleCooldownTicks));
+            }
         }
 
         private void ApplyDiceCount(

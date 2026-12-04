@@ -1,0 +1,860 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8e3d229905aeba57a6162833ff45c7a2, type: 3}
+  m_Name: CardPresentationCatalog
+  m_EditorClassIdentifier: 
+  cards:
+  - cardId: shredder
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: generator
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: concrete_block
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: crowbar
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: fireman_axe
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: car_door
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: nuclear_water
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: oil_barrel
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: plastic_shed
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: special_rubber
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: whetstone
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: duct_tape
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: molotov
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: lighter
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: campfire
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: lubricant
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: barbed_wire
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: heat_cutter
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: recycler
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: snow_purifier
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: fresh_water
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: roadblock
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: mineral_water
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: chocolate
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: hardtack
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: baguette
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: dorayaki
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: fortune_cookie
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: doggy
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: shark_cyclone
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: blade
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: penguin
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: ouroboros
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: golden_chariot
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: six_six_streak
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: placeholder_7
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: rusted_blade
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: compound
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: torch
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: catalyst
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: placeholder_1
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: placeholder_2
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: placeholder_3
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: placeholder_4
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: chainsaw
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: nail_gun
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: placeholder_5
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: titan
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: fruit_knife
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: food_poisoning
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: mystery_drink
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: murder_weapon
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: biovirus
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: mother
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: offroad_vehicle
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: shattered_blade
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: lucky_die
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: battle_die
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: production_line
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: black_market
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: points_card
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: member_card
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: piggy_bank
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: loose_change
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: pay_to_win_arcade
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  - cardId: savings_fund
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    artNote: 
+  tagOverlays:
+  - tag: 1
+    enabled: 1
+    overlaySprite: {fileID: 0}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+  - tag: 2
+    enabled: 1
+    overlaySprite: {fileID: 0}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+  - tag: 4
+    enabled: 1
+    overlaySprite: {fileID: 0}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+  - tag: 8
+    enabled: 1
+    overlaySprite: {fileID: 0}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+  - tag: 16
+    enabled: 1
+    overlaySprite: {fileID: 0}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+  - tag: 32
+    enabled: 1
+    overlaySprite: {fileID: 0}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+  - tag: 64
+    enabled: 1
+    overlaySprite: {fileID: 0}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+  - tag: 128
+    enabled: 1
+    overlaySprite: {fileID: 0}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+  - tag: 256
+    enabled: 1
+    overlaySprite: {fileID: 0}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+  - tag: 512
+    enabled: 1
+    overlaySprite: {fileID: 0}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+  - tag: 1024
+    enabled: 1
+    overlaySprite: {fileID: 0}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+  - tag: 2048
+    enabled: 1
+    overlaySprite: {fileID: 0}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+  - tag: 4096
+    enabled: 1
+    overlaySprite: {fileID: 0}
+    tint: {r: 1, g: 1, b: 1, a: 1}

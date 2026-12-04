@@ -180,8 +180,38 @@ namespace ProjectArtOfAll.Core.Events
             Reason = reason;
         }
 
-        /// <summary>-1 means a draw.</summary>
+    /// <summary>-1 means a draw.</summary>
         public int WinnerPlayerId { get; }
         public CombatEndReason Reason { get; }
+    }
+
+    /// <summary>战斗内牌（如破碎之刃）为拥有者赚取的碎片，在战后统一结算。</summary>
+    public sealed class CombatShardsGainedEvent : GameEvent
+    {
+        public CombatShardsGainedEvent(int playerId, int cardUid, int amount)
+        {
+            PlayerId = playerId;
+            CardUid = cardUid;
+            Amount = amount;
+        }
+
+        public int PlayerId { get; }
+        public int CardUid { get; }
+        public int Amount { get; }
+    }
+
+    /// <summary>战斗内最大生命值发生变动（储蓄金 / 母体等）。</summary>
+    public sealed class MaxHealthChangedEvent : GameEvent
+    {
+        public MaxHealthChangedEvent(int playerId, int maximumHealth, int health)
+        {
+            PlayerId = playerId;
+            MaximumHealth = maximumHealth;
+            Health = health;
+        }
+
+        public int PlayerId { get; }
+        public int MaximumHealth { get; }
+        public int Health { get; }
     }
 }

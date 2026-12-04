@@ -35,6 +35,7 @@ namespace ProjectArtOfAll.Core.Checks
                 CheckCustomMaxHealth();
                 CheckCardMechanics();
                 CheckSecondSetMechanics();
+                CheckThirdSetMechanics();
                 CheckCardStrictnessFixes();
                 CheckM1MatchDurability();
                 CheckRandomness();
@@ -490,15 +491,15 @@ namespace ProjectArtOfAll.Core.Checks
         private static void CheckCardDatabase()
         {
             CardDatabase catalog = CardDatabase.Instance;
-            // 54 张基础牌 + 其中 44 张各自的「+」升级版。
-            Assert(catalog.All.Count == 54,
-                "The catalog must expose all fifty-four base cards.");
+            // 66 张基础牌 + 其中 53 张各自的「+」升级版。
+            Assert(catalog.All.Count == 66,
+                "The catalog must expose all sixty-six base cards.");
             Assert(catalog.All.All(card => !card.IsUpgraded),
                 "The shop / reward pool must never list upgraded cards.");
-            Assert(catalog.AllDefinitions.Count == 98,
+            Assert(catalog.AllDefinitions.Count == 119,
                 "Every upgradable base card must ship its upgraded twin.");
 
-            // 商店 / 奖励的随机池直接取 catalog.All，只滤掉事件专属牌；任何新牌掉队都会在这里炸。
+            // 商店 / 奖励的随机池直接取 catalog.All，只滤掉事件专属牌与衍生物；任何新牌掉队都会在这里炸。
             foreach (CardDefinition card in catalog.All)
             {
                 bool excluded = MatchEventCatalog.IsEventOnlyCard(card.Id);
@@ -510,6 +511,8 @@ namespace ProjectArtOfAll.Core.Checks
                     card.Id == MatchEventCatalog.MotherCardId,
                     $"Only event-limited cards may stay out of the shop / reward pool (got {card.Id}).");
             }
+            Assert(catalog.Get("loose_change").IsTokenOnly,
+                "零钱 must be flagged as token-only so it does not pollute shop/reward random pools.");
             Assert(catalog.Get("crowbar").CooldownTicks == 180,
                 "Crowbar must use a 180-tick cooldown.");
             Assert(catalog.Get("crowbar").SlotSize == 1,
@@ -573,6 +576,25 @@ namespace ProjectArtOfAll.Core.Checks
             Assert(!CardText.Description(catalog.Get("fortune_cookie")).Contains("被出售时"),
                 "出售类被动不该再重复成一行「被出售时 → 数值自身」，棋盘层由 BoardNote 描述。");
 
+            // 名称覆写：基础牌改名后升级版自动跟随，单独指定升级版也能覆盖，重置后完整恢复默认名。
+            catalog.ApplyDisplayNameOverrides(new Dictionary<string, string>
+            {
+                ["lighter"] = "火神柱",
+                ["crowbar"] = "启框撬棒",
+                ["crowbar+"] = "镀金启框撬棒"
+            });
+            Assert(catalog.Get("lighter").DisplayName == "火神柱" &&
+                   catalog.Get("lighter+").DisplayName == "火神柱+",
+                "Overriding base card name must auto-update upgraded card name.");
+            Assert(catalog.Get("crowbar").DisplayName == "启框撬棒" &&
+                   catalog.Get("crowbar+").DisplayName == "镀金启框撬棒",
+                "Explicit upgraded name override must take precedence over auto '+' suffix.");
+            catalog.ResetDisplayNames();
+            Assert(catalog.Get("lighter").DisplayName == "打火机" &&
+                   catalog.Get("lighter+").DisplayName == "打火机+" &&
+                   catalog.Get("crowbar").DisplayName == "撬棍",
+                "ResetDisplayNames must restore every card's DefaultDisplayName.");
+
             // 这些是摆在战斗栏里的装备（食物相当于带回复的防具），不是一次性消耗品：
             // 牌是永久资产（CJ-1.2），效果只在战斗中结算，背包里不该有回血、回再生这类效果。
             foreach (string id in new[]
@@ -612,13 +634,13 @@ namespace ProjectArtOfAll.Core.Checks
             IReadOnlyList<CardDefinition> all = CardCatalogMetadata.All;
             Assert(
                 all.Count == CardDatabase.Instance.AllDefinitions.Count &&
-                all.Count == 98,
+                all.Count == 119,
                 "The codex catalog must include all base and upgraded definitions.");
             Assert(
                 all.Count(card =>
                     CardCatalogMetadata.AcquisitionOf(card) ==
-                    CardUnlockKind.FusionUpgrade) == 44,
-                "The codex must classify all 44 upgraded cards as fusion upgrades.");
+                    CardUnlockKind.FusionUpgrade) == 53,
+                "The codex must classify all 53 upgraded cards as fusion upgrades.");
             Assert(
                 all.Count(card =>
                     CardCatalogMetadata.AcquisitionOf(card) ==
@@ -627,8 +649,8 @@ namespace ProjectArtOfAll.Core.Checks
             Assert(
                 all.Count(card =>
                     CardCatalogMetadata.AcquisitionOf(card) ==
-                    CardUnlockKind.Normal) == 50,
-                "The remaining 50 base cards are normal acquisitions.");
+                    CardUnlockKind.Normal) == 62,
+                "The remaining 62 base cards are normal acquisitions.");
 
             IReadOnlyList<CardDefinition> eventCards = CardCatalogMetadata.Filter(
                 acquisition: CardUnlockKind.EventLimited);
@@ -653,7 +675,7 @@ namespace ProjectArtOfAll.Core.Checks
                 "The catalog must expose upgraded cards individually.");
 
             Console.WriteLine(
-                $"[codex] definitions={all.Count} normal=50 event=4 upgrades=44");
+                $"[codex] definitions={all.Count} normal=62 event=4 upgrades=53");
         }
 
         private static void CheckCardKeywords()
@@ -2909,6 +2931,304 @@ namespace ProjectArtOfAll.Core.Checks
 
             Console.WriteLine(
                 "[second-set] board-growth, lifesteal, triggers and dynamic modifiers verified");
+        }
+
+        private static void CheckThirdSetMechanics()
+        {
+            CardDatabase catalog = CardDatabase.Instance;
+
+            BattleSnapshot Duel(
+                CardInstance[] leftCards,
+                CardInstance[] rightCards = null,
+                int shards = 0,
+                int bagMascots = 0)
+            {
+                return new BattleSnapshot(
+                    new CombatantSnapshot(
+                        0,
+                        5,
+                        leftCards,
+                        maxHealth: 5000,
+                        shards: shards,
+                        bagMascotCount: bagMascots),
+                    new CombatantSnapshot(
+                        1,
+                        5,
+                        rightCards ?? new[] { new CardInstance(9999, catalog.Get("car_door")) },
+                        maxHealth: 5000));
+            }
+
+            // 1. 越野车：载具标签，4s/3s 冷却，自指加速 1s，获盾 +2 伤害修正。
+            CardDefinition vehicleDef = catalog.Get("offroad_vehicle");
+            Assert(vehicleDef.HasTag(CardTag.Vehicle), "越野车 must carry Vehicle tag.");
+            Assert(vehicleDef.CooldownTicks == 240 && catalog.Get("offroad_vehicle+").CooldownTicks == 180,
+                "越野车 must have 4s base and 3s upgraded cooldown.");
+
+            CardInstance vehicle = new CardInstance(9500, vehicleDef);
+            CardInstance carDoor = new CardInstance(9501, catalog.Get("car_door"));
+            CombatSimulation vehicleSim = new CombatSimulation(Duel(new[] { vehicle, carDoor }), 51UL);
+            for (int tick = 0; tick < 560 && !vehicleSim.IsFinished; tick++)
+            {
+                vehicleSim.TickOnce();
+            }
+
+            Assert(
+                vehicleSim.Events.History.OfType<HasteAppliedEvent>()
+                    .Any(e => e.PlayerId == 0 && e.CardUid == vehicle.Uid && e.DurationTicks == 60),
+                "越野车 must haste itself for 1s on cast.");
+            CombatCardRuntime vehicleRuntime = vehicleSim.Left.Cards.First(c => c.Instance.Uid == vehicle.Uid);
+            Assert(
+                vehicleRuntime.BattleDiceModifier == 2,
+                "越野车 must gain +2 dice modifier when 汽车门板 grants shield at 9s.");
+            // Note: Duel ran car_door (9s) -> fired at 9s (tick 540), triggering ShieldGained once -> +2!
+            Assert(
+                vehicleSim.Events.History.OfType<ShieldGainedEvent>().Any(e => e.PlayerId == 0),
+                "Helper car_door must have granted shield.");
+
+            // Check exact +2 modifier on ShieldGained directly:
+            CombatSimulation shieldVehicleSim = new CombatSimulation(
+                Duel(new[] { new CardInstance(9502, vehicleDef) }, null),
+                52UL);
+            CombatCardRuntime shieldVehicleRt = shieldVehicleSim.Left.Cards[0];
+            shieldVehicleSim.GainShield(shieldVehicleSim.Left, shieldVehicleSim.Left, null, 10);
+            Assert(
+                shieldVehicleRt.BattleDiceModifier == 2,
+                "越野车 must gain +2 dice modifier each time owner gains shield.");
+
+            // 2. 破碎之刃：1d10 伤害 + 获得 1/2g，战后结算给玩家。
+            CombatSimulation bladeSim = new CombatSimulation(
+                Duel(new[] { new CardInstance(9510, catalog.Get("shattered_blade+")) }),
+                53UL);
+            for (int tick = 0; tick < 520; tick++)
+            {
+                bladeSim.TickOnce();
+            }
+
+            Assert(
+                bladeSim.Result == null &&
+                bladeSim.Events.History.OfType<CombatShardsGainedEvent>()
+                    .Any(e => e.PlayerId == 0 && e.Amount == 2),
+                "破碎之刃+ must emit CombatShardsGainedEvent(+2) on cast.");
+            CombatResult bladeResult = bladeSim.RunToCompletion();
+            Assert(bladeResult.LeftShardsGained >= 2, "CombatResult must report LeftShardsGained.");
+
+            // Verify MatchController credits LeftShardsGained after battle.
+            MatchController bladeMatch = new MatchController(CreateM3Graph(), 20261220UL);
+            MatchPlayerState p0 = bladeMatch.State.Players[0];
+            MatchPlayerState p1 = bladeMatch.State.Players[1];
+            p0.Shards = 10;
+            Assert(p0.TryAddCard(new CardInstance(9511, catalog.Get("shattered_blade")), equipIfPossible: true),
+                "破碎之刃 must equip for PvP test.");
+            p1.CurrentNode = 1;
+            bladeMatch.Submit(new DebugRollCommand(p0.Id, 1));
+            int shardsBeforeFight = p0.Shards;
+            bladeMatch.Submit(new MoveCommand(p0.Id, 1));
+            Assert(
+                bladeMatch.LastCombatResult.LeftShardsGained > 0 &&
+                p0.Shards == shardsBeforeFight + bladeMatch.LastCombatResult.LeftShardsGained,
+                "MatchController must credit battle shards gained by 破碎之刃.");
+
+            // 3. 战斗骰：全场战斗骰值 +1/+2 修正（含伤害和治疗）。
+            CombatSimulation battleDieSim = new CombatSimulation(
+                Duel(new[]
+                {
+                    new CardInstance(9520, catalog.Get("battle_die+")),
+                    new CardInstance(9521, catalog.Get("crowbar")),
+                    new CardInstance(9522, catalog.Get("mineral_water"))
+                }),
+                54UL);
+            AuraResolver aura = new AuraResolver();
+            Assert(
+                aura.GetDiceModifier(battleDieSim.Left, battleDieSim.Left.Cards[1]) == 2 &&
+                aura.GetDiceModifier(battleDieSim.Left, battleDieSim.Left.Cards[2]) == 2,
+                "战斗骰+ must apply +2 dice modifier to all battle cards (damage & heal).");
+
+            // 4. 黑市：战斗中 1d100 + 持有碎片护盾，回合结束摧毁背包最左牌给 2/4/6g。
+            CombatSimulation bmCombat = new CombatSimulation(
+                Duel(new[] { new CardInstance(9530, catalog.Get("black_market")) }, shards: 17),
+                55UL);
+            Assert(
+                aura.GetShieldModifier(bmCombat.Left, bmCombat.Left.Cards[0]) == 17,
+                "黑市 shield bonus must equal owner's Shards.");
+
+            MatchController bmMatch = new MatchController(CreateM3Graph(), 20261221UL);
+            MatchPlayerState bmOwner = bmMatch.State.Players[0];
+            bmOwner.Shards = 0;
+            CardInstance bmCard = new CardInstance(9531, catalog.Get("black_market"));
+            CardInstance bmFeed = new CardInstance(9532, catalog.Get("car_door")); // 2c -> 4g
+            Assert(bmOwner.TryAddCard(bmCard, equipIfPossible: true), "黑市 must equip.");
+            Assert(bmOwner.TryAddCard(bmFeed, equipIfPossible: false), "2c card must sit in bag.");
+            bmMatch.Submit(new DebugRollCommand(bmOwner.Id, 1));
+            bmMatch.Submit(new MoveCommand(bmOwner.Id));
+            Assert(
+                bmOwner.FindCard(bmFeed.Uid) == null && bmOwner.Shards == 4,
+                "黑市 must destroy leftmost bag card at turn end and grant 2/4/6g by slot size.");
+
+            // 5. 存钱罐 & 零钱：回合结束 -1g 价值 +1（0g 不白涨），出售向背包加等于价值张「零钱」。
+            MatchController piggyMatch = new MatchController(CreateM3Graph(), 20261222UL);
+            MatchPlayerState piggyOwner = piggyMatch.State.Players[0];
+            piggyOwner.Shards = 1;
+            CardInstance piggy = new CardInstance(9540, catalog.Get("piggy_bank"));
+            Assert(piggyOwner.TryAddCard(piggy, equipIfPossible: false), "存钱罐 must fit.");
+            piggyMatch.Submit(new DebugRollCommand(piggyOwner.Id, 1));
+            piggyMatch.Submit(new MoveCommand(piggyOwner.Id));
+            Assert(piggy.Value == 2 && piggyOwner.Shards == 0,
+                "存钱罐 must consume 1g at turn end and gain +1 value.");
+
+            // 0g end turn -> must not grow free value.
+            BoardCardEconomy.OnTurnEnded(piggyOwner);
+            Assert(piggy.Value == 2, "存钱罐 at 0g must not gain free value without spending 1g.");
+
+            piggyMatch.Submit(new SellCardCommand(piggyOwner.Id, piggy.Uid));
+            int changeCount = piggyOwner.BagCards.Count(c => c.Definition.BaseId == "loose_change");
+            Assert(
+                changeCount == 2 && piggyOwner.Shards == 2 && piggyOwner.BattleCards.Count == 0,
+                "Selling 价值=2 存钱罐 must grant 2g and add 2 separate 「零钱」 into the Bag.");
+
+            // 6. 氪金游戏机：1d20/1d30 伤盾，开战背包每有 1 张吉祥物冷却 -1s。
+            CombatSimulation arcadeSim = new CombatSimulation(
+                Duel(
+                    new[] { new CardInstance(9550, catalog.Get("pay_to_win_arcade+")) },
+                    bagMascots: 4),
+                56UL);
+            CombatCardRuntime arcadeRt = arcadeSim.Left.Cards[0];
+            Assert(
+                arcadeRt.BattleCooldownTicks == (11 - 4) * 60 &&
+                arcadeSim.Events.History.OfType<CooldownChangedEvent>()
+                    .Any(e => e.CardUid == arcadeRt.Instance.Uid && e.CooldownTicks == 420),
+                "氪金游戏机 must reduce cooldown by 1s per Mascot in bag and emit CooldownChangedEvent.");
+
+            // 7. 储蓄金：卖牌价值 +1；在战斗栏时开战加 价值*10/15 最大生命，在背包无效。
+            CombatSimulation savingsBattleSim = new CombatSimulation(
+                Duel(new[] { CreateGrownSavingsFund(9560, upgraded: true, extraValue: 1) }), // 2+1=3 -> +45 HP
+                57UL);
+            Assert(
+                savingsBattleSim.Left.MaximumHealth == 5045 &&
+                savingsBattleSim.Left.Health == 5045 &&
+                savingsBattleSim.Events.History.OfType<MaxHealthChangedEvent>()
+                    .Any(e => e.PlayerId == 0 && e.MaximumHealth == 5045 && e.Health == 5045),
+                "储蓄金+ with value 3 in battle must raise max health & health by 45 at BattleStart.");
+
+            MatchController savingsBoard = new MatchController(CreateM3Graph(), 20261223UL);
+            MatchPlayerState sbOwner = savingsBoard.State.Players[0];
+            CardInstance sbCard = new CardInstance(9561, catalog.Get("savings_fund"));
+            CardInstance toSell = new CardInstance(9562, catalog.Get("crowbar"));
+            Assert(sbOwner.TryAddCard(sbCard, equipIfPossible: false), "储蓄金 fits in bag.");
+            Assert(sbOwner.TryAddCard(toSell, equipIfPossible: false), "Crowbar fits in bag.");
+            savingsBoard.Submit(new SellCardCommand(sbOwner.Id, toSell.Uid));
+            Assert(sbCard.Value == 3, "储蓄金 must gain +1 value when any other card is sold.");
+
+            // 8. 生产线：回合开始随机生成 1 张 1c 牌且价值 +1/+2。
+            MatchController prodMatch = new MatchController(CreateM3Graph(), 20261224UL);
+            MatchPlayerState prodP0 = prodMatch.State.Players[0];
+            Assert(prodP0.TryAddCard(new CardInstance(9570, catalog.Get("production_line+")), equipIfPossible: true),
+                "生产线+ fits.");
+            // Cycle all 4 players once so P0 starts Turn 5.
+            for (int turn = 0; turn < 4; turn++)
+            {
+                MatchPlayerState cur = prodMatch.State.CurrentPlayer;
+                prodMatch.Submit(new DebugRollCommand(cur.Id, 1));
+                prodMatch.Submit(new MoveCommand(cur.Id));
+            }
+
+            CardInstance produced1c = prodP0.OwnedCards.FirstOrDefault(
+                c => c.Definition.BaseId != "production_line");
+            Assert(
+                produced1c != null &&
+                produced1c.Definition.SlotSize == 1 &&
+                !produced1c.Definition.IsTokenOnly &&
+                produced1c.Value >= produced1c.Definition.Value + 2,
+                "生产线+ must spawn a non-token 1c card on owner's turn start with +2 value.");
+
+            // 9. 好运骰 & 会员卡 & 积分卡
+            MapGraph shopRing = MapGraph.Create(
+                new[]
+                {
+                    new MapNode(0, TileType.Home, 0, 1),
+                    new MapNode(1, TileType.Shop, -1, 2),
+                    new MapNode(2, TileType.Home, 1, 3),
+                    new MapNode(3, TileType.Shop, -1, 4),
+                    new MapNode(4, TileType.Home, 2, 5),
+                    new MapNode(5, TileType.Shop, -1, 6),
+                    new MapNode(6, TileType.Home, 3, 7),
+                    new MapNode(7, TileType.Shop, -1, 0)
+                },
+                playerCount: 4);
+
+            for (ulong luckySeed = 1UL; luckySeed <= 20UL; luckySeed++)
+            {
+                MatchController rollCheck = new MatchController(shopRing, luckySeed);
+                MatchPlayerState rp = rollCheck.State.Players[0];
+                Assert(rp.TryAddCard(new CardInstance(9579, catalog.Get("lucky_die+")), equipIfPossible: false),
+                    "好运骰+ fits.");
+                rollCheck.Submit(new RollCommand(rp.Id));
+                Assert(rollCheck.State.LastRoll >= 3 && rollCheck.State.LastRoll <= 6,
+                    "With 好运骰+ (+2), every non-combat d6 roll must be clamped in [3, 6].");
+            }
+
+            MatchController shopMatch = new MatchController(shopRing, 20261225UL);
+            MatchPlayerState smOwner = shopMatch.State.Players[0];
+            smOwner.Shards = 30;
+            CardInstance lucky = new CardInstance(9580, catalog.Get("lucky_die+")); // +2 non-combat roll
+            CardInstance points = new CardInstance(9581, catalog.Get("points_card+")); // +2 on shop spend
+            CardInstance member = new CardInstance(9582, catalog.Get("member_card+")); // -3 discount on 1 offer
+            Assert(smOwner.TryAddCard(lucky, equipIfPossible: false), "好运骰+ fits.");
+            Assert(smOwner.TryAddCard(points, equipIfPossible: false), "积分卡+ fits.");
+            Assert(smOwner.TryAddCard(member, equipIfPossible: false), "会员卡+ fits.");
+
+            shopMatch.Submit(new DebugRollCommand(smOwner.Id, 1));
+            shopMatch.Submit(new MoveCommand(smOwner.Id));
+            Assert(shopMatch.State.Phase == MatchPhase.AwaitShop && shopMatch.CurrentShop != null,
+                "Shop phase must open.");
+            bool hasDiscountedOffer = shopMatch.CurrentShop.Offers.Any(
+                o => o.Price < GetExpectedShopPrice(o.Definition.SlotSize));
+            Assert(hasDiscountedOffer, "会员卡+ must discount at least one shop offer.");
+
+            int rerollShardsBefore = smOwner.Shards;
+            shopMatch.Submit(new ShopActionCommand(smOwner.Id, ShopActionType.Reroll));
+            Assert(
+                smOwner.Shards == rerollShardsBefore - MatchController.ShopRerollCost &&
+                points.Value == 3,
+                "积分卡+ must gain +2 value when spending Shards to reroll in Shop.");
+
+            // Buy an offer costing > 0 -> 积分卡+ gains +2 again.
+            int paidIndex = -1;
+            for (int i = 0; i < shopMatch.CurrentShop.Offers.Count; i++)
+            {
+                if (shopMatch.CurrentShop.Offers[i].IsAvailable &&
+                    shopMatch.CurrentShop.Offers[i].Price > 0)
+                {
+                    paidIndex = i;
+                    break;
+                }
+            }
+
+            if (paidIndex >= 0)
+            {
+                shopMatch.Submit(new ShopActionCommand(smOwner.Id, ShopActionType.Buy, paidIndex));
+                Assert(points.Value == 5,
+                    "积分卡+ must gain +2 value on paid shop purchase.");
+            }
+
+            Console.WriteLine("[set3] all 12 new cards & mechanics verified");
+        }
+
+        private static int GetExpectedShopPrice(int slotSize)
+        {
+            switch (slotSize)
+            {
+                case 1: return 2;
+                case 2: return 4;
+                default: return 8;
+            }
+        }
+
+        private static CardInstance CreateGrownSavingsFund(int uid, bool upgraded, int extraValue)
+        {
+            CardDefinition def = CardDatabase.Instance.Get(upgraded ? "savings_fund+" : "savings_fund");
+            CardInstance card = new CardInstance(uid, def);
+            card.ModifyValue(extraValue);
+            return card;
         }
 
         private static void CheckCardStrictnessFixes()
