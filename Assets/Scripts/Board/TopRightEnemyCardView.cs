@@ -164,10 +164,10 @@ namespace ProjectArtOfAll.Board
             // 分割线
             CreateRectBar(root, "Divider1", DividerGray, 30f, -88f, 114f, 1.5f);
 
-            // 6b. 货币/碎片行（C）或野怪 HP：[55] [C] [■]
+            // 6b. 货币/碎片行（G）或野怪 HP：[55] [G] [■]
             Text cVal = CreateOutlinedLabel(root, "CurrencyValue", "0", numFont, 22, FontStyle.Bold, PureWhite, TextAnchor.MiddleRight);
             SetBox(cVal.rectTransform, 20f, -94f, 74f, 26f);
-            Text cTag = CreateOutlinedLabel(root, "CurrencyTag", "C", numFont, 18, FontStyle.Bold, PureWhite, TextAnchor.MiddleRight);
+            Text cTag = CreateOutlinedLabel(root, "CurrencyTag", "G", numFont, 18, FontStyle.Bold, PureWhite, TextAnchor.MiddleRight);
             SetBox(cTag.rectTransform, 96f, -94f, 36f, 26f);
             GameObject cDotObj = CreateRectBar(root, "CurrencyDot", TacticalYellow, 136f, -103f, 8f, 8f);
 
@@ -253,7 +253,7 @@ namespace ProjectArtOfAll.Board
 
             if (currencyTagText != null)
             {
-                currencyTagText.text = "C";
+                currencyTagText.text = "G";
             }
 
             if (currencyValueText != null)

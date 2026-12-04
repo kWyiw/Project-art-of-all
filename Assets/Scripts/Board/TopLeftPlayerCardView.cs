@@ -7,7 +7,7 @@ namespace ProjectArtOfAll.Board
 {
     /// <summary>
     /// 左上角明日方舟风格斜切干员信息卡：
-    /// 纯白底 + 2px 锐黑描边 + 战术黄/蓝点缀 + 干员头像框 + LV/C/P 数值与进度条。
+    /// 纯白底 + 2px 锐黑描边 + 战术黄/蓝点缀 + 干员头像框 + LV/G/P 数值与进度条。
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class TopLeftPlayerCardView : MonoBehaviour
@@ -147,9 +147,9 @@ namespace ProjectArtOfAll.Board
             // 分割线
             CreateRectBar(root, "Divider1", DividerGray, 148f, -88f, 114f, 1.5f);
 
-            // 6b. 货币/碎片行（C）
+            // 6b. 货币/碎片行（G）
             CreateRectBar(root, "CurrencyDot", TacticalYellow, 148f, -103f, 8f, 8f);
-            Text cTag = CreateOutlinedLabel(root, "CurrencyTag", "C", timesFont != null ? timesFont : font, 20, FontStyle.Bold, PureWhite, TextAnchor.MiddleLeft);
+            Text cTag = CreateOutlinedLabel(root, "CurrencyTag", "G", timesFont != null ? timesFont : font, 20, FontStyle.Bold, PureWhite, TextAnchor.MiddleLeft);
             SetBox(cTag.rectTransform, 162f, -94f, 24f, 26f);
             Text cVal = CreateOutlinedLabel(root, "CurrencyValue", "55", timesFont != null ? timesFont : font, 22, FontStyle.Bold, PureWhite, TextAnchor.MiddleLeft);
             SetBox(cVal.rectTransform, 188f, -94f, 84f, 26f);
@@ -187,7 +187,7 @@ namespace ProjectArtOfAll.Board
             view.footerTagText = footerTag;
             view.redHoodPortrait = redHoodSprite;
             view.astronautGirlPortrait = astronautGirlSprite;
-            view.cardRevision = 6;
+            view.cardRevision = 7;
             view.levelValueText = lvVal;
             view.currencyValueText = cVal;
             view.progressValueText = pVal;

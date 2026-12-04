@@ -1,0 +1,676 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 66dab28d844337a4f818e7c17f569a0c, type: 3}
+  m_Name: story0
+  m_EditorClassIdentifier: 
+  targetSceneName: Map2
+  targetMapId: sweet-ring
+  useSceneTransitionOverlay: 1
+  bgmClip: {fileID: 8300000, guid: 5abb240b964fd421dfc1c096d834f02a, type: 3}
+  bgmVolume: 0.5
+  typewriterCharsPerSecond: 34
+  fastForwardCharsPerSecond: 240
+  fastForwardLineHoldSeconds: 0.12
+  fastForwardMotionScale: 4
+  dimInactiveSpeakers: 1
+  inactiveSpeakerBrightness: 0.58
+  steps:
+  - speakerName: 
+    speakerColor: {r: 0.97, g: 0.78, b: 0.06, a: 1}
+    dialogue: "\u67D0\u65F6\u3001\u67D0\u5730"
+    backgroundAction: 1
+    backgroundTexture: {fileID: 2800000, guid: c1ce63d4a8b24f1e9c3075538e179636, type: 3}
+    backgroundTint: {r: 1, g: 1, b: 1, a: 1}
+    backgroundVariantFadeDuration: 0.2
+    backgroundMotion:
+      enabled: 0
+      duration: 0
+      offsetFrom: {x: 0, y: 0}
+      offsetTo: {x: 0, y: 0}
+      scaleFrom: {x: 1, y: 1}
+      scaleTo: {x: 1, y: 1}
+      alphaFrom: 1
+      alphaTo: 1
+      ease: 0
+    cgRegionZoom:
+      enabled: 0
+      continueFromCurrent: 1
+      startRegion:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 1
+        height: 1
+      endRegion:
+        serializedVersion: 2
+        x: 0.25
+        y: 0.25
+        width: 0.5
+        height: 0.5
+      duration: 2.8
+      ease: 0
+      allowViewportEdgeGap: 0
+    blackCurtain:
+      action: 0
+      direction: 0
+      exitDirection: 1
+      duration: 0.45
+      holdDuration: 0.12
+      featherWidth: 180
+      ease: 2
+      deferVisualsUntilCovered: 0
+    characterDirectives: []
+    voiceOrSfxClip: {fileID: 0}
+    autoAdvanceDelay: -1
+  - speakerName: 
+    speakerColor: {r: 0.97, g: 0.78, b: 0.06, a: 1}
+    dialogue: "\u773C\u524D\u51FA\u73B0\u7684\u4ECD\u662F\u719F\u6089\u7684\u56DE\u5ECA"
+    backgroundAction: 0
+    backgroundTexture: {fileID: 0}
+    backgroundTint: {r: 1, g: 1, b: 1, a: 1}
+    backgroundVariantFadeDuration: 0.2
+    backgroundMotion:
+      enabled: 0
+      duration: 0
+      offsetFrom: {x: 0, y: 0}
+      offsetTo: {x: 0, y: 0}
+      scaleFrom: {x: 1, y: 1}
+      scaleTo: {x: 1, y: 1}
+      alphaFrom: 1
+      alphaTo: 1
+      ease: 0
+    cgRegionZoom:
+      enabled: 0
+      continueFromCurrent: 1
+      startRegion:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 1
+        height: 1
+      endRegion:
+        serializedVersion: 2
+        x: 0.25
+        y: 0.25
+        width: 0.5
+        height: 0.5
+      duration: 2.8
+      ease: 0
+      allowViewportEdgeGap: 0
+    blackCurtain:
+      action: 0
+      direction: 0
+      exitDirection: 1
+      duration: 0.45
+      holdDuration: 0.12
+      featherWidth: 180
+      ease: 2
+      deferVisualsUntilCovered: 0
+    characterDirectives: []
+    voiceOrSfxClip: {fileID: 0}
+    autoAdvanceDelay: -1
+  - speakerName: "\u5C0F\u7EA2\u5E3D"
+    speakerColor: {r: 0.84, g: 0.22, b: 0.2, a: 1}
+    dialogue: "\u2026\u2026\u8FD9\u91CC\uFF0C\u7A76\u7ADF\u662F\u4EC0\u4E48\u5730\u65B9\uFF1F"
+    backgroundAction: 0
+    backgroundTexture: {fileID: 0}
+    backgroundTint: {r: 1, g: 1, b: 1, a: 1}
+    backgroundVariantFadeDuration: 0.2
+    backgroundMotion:
+      enabled: 1
+      duration: 0.55
+      offsetFrom: {x: 0, y: 0}
+      offsetTo: {x: 0, y: 0}
+      scaleFrom: {x: 1, y: 1}
+      scaleTo: {x: 1, y: 1}
+      alphaFrom: 0
+      alphaTo: 1
+      ease: 0
+    cgRegionZoom:
+      enabled: 0
+      continueFromCurrent: 1
+      startRegion:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 1
+        height: 1
+      endRegion:
+        serializedVersion: 2
+        x: 0.25
+        y: 0.25
+        width: 0.5
+        height: 0.5
+      duration: 2.8
+      ease: 0
+      allowViewportEdgeGap: 0
+    blackCurtain:
+      action: 0
+      direction: 0
+      exitDirection: 1
+      duration: 0.45
+      holdDuration: 0.12
+      featherWidth: 180
+      ease: 2
+      deferVisualsUntilCovered: 0
+    characterDirectives:
+    - slot: 0
+      action: 1
+      portraitTexture: {fileID: 2800000, guid: 66686938a51e1e3504f278e8735f0ef8, type: 3}
+      tint: {r: 1, g: 1, b: 1, a: 1}
+      flipX: 0
+      forceReloadMotion: 0
+      variantFadeDuration: 0.16
+      baseOffset: {x: 0, y: 0}
+      baseScale: {x: 1, y: 1}
+      motion:
+        enabled: 1
+        duration: 0.38
+        offsetFrom: {x: -120, y: 0}
+        offsetTo: {x: 0, y: 0}
+        scaleFrom: {x: 1, y: 1}
+        scaleTo: {x: 1, y: 1}
+        alphaFrom: 0
+        alphaTo: 1
+        ease: 1
+    voiceOrSfxClip: {fileID: 0}
+    autoAdvanceDelay: -1
+  - speakerName: 
+    speakerColor: {r: 0.97, g: 0.78, b: 0.06, a: 1}
+    dialogue: "\u5C11\u5973\u5DF2\u7ECF\u8BB0\u4E0D\u6E05\u81EA\u5DF1\u8FD9\u662F\u7B2C\u51E0\u6B21\u56DE\u5230\u8FD9\u91CC\u3002"
+    backgroundAction: 0
+    backgroundTexture: {fileID: 0}
+    backgroundTint: {r: 1, g: 1, b: 1, a: 1}
+    backgroundVariantFadeDuration: 0.2
+    backgroundMotion:
+      enabled: 0
+      duration: 0
+      offsetFrom: {x: 0, y: 0}
+      offsetTo: {x: 0, y: 0}
+      scaleFrom: {x: 1, y: 1}
+      scaleTo: {x: 1, y: 1}
+      alphaFrom: 1
+      alphaTo: 1
+      ease: 0
+    cgRegionZoom:
+      enabled: 0
+      continueFromCurrent: 1
+      startRegion:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 1
+        height: 1
+      endRegion:
+        serializedVersion: 2
+        x: 0.25
+        y: 0.25
+        width: 0.5
+        height: 0.5
+      duration: 2.8
+      ease: 0
+      allowViewportEdgeGap: 0
+    blackCurtain:
+      action: 0
+      direction: 0
+      exitDirection: 1
+      duration: 0.45
+      holdDuration: 0.12
+      featherWidth: 180
+      ease: 2
+      deferVisualsUntilCovered: 0
+    characterDirectives:
+    - slot: 0
+      action: 4
+      portraitTexture: {fileID: 2800000, guid: 1a5e2f46f8f37a24fa0572de093dc28d, type: 3}
+      tint: {r: 1, g: 1, b: 1, a: 1}
+      flipX: 0
+      forceReloadMotion: 0
+      variantFadeDuration: 0.16
+      baseOffset: {x: 0, y: 0}
+      baseScale: {x: 1, y: 1}
+      motion:
+        enabled: 0
+        duration: 0
+        offsetFrom: {x: 0, y: 0}
+        offsetTo: {x: 0, y: 0}
+        scaleFrom: {x: 1, y: 1}
+        scaleTo: {x: 1, y: 1}
+        alphaFrom: 1
+        alphaTo: 1
+        ease: 0
+    voiceOrSfxClip: {fileID: 0}
+    autoAdvanceDelay: -1
+  - speakerName: 
+    speakerColor: {r: 0.97, g: 0.78, b: 0.06, a: 1}
+    dialogue: "\u5979\u518D\u6B21\u5411\u524D\u8D70\u53BB"
+    backgroundAction: 0
+    backgroundTexture: {fileID: 0}
+    backgroundTint: {r: 1, g: 1, b: 1, a: 1}
+    backgroundVariantFadeDuration: 0.2
+    backgroundMotion:
+      enabled: 0
+      duration: 0
+      offsetFrom: {x: 0, y: 0}
+      offsetTo: {x: 0, y: 0}
+      scaleFrom: {x: 1, y: 1}
+      scaleTo: {x: 1, y: 1}
+      alphaFrom: 1
+      alphaTo: 1
+      ease: 0
+    cgRegionZoom:
+      enabled: 0
+      continueFromCurrent: 1
+      startRegion:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 1
+        height: 1
+      endRegion:
+        serializedVersion: 2
+        x: 0.25
+        y: 0.25
+        width: 0.5
+        height: 0.5
+      duration: 2.8
+      ease: 0
+      allowViewportEdgeGap: 0
+    blackCurtain:
+      action: 1
+      direction: 0
+      exitDirection: 1
+      duration: 0.45
+      holdDuration: 0.12
+      featherWidth: 180
+      ease: 2
+      deferVisualsUntilCovered: 0
+    characterDirectives:
+    - slot: 0
+      action: 3
+      portraitTexture: {fileID: 2800000, guid: 66686938a51e1e3504f278e8735f0ef8, type: 3}
+      tint: {r: 1, g: 1, b: 1, a: 1}
+      flipX: 0
+      forceReloadMotion: 0
+      variantFadeDuration: 0.16
+      baseOffset: {x: 0, y: 0}
+      baseScale: {x: 1, y: 1}
+      motion:
+        enabled: 1
+        duration: 0.3
+        offsetFrom: {x: 0, y: 0}
+        offsetTo: {x: 80, y: 0}
+        scaleFrom: {x: 1, y: 1}
+        scaleTo: {x: 1, y: 1}
+        alphaFrom: 1
+        alphaTo: 0
+        ease: 0
+    voiceOrSfxClip: {fileID: 0}
+    autoAdvanceDelay: -1
+  - speakerName: 
+    speakerColor: {r: 0.97, g: 0.78, b: 0.06, a: 1}
+    dialogue: 
+    backgroundAction: 0
+    backgroundTexture: {fileID: 0}
+    backgroundTint: {r: 1, g: 1, b: 1, a: 1}
+    backgroundVariantFadeDuration: 0.2
+    backgroundMotion:
+      enabled: 0
+      duration: 0
+      offsetFrom: {x: 0, y: 0}
+      offsetTo: {x: 0, y: 0}
+      scaleFrom: {x: 1, y: 1}
+      scaleTo: {x: 1, y: 1}
+      alphaFrom: 1
+      alphaTo: 1
+      ease: 0
+    cgRegionZoom:
+      enabled: 0
+      continueFromCurrent: 1
+      startRegion:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 1
+        height: 1
+      endRegion:
+        serializedVersion: 2
+        x: 0.25
+        y: 0.25
+        width: 0.5
+        height: 0.5
+      duration: 2.8
+      ease: 0
+      allowViewportEdgeGap: 0
+    blackCurtain:
+      action: 2
+      direction: 1
+      exitDirection: 1
+      duration: 0.45
+      holdDuration: 0.12
+      featherWidth: 180
+      ease: 2
+      deferVisualsUntilCovered: 0
+    characterDirectives:
+    - slot: 0
+      action: 2
+      portraitTexture: {fileID: 0}
+      tint: {r: 1, g: 1, b: 1, a: 1}
+      flipX: 0
+      forceReloadMotion: 0
+      variantFadeDuration: 0.16
+      baseOffset: {x: 0, y: 0}
+      baseScale: {x: 1, y: 1}
+      motion:
+        enabled: 1
+        duration: 0.3
+        offsetFrom: {x: 0, y: 0}
+        offsetTo: {x: -80, y: 0}
+        scaleFrom: {x: 1, y: 1}
+        scaleTo: {x: 1, y: 1}
+        alphaFrom: 1
+        alphaTo: 0
+        ease: 0
+    - slot: 0
+      action: 1
+      portraitTexture: {fileID: 2800000, guid: 66686938a51e1e3504f278e8735f0ef8, type: 3}
+      tint: {r: 1, g: 1, b: 1, a: 1}
+      flipX: 0
+      forceReloadMotion: 0
+      variantFadeDuration: 0.16
+      baseOffset: {x: 0, y: 0}
+      baseScale: {x: 1, y: 1}
+      motion:
+        enabled: 1
+        duration: 0.38
+        offsetFrom: {x: -120, y: 0}
+        offsetTo: {x: 0, y: 0}
+        scaleFrom: {x: 1, y: 1}
+        scaleTo: {x: 1, y: 1}
+        alphaFrom: 0
+        alphaTo: 1
+        ease: 1
+    voiceOrSfxClip: {fileID: 0}
+    autoAdvanceDelay: -1
+  - speakerName: "\u5C0F\u7EA2\u5E3D"
+    speakerColor: {r: 0.84, g: 0.22, b: 0.2, a: 1}
+    dialogue: "\u53C8\u56DE\u6765\u4E86\u2026\u2026"
+    backgroundAction: 0
+    backgroundTexture: {fileID: 0}
+    backgroundTint: {r: 1, g: 1, b: 1, a: 1}
+    backgroundVariantFadeDuration: 0.2
+    backgroundMotion:
+      enabled: 0
+      duration: 0
+      offsetFrom: {x: 0, y: 0}
+      offsetTo: {x: 0, y: 0}
+      scaleFrom: {x: 1, y: 1}
+      scaleTo: {x: 1, y: 1}
+      alphaFrom: 1
+      alphaTo: 1
+      ease: 0
+    cgRegionZoom:
+      enabled: 0
+      continueFromCurrent: 1
+      startRegion:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 1
+        height: 1
+      endRegion:
+        serializedVersion: 2
+        x: 0.25
+        y: 0.25
+        width: 0.5
+        height: 0.5
+      duration: 2.8
+      ease: 0
+      allowViewportEdgeGap: 0
+    blackCurtain:
+      action: 0
+      direction: 0
+      exitDirection: 1
+      duration: 0.45
+      holdDuration: 0.12
+      featherWidth: 180
+      ease: 2
+      deferVisualsUntilCovered: 0
+    characterDirectives: []
+    voiceOrSfxClip: {fileID: 0}
+    autoAdvanceDelay: -1
+  - speakerName: 
+    speakerColor: {r: 0.97, g: 0.78, b: 0.06, a: 1}
+    dialogue: "\u5C11\u5973\u4E0D\u7981\u6253\u91CF\u8D77\u4E86\u773C\u524D\u7684\u56DE\u5ECA\u3002"
+    backgroundAction: 0
+    backgroundTexture: {fileID: 0}
+    backgroundTint: {r: 1, g: 1, b: 1, a: 1}
+    backgroundVariantFadeDuration: 0.2
+    backgroundMotion:
+      enabled: 0
+      duration: 0
+      offsetFrom: {x: 0, y: 0}
+      offsetTo: {x: 0, y: 0}
+      scaleFrom: {x: 1, y: 1}
+      scaleTo: {x: 1, y: 1}
+      alphaFrom: 1
+      alphaTo: 1
+      ease: 0
+    cgRegionZoom:
+      enabled: 0
+      continueFromCurrent: 1
+      startRegion:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 1
+        height: 1
+      endRegion:
+        serializedVersion: 2
+        x: 0.25
+        y: 0.25
+        width: 0.5
+        height: 0.5
+      duration: 2.8
+      ease: 0
+      allowViewportEdgeGap: 0
+    blackCurtain:
+      action: 0
+      direction: 0
+      exitDirection: 1
+      duration: 0.45
+      holdDuration: 0.12
+      featherWidth: 180
+      ease: 2
+      deferVisualsUntilCovered: 0
+    characterDirectives: []
+    voiceOrSfxClip: {fileID: 0}
+    autoAdvanceDelay: -1
+  - speakerName: 
+    speakerColor: {r: 0.97, g: 0.78, b: 0.06, a: 1}
+    dialogue: "\u8FD9\u91CC\u4ECD\u662F\u5979\u521D\u6B21\u62B5\u8FBE\u65F6\u7684\u6A21\u6837\u3002"
+    backgroundAction: 0
+    backgroundTexture: {fileID: 0}
+    backgroundTint: {r: 1, g: 1, b: 1, a: 1}
+    backgroundVariantFadeDuration: 0.2
+    backgroundMotion:
+      enabled: 0
+      duration: 0
+      offsetFrom: {x: 0, y: 0}
+      offsetTo: {x: 0, y: 0}
+      scaleFrom: {x: 1, y: 1}
+      scaleTo: {x: 1, y: 1}
+      alphaFrom: 1
+      alphaTo: 1
+      ease: 0
+    cgRegionZoom:
+      enabled: 0
+      continueFromCurrent: 1
+      startRegion:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 1
+        height: 1
+      endRegion:
+        serializedVersion: 2
+        x: 0.25
+        y: 0.25
+        width: 0.5
+        height: 0.5
+      duration: 2.8
+      ease: 0
+      allowViewportEdgeGap: 0
+    blackCurtain:
+      action: 0
+      direction: 0
+      exitDirection: 1
+      duration: 0.45
+      holdDuration: 0.12
+      featherWidth: 180
+      ease: 2
+      deferVisualsUntilCovered: 0
+    characterDirectives: []
+    voiceOrSfxClip: {fileID: 0}
+    autoAdvanceDelay: -1
+  - speakerName: 
+    speakerColor: {r: 0.97, g: 0.78, b: 0.06, a: 1}
+    dialogue: "\u4E00\u9635\u76EE\u7729\uFF0C\u5C11\u5973\u773C\u524D\u53D1\u9ED1\uFF0C\u5411\u4E0B\u5760\u53BB"
+    backgroundAction: 0
+    backgroundTexture: {fileID: 0}
+    backgroundTint: {r: 1, g: 1, b: 1, a: 1}
+    backgroundVariantFadeDuration: 0.2
+    backgroundMotion:
+      enabled: 0
+      duration: 0
+      offsetFrom: {x: 0, y: 0}
+      offsetTo: {x: 0, y: 0}
+      scaleFrom: {x: 1, y: 1}
+      scaleTo: {x: 1, y: 1}
+      alphaFrom: 1
+      alphaTo: 1
+      ease: 0
+    cgRegionZoom:
+      enabled: 0
+      continueFromCurrent: 1
+      startRegion:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 1
+        height: 1
+      endRegion:
+        serializedVersion: 2
+        x: 0.25
+        y: 0.25
+        width: 0.5
+        height: 0.5
+      duration: 2.8
+      ease: 0
+      allowViewportEdgeGap: 0
+    blackCurtain:
+      action: 0
+      direction: 0
+      exitDirection: 1
+      duration: 0.45
+      holdDuration: 0.12
+      featherWidth: 180
+      ease: 2
+      deferVisualsUntilCovered: 0
+    characterDirectives:
+    - slot: 0
+      action: 4
+      portraitTexture: {fileID: 2800000, guid: 1a5e2f46f8f37a24fa0572de093dc28d, type: 3}
+      tint: {r: 1, g: 1, b: 1, a: 1}
+      flipX: 0
+      forceReloadMotion: 0
+      variantFadeDuration: 0.16
+      baseOffset: {x: 0, y: 0}
+      baseScale: {x: 1, y: 1}
+      motion:
+        enabled: 0
+        duration: 0
+        offsetFrom: {x: 0, y: 0}
+        offsetTo: {x: 0, y: 0}
+        scaleFrom: {x: 1, y: 1}
+        scaleTo: {x: 1, y: 1}
+        alphaFrom: 1
+        alphaTo: 1
+        ease: 0
+    voiceOrSfxClip: {fileID: 0}
+    autoAdvanceDelay: -1
+  - speakerName: 
+    speakerColor: {r: 0.97, g: 0.78, b: 0.06, a: 1}
+    dialogue: 
+    backgroundAction: 0
+    backgroundTexture: {fileID: 0}
+    backgroundTint: {r: 1, g: 1, b: 1, a: 1}
+    backgroundVariantFadeDuration: 0.2
+    backgroundMotion:
+      enabled: 0
+      duration: 0
+      offsetFrom: {x: 0, y: 0}
+      offsetTo: {x: 0, y: 0}
+      scaleFrom: {x: 1, y: 1}
+      scaleTo: {x: 1, y: 1}
+      alphaFrom: 1
+      alphaTo: 1
+      ease: 0
+    cgRegionZoom:
+      enabled: 0
+      continueFromCurrent: 1
+      startRegion:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 1
+        height: 1
+      endRegion:
+        serializedVersion: 2
+        x: 0.25
+        y: 0.25
+        width: 0.5
+        height: 0.5
+      duration: 2.8
+      ease: 0
+      allowViewportEdgeGap: 0
+    blackCurtain:
+      action: 1
+      direction: 2
+      exitDirection: 1
+      duration: 0.45
+      holdDuration: 0.12
+      featherWidth: 180
+      ease: 2
+      deferVisualsUntilCovered: 0
+    characterDirectives:
+    - slot: 0
+      action: 2
+      portraitTexture: {fileID: 0}
+      tint: {r: 1, g: 1, b: 1, a: 1}
+      flipX: 0
+      forceReloadMotion: 0
+      variantFadeDuration: 0.16
+      baseOffset: {x: 0, y: 0}
+      baseScale: {x: 1, y: 1}
+      motion:
+        enabled: 1
+        duration: 0.3
+        offsetFrom: {x: 0, y: 0}
+        offsetTo: {x: 0, y: -200}
+        scaleFrom: {x: 1, y: 1}
+        scaleTo: {x: 1, y: 1}
+        alphaFrom: 1
+        alphaTo: 0
+        ease: 0
+    voiceOrSfxClip: {fileID: 0}
+    autoAdvanceDelay: -1

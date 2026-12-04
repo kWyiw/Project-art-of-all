@@ -34,8 +34,10 @@ namespace ProjectArtOfAll.Board
             public int MaxHealth;
             public int Health;
             public int Shield;
+            public int Regeneration;
             public CombatHealthBarStrip Strip;
             public List<CombatCardRuntime> Cards;
+            public Action<int> OnRegenerationChanged;
             public bool FloatPopupUp;
         }
 
@@ -91,8 +93,8 @@ namespace ProjectArtOfAll.Board
             bool isPvp = foeSnap.PlayerId < 1000;
 
             // 1. 倒计时结束：展开我方把手（露出血条、收拢撕毁块）与敌方把手（下方露出血条）
-            cardBand.EnterCombatMode(selfSnap.MaxHealth, selfSnap.Level, selfSnap.BattleSlots);
-            enemyBand.EnterCombatPhase(foeSnap.MaxHealth, foeSnap.Level, foeSnap.BattleSlots, isPvp);
+            cardBand.EnterCombatMode(selfSnap.MaxHealth, selfSnap.Level, selfSnap.BattleSlots, selfSnap.Wins);
+            enemyBand.EnterCombatPhase(foeSnap.MaxHealth, foeSnap.Level, foeSnap.BattleSlots, isPvp, null, foeSnap.Wins);
 
             selfSide = new SideState
             {
@@ -100,8 +102,10 @@ namespace ProjectArtOfAll.Board
                 MaxHealth = Mathf.Max(1, selfSnap.MaxHealth),
                 Health = Mathf.Max(0, selfSnap.MaxHealth),
                 Shield = 0,
+                Regeneration = 0,
                 Strip = cardBand.CombatHealthBar,
                 Cards = cardBand.CombatCards,
+                OnRegenerationChanged = regen => cardBand?.RefreshCombatBonusBadges(regen),
                 FloatPopupUp = true
             };
 
@@ -111,8 +115,10 @@ namespace ProjectArtOfAll.Board
                 MaxHealth = Mathf.Max(1, foeSnap.MaxHealth),
                 Health = Mathf.Max(0, foeSnap.MaxHealth),
                 Shield = 0,
+                Regeneration = 0,
                 Strip = enemyBand.HealthBar,
                 Cards = enemyBand.CombatCards,
+                OnRegenerationChanged = regen => enemyBand?.RefreshCombatBonusBadges(regen),
                 FloatPopupUp = false
             };
 
@@ -350,6 +356,20 @@ namespace ProjectArtOfAll.Board
                 {
                     side.Strip?.SpawnPopup(string.Concat("+", shieldGain.Amount.ToString(), " 盾"), ShieldColor, side.FloatPopupUp);
                 }
+
+                return;
+            }
+
+            if (gameEvent is StatusAppliedEvent status && status.Status == StatusKind.Regeneration && status.Layers != 0)
+            {
+                SideState side = SideOf(status.PlayerId);
+                if (side == null)
+                {
+                    return;
+                }
+
+                side.Regeneration = Mathf.Max(0, side.Regeneration + status.Layers);
+                side.OnRegenerationChanged?.Invoke(side.Regeneration);
             }
         }
 

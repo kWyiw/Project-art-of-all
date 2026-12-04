@@ -30,6 +30,9 @@ namespace ProjectArtOfAll.Flow
         /// <summary>准备房间场景名（Build Settings 里叫 "ready room"）。</summary>
         public const string LobbySceneName = "ready room";
 
+        /// <summary>开场 AVG 剧情过渡场景名（story0 / st0）。</summary>
+        public const string AvgStorySceneName = "avg player";
+
         /// <summary>当前模式，默认正常模式。</summary>
         public static GameMode Mode { get; private set; } = GameMode.Normal;
 
@@ -71,6 +74,15 @@ namespace ProjectArtOfAll.Flow
         {
             PrepareLobby();
             SceneManager.LoadScene(LobbySceneName);
+        }
+
+        /// <summary>
+        /// 直接加载开场 AVG 剧情场景（st0）；用于主菜单点击「开始游戏」无过渡或兜底。
+        /// </summary>
+        public static void EnterAvgStory()
+        {
+            PrepareLobby();
+            SceneManager.LoadScene(AvgStorySceneName);
         }
 
         /// <summary>在准备房间门口选择模式，不切换场景。</summary>

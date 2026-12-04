@@ -432,6 +432,27 @@ namespace ProjectArtOfAll.Core.Checks
             Assert(
                 LoadoutPreview.DiceModifier(new[] { weaponCounter, crowbar, axe }, 0) == 20,
                 "占位符3的构筑预览必须按其他武器数量显示 +10。");
+
+            // 水果刀（再生）与凶器（胜场）：未生效时不得显示 +1，仅在条件成立时返回对应修正。
+            CardInstance fruitKnife = new CardInstance(10, CardDatabase.Instance.Get("fruit_knife"));
+            CardInstance murderWeapon = new CardInstance(11, CardDatabase.Instance.Get("murder_weapon"));
+            List<CardSlot> selfScalingSlots = new List<CardSlot>
+            {
+                new CardSlot(0, fruitKnife),
+                new CardSlot(1, murderWeapon)
+            };
+            Assert(
+                LoadoutPreview.DiceModifier(selfScalingSlots, fruitKnife.Uid) == 0,
+                "水果刀在再生为 0 时不得提前显示伤害修正。");
+            Assert(
+                LoadoutPreview.DiceModifier(selfScalingSlots, fruitKnife.Uid, ownerWins: 0, ownerRegeneration: 2) == 2,
+                "水果刀在拥有再生层数时必须显示对应修正。");
+            Assert(
+                LoadoutPreview.DiceModifier(selfScalingSlots, murderWeapon.Uid, ownerWins: 0) == 0,
+                "凶器在胜场为 0 时不得提前显示伤害修正。");
+            Assert(
+                LoadoutPreview.DiceModifier(selfScalingSlots, murderWeapon.Uid, ownerWins: 3) == 3,
+                "凶器在拥有胜场时必须显示对应修正。");
         }
 
         private static void CheckCardDatabase()

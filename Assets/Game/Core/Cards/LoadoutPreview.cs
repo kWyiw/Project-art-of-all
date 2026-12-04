@@ -38,32 +38,44 @@ namespace ProjectArtOfAll.Core.Cards
         }
 
         /// <summary>按栏位排列（<paramref name="slots"/>）看某张牌的骰值修正。</summary>
-        public static int DiceModifier(IReadOnlyList<CardSlot> slots, int cardUid)
+        public static int DiceModifier(
+            IReadOnlyList<CardSlot> slots,
+            int cardUid,
+            int ownerWins = 0,
+            int ownerRegeneration = 0)
         {
             List<Placed> row = Place(slots);
             int index = IndexOf(row, cardUid);
             return index < 0
                 ? 0
-                : SumAura(row, index, AuraStat.DiceFlatModifier) +
-                  SumAura(row, index, AuraStat.DamageDiceModifier);
+                : SumAura(row, index, AuraStat.DiceFlatModifier, ownerWins, ownerRegeneration) +
+                  SumAura(row, index, AuraStat.DamageDiceModifier, ownerWins, ownerRegeneration);
         }
 
-        public static int BonusDice(IReadOnlyList<CardSlot> slots, int cardUid)
+        public static int BonusDice(
+            IReadOnlyList<CardSlot> slots,
+            int cardUid,
+            int ownerWins = 0,
+            int ownerRegeneration = 0)
         {
             List<Placed> row = Place(slots);
             int index = IndexOf(row, cardUid);
             return index < 0
                 ? 0
-                : SumAura(row, index, AuraStat.MultiCast) +
-                  SumAura(row, index, AuraStat.DiceCount);
+                : SumAura(row, index, AuraStat.MultiCast, ownerWins, ownerRegeneration) +
+                  SumAura(row, index, AuraStat.DiceCount, ownerWins, ownerRegeneration);
         }
 
         /// <summary>按栏位看某张牌的最终数值加成（自噬之蛇的「所有数值 +N」）。</summary>
-        public static int ValueBonus(IReadOnlyList<CardSlot> slots, int cardUid)
+        public static int ValueBonus(
+            IReadOnlyList<CardSlot> slots,
+            int cardUid,
+            int ownerWins = 0,
+            int ownerRegeneration = 0)
         {
             List<Placed> row = Place(slots);
             int index = IndexOf(row, cardUid);
-            return index < 0 ? 0 : SumAura(row, index, AuraStat.ValueBonus);
+            return index < 0 ? 0 : SumAura(row, index, AuraStat.ValueBonus, ownerWins, ownerRegeneration);
         }
 
         /// <summary>按一排牌看某张牌的最终数值加成。</summary>
@@ -100,22 +112,35 @@ namespace ProjectArtOfAll.Core.Cards
             return false;
         }
 
-        public static string Describe(IReadOnlyList<CardSlot> slots, int cardUid)
+        public static string Describe(
+            IReadOnlyList<CardSlot> slots,
+            int cardUid,
+            int ownerWins = 0,
+            int ownerRegeneration = 0)
         {
             List<Placed> row = Place(slots);
             int index = IndexOf(row, cardUid);
-            return index < 0 ? null : DescribeSlot(row, index);
+            return index < 0 ? null : DescribeSlot(row, index, ownerWins, ownerRegeneration);
         }
 
-        private static int DiceModifier(IReadOnlyList<Placed> row, int index)
+        private static int DiceModifier(
+            IReadOnlyList<Placed> row,
+            int index,
+            int ownerWins = 0,
+            int ownerRegeneration = 0)
         {
-            return SumAura(row, index, AuraStat.DiceFlatModifier) +
-                   SumAura(row, index, AuraStat.DamageDiceModifier);
+            return SumAura(row, index, AuraStat.DiceFlatModifier, ownerWins, ownerRegeneration) +
+                   SumAura(row, index, AuraStat.DamageDiceModifier, ownerWins, ownerRegeneration);
         }
 
-        private static int BonusDice(IReadOnlyList<Placed> row, int index)
+        private static int BonusDice(
+            IReadOnlyList<Placed> row,
+            int index,
+            int ownerWins = 0,
+            int ownerRegeneration = 0)
         {
-            return SumAura(row, index, AuraStat.MultiCast) + SumAura(row, index, AuraStat.DiceCount);
+            return SumAura(row, index, AuraStat.MultiCast, ownerWins, ownerRegeneration) +
+                   SumAura(row, index, AuraStat.DiceCount, ownerWins, ownerRegeneration);
         }
 
         private static bool HasMaxRoll(IReadOnlyList<Placed> row, int index)
@@ -144,11 +169,15 @@ namespace ProjectArtOfAll.Core.Cards
             return index < 0 || index >= row.Count ? null : DescribeSlot(row, index);
         }
 
-        private static string DescribeSlot(IReadOnlyList<Placed> row, int index)
+        private static string DescribeSlot(
+            IReadOnlyList<Placed> row,
+            int index,
+            int ownerWins = 0,
+            int ownerRegeneration = 0)
         {
-            int dice = DiceModifier(row, index);
-            int extra = BonusDice(row, index);
-            int value = SumAura(row, index, AuraStat.ValueBonus);
+            int dice = DiceModifier(row, index, ownerWins, ownerRegeneration);
+            int extra = BonusDice(row, index, ownerWins, ownerRegeneration);
+            int value = SumAura(row, index, AuraStat.ValueBonus, ownerWins, ownerRegeneration);
             bool maxRoll = HasMaxRoll(row, index);
             if (dice == 0 && extra == 0 && value == 0 && !maxRoll)
             {
@@ -182,7 +211,9 @@ namespace ProjectArtOfAll.Core.Cards
         private static int SumAura(
             IReadOnlyList<Placed> row,
             int index,
-            AuraStat stat)
+            AuraStat stat,
+            int ownerWins = 0,
+            int ownerRegeneration = 0)
         {
             if (row == null || index < 0 || index >= row.Count)
             {
@@ -200,7 +231,7 @@ namespace ProjectArtOfAll.Core.Cards
                         continue;
                     }
 
-                    total += aura.Amount * ScalingFactor(row, i, index, aura);
+                    total += aura.Amount * ScalingFactor(row, i, index, aura, ownerWins, ownerRegeneration);
                 }
             }
 
@@ -245,7 +276,9 @@ namespace ProjectArtOfAll.Core.Cards
             IReadOnlyList<Placed> row,
             int sourceIndex,
             int targetIndex,
-            AuraDefinition aura)
+            AuraDefinition aura,
+            int ownerWins,
+            int ownerRegeneration)
         {
             switch (aura.Scaling)
             {
@@ -300,8 +333,14 @@ namespace ProjectArtOfAll.Core.Cards
 
                     return total;
                 }
-                default:
+                case AuraScaling.PerOwnerRegeneration:
+                    return Math.Max(0, ownerRegeneration);
+                case AuraScaling.PerOwnerWins:
+                    return Math.Max(0, ownerWins);
+                case AuraScaling.Flat:
                     return 1;
+                default:
+                    return 0;
             }
         }
 

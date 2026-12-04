@@ -144,7 +144,7 @@ namespace ProjectArtOfAll.UI
                 return;
             }
 
-            if (!initialized)
+            if (!initialized || wrapRandom == null)
             {
                 ResetToInitial();
             }
@@ -163,7 +163,7 @@ namespace ProjectArtOfAll.UI
         protected override void OnPopulateMesh(VertexHelper vh)
         {
             vh.Clear();
-            if (!initialized)
+            if (!initialized || wrapRandom == null)
             {
                 ResetToInitial();
             }
@@ -321,6 +321,7 @@ namespace ProjectArtOfAll.UI
 
         private void Advance(float deltaTime)
         {
+            EnsureWrapRandom();
             fieldTime += deltaTime;
             float gust = 1f +
                 Mathf.Sin(fieldTime * 0.23f) * 0.32f +
@@ -467,8 +468,23 @@ namespace ProjectArtOfAll.UI
             softDot.Apply(false, true);
         }
 
+        private System.Random EnsureWrapRandom()
+        {
+            if (wrapRandom == null)
+            {
+                wrapRandom = new System.Random(seed);
+            }
+
+            return wrapRandom;
+        }
+
         private static float Range(System.Random random, float min, float max)
         {
+            if (random == null)
+            {
+                return (min + max) * 0.5f;
+            }
+
             return min + (float)random.NextDouble() * (max - min);
         }
 

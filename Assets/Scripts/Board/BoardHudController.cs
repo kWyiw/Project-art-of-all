@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using ProjectArtOfAll.AVG;
 using ProjectArtOfAll.Core.Match;
 using ProjectArtOfAll.Flow;
 using ProjectArtOfAll.UI;
@@ -127,6 +128,23 @@ namespace ProjectArtOfAll.Board
         private Image tileIconToggleGlyph;
         private bool isQuickPaused;
         private bool tileIconsHidden;
+
+        private const float AvgHudTransitionDuration = 0.28f;
+        private const float AvgCardBandSlideOffsetY = -360f;
+        private const float AvgLeftInfoSlideOffsetX = -420f;
+        private const float AvgDiceSlideOffsetX = 340f;
+        private float avgHudTransitionT;
+        private bool avgHudSnapshotTaken;
+        private readonly List<AvgHudEntry> avgHudEntries = new List<AvgHudEntry>();
+
+        private sealed class AvgHudEntry
+        {
+            public RectTransform Rect;
+            public CanvasGroup Group;
+            public Vector2 BasePosition;
+            public Vector2 HiddenOffset;
+            public bool AnimatePosition;
+        }
 #if UNITY_EDITOR
         private bool debugStepArmed;
         private string debugStepBuffer = string.Empty;
@@ -566,6 +584,18 @@ namespace ProjectArtOfAll.Board
 
         private void Update()
         {
+            if (Application.isPlaying && AvgStoryPlayer.IsAnyPlaying)
+            {
+                if (Input.GetKeyDown(KeyCode.Escape) &&
+                    AvgStoryPlayer.ActiveInstance != null &&
+                    AvgStoryPlayer.ActiveInstance.IsLogOpen)
+                {
+                    AvgStoryPlayer.ActiveInstance.CloseLog();
+                }
+
+                return;
+            }
+
             if (Application.isPlaying && Input.GetKeyDown(KeyCode.Escape))
             {
                 if (pauseOverlay != null &&
@@ -624,6 +654,7 @@ namespace ProjectArtOfAll.Board
             }
 
             TickCombatCornerSlide();
+            TickAvgHudVisibility();
             SyncPrepCardAdjustmentLock();
         }
 
@@ -2800,6 +2831,186 @@ namespace ProjectArtOfAll.Board
                         Mathf.Lerp(24f, DiceHiddenY, eased));
                 }
             }
+        }
+
+        private void TickAvgHudVisibility()
+        {
+            if (!Application.isPlaying)
+            {
+                return;
+            }
+
+            bool avgActive = AvgStoryPlayer.IsAnyPlaying;
+            float target = avgActive ? 1f : 0f;
+
+            if (!avgActive && avgHudTransitionT <= 0f && !avgHudSnapshotTaken)
+            {
+                return;
+            }
+
+            if (avgActive && !avgHudSnapshotTaken)
+            {
+                CaptureAvgHudEntries();
+            }
+
+            if (!Mathf.Approximately(avgHudTransitionT, target))
+            {
+                float step = Time.unscaledDeltaTime / AvgHudTransitionDuration;
+                avgHudTransitionT = avgActive
+                    ? Mathf.Min(1f, avgHudTransitionT + step)
+                    : Mathf.Max(0f, avgHudTransitionT - step);
+            }
+
+            float inv = 1f - Mathf.Clamp01(avgHudTransitionT);
+            float eased = 1f - (inv * inv * inv);
+            bool interactive = !avgActive && avgHudTransitionT <= 0.001f;
+
+            for (int index = 0; index < avgHudEntries.Count; index++)
+            {
+                AvgHudEntry entry = avgHudEntries[index];
+                if (entry.Rect == null || entry.Group == null)
+                {
+                    continue;
+                }
+
+                entry.Group.alpha = 1f - eased;
+                entry.Group.blocksRaycasts = interactive;
+                entry.Group.interactable = interactive;
+
+                if (entry.AnimatePosition)
+                {
+                    entry.Rect.anchoredPosition =
+                        entry.BasePosition + entry.HiddenOffset * eased;
+                }
+            }
+
+            if (!avgActive && avgHudTransitionT <= 0.0001f)
+            {
+                avgHudTransitionT = 0f;
+                avgHudEntries.Clear();
+                avgHudSnapshotTaken = false;
+            }
+        }
+
+        private void CaptureAvgHudEntries()
+        {
+            avgHudEntries.Clear();
+            avgHudSnapshotTaken = true;
+
+            // 1. 卡槽 UI：向下收起 + 淡出
+            AddAvgHudEntry(
+                cardBandView != null ? cardBandView.transform : transform.Find("CardBand"),
+                new Vector2(0f, AvgCardBandSlideOffsetY),
+                animatePosition: true);
+            AddAvgHudEntry(
+                transform.Find("CardBandShadow"),
+                new Vector2(0f, AvgCardBandSlideOffsetY),
+                animatePosition: true);
+
+            // 2. 信息栏 UI：向左收起 + 淡出
+            AddAvgHudEntry(
+                transform.Find("TopLeftPlayerCard"),
+                new Vector2(AvgLeftInfoSlideOffsetX, 0f),
+                animatePosition: true);
+            AddAvgHudEntry(
+                fieldInfo != null ? fieldInfo.transform : FindHudChildRecursive(transform, "BoardFieldInfoPanel"),
+                new Vector2(AvgLeftInfoSlideOffsetX, 0f),
+                animatePosition: true);
+            AddAvgHudEntry(
+                eventFeed != null ? eventFeed.transform : FindHudChildRecursive(transform, "BoardEventFeed"),
+                new Vector2(AvgLeftInfoSlideOffsetX, 0f),
+                animatePosition: true);
+
+            // 3. 右上角 UI：原地淡出替换
+            AddAvgHudEntry(
+                globalPauseButton != null ? globalPauseButton.transform : transform.Find("GlobalPauseButton"),
+                Vector2.zero,
+                animatePosition: false);
+            AddAvgHudEntry(
+                tileIconToggleButton != null ? tileIconToggleButton.transform : transform.Find("TileIconToggleButton"),
+                Vector2.zero,
+                animatePosition: false);
+
+            // 4. 右下角骰子 UI：向右收起 + 淡出
+            AddAvgHudEntry(
+                diceButton != null ? diceButton.transform : transform.Find("DicePanel"),
+                new Vector2(AvgDiceSlideOffsetX, 0f),
+                animatePosition: true);
+
+            // 5. 其余辅助 HUD 面板：统一淡出
+            AddAvgHudEntry(cornerPanels != null ? cornerPanels.transform : null, Vector2.zero, false);
+            AddAvgHudEntry(testUiButton != null ? testUiButton.transform : null, Vector2.zero, false);
+            AddAvgHudEntry(forkArrowLayer, Vector2.zero, false);
+            AddAvgHudEntry(roundBanner != null ? roundBanner.transform : null, Vector2.zero, false);
+            AddAvgHudEntry(tileTooltip != null ? tileTooltip.transform : null, Vector2.zero, false);
+            AddAvgHudEntry(cardTooltip != null ? cardTooltip.transform : null, Vector2.zero, false);
+            AddAvgHudEntry(dossier != null ? dossier.transform : null, Vector2.zero, false);
+            AddAvgHudEntry(matchStatus != null ? matchStatus.transform : null, Vector2.zero, false);
+        }
+
+        private void AddAvgHudEntry(
+            Transform target,
+            Vector2 hiddenOffset,
+            bool animatePosition)
+        {
+            if (target == null)
+            {
+                return;
+            }
+
+            RectTransform rect = target as RectTransform;
+            if (rect == null)
+            {
+                return;
+            }
+
+            for (int index = 0; index < avgHudEntries.Count; index++)
+            {
+                if (avgHudEntries[index].Rect == rect)
+                {
+                    return;
+                }
+            }
+
+            CanvasGroup group = rect.GetComponent<CanvasGroup>();
+            if (group == null)
+            {
+                group = rect.gameObject.AddComponent<CanvasGroup>();
+            }
+
+            avgHudEntries.Add(new AvgHudEntry
+            {
+                Rect = rect,
+                Group = group,
+                BasePosition = rect.anchoredPosition,
+                HiddenOffset = hiddenOffset,
+                AnimatePosition = animatePosition
+            });
+        }
+
+        private static Transform FindHudChildRecursive(Transform parent, string name)
+        {
+            if (parent == null)
+            {
+                return null;
+            }
+
+            for (int index = 0; index < parent.childCount; index++)
+            {
+                Transform child = parent.GetChild(index);
+                if (child.name == name)
+                {
+                    return child;
+                }
+
+                Transform found = FindHudChildRecursive(child, name);
+                if (found != null)
+                {
+                    return found;
+                }
+            }
+
+            return null;
         }
 
         public void HideEncounter()

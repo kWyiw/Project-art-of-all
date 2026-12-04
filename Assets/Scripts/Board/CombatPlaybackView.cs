@@ -599,7 +599,7 @@ namespace ProjectArtOfAll.Board
                     card,
                     renderer.ColumnX(slot.Column),
                     width,
-                    CardRowRenderer.BonusBadge(slots, card.Uid));
+                    CardRowRenderer.BonusBadge(slots, card.Uid, snapshot.Wins));
 
                 // 悬停看牌：战斗打到一半也能停下来读这张牌到底在做什么。
                 CardHoverTarget hover = widget.AddComponent<CardHoverTarget>();

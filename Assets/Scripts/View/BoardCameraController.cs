@@ -1,3 +1,4 @@
+using ProjectArtOfAll.AVG;
 using ProjectArtOfAll.Board;
 using UnityEngine;
 
@@ -133,8 +134,12 @@ namespace ProjectArtOfAll.View
 
             DetectTargetMovement();
             RefreshZoomLimits();
-            HandleZoomInput();
-            HandleManualDrag();
+            if (!(Application.isPlaying && AvgStoryPlayer.IsAnyPlaying))
+            {
+                HandleZoomInput();
+                HandleManualDrag();
+            }
+
             UpdateForkZoom();
 
             if (!manualView && followTarget != null)

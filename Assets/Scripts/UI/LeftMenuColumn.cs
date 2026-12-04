@@ -692,7 +692,7 @@ namespace ProjectArtOfAll.UI
             BeginSceneTransition(() => GameSession.ChooseMode(mode));
         }
 
-        private void BeginLobbyTransition()
+        private void BeginAvgStoryTransition()
         {
             if (transitionPlaying)
             {
@@ -701,11 +701,11 @@ namespace ProjectArtOfAll.UI
 
             transitionPlaying = true;
             if (!SceneTransitionOverlay.Play(
-                    GameSession.LobbySceneName,
+                    GameSession.AvgStorySceneName,
                     GameSession.PrepareLobby))
             {
                 transitionPlaying = false;
-                GameSession.EnterLobby();
+                GameSession.EnterAvgStory();
             }
         }
 
@@ -729,8 +729,9 @@ namespace ProjectArtOfAll.UI
                 yield break;
             }
 
+            float startX = transitionMask.sizeDelta.x + SceneTransitionOverlay.FeatherWidth;
             transitionMask.SetAsLastSibling();
-            transitionMask.anchoredPosition = new Vector2(ReferenceWidth, 0f);
+            transitionMask.anchoredPosition = new Vector2(startX, 0f);
             transitionMask.gameObject.SetActive(true);
 
             float elapsed = 0f;
@@ -740,7 +741,7 @@ namespace ProjectArtOfAll.UI
                 float t = Mathf.Clamp01(elapsed / StartTransitionDuration);
                 float eased = 1f - Mathf.Pow(1f - t, 3f);
                 transitionMask.anchoredPosition = new Vector2(
-                    Mathf.Lerp(ReferenceWidth, 0f, eased),
+                    Mathf.Lerp(startX, 0f, eased),
                     0f);
                 yield return null;
             }
@@ -758,10 +759,10 @@ namespace ProjectArtOfAll.UI
             }
         }
 
-        /// <summary>兼容旧入口：等同于「开始游戏」。</summary>
+        /// <summary>主菜单「开始游戏」：通过黑幕过渡进入 avg player 播放 st0。</summary>
         public void StartGame()
         {
-            BeginLobbyTransition();
+            BeginAvgStoryTransition();
         }
 
         public void OpenSettings()
@@ -814,21 +815,15 @@ namespace ProjectArtOfAll.UI
 
         private void BuildTransitionMask()
         {
-            RectTransform mask = CreateRectTransform(
+            float coreWidth = canvasRect != null
+                ? Mathf.Max(ReferenceWidth, canvasRect.rect.width)
+                : ReferenceWidth;
+            transitionMask = SceneTransitionOverlay.CreateFeatheredBlackMask(
+                canvasRect,
                 "SceneTransitionMask",
-                canvasRect);
-            mask.anchorMin = new Vector2(0.5f, 0.5f);
-            mask.anchorMax = new Vector2(0.5f, 0.5f);
-            mask.pivot = new Vector2(0.5f, 0.5f);
-            mask.anchoredPosition = new Vector2(ReferenceWidth, 0f);
-            mask.sizeDelta = new Vector2(ReferenceWidth, ReferenceHeight);
-
-            Image image = mask.gameObject.AddComponent<Image>();
-            image.color = Color.black;
-            image.raycastTarget = true;
-
-            transitionMask = mask;
-            mask.gameObject.SetActive(false);
+                coreWidth,
+                SceneTransitionOverlay.FeatherWidth);
+            transitionMask.gameObject.SetActive(false);
         }
 
         private void EnsureTransitionMask()
@@ -845,15 +840,14 @@ namespace ProjectArtOfAll.UI
                 return;
             }
 
-            transitionMask = existing as RectTransform;
-            Image image = existing.GetComponent<Image>();
-            if (image == null)
+            if (existing.Find("LeftFeather") == null)
             {
-                image = existing.gameObject.AddComponent<Image>();
+                Destroy(existing.gameObject);
+                BuildTransitionMask();
+                return;
             }
 
-            image.color = Color.black;
-            image.raycastTarget = true;
+            transitionMask = existing as RectTransform;
             existing.gameObject.SetActive(false);
         }
 

@@ -146,7 +146,6 @@ namespace ProjectArtOfAll.Board
 
             float thickness = Mathf.Max(2f, 2.2f * Scale);
             AddFramedBorder(widget.transform, FrameColor(card.Definition.SlotSize), thickness, 13f * Scale);
-            AddValueBadge(widget.transform, card.Value);
             if (!string.IsNullOrEmpty(bonusBadge))
             {
                 AddBonusBadge(widget.transform, width, bonusBadge);
@@ -226,15 +225,19 @@ namespace ProjectArtOfAll.Board
         }
 
         /// <summary>按栏位列位算角标：中间留空就不相邻，加成自然掉（R-CARD-011）。</summary>
-        public static string BonusBadge(IReadOnlyList<CardSlot> slots, int cardUid)
+        public static string BonusBadge(
+            IReadOnlyList<CardSlot> slots,
+            int cardUid,
+            int ownerWins = 0,
+            int ownerRegeneration = 0)
         {
             if (slots == null)
             {
                 return null;
             }
 
-            int dice = LoadoutPreview.DiceModifier(slots, cardUid);
-            int extra = LoadoutPreview.BonusDice(slots, cardUid);
+            int dice = LoadoutPreview.DiceModifier(slots, cardUid, ownerWins, ownerRegeneration);
+            int extra = LoadoutPreview.BonusDice(slots, cardUid, ownerWins, ownerRegeneration);
             bool maxRoll = LoadoutPreview.HasMaxRoll(slots, cardUid);
             if (dice == 0 && extra == 0 && !maxRoll)
             {
@@ -306,38 +309,6 @@ namespace ProjectArtOfAll.Board
             rect.pivot = new Vector2(0.5f, 0.5f);
         }
 
-        /// <summary>卡牌左下角的价值牌：卖出能拿到的碎片数。</summary>
-        private void AddValueBadge(Transform parent, int value)
-        {
-            float height = Mathf.Max(20f, 22f * Scale);
-            float width = Mathf.Max(38f, 46f * Scale);
-            GameObject plate = BoardHudOverlayFactory.CreateBar(
-                parent,
-                "ValuePlate",
-                new Vector2(0f, 0f),
-                new Vector2(0f, 0f),
-                new Vector2(4f, 4f),
-                new Vector2(4f + width, 4f + height),
-                new Color(0.05f, 0.04f, 0.03f, 0.88f));
-
-            Text label = BoardHudOverlayFactory.CreateText(
-                plate.transform,
-                "Value",
-                value.ToString(),
-                font,
-                Mathf.RoundToInt(13f * Mathf.Min(Scale, 1.5f)),
-                FontStyle.Bold,
-                Vector2.zero,
-                new Vector2(width, height),
-                TextAnchor.MiddleCenter);
-            label.rectTransform.anchorMin = Vector2.zero;
-            label.rectTransform.anchorMax = Vector2.one;
-            label.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-            label.rectTransform.offsetMin = Vector2.zero;
-            label.rectTransform.offsetMax = Vector2.zero;
-            label.color = Brass;
-        }
-
         private void AddBonusBadge(Transform parent, float cardWidth, string text)
         {
             float height = Mathf.Max(18f, 20f * Scale);
@@ -345,10 +316,10 @@ namespace ProjectArtOfAll.Board
             GameObject plate = BoardHudOverlayFactory.CreateBar(
                 parent,
                 "BonusPlate",
-                new Vector2(1f, 1f),
-                new Vector2(1f, 1f),
-                new Vector2(-width - 4f, -height - 4f),
-                new Vector2(-4f, -4f),
+                new Vector2(0f, 0f),
+                new Vector2(0f, 0f),
+                new Vector2(4f, 4f),
+                new Vector2(4f + width, 4f + height),
                 new Color(0.22f, 0.15f, 0.03f, 0.92f));
 
             AddFramedBorder(

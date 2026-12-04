@@ -84,6 +84,8 @@ namespace ProjectArtOfAll.Board
         private readonly List<CombatCardRuntime> selfCombatCards = new List<CombatCardRuntime>();
         private IReadOnlyList<CardSlot> combatOverrideSlots;
         private int combatOverrideLevel = 1;
+        private int combatOverrideWins;
+        private int combatOwnerRegeneration;
         private bool sellZonesDetached;
 
         public bool IsCombatLocked => isCombatMode || combatRevealT > 0.001f;
@@ -732,38 +734,6 @@ namespace ProjectArtOfAll.Board
                 : BaseCardHeight * scale;
         private float SlotGap => BaseSlotGap * scale;
 
-        /// <summary>卡牌左下角的价值牌：卖出能拿到的碎片数（参考图里角上的数字）。</summary>
-        private void AddValueBadge(Transform parent, int value)
-        {
-            float height = Mathf.Max(20f, 22f * scale);
-            float width = Mathf.Max(38f, 46f * scale);
-            GameObject plate = BoardHudOverlayFactory.CreateBar(
-                parent,
-                "ValuePlate",
-                new Vector2(0f, 0f),
-                new Vector2(0f, 0f),
-                new Vector2(4f, 4f),
-                new Vector2(4f + width, 4f + height),
-                new Color(0.05f, 0.04f, 0.03f, 0.88f));
-
-            Text label = BoardHudOverlayFactory.CreateText(
-                plate.transform,
-                "Value",
-                value.ToString(),
-                font,
-                Mathf.RoundToInt(13f * Mathf.Min(scale, 1.5f)),
-                FontStyle.Bold,
-                Vector2.zero,
-                new Vector2(width, height),
-                TextAnchor.MiddleCenter);
-            label.rectTransform.anchorMin = Vector2.zero;
-            label.rectTransform.anchorMax = Vector2.one;
-            label.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-            label.rectTransform.offsetMin = Vector2.zero;
-            label.rectTransform.offsetMax = Vector2.zero;
-            label.color = Brass;
-        }
-
         private void AddWidget(
             RectTransform row,
             List<GameObject> bucket,
@@ -796,13 +766,13 @@ namespace ProjectArtOfAll.Board
 
             float thickness = Mathf.Max(2f, 2.2f * scale);
             AddFramedBorder(widget.transform, FrameColor(card.Definition.SlotSize), thickness, 13f * scale);
-            int displayedValue = lastPlayer != null
-                ? lastPlayer.EffectiveCardValue(card)
-                : card.Value;
-            AddValueBadge(widget.transform, displayedValue);
             if (inBattle)
             {
-                string bonus = BonusBadge(slots, card.Uid);
+                int ownerWins = isCombatMode
+                    ? combatOverrideWins
+                    : (lastPlayer != null ? lastPlayer.Wins : 0);
+                int ownerRegen = isCombatMode ? combatOwnerRegeneration : 0;
+                string bonus = CardRowRenderer.BonusBadge(slots, card.Uid, ownerWins, ownerRegen);
                 if (bonus != null)
                 {
                     AddBonusBadge(widget.transform, width, bonus);
@@ -869,43 +839,6 @@ namespace ProjectArtOfAll.Board
             }
         }
 
-        /// <summary>相邻加成的角标文字：骰值 +N / 额外 N 颗骰 / MAX。</summary>
-        private static string BonusBadge(
-            System.Collections.Generic.IReadOnlyList<CardSlot> slots,
-            int cardUid)
-        {
-            if (slots == null)
-            {
-                return null;
-            }
-
-            int dice = LoadoutPreview.DiceModifier(slots, cardUid);
-            int extra = LoadoutPreview.BonusDice(slots, cardUid);
-            bool maxRoll = LoadoutPreview.HasMaxRoll(slots, cardUid);
-            if (dice == 0 && extra == 0 && !maxRoll)
-            {
-                return null;
-            }
-
-            List<string> parts = new List<string>(3);
-            if (dice != 0)
-            {
-                parts.Add(dice > 0 ? "+" + dice : dice.ToString());
-            }
-
-            if (extra != 0)
-            {
-                parts.Add((extra > 0 ? "+" + extra : extra.ToString()) + "骰");
-            }
-
-            if (maxRoll)
-            {
-                parts.Add("MAX");
-            }
-
-            return string.Join(" ", parts);
-        }
-
         private void AddBonusBadge(Transform parent, float cardWidth, string text)
         {
             float height = Mathf.Max(18f, 20f * scale);
@@ -913,10 +846,10 @@ namespace ProjectArtOfAll.Board
             GameObject plate = BoardHudOverlayFactory.CreateBar(
                 parent,
                 "BonusPlate",
-                new Vector2(1f, 1f),
-                new Vector2(1f, 1f),
-                new Vector2(-width - 4f, -height - 4f),
-                new Vector2(-4f, -4f),
+                new Vector2(0f, 0f),
+                new Vector2(0f, 0f),
+                new Vector2(4f, 4f),
+                new Vector2(4f + width, 4f + height),
                 new Color(0.22f, 0.15f, 0.03f, 0.92f));
 
             AddFramedBorder(
@@ -1338,7 +1271,8 @@ namespace ProjectArtOfAll.Board
         public void EnterCombatMode(
             int maxHealth,
             int level,
-            IReadOnlyList<CardSlot> combatSlots)
+            IReadOnlyList<CardSlot> combatSlots,
+            int ownerWins = 0)
         {
             HideTooltip();
             CardHoverLift.ReleaseAll();
@@ -1373,6 +1307,8 @@ namespace ProjectArtOfAll.Board
             isCombatMode = true;
             combatOverrideSlots = combatSlots;
             combatOverrideLevel = Mathf.Max(1, level);
+            combatOverrideWins = Mathf.Max(0, ownerWins);
+            combatOwnerRegeneration = 0;
 
             RectMask2D mask = root.GetComponent<RectMask2D>();
             if (mask != null)
@@ -1407,6 +1343,8 @@ namespace ProjectArtOfAll.Board
 
             isCombatMode = false;
             combatOverrideSlots = null;
+            combatOverrideWins = 0;
+            combatOwnerRegeneration = 0;
             for (int i = 0; i < selfCombatCards.Count; i++)
             {
                 selfCombatCards[i]?.ResetTransform();
@@ -1424,6 +1362,8 @@ namespace ProjectArtOfAll.Board
             isCombatMode = false;
             combatRevealT = 0f;
             combatOverrideSlots = null;
+            combatOverrideWins = 0;
+            combatOwnerRegeneration = 0;
             selfCombatCards.Clear();
             if (combatHealthBar != null)
             {
@@ -1442,6 +1382,59 @@ namespace ProjectArtOfAll.Board
             {
                 Refresh(lastPlayer);
             }
+        }
+
+        public void RefreshCombatBonusBadges(int ownerRegeneration)
+        {
+            if (!isCombatMode || combatOverrideSlots == null)
+            {
+                return;
+            }
+
+            combatOwnerRegeneration = Mathf.Max(0, ownerRegeneration);
+            for (int i = 0; i < selfCombatCards.Count; i++)
+            {
+                CombatCardRuntime runtime = selfCombatCards[i];
+                if (runtime == null || runtime.Rect == null)
+                {
+                    continue;
+                }
+
+                string bonus = CardRowRenderer.BonusBadge(
+                    combatOverrideSlots,
+                    runtime.CardUid,
+                    combatOverrideWins,
+                    combatOwnerRegeneration);
+                SyncCardBonusPlate(runtime.Rect, bonus);
+            }
+        }
+
+        private void SyncCardBonusPlate(RectTransform cardRect, string bonus)
+        {
+            Transform existing = cardRect.Find("BonusPlate");
+            if (string.IsNullOrEmpty(bonus))
+            {
+                if (existing != null)
+                {
+                    Object.Destroy(existing.gameObject);
+                }
+
+                return;
+            }
+
+            if (existing != null)
+            {
+                Text existingLabel = existing.Find("Bonus")?.GetComponent<Text>();
+                if (existingLabel != null)
+                {
+                    existingLabel.text = bonus;
+                }
+
+                return;
+            }
+
+            float cardWidth = cardRect.sizeDelta.x > 1f ? cardRect.sizeDelta.x : SlotWidth;
+            AddBonusBadge(cardRect, cardWidth, bonus);
         }
 
         public void TickCombatCards(int currentTick, float dt)

@@ -102,7 +102,7 @@ namespace ProjectArtOfAll.Editor
             bool diceNeedsStyle = diceTf != null && (diceTf.Find("HeaderBar") == null || diceTf.Find("DeveloperRollControls") != null);
 
             var view = existing.GetComponent<TopLeftPlayerCardView>();
-            if (view == null || !view.HasPortraitSprite || view.CardRevision < 6 || cardBandNeedsStyle || cornerExists || pauseMissing || pauseNeedsStyle || diceNeedsStyle)
+            if (view == null || !view.HasPortraitSprite || view.CardRevision < 7 || cardBandNeedsStyle || cornerExists || pauseMissing || pauseNeedsStyle || diceNeedsStyle)
             {
                 CreateInMap2();
             }

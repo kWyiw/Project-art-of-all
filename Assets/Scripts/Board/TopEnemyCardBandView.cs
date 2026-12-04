@@ -47,6 +47,9 @@ namespace ProjectArtOfAll.Board
         private float slideT;
         private bool healthBarExpanded;
         private float healthRevealT;
+        private IReadOnlyList<CardSlot> activeCombatSlots;
+        private int activeOwnerWins;
+        private int activeOwnerRegeneration;
 
         public CombatHealthBarStrip HealthBar => healthBarStrip;
         public List<CombatCardRuntime> CombatCards => combatCards;
@@ -198,14 +201,16 @@ namespace ProjectArtOfAll.Board
                 capacity,
                 enemyPlayer.BattleSlots,
                 isPvp: true,
-                card => enemyPlayer.EffectiveCardValue(card));
+                card => enemyPlayer.EffectiveCardValue(card),
+                enemyPlayer.Wins);
         }
 
         public void ShowSlots(
             int unlockedCapacity,
             IReadOnlyList<CardSlot> slots,
             bool isPvp,
-            Func<CardInstance, int> valueResolver = null)
+            Func<CardInstance, int> valueResolver = null,
+            int ownerWins = 0)
         {
             healthBarExpanded = false;
             healthRevealT = 0f;
@@ -224,7 +229,10 @@ namespace ProjectArtOfAll.Board
                 gripAccentImage.color = isPvp ? TacticalYellow : CombatCrimson;
             }
 
-            RebuildRow(unlockedCapacity, slots, isPvp, valueResolver, attachCooldownShades: false);
+            activeCombatSlots = null;
+            activeOwnerWins = Mathf.Max(0, ownerWins);
+            activeOwnerRegeneration = 0;
+            RebuildRow(unlockedCapacity, slots, isPvp, valueResolver, attachCooldownShades: false, activeOwnerWins, 0);
             SlideIn();
         }
 
@@ -236,12 +244,16 @@ namespace ProjectArtOfAll.Board
             int level,
             IReadOnlyList<CardSlot> combatSlots,
             bool isPvp,
-            Func<CardInstance, int> valueResolver = null)
+            Func<CardInstance, int> valueResolver = null,
+            int ownerWins = 0)
         {
             int capacity = level >= 6
                 ? TotalCapacity
                 : LoadoutRules.GetBattleCapacity(Mathf.Max(1, level));
-            RebuildRow(capacity, combatSlots, isPvp, valueResolver, attachCooldownShades: true);
+            activeCombatSlots = combatSlots;
+            activeOwnerWins = Mathf.Max(0, ownerWins);
+            activeOwnerRegeneration = 0;
+            RebuildRow(capacity, combatSlots, isPvp, valueResolver, attachCooldownShades: true, activeOwnerWins, 0);
 
             if (healthBarStrip != null)
             {
@@ -253,6 +265,59 @@ namespace ProjectArtOfAll.Board
             {
                 SlideIn();
             }
+        }
+
+        public void RefreshCombatBonusBadges(int ownerRegeneration)
+        {
+            if (activeCombatSlots == null)
+            {
+                return;
+            }
+
+            activeOwnerRegeneration = Mathf.Max(0, ownerRegeneration);
+            for (int i = 0; i < combatCards.Count; i++)
+            {
+                CombatCardRuntime runtime = combatCards[i];
+                if (runtime == null || runtime.Rect == null)
+                {
+                    continue;
+                }
+
+                string bonus = CardRowRenderer.BonusBadge(
+                    activeCombatSlots,
+                    runtime.CardUid,
+                    activeOwnerWins,
+                    activeOwnerRegeneration);
+                SyncCardBonusPlate(runtime.Rect, bonus);
+            }
+        }
+
+        private void SyncCardBonusPlate(RectTransform cardRect, string bonus)
+        {
+            Transform existing = cardRect.Find("BonusPlate");
+            if (string.IsNullOrEmpty(bonus))
+            {
+                if (existing != null)
+                {
+                    Destroy(existing.gameObject);
+                }
+
+                return;
+            }
+
+            if (existing != null)
+            {
+                Text existingLabel = existing.Find("Bonus")?.GetComponent<Text>();
+                if (existingLabel != null)
+                {
+                    existingLabel.text = bonus;
+                }
+
+                return;
+            }
+
+            float cardWidth = cardRect.sizeDelta.x > 1f ? cardRect.sizeDelta.x : (BandWidth / TotalCapacity);
+            AddBonusBadge(cardRect, cardWidth, bonus);
         }
 
         public void TickCombatCards(int currentTick, float dt)
@@ -357,7 +422,9 @@ namespace ProjectArtOfAll.Board
             IReadOnlyList<CardSlot> slots,
             bool isPvp,
             Func<CardInstance, int> valueResolver,
-            bool attachCooldownShades)
+            bool attachCooldownShades,
+            int ownerWins,
+            int ownerRegeneration)
         {
             ClearSpawned();
             if (battleRow == null)
@@ -427,11 +494,8 @@ namespace ProjectArtOfAll.Board
 
                 float x = (leftLocked + slot.Column) * cellWidth;
                 float width = Mathf.Max(1, slot.Card.Definition.SlotSize) * cellWidth;
-                int displayedValue = valueResolver != null
-                    ? valueResolver(slot.Card)
-                    : slot.Card.Value;
-                string bonus = BonusBadge(slots, slot.Card.Uid);
-                AddCardWidget(slot.Card, x, width, displayedValue, bonus, attachCooldownShades);
+                string bonus = CardRowRenderer.BonusBadge(slots, slot.Card.Uid, ownerWins, ownerRegeneration);
+                AddCardWidget(slot.Card, x, width, bonus, attachCooldownShades);
             }
         }
 
@@ -439,7 +503,6 @@ namespace ProjectArtOfAll.Board
             CardInstance card,
             float x,
             float width,
-            int displayedValue,
             string bonus,
             bool attachCooldownShade)
         {
@@ -466,7 +529,6 @@ namespace ProjectArtOfAll.Board
                 : null;
 
             AddFramedBorder(widget.transform, FrameColor(card.Definition.SlotSize), 2.2f, 13f);
-            AddValueBadge(widget.transform, displayedValue);
             if (!string.IsNullOrEmpty(bonus))
             {
                 AddBonusBadge(widget.transform, width, bonus);
@@ -524,33 +586,6 @@ namespace ProjectArtOfAll.Board
             }
         }
 
-        private void AddValueBadge(Transform parent, int value)
-        {
-            const float height = 22f;
-            const float width = 46f;
-            GameObject plate = BoardHudOverlayFactory.CreateBar(
-                parent,
-                "ValuePlate",
-                new Vector2(0f, 0f),
-                new Vector2(0f, 0f),
-                new Vector2(4f, 4f),
-                new Vector2(4f + width, 4f + height),
-                new Color(0.05f, 0.04f, 0.03f, 0.88f));
-
-            Text label = BoardHudOverlayFactory.CreateText(
-                plate.transform,
-                "Value",
-                value.ToString(),
-                font,
-                13,
-                FontStyle.Bold,
-                Vector2.zero,
-                new Vector2(width, height),
-                TextAnchor.MiddleCenter);
-            Stretch(label.rectTransform);
-            label.color = ValueGoldColor;
-        }
-
         private void AddBonusBadge(Transform parent, float cardWidth, string text)
         {
             const float height = 20f;
@@ -558,10 +593,10 @@ namespace ProjectArtOfAll.Board
             GameObject plate = BoardHudOverlayFactory.CreateBar(
                 parent,
                 "BonusPlate",
-                new Vector2(1f, 1f),
-                new Vector2(1f, 1f),
-                new Vector2(-width - 4f, -height - 4f),
-                new Vector2(-4f, -4f),
+                new Vector2(0f, 0f),
+                new Vector2(0f, 0f),
+                new Vector2(4f, 4f),
+                new Vector2(4f + width, 4f + height),
                 new Color(0.22f, 0.15f, 0.03f, 0.92f));
 
             AddFramedBorder(
@@ -596,40 +631,6 @@ namespace ProjectArtOfAll.Board
             }
 
             spawnedObjects.Clear();
-        }
-
-        private static string BonusBadge(IReadOnlyList<CardSlot> slots, int cardUid)
-        {
-            if (slots == null)
-            {
-                return null;
-            }
-
-            int dice = LoadoutPreview.DiceModifier(slots, cardUid);
-            int extra = LoadoutPreview.BonusDice(slots, cardUid);
-            bool maxRoll = LoadoutPreview.HasMaxRoll(slots, cardUid);
-            if (dice == 0 && extra == 0 && !maxRoll)
-            {
-                return null;
-            }
-
-            List<string> parts = new List<string>(3);
-            if (dice != 0)
-            {
-                parts.Add(dice > 0 ? "+" + dice : dice.ToString());
-            }
-
-            if (extra != 0)
-            {
-                parts.Add((extra > 0 ? "+" + extra : extra.ToString()) + "骰");
-            }
-
-            if (maxRoll)
-            {
-                parts.Add("MAX");
-            }
-
-            return string.Join(" ", parts);
         }
 
         private static Color FrameColor(int slotSize)

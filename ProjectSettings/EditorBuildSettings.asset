@@ -20,4 +20,7 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Map2.unity
     guid: df87f1905d09e444cb7d9c99cda06b3b
+  - enabled: 1
+    path: Assets/Scenes/avg player.unity
+    guid: 8f79f6f8fbda92c489bd44e91a95651d
   m_configObjects: {}

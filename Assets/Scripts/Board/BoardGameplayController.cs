@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using ProjectArtOfAll.AVG;
 using ProjectArtOfAll.Core.Board;
 using ProjectArtOfAll.Core.Cards;
 using ProjectArtOfAll.Core.Commands;
@@ -9,6 +10,7 @@ using ProjectArtOfAll.Core.Combat;
 using ProjectArtOfAll.Core.Events;
 using ProjectArtOfAll.Core.Match;
 using ProjectArtOfAll.Flow;
+using ProjectArtOfAll.UI;
 using ProjectArtOfAll.View;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -78,6 +80,36 @@ namespace ProjectArtOfAll.Board
         [SerializeField, Min(0.05f)] private float stepDuration = 0.2f;
         [SerializeField, Min(0f)] private float hopHeight = 0.18f;
 
+        [Header("Map2 Opening Animation")]
+        [SerializeField] private bool enableMap2OpeningAnimation = true;
+        [SerializeField, Min(0.1f)] private float map2BoardRiseDuration = 6f;
+        [SerializeField, Min(1f)] private float map2BoardRiseDepth = 15f;
+        [SerializeField, Min(1f)] private float map2CenterDiscDropHeight = 34f;
+        [SerializeField, Min(0f)] private float map2PauseBeforeStandees = 0.06f;
+        [SerializeField, Min(0.1f)] private float map2StandeeDropDuration = 0.48f;
+        [SerializeField, Min(1f)] private float map2StandeeDropHeight = 36.4f;
+        [SerializeField, Min(0f)] private float map2StandeeStaggerSeconds = 0.06f;
+        [SerializeField, Min(0f)] private float map2StandeeBounceHeight = 0.28f;
+
+        private const string Map2SweetRingObjectName = "Board_Map2_SweetRing";
+
+        private readonly struct StandeeIntroTarget
+        {
+            public StandeeIntroTarget(
+                BoardPlayerToken token,
+                Vector3 restPosition,
+                List<Renderer> renderers)
+            {
+                Token = token;
+                RestPosition = restPosition;
+                Renderers = renderers;
+            }
+
+            public BoardPlayerToken Token { get; }
+            public Vector3 RestPosition { get; }
+            public List<Renderer> Renderers { get; }
+        }
+
         private readonly Dictionary<int, BoardTileView> tilesByNode =
             new Dictionary<int, BoardTileView>();
         private string mapDisplayName = "经典广场";
@@ -132,6 +164,7 @@ namespace ProjectArtOfAll.Board
         /// <summary>CPU 下一次行动的时间点（表现延迟，便于看清它做了什么）。</summary>
         private float cpuActAfter;
         private bool teleportTransitionRunning;
+        private bool playingOpeningAnimation;
         private readonly Dictionary<int, CpuBrain> cpuBrains =
             new Dictionary<int, CpuBrain>();
 
@@ -184,9 +217,277 @@ namespace ProjectArtOfAll.Board
                 : match.State.CurrentPlayer.Id;
             BindHud();
             SynchronizeTokensFromCore(true);
+            if (TryStartMap2OpeningAnimation())
+            {
+                return;
+            }
+
             ActivateCurrentPlayer();
             UpdateHudStatus();
             hud?.ShowOpeningHints();
+        }
+
+        private bool TryStartMap2OpeningAnimation()
+        {
+            bool isMap2 = GameSession.SelectedMapId == MapCatalog.SweetRingId ||
+                string.Equals(
+                    gameObject.scene.name,
+                    GameSession.Map2SceneName,
+                    StringComparison.OrdinalIgnoreCase);
+            if (!enableMap2OpeningAnimation || !isMap2)
+            {
+                return false;
+            }
+
+            Transform sweetRingBoard = transform.Find(Map2SweetRingObjectName);
+            Transform outerBorder = transform.Find(BoardOuterBorder.ObjectName);
+            Transform centerDisc = transform.Find(BoardCenterDisc.ObjectName);
+            if (sweetRingBoard == null && outerBorder == null && centerDisc == null)
+            {
+                return false;
+            }
+
+            Vector3 sweetRingRest = sweetRingBoard != null
+                ? sweetRingBoard.localPosition
+                : Vector3.zero;
+            Vector3 outerBorderRest = outerBorder != null
+                ? outerBorder.localPosition
+                : Vector3.zero;
+            Vector3 centerDiscRest = centerDisc != null
+                ? centerDisc.localPosition
+                : Vector3.zero;
+
+            if (outerBorder != null)
+            {
+                outerBorder.localPosition = outerBorderRest + Vector3.down * map2BoardRiseDepth;
+            }
+
+            if (sweetRingBoard != null)
+            {
+                sweetRingBoard.localPosition = sweetRingRest + Vector3.down * map2BoardRiseDepth;
+            }
+
+            if (centerDisc != null)
+            {
+                centerDisc.localPosition = centerDiscRest + Vector3.up * map2CenterDiscDropHeight;
+            }
+
+            List<StandeeIntroTarget> standees = new List<StandeeIntroTarget>(tokensByPlayer.Count);
+            foreach (KeyValuePair<int, BoardPlayerToken> pair in tokensByPlayer.OrderBy(kv => kv.Key))
+            {
+                BoardPlayerToken token = pair.Value;
+                if (token == null)
+                {
+                    continue;
+                }
+
+                Vector3 restPosition = token.transform.position;
+                Renderer[] allRenderers = token.GetComponentsInChildren<Renderer>(true);
+                List<Renderer> enabledRenderers = new List<Renderer>(allRenderers.Length);
+                for (int index = 0; index < allRenderers.Length; index++)
+                {
+                    Renderer renderer = allRenderers[index];
+                    if (renderer != null && renderer.enabled)
+                    {
+                        enabledRenderers.Add(renderer);
+                        renderer.enabled = false;
+                    }
+                }
+
+                token.transform.position = restPosition + Vector3.up * map2StandeeDropHeight;
+                standees.Add(new StandeeIntroTarget(token, restPosition, enabledRenderers));
+            }
+
+            playingOpeningAnimation = true;
+            isMoving = true;
+            cameraController?.SetFollowTarget(null);
+            hud?.SetDiceInteractable(false);
+            hud?.ShowCards(HumanPlayer);
+            hud?.RefreshPlayerPanels(match.State);
+            hud?.SetMatchStatus($"{mapDisplayName}  ·  入场中…");
+
+            StartCoroutine(PlayMap2OpeningSequence(
+                outerBorder,
+                outerBorderRest,
+                sweetRingBoard,
+                sweetRingRest,
+                centerDisc,
+                centerDiscRest,
+                standees));
+            return true;
+        }
+
+        private IEnumerator PlayMap2OpeningSequence(
+            Transform outerBorder,
+            Vector3 outerBorderRest,
+            Transform sweetRingBoard,
+            Vector3 sweetRingRest,
+            Transform centerDisc,
+            Vector3 centerDiscRest,
+            List<StandeeIntroTarget> standees)
+        {
+            yield return null;
+            while (AvgStoryPlayer.IsAnyPlaying || SceneTransitionOverlay.IsActive)
+            {
+                yield return null;
+            }
+
+            float riseDuration = Mathf.Max(0.05f, map2BoardRiseDuration);
+            float riseElapsed = 0f;
+            while (riseElapsed < riseDuration)
+            {
+                riseElapsed += Mathf.Min(Time.deltaTime, 0.05f);
+                float progress = Mathf.Clamp01(riseElapsed / riseDuration);
+                float eased = EaseOutCubic(progress);
+                float boardOffsetY = Mathf.Lerp(-map2BoardRiseDepth, 0f, eased);
+                float discOffsetY = Mathf.Lerp(map2CenterDiscDropHeight, 0f, eased);
+
+                if (outerBorder != null)
+                {
+                    outerBorder.localPosition = outerBorderRest + Vector3.up * boardOffsetY;
+                }
+
+                if (sweetRingBoard != null)
+                {
+                    sweetRingBoard.localPosition = sweetRingRest + Vector3.up * boardOffsetY;
+                }
+
+                if (centerDisc != null)
+                {
+                    centerDisc.localPosition = centerDiscRest + Vector3.up * discOffsetY;
+                }
+
+                yield return null;
+            }
+
+            if (outerBorder != null)
+            {
+                outerBorder.localPosition = outerBorderRest;
+            }
+
+            if (sweetRingBoard != null)
+            {
+                sweetRingBoard.localPosition = sweetRingRest;
+            }
+
+            if (centerDisc != null)
+            {
+                centerDisc.localPosition = centerDiscRest;
+            }
+
+            if (map2PauseBeforeStandees > 0f)
+            {
+                float pauseElapsed = 0f;
+                while (pauseElapsed < map2PauseBeforeStandees)
+                {
+                    pauseElapsed += Mathf.Min(Time.deltaTime, 0.05f);
+                    yield return null;
+                }
+            }
+
+            if (standees.Count > 0)
+            {
+                float dropDuration = Mathf.Max(0.05f, map2StandeeDropDuration);
+                float stagger = Mathf.Max(0f, map2StandeeStaggerSeconds);
+                float totalStandeeTime = dropDuration + stagger * Mathf.Max(0, standees.Count - 1);
+                float standeeElapsed = 0f;
+                bool[] revealed = new bool[standees.Count];
+
+                while (standeeElapsed < totalStandeeTime)
+                {
+                    standeeElapsed += Mathf.Min(Time.deltaTime, 0.05f);
+                    for (int index = 0; index < standees.Count; index++)
+                    {
+                        StandeeIntroTarget entry = standees[index];
+                        if (entry.Token == null)
+                        {
+                            continue;
+                        }
+
+                        float localTime = standeeElapsed - index * stagger;
+                        if (localTime < 0f)
+                        {
+                            continue;
+                        }
+
+                        if (!revealed[index])
+                        {
+                            revealed[index] = true;
+                            SetStandeeRenderersEnabled(entry.Renderers, true);
+                        }
+
+                        float progress = Mathf.Clamp01(localTime / dropDuration);
+                        float offsetY = EvaluateStandeeDropOffset(
+                            progress,
+                            map2StandeeDropHeight,
+                            map2StandeeBounceHeight);
+                        entry.Token.transform.position = entry.RestPosition + Vector3.up * offsetY;
+                    }
+
+                    yield return null;
+                }
+
+                for (int index = 0; index < standees.Count; index++)
+                {
+                    StandeeIntroTarget entry = standees[index];
+                    if (entry.Token == null)
+                    {
+                        continue;
+                    }
+
+                    SetStandeeRenderersEnabled(entry.Renderers, true);
+                    entry.Token.transform.position = entry.RestPosition;
+                }
+            }
+
+            playingOpeningAnimation = false;
+            isMoving = false;
+            ActivateCurrentPlayer();
+            UpdateHudStatus();
+            hud?.ShowOpeningHints();
+        }
+
+        private static void SetStandeeRenderersEnabled(List<Renderer> renderers, bool enabled)
+        {
+            if (renderers == null)
+            {
+                return;
+            }
+
+            for (int index = 0; index < renderers.Count; index++)
+            {
+                if (renderers[index] != null)
+                {
+                    renderers[index].enabled = enabled;
+                }
+            }
+        }
+
+        private static float EaseOutCubic(float t)
+        {
+            float inv = 1f - Mathf.Clamp01(t);
+            return 1f - inv * inv * inv;
+        }
+
+        private static float EvaluateStandeeDropOffset(
+            float progress,
+            float dropHeight,
+            float bounceHeight)
+        {
+            const float ImpactPoint = 0.82f;
+            if (progress <= ImpactPoint)
+            {
+                float fallT = progress / ImpactPoint;
+                return Mathf.Lerp(dropHeight, 0f, fallT * fallT * fallT);
+            }
+
+            if (bounceHeight <= 0f)
+            {
+                return 0f;
+            }
+
+            float bounceT = (progress - ImpactPoint) / (1f - ImpactPoint);
+            return Mathf.Sin(bounceT * Mathf.PI) * bounceHeight;
         }
 
         private void ConfigureCameraMap()
@@ -2040,6 +2341,11 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
+            if (playingOpeningAnimation)
+            {
+                return;
+            }
+
             TickCrowdTransitions();
 
             if (lastMonsterPhase != match.State.MonsterPhase)
@@ -2051,6 +2357,11 @@ namespace ProjectArtOfAll.Board
             }
 
             if (match.IsFinished)
+            {
+                return;
+            }
+
+            if (AvgStoryPlayer.IsAnyPlaying)
             {
                 return;
             }
