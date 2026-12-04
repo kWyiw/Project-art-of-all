@@ -3814,6 +3814,39 @@ namespace ProjectArtOfAll.Core.Checks
                     "Early events must come from the stage-one pool.");
             }
 
+            // 事件文本覆写：支持分别修改事件标题、描述与选项文案，重置后恢复默认值。
+            MatchEventCatalog.ApplyTextOverrides(new Dictionary<string, MatchEventTextOverride>
+            {
+                ["expedition"] = new MatchEventTextOverride
+                {
+                    Title = "馆藏征集委托",
+                    Description = "策展人在环形走廊前招募探险者。",
+                    Options = new[]
+                    {
+                        new MatchEventOptionTextOverride
+                        {
+                            Label = "临时搜罗",
+                            Description = "收编几件便宜习作。"
+                        }
+                    }
+                }
+            });
+            MatchEventDefinition expeditionEv = MatchEventCatalog.Get(MatchEventKind.Expedition);
+            Assert(
+                expeditionEv.Title == "馆藏征集委托" &&
+                expeditionEv.Description == "策展人在环形走廊前招募探险者。" &&
+                expeditionEv.Options[0].Label == "临时搜罗" &&
+                expeditionEv.Options[0].Description == "收编几件便宜习作。" &&
+                expeditionEv.Options[1].Label == expeditionEv.Options[1].DefaultLabel,
+                "Event text overrides must apply only specified fields and preserve defaults for others.");
+            MatchEventCatalog.ResetTexts();
+            Assert(
+                expeditionEv.Title == expeditionEv.DefaultTitle &&
+                expeditionEv.Description == expeditionEv.DefaultDescription &&
+                expeditionEv.Options[0].Label == expeditionEv.Options[0].DefaultLabel &&
+                expeditionEv.Options[0].Description == expeditionEv.Options[0].DefaultDescription,
+                "ResetTexts must restore all default event texts.");
+
             MatchController LandEvent(
                 MatchEventKind kind,
                 bool allPlayersLevelTwo = false,

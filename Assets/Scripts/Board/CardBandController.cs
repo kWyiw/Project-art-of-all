@@ -667,49 +667,9 @@ namespace ProjectArtOfAll.Board
             }
         }
 
-        private void AddFramedBorder(Transform parent, Color color, float thickness, float tick)
+        private static void AddFramedBorder(Transform parent, Color color, float thickness, float tick)
         {
-            AddEdge(parent, "EdgeT", color, new Vector2(0f, 1f), new Vector2(1f, 1f),
-                new Vector2(0f, -thickness), Vector2.zero);
-            AddEdge(parent, "EdgeB", color, new Vector2(0f, 0f), new Vector2(1f, 0f),
-                Vector2.zero, new Vector2(0f, thickness));
-            AddEdge(parent, "EdgeL", color, new Vector2(0f, 0f), new Vector2(0f, 1f),
-                Vector2.zero, new Vector2(thickness, 0f));
-            AddEdge(parent, "EdgeR", color, new Vector2(1f, 0f), new Vector2(1f, 1f),
-                new Vector2(-thickness, 0f), Vector2.zero);
-
-            float leg = thickness * 1.7f;
-            AddEdge(parent, "TickTLh", color, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(0f, -tick), new Vector2(tick, 0f));
-            AddEdge(parent, "TickTLv", color, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(0f, -tick), new Vector2(leg, 0f));
-            AddEdge(parent, "TickTRh", color, new Vector2(1f, 1f), new Vector2(1f, 1f),
-                new Vector2(-tick, -tick), Vector2.zero);
-            AddEdge(parent, "TickTRv", color, new Vector2(1f, 1f), new Vector2(1f, 1f),
-                new Vector2(-leg, -tick), Vector2.zero);
-            AddEdge(parent, "TickBLh", color, new Vector2(0f, 0f), new Vector2(0f, 0f),
-                Vector2.zero, new Vector2(tick, tick));
-            AddEdge(parent, "TickBLv", color, new Vector2(0f, 0f), new Vector2(0f, 0f),
-                Vector2.zero, new Vector2(leg, tick));
-            AddEdge(parent, "TickBRh", color, new Vector2(1f, 0f), new Vector2(1f, 0f),
-                new Vector2(-tick, 0f), new Vector2(0f, tick));
-            AddEdge(parent, "TickBRv", color, new Vector2(1f, 0f), new Vector2(1f, 0f),
-                new Vector2(-leg, 0f), new Vector2(0f, tick));
-        }
-
-        private static void AddEdge(
-            Transform parent,
-            string name,
-            Color color,
-            Vector2 anchorMin,
-            Vector2 anchorMax,
-            Vector2 offsetMin,
-            Vector2 offsetMax)
-        {
-            GameObject edge = BoardHudOverlayFactory.CreateBar(
-                parent, name, anchorMin, anchorMax, offsetMin, offsetMax, color);
-            RectTransform rect = edge.GetComponent<RectTransform>();
-            rect.pivot = new Vector2(0.5f, 0.5f);
+            CardRowRenderer.AddFramedBorder(parent, color, thickness, tick);
         }
 
         /// <summary>当前这一行的单格宽度，由 <see cref="CellWidthFor"/> 按行宽算出来后写入。</summary>

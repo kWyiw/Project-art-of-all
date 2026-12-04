@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5798fc86507586ad6231939d17f8c659, type: 3}
+  m_Name: EventTextCatalog
+  m_EditorClassIdentifier: 
+  events:
+  - eventId: expedition
+    title: "\u62DB\u52DF\uFF01\u2026\u2026\u5802\u5409\u8BC3\u5FB7\uFF1F"
+    description: "\u4F60\u5728\u6B64\u5904\u5076\u9047\u4E86\u4E00\u4F4D\u5934\u6234\u9A91\u58EB\u5934\u76D4\u7684\u8001\u4EBA\uFF0C\u4ED6\u9080\u8BF7\u4F60\u548C\u4ED6\u4E00\u8D77\u6700\u540E\u53D1\u8D77\u4E00\u573A\u4F1F\u5927\u7684\u51B2\u950B\u3002"
+    options:
+    - label: "\u52A0\u5165\u4ED6"
+      description: 
+    - label: "\u4FDD\u62A4\u4ED6"
+      description: 
+    - label: "\u62EF\u6551\u4ED6"
+      description: 
+  - eventId: mystery_drink
+    title: "\u65F6\u5149\u7279\u8C03"
+    description: "\u4F60\u5728\u6B64\u5904\u5076\u9047\u4E86\u4E00\u4F4D\u5947\u602A\u7684\u9152\u4FDD\uFF0C\u4ED6\u521B\u9020\u4E86\u4E00\u676F\u72EC\u5C5E\u4E8E\u4F60\u548C\u65F6\u5149\u7684\u7279\u8C03\u3002"
+    options:
+    - label: "\u597D\uFF0C\u6211\u559D\uFF01"
+      description: 
+    - label: "\u6162\u6162\u54C1\u9274"
+      description: 
+    - label: "\u80FD\u6253\u5305\u5417\uFF1F"
+      description: 
+  - eventId: unknown_trail
+    title: "\u672A\u62E9\u7684\u50FB\u5F84"
+    description: "\u4F60\u5728\u6B64\u5904\u770B\u5230\u4E86\u4E00\u6761\u6CA1\u6709\u8DEF\u6807\u7684\u5C0F\u5F84\uFF0C\u4E00\u4F4D\u5373\u5C06\u4F5C\u53E4\u7684\u4F5C\u5BB6\u613F\u610F\u5E26\u4F60\u4E00\u7A0B\u3002"
+    options:
+    - label: "\u968F\u4FBF\u8D70\u8D70"
+      description: 
+    - label: "\u8DDF\u968F\u4F5C\u5BB6"
+      description: 
+  - eventId: raid
+    title: "\u5173\u4E8E\u6218\u4E89\u7684\u96C6\u4F53\u6027\u8BB0\u5FC6"
+    description: "\u4F60\u5728\u6B64\u5904\u770B\u5230\u4E00\u6761\u5F81\u5175\u516C\u544A\u3002\u6700\u7EC8\uFF0C\u6068\u706B\u3001\u6D41\u5411\u539F\u91CE\u3002"
+    options:
+    - label: "\u6536\u4E70\u795E\u7947\u2026\u2026"
+      description: "\u652F\u4ED8 10 \u788E\u7247\uFF0C\u83B7\u5F97\u300C\u51F6\u5668\u300D\uFF0C\u63A5\u4E0B\u6765
+        3 \u4E2A\u56DE\u5408\u5C3D\u60C5\u6740\u622E\u5427\u3002"
+    - label: "\u2026\u2026\u6216\u8005\u4E0E\u7942\u4E00\u6218\u3002"
+      description: "\u5931\u53BB 1 \u80DC\u573A\uFF0C\u7ACB\u5373\u83B7\u5F97 5 \u788E\u7247"
+  - eventId: biovirus
+    title: "\u6216\u8BB8\u662F\u4E00\u573A\u65B0\u7684\u761F\u75AB"
+    description: "\u4F60\u5728\u6B64\u5904\u89C1\u5230\u4E86\u4E00\u4F4D\u9E1F\u5634\u533B\u751F\uFF0C\u4ED6\u6458\u4E0B\u4E86\u9762\u5177\uFF0C\u9080\u8BF7\u4F60\u5171\u8D74\u4E00\u573A\u65B0\u7684\u8FDC\u5F81\u3002"
+    options:
+    - label: "\u52A0\u5165\u4ED6"
+      description: 
+    - label: "\u4E70\u901A\u4ED6"
+      description: 

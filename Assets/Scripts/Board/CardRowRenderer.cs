@@ -284,19 +284,19 @@ namespace ProjectArtOfAll.Board
 
             float leg = thickness * 1.7f;
             AddEdge(parent, "TickTLh", color, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(0f, -tick), new Vector2(tick, 0f));
+                new Vector2(0f, -leg), new Vector2(tick, 0f));
             AddEdge(parent, "TickTLv", color, new Vector2(0f, 1f), new Vector2(0f, 1f),
                 new Vector2(0f, -tick), new Vector2(leg, 0f));
             AddEdge(parent, "TickTRh", color, new Vector2(1f, 1f), new Vector2(1f, 1f),
-                new Vector2(-tick, -tick), Vector2.zero);
+                new Vector2(-tick, -leg), Vector2.zero);
             AddEdge(parent, "TickTRv", color, new Vector2(1f, 1f), new Vector2(1f, 1f),
                 new Vector2(-leg, -tick), Vector2.zero);
             AddEdge(parent, "TickBLh", color, new Vector2(0f, 0f), new Vector2(0f, 0f),
-                Vector2.zero, new Vector2(tick, tick));
+                Vector2.zero, new Vector2(tick, leg));
             AddEdge(parent, "TickBLv", color, new Vector2(0f, 0f), new Vector2(0f, 0f),
                 Vector2.zero, new Vector2(leg, tick));
             AddEdge(parent, "TickBRh", color, new Vector2(1f, 0f), new Vector2(1f, 0f),
-                new Vector2(-tick, 0f), new Vector2(0f, tick));
+                new Vector2(-tick, 0f), new Vector2(0f, leg));
             AddEdge(parent, "TickBRv", color, new Vector2(1f, 0f), new Vector2(1f, 0f),
                 new Vector2(-leg, 0f), new Vector2(0f, tick));
         }

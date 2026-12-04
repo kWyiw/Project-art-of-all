@@ -116,8 +116,10 @@ namespace ProjectArtOfAll.Core.Match
                 throw new ArgumentOutOfRangeException(nameof(cardWidth));
             }
 
-            Label = label;
-            Description = description ?? string.Empty;
+            DefaultLabel = label;
+            DefaultDescription = description ?? string.Empty;
+            Label = DefaultLabel;
+            Description = DefaultDescription;
             ShardCost = shardCost;
             Effect = effect;
             SlotSize = slotSize;
@@ -136,9 +138,25 @@ namespace ProjectArtOfAll.Core.Match
                 : ComputeCardWidth(effect, slotSize, count, cardIds);
         }
 
-        public string Label { get; }
+        public string DefaultLabel { get; }
 
-        public string Description { get; }
+        public string DefaultDescription { get; }
+
+        public string Label { get; private set; }
+
+        public string Description { get; private set; }
+
+        internal void SetText(string label, string description)
+        {
+            Label = string.IsNullOrWhiteSpace(label) ? DefaultLabel : label.Trim();
+            Description = description ?? DefaultDescription;
+        }
+
+        internal void ResetText()
+        {
+            Label = DefaultLabel;
+            Description = DefaultDescription;
+        }
 
         public int ShardCost { get; }
 
@@ -221,8 +239,10 @@ namespace ProjectArtOfAll.Core.Match
 
             Kind = kind;
             Id = id;
-            Title = title ?? string.Empty;
-            Description = description ?? string.Empty;
+            DefaultTitle = title ?? string.Empty;
+            DefaultDescription = description ?? string.Empty;
+            Title = DefaultTitle;
+            Description = DefaultDescription;
             Options = new ReadOnlyCollection<MatchEventOption>(list);
         }
 
@@ -230,11 +250,44 @@ namespace ProjectArtOfAll.Core.Match
 
         public string Id { get; }
 
-        public string Title { get; }
+        public string DefaultTitle { get; }
 
-        public string Description { get; }
+        public string DefaultDescription { get; }
+
+        public string Title { get; private set; }
+
+        public string Description { get; private set; }
 
         public IReadOnlyList<MatchEventOption> Options { get; }
+
+        internal void SetText(string title, string description)
+        {
+            Title = string.IsNullOrWhiteSpace(title) ? DefaultTitle : title.Trim();
+            Description = description ?? DefaultDescription;
+        }
+
+        internal void ResetText()
+        {
+            Title = DefaultTitle;
+            Description = DefaultDescription;
+            for (int i = 0; i < Options.Count; i++)
+            {
+                Options[i].ResetText();
+            }
+        }
+    }
+
+    public sealed class MatchEventOptionTextOverride
+    {
+        public string Label { get; set; }
+        public string Description { get; set; }
+    }
+
+    public sealed class MatchEventTextOverride
+    {
+        public string Title { get; set; }
+        public string Description { get; set; }
+        public IReadOnlyList<MatchEventOptionTextOverride> Options { get; set; }
     }
 
     /// <summary>玩家停在事件格时正在进行的选择。</summary>
@@ -312,6 +365,63 @@ namespace ProjectArtOfAll.Core.Match
         };
 
         public static IReadOnlyList<MatchEventDefinition> All => Definitions;
+
+        /// <summary>
+        /// 用外部映射覆写事件标题、描述与选项文本；未提供或留空的字段保持默认文案。
+        /// </summary>
+        public static void ApplyTextOverrides(IReadOnlyDictionary<string, MatchEventTextOverride> overrides)
+        {
+            ResetTexts();
+            if (overrides == null || overrides.Count == 0)
+            {
+                return;
+            }
+
+            for (int i = 0; i < Definitions.Length; i++)
+            {
+                MatchEventDefinition def = Definitions[i];
+                if (!overrides.TryGetValue(def.Id, out MatchEventTextOverride data) || data == null)
+                {
+                    continue;
+                }
+
+                string nextTitle = string.IsNullOrWhiteSpace(data.Title) ? def.DefaultTitle : data.Title.Trim();
+                string nextDesc = string.IsNullOrEmpty(data.Description) ? def.DefaultDescription : data.Description;
+                def.SetText(nextTitle, nextDesc);
+
+                if (data.Options == null)
+                {
+                    continue;
+                }
+
+                int count = Math.Min(def.Options.Count, data.Options.Count);
+                for (int j = 0; j < count; j++)
+                {
+                    MatchEventOptionTextOverride optOverride = data.Options[j];
+                    if (optOverride == null)
+                    {
+                        continue;
+                    }
+
+                    MatchEventOption option = def.Options[j];
+                    string optLabel = string.IsNullOrWhiteSpace(optOverride.Label)
+                        ? option.DefaultLabel
+                        : optOverride.Label.Trim();
+                    string optDesc = string.IsNullOrEmpty(optOverride.Description)
+                        ? option.DefaultDescription
+                        : optOverride.Description;
+                    option.SetText(optLabel, optDesc);
+                }
+            }
+        }
+
+        public static void ResetTexts()
+        {
+            for (int i = 0; i < Definitions.Length; i++)
+            {
+                Definitions[i].ResetText();
+            }
+        }
 
         public static MatchEventDefinition Get(MatchEventKind kind)
         {
