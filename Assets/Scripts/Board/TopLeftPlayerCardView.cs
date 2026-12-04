@@ -1,6 +1,8 @@
 using ProjectArtOfAll.Core.Match;
+using ProjectArtOfAll.Flow;
 using ProjectArtOfAll.UI;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace ProjectArtOfAll.Board
@@ -38,6 +40,37 @@ namespace ProjectArtOfAll.Board
         [SerializeField] private Text currencyValueText;
         [SerializeField] private Text progressValueText;
         [SerializeField] private RectTransform progressFillRect;
+
+        private int displayedPlayerId;
+        private int displayedShards;
+        private int displayedWins;
+        private GameObject devInputPopup;
+        private InputField devInputField;
+        private Text devInputTitle;
+        private bool devEditingWins;
+        private bool devHitAreasInitialized;
+
+        private void Awake()
+        {
+            EnsureDevHitAreas();
+        }
+
+        private void Update()
+        {
+            if (devInputPopup == null || !devInputPopup.activeSelf)
+            {
+                return;
+            }
+
+            if (Input.GetKeyDown(KeyCode.Escape))
+            {
+                CloseDevInput();
+            }
+            else if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
+            {
+                SubmitDevInput();
+            }
+        }
 
         public bool HasPortraitSprite =>
             portraitImage != null && portraitImage.sprite != null && astronautGirlPortrait != null;
@@ -202,6 +235,11 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
+            EnsureDevHitAreas();
+            displayedPlayerId = player.Id;
+            displayedShards = player.Shards;
+            displayedWins = player.Wins;
+
             ApplyCharacterTheme(player.Id);
 
             if (levelValueText != null)
@@ -215,7 +253,7 @@ namespace ProjectArtOfAll.Board
             }
 
             int wins = player.Wins;
-            int target = player.Level >= 6
+            int winsTarget = player.Level >= 6
                 ? NormaRules.GetThreshold(5, NormaType.Wins)
                 : Mathf.Max(1, NormaRules.GetThreshold(player.Level, NormaType.Wins));
 
@@ -225,12 +263,21 @@ namespace ProjectArtOfAll.Board
                 progressValueText.text = string.Concat(
                     wins.ToString(),
                     "/",
-                    target.ToString());
+                    winsTarget.ToString());
+            }
+
+            if (progressFillRect != null)
+            {
+                Image fillImg = progressFillRect.GetComponent<Image>();
+                if (fillImg != null)
+                {
+                    fillImg.color = RhodesCyan;
+                }
             }
 
             SetProgressRatio(player.Level >= 6
                 ? 1f
-                : Mathf.Clamp01((float)wins / target));
+                : Mathf.Clamp01((float)wins / winsTarget));
         }
 
         private void ApplyCharacterTheme(int playerId)
@@ -308,6 +355,196 @@ namespace ProjectArtOfAll.Board
             if (progressFillRect != null)
             {
                 progressFillRect.anchorMax = new Vector2(ratio, 1f);
+            }
+        }
+
+        private void EnsureDevHitAreas()
+        {
+            if (devHitAreasInitialized || !Application.isPlaying)
+            {
+                return;
+            }
+
+            devHitAreasInitialized = true;
+            CreateDevRightClickZone("DevCurrencyHit", 144f, -92f, 132f, 30f, isWins: false);
+            CreateDevRightClickZone("DevProgressHit", 144f, -125f, 132f, 30f, isWins: true);
+        }
+
+        private void CreateDevRightClickZone(string name, float x, float y, float w, float h, bool isWins)
+        {
+            Transform existing = transform.Find(name);
+            GameObject go = existing != null
+                ? existing.gameObject
+                : new GameObject(name, typeof(RectTransform), typeof(Image));
+            if (existing == null)
+            {
+                go.transform.SetParent(transform, false);
+            }
+
+            Image img = go.GetComponent<Image>() ?? go.AddComponent<Image>();
+            img.color = Color.clear;
+            img.raycastTarget = true;
+            SetBox(img.rectTransform, x, y, w, h);
+
+            DevStatRightClickHandler handler = go.GetComponent<DevStatRightClickHandler>()
+                ?? go.AddComponent<DevStatRightClickHandler>();
+            handler.Bind(() => OpenDevInput(isWins));
+        }
+
+        private void OpenDevInput(bool editWins)
+        {
+            if (!GameSettings.DeveloperMode)
+            {
+                return;
+            }
+
+            devEditingWins = editWins;
+            EnsureDevInputPopup();
+            if (devInputPopup == null || devInputField == null)
+            {
+                return;
+            }
+
+            RectTransform popupRect = devInputPopup.GetComponent<RectTransform>();
+            popupRect.anchoredPosition = new Vector2(298f, editWins ? -122f : -88f);
+
+            if (devInputTitle != null)
+            {
+                devInputTitle.text = editWins
+                    ? $"修改 P{displayedPlayerId + 1} 胜场 (P)"
+                    : $"修改 P{displayedPlayerId + 1} 碎片 (G)";
+            }
+
+            devInputPopup.SetActive(true);
+            devInputPopup.transform.SetAsLastSibling();
+            devInputField.text = (editWins ? displayedWins : displayedShards).ToString();
+            devInputField.Select();
+            devInputField.ActivateInputField();
+        }
+
+        private void SubmitDevInput()
+        {
+            if (devInputField == null)
+            {
+                CloseDevInput();
+                return;
+            }
+
+            if (int.TryParse(devInputField.text.Trim(), out int value))
+            {
+                value = Mathf.Max(0, value);
+                BoardGameplayController gameplay = FindObjectOfType<BoardGameplayController>();
+                if (gameplay != null)
+                {
+                    if (devEditingWins)
+                    {
+                        gameplay.SetDeveloperPlayerStats(displayedPlayerId, wins: value);
+                    }
+                    else
+                    {
+                        gameplay.SetDeveloperPlayerStats(displayedPlayerId, shards: value);
+                    }
+                }
+            }
+
+            CloseDevInput();
+        }
+
+        private void CloseDevInput()
+        {
+            if (devInputPopup != null)
+            {
+                devInputPopup.SetActive(false);
+            }
+        }
+
+        private void EnsureDevInputPopup()
+        {
+            if (devInputPopup != null)
+            {
+                return;
+            }
+
+            Font useFont = BoardHudOverlayFactory.CreateFont();
+            GameObject popup = new GameObject(
+                "DevStatInputPopup",
+                typeof(RectTransform),
+                typeof(Image),
+                typeof(Outline),
+                typeof(Shadow));
+            popup.transform.SetParent(transform, false);
+            RectTransform rect = popup.GetComponent<RectTransform>();
+            SetBox(rect, 298f, -88f, 224f, 88f);
+
+            popup.GetComponent<Image>().color = PureWhite;
+            Outline outline = popup.GetComponent<Outline>();
+            outline.effectColor = InkBlack;
+            outline.effectDistance = new Vector2(2f, -2f);
+            Shadow shadow = popup.GetComponent<Shadow>();
+            shadow.effectColor = new Color(0f, 0f, 0f, 0.30f);
+            shadow.effectDistance = new Vector2(5f, -6f);
+
+            CreateRectBar(popup.transform, "HeaderBar", InkBlack, 0f, 0f, 224f, 24f);
+            devInputTitle = CreateLabel(
+                popup.transform, "Title", "修改数值", useFont, 12, FontStyle.Bold, TacticalYellow, TextAnchor.MiddleLeft);
+            SetBox(devInputTitle.rectTransform, 10f, 0f, 204f, 24f);
+
+            // InputField
+            GameObject fieldObj = new GameObject("InputField", typeof(RectTransform), typeof(Image), typeof(Outline), typeof(InputField));
+            fieldObj.transform.SetParent(popup.transform, false);
+            SetBox(fieldObj.GetComponent<RectTransform>(), 10f, -34f, 128f, 34f);
+            fieldObj.GetComponent<Image>().color = PortraitBackdrop;
+            Outline fieldOutline = fieldObj.GetComponent<Outline>();
+            fieldOutline.effectColor = InkBlack;
+            fieldOutline.effectDistance = new Vector2(1.5f, -1.5f);
+
+            Text textComp = CreateLabel(fieldObj.transform, "Text", string.Empty, useFont, 16, FontStyle.Bold, InkBlack, TextAnchor.MiddleLeft);
+            textComp.supportRichText = false;
+            textComp.rectTransform.anchorMin = Vector2.zero;
+            textComp.rectTransform.anchorMax = Vector2.one;
+            textComp.rectTransform.offsetMin = new Vector2(8f, 2f);
+            textComp.rectTransform.offsetMax = new Vector2(-8f, -2f);
+
+            devInputField = fieldObj.GetComponent<InputField>();
+            devInputField.textComponent = textComp;
+            devInputField.contentType = InputField.ContentType.IntegerNumber;
+            devInputField.characterLimit = 6;
+
+            // Confirm Button
+            GameObject okObj = new GameObject("OkButton", typeof(RectTransform), typeof(Image), typeof(Outline), typeof(Button));
+            okObj.transform.SetParent(popup.transform, false);
+            SetBox(okObj.GetComponent<RectTransform>(), 146f, -34f, 68f, 34f);
+            okObj.GetComponent<Image>().color = TacticalYellow;
+            Outline okOutline = okObj.GetComponent<Outline>();
+            okOutline.effectColor = InkBlack;
+            okOutline.effectDistance = new Vector2(1.5f, -1.5f);
+            okObj.GetComponent<Button>().onClick.AddListener(SubmitDevInput);
+
+            Text okLabel = CreateLabel(okObj.transform, "Label", "确定", useFont, 14, FontStyle.Bold, InkBlack, TextAnchor.MiddleCenter);
+            Stretch(okLabel.rectTransform);
+
+            Text hint = CreateLabel(popup.transform, "Hint", "Enter 确认 · Esc 取消", useFont, 11, FontStyle.Normal, MutedGray, TextAnchor.MiddleLeft);
+            SetBox(hint.rectTransform, 10f, -70f, 204f, 16f);
+
+            popup.SetActive(false);
+            devInputPopup = popup;
+        }
+
+        private sealed class DevStatRightClickHandler : MonoBehaviour, IPointerClickHandler
+        {
+            private System.Action onRightClick;
+
+            public void Bind(System.Action callback)
+            {
+                onRightClick = callback;
+            }
+
+            public void OnPointerClick(PointerEventData eventData)
+            {
+                if (eventData != null && eventData.button == PointerEventData.InputButton.Right)
+                {
+                    onRightClick?.Invoke();
+                }
             }
         }
 

@@ -167,14 +167,17 @@ namespace ProjectArtOfAll.Board
             Text meta = BoardHudOverlayFactory.CreateText(
                 widget.transform,
                 "Meta",
-                CardText.Meta(card.Definition),
+                CardText.FaceMeta(card.Definition),
                 font,
                 Mathf.Max(11, fontSize - 4),
                 FontStyle.Normal,
-                new Vector2(10f, -8f - fontSize - 10f),
-                new Vector2(width - 20f, fontSize + 4f),
+                new Vector2(10f, -8f - fontSize - 8f),
+                new Vector2(width - 20f, (fontSize + 4f) * 2.2f),
                 TextAnchor.UpperLeft);
             meta.color = InBattle ? Brass : MutedColor;
+            meta.lineSpacing = 1.1f;
+            meta.horizontalOverflow = HorizontalWrapMode.Wrap;
+            meta.verticalOverflow = VerticalWrapMode.Overflow;
 
             // 卡面不写效果：完整效果只在悬停信息窗里显示（CardTooltip 用设计稿原文）。
             BoardHudOverlayFactory.CreateText(

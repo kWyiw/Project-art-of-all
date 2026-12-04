@@ -1,3 +1,4 @@
+using ProjectArtOfAll.AVG;
 using ProjectArtOfAll.Board;
 using ProjectArtOfAll.Flow;
 using UnityEngine;
@@ -7,23 +8,27 @@ namespace ProjectArtOfAll.UI
 {
     /// <summary>
     /// 通用设置面板：主菜单与游戏内暂停菜单共用同一份（同名、同布局、同 <see cref="GameSettings"/>）。
-    /// 表现设置与本地开发工具开关共用这一面板；开发者模式只开放调试入口，不改正常规则。
+    /// 对齐 Map2 白底、2px 墨黑描边、黑色顶栏、浅阴影与战术黄高亮规范。
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class GameSettingsPanel : MonoBehaviour
     {
-        private const float PanelWidth = 560f;
-        private const float PanelHeight = 486f;
+        private const float PanelWidth = 580f;
+        private const float PanelHeight = 472f;
+        private const float HeaderHeight = 40f;
 
-        private static readonly Color ScrimColor = new Color(0.012f, 0.02f, 0.024f, 0.72f);
-        private static readonly Color PanelColor = new Color(0.048f, 0.078f, 0.09f, 0.99f);
-        private static readonly Color Brass = new Color(0.92f, 0.69f, 0.27f, 1f);
-        private static readonly Color TextColor = new Color(0.94f, 0.93f, 0.88f, 1f);
-        private static readonly Color MutedText = new Color(0.64f, 0.66f, 0.63f, 1f);
+        private static readonly Color ScrimColor = new Color(0.03f, 0.04f, 0.06f, 0.72f);
+        private static readonly Color PanelWhite = AvgUiTheme.PureWhite;
+        private static readonly Color SoftPanelGray = new Color(0.945f, 0.955f, 0.97f, 1f);
+        private static readonly Color HoverGray = new Color(0.89f, 0.91f, 0.94f, 1f);
+        private static readonly Color InkBlack = AvgUiTheme.InkBlack;
+        private static readonly Color BodyInk = AvgUiTheme.BodyInk;
+        private static readonly Color MutedText = AvgUiTheme.MutedGray;
+        private static readonly Color DividerGray = AvgUiTheme.DividerGray;
+        private static readonly Color TacticalYellow = AvgUiTheme.TacticalYellow;
+        private static readonly Color TacticalYellowHover = new Color(1f, 0.84f, 0.22f, 1f);
 
         [SerializeField] private Font font;
-        [SerializeField] private Slider cardScaleSlider;
-        [SerializeField] private Text cardScaleValue;
         [SerializeField] private Button followButton;
         [SerializeField] private Text followLabel;
         [SerializeField] private Button autoButton;
@@ -59,88 +64,171 @@ namespace ProjectArtOfAll.UI
             scrim.color = ScrimColor;
             scrim.raycastTarget = true;
 
-            GameSettingsPanel panel = rootObject.AddComponent<GameSettingsPanel>();
-            panel.font = font;
-            panel.Build(onClose);
             rootObject.SetActive(false);
+            GameSettingsPanel panel = rootObject.AddComponent<GameSettingsPanel>();
+            panel.font = font != null ? font : BoardHudOverlayFactory.CreateFont();
+            panel.Build(onClose);
             return panel;
         }
 
         private void Build(System.Action onClose)
         {
-            GameObject panelObject = BoardHudOverlayFactory.CreateBar(
-                transform, "Panel",
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(-PanelWidth * 0.5f, -PanelHeight * 0.5f),
-                new Vector2(PanelWidth * 0.5f, PanelHeight * 0.5f),
-                PanelColor);
-
-            Label(panelObject.transform, "Title", "设置", 24f, 22f, PanelWidth - 48f, 34f,
-                26, FontStyle.Bold, TextAnchor.MiddleCenter).color = Brass;
-
-            Label(panelObject.transform, "Hint", "表现选项与本地开发工具",
-                    24f, 58f, PanelWidth - 48f, 22f,
-                    13, FontStyle.Normal, TextAnchor.MiddleCenter).color = MutedText;
-
-            // 卡槽大小 --------------------------------------------------------
-            Label(panelObject.transform, "CardScaleLabel", "卡槽大小", 24f, 104f, 110f, 26f,
-                14, FontStyle.Normal, TextAnchor.MiddleLeft).color = TextColor;
-
-            cardScaleSlider = MakeSlider(
-                panelObject.transform,
-                new Vector2(140f, -105f),
-                new Vector2(240f, 24f),
-                GameSettings.MinimumCardScale,
-                GameSettings.MaximumCardScale,
-                GameSettings.CardScale);
-
-            cardScaleValue = Label(panelObject.transform, "CardScaleValue", "100%",
-                396f, 104f, 70f, 26f, 14, FontStyle.Normal, TextAnchor.MiddleRight);
-            cardScaleValue.color = Brass;
-
-            cardScaleSlider.onValueChanged.AddListener(value =>
+            if (font == null)
             {
-                cardScaleValue.text = Mathf.RoundToInt(value * 100f) + "%";
-                GameSettings.CardScale = value;
-            });
+                font = BoardHudOverlayFactory.CreateFont();
+            }
 
-            // 开关 ------------------------------------------------------------
-            followButton = MakeToggle(panelObject.transform, "镜头跟随", 150f, () =>
+            Image scrim = GetComponent<Image>();
+            if (scrim != null)
+            {
+                scrim.color = ScrimColor;
+                scrim.raycastTarget = true;
+            }
+
+            GameObject panelObject = new GameObject("Panel", typeof(RectTransform));
+            RectTransform panelRect = panelObject.GetComponent<RectTransform>();
+            panelRect.SetParent(transform, false);
+            panelRect.anchorMin = new Vector2(0.5f, 0.5f);
+            panelRect.anchorMax = new Vector2(0.5f, 0.5f);
+            panelRect.pivot = new Vector2(0.5f, 0.5f);
+            panelRect.anchoredPosition = Vector2.zero;
+            panelRect.sizeDelta = new Vector2(PanelWidth, PanelHeight);
+
+            AvgUiTheme.ApplyWhiteCardStyle(panelObject, PanelWhite, raycastTarget: true);
+            Shadow panelShadow = panelObject.GetComponent<Shadow>();
+            if (panelShadow != null)
+            {
+                panelShadow.effectDistance = new Vector2(8f, -10f);
+            }
+
+            // 顶部工业风黑色标头条（对齐 Map2 弹窗规范）
+            GameObject headerBar = BoardHudOverlayFactory.CreateBar(
+                panelRect,
+                "HeaderBar",
+                new Vector2(0f, 1f),
+                new Vector2(1f, 1f),
+                new Vector2(0f, -HeaderHeight),
+                Vector2.zero,
+                InkBlack);
+
+            Font timesFont = Font.CreateDynamicFontFromOSFont("Times New Roman", 16);
+            Text headerTag = BoardHudOverlayFactory.CreateText(
+                headerBar.transform,
+                "HeaderTag",
+                "SYSTEM // SETTINGS",
+                timesFont != null ? timesFont : font,
+                14,
+                FontStyle.Bold,
+                new Vector2(20f, 0f),
+                new Vector2(320f, HeaderHeight),
+                TextAnchor.MiddleLeft);
+            headerTag.color = PanelWhite;
+
+            Text headerBadge = BoardHudOverlayFactory.CreateText(
+                headerBar.transform,
+                "HeaderBadge",
+                "CONFIG",
+                timesFont != null ? timesFont : font,
+                12,
+                FontStyle.Bold,
+                new Vector2(PanelWidth - 140f, 0f),
+                new Vector2(120f, HeaderHeight),
+                TextAnchor.MiddleRight);
+            headerBadge.color = TacticalYellow;
+
+            // 左侧 6px 战术黄强调竖条
+            BoardHudOverlayFactory.CreateBar(
+                panelRect,
+                "LeftAccentStrip",
+                new Vector2(0f, 0f),
+                new Vector2(0f, 1f),
+                Vector2.zero,
+                new Vector2(6f, -HeaderHeight),
+                TacticalYellow);
+
+            // 标题与副标题
+            BoardHudOverlayFactory.CreateBar(
+                panelRect,
+                "TitleSwatch",
+                new Vector2(0f, 1f),
+                new Vector2(0f, 1f),
+                new Vector2(28f, -84f),
+                new Vector2(34f, -58f),
+                TacticalYellow);
+
+            Label(panelRect, "Title", "设置", 44f, 54f, PanelWidth - 88f, 34f,
+                26, FontStyle.Bold, TextAnchor.MiddleLeft).color = InkBlack;
+
+            Label(panelRect, "Hint", "表现选项与本地开发工具",
+                44f, 88f, PanelWidth - 88f, 22f,
+                13, FontStyle.Normal, TextAnchor.MiddleLeft).color = MutedText;
+
+            BoardHudOverlayFactory.CreateBar(
+                panelRect,
+                "TopDivider",
+                new Vector2(0f, 1f),
+                new Vector2(1f, 1f),
+                new Vector2(28f, -118f),
+                new Vector2(-28f, -117f),
+                DividerGray);
+
+            // 开关行（已移除「卡槽大小」，其余 4 项保持不变）
+            followButton = MakeToggle(panelRect, "镜头跟随", 132f, () =>
                 GameSettings.CameraFollow = !GameSettings.CameraFollow);
             followLabel = followButton.GetComponentInChildren<Text>();
 
-            autoButton = MakeToggle(panelObject.transform, "掉帧自动降档", 194f, () =>
+            autoButton = MakeToggle(panelRect, "性能优化(实验性)", 184f, () =>
                 GameSettings.AutoQuality = !GameSettings.AutoQuality);
             autoLabel = autoButton.GetComponentInChildren<Text>();
 
             // CPU 难度：只改 AI 的决策参数，四档人格式权重照旧按座位分配。
-            difficultyButton = MakeToggle(panelObject.transform, "CPU 难度", 238f, () =>
+            difficultyButton = MakeToggle(panelRect, "CPU 难度", 236f, () =>
                 GameSettings.CpuDifficultyLevel = (GameSettings.CpuDifficultyLevel + 1) % 3);
             difficultyLabel = difficultyButton.GetComponentInChildren<Text>();
 
 #if UNITY_EDITOR
             developerButton = MakeToggle(
-                panelObject.transform,
+                panelRect,
                 "开发者模式",
-                282f,
+                288f,
                 () => GameSettings.DeveloperMode = !GameSettings.DeveloperMode,
                 "Button_DeveloperMode");
             developerLabel = developerButton.GetComponentInChildren<Text>();
 #endif
 
             BoardHudOverlayFactory.CreateBar(
-                panelObject.transform, "Divider",
-                new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(24f, -330f), new Vector2(PanelWidth - 24f, -329f),
-                new Color(0.86f, 0.62f, 0.20f, 0.55f));
+                panelRect,
+                "Divider",
+                new Vector2(0f, 1f),
+                new Vector2(1f, 1f),
+                new Vector2(28f, -352f),
+                new Vector2(-28f, -351f),
+                DividerGray);
 
-            resetButton = MakeButton(panelObject.transform, "恢复默认", 24f, 350f, 200f, 44f, () =>
-            {
-                GameSettings.ResetToDefaults();
-                RefreshControls();
-            });
+            resetButton = MakeActionButton(
+                panelRect,
+                "恢复默认",
+                28f,
+                368f,
+                238f,
+                46f,
+                SoftPanelGray,
+                InkBlack,
+                () =>
+                {
+                    GameSettings.ResetToDefaults();
+                    RefreshControls();
+                });
 
-            backButton = MakeButton(panelObject.transform, "返回", PanelWidth - 24f - 200f, 350f, 200f, 44f,
+            backButton = MakeActionButton(
+                panelRect,
+                "返回",
+                PanelWidth - 28f - 238f,
+                368f,
+                238f,
+                46f,
+                InkBlack,
+                TacticalYellow,
                 () =>
                 {
                     Hide();
@@ -148,27 +236,56 @@ namespace ProjectArtOfAll.UI
                 });
             onCloseCallback = onClose;
 
-            Label(panelObject.transform, "Footer",
-                    "设置会保存到 PlayerPrefs，下次启动沿用",
-                    24f, 410f, PanelWidth - 48f, 22f,
-                    12, FontStyle.Normal, TextAnchor.MiddleCenter).color = MutedText;
+            Label(panelRect, "Footer",
+                "设置会保存到 PlayerPrefs，下次启动沿用",
+                28f, 430f, PanelWidth - 56f, 22f,
+                12, FontStyle.Normal, TextAnchor.MiddleCenter).color = MutedText;
 
             RefreshControls();
         }
 
+        private void RebuildHierarchyForMap2Style()
+        {
+            for (int index = transform.childCount - 1; index >= 0; index--)
+            {
+                GameObject child = transform.GetChild(index).gameObject;
+                child.SetActive(false);
+                if (Application.isPlaying)
+                {
+                    child.transform.SetParent(null, false);
+                    Destroy(child);
+                }
+                else
+                {
+                    DestroyImmediate(child);
+                }
+            }
+
+            followButton = null;
+            followLabel = null;
+            autoButton = null;
+            autoLabel = null;
+            difficultyButton = null;
+            difficultyLabel = null;
+            developerButton = null;
+            developerLabel = null;
+            resetButton = null;
+            backButton = null;
+
+            Build(onCloseCallback);
+        }
+
         public void Bind()
         {
-            EnsureDeveloperToggle();
-
-            if (cardScaleSlider != null)
+            Transform panel = transform.Find("Panel");
+            if (panel == null ||
+                panel.Find("HeaderBar") == null ||
+                panel.Find("CardScaleLabel") != null)
             {
-                cardScaleSlider.onValueChanged.RemoveAllListeners();
-                cardScaleSlider.onValueChanged.AddListener(value =>
-                {
-                    cardScaleValue.text = Mathf.RoundToInt(value * 100f) + "%";
-                    GameSettings.CardScale = value;
-                });
+                RebuildHierarchyForMap2Style();
             }
+
+            EnsureDeveloperToggle();
 
             BindToggle(followButton, () =>
                 GameSettings.CameraFollow = !GameSettings.CameraFollow);
@@ -244,15 +361,17 @@ namespace ProjectArtOfAll.UI
                 developerButton = MakeToggle(
                     panel,
                     "开发者模式",
-                    282f,
+                    288f,
                     () => GameSettings.DeveloperMode = !GameSettings.DeveloperMode,
                     "Button_DeveloperMode");
                 developerLabel = developerButton.GetComponentInChildren<Text>();
                 return;
             }
 
-            developerLabel = label.GetComponent<Text>();
             developerButton = button.GetComponent<Button>();
+            developerLabel = developerButton != null
+                ? developerButton.GetComponentInChildren<Text>()
+                : label.GetComponent<Text>();
 #endif
         }
 
@@ -282,40 +401,58 @@ namespace ProjectArtOfAll.UI
         {
             GameSettings.EnsureLoaded();
 
-            if (cardScaleSlider != null)
-            {
-                cardScaleSlider.SetValueWithoutNotify(GameSettings.CardScale);
-            }
-
-            if (cardScaleValue != null)
-            {
-                cardScaleValue.text = Mathf.RoundToInt(GameSettings.CardScale * 100f) + "%";
-            }
-
             if (followLabel != null)
             {
                 followLabel.text = GameSettings.CameraFollow ? "开" : "关";
+                ApplyToggleStyle(followButton, GameSettings.CameraFollow);
             }
 
             if (autoLabel != null)
             {
                 autoLabel.text = GameSettings.AutoQuality ? "开" : "关";
+                ApplyToggleStyle(autoButton, GameSettings.AutoQuality);
             }
 
             if (difficultyLabel != null)
             {
                 difficultyLabel.text = GameSettings.CpuDifficultyLabel;
+                ApplyToggleStyle(difficultyButton, true);
             }
 
             if (developerLabel != null)
             {
                 developerLabel.text = GameSettings.DeveloperMode ? "开" : "关";
+                ApplyToggleStyle(developerButton, GameSettings.DeveloperMode);
             }
+        }
+
+        private static void ApplyToggleStyle(Button button, bool highlighted)
+        {
+            if (button == null)
+            {
+                return;
+            }
+
+            Color baseColor = highlighted ? TacticalYellow : SoftPanelGray;
+            Color hoverColor = highlighted ? TacticalYellowHover : HoverGray;
+            Image bg = button.GetComponent<Image>();
+            if (bg != null)
+            {
+                bg.color = baseColor;
+            }
+
+            ColorBlock colors = button.colors;
+            colors.normalColor = baseColor;
+            colors.highlightedColor = hoverColor;
+            colors.selectedColor = hoverColor;
+            colors.pressedColor = TacticalYellow;
+            colors.fadeDuration = 0.07f;
+            button.colors = colors;
         }
 
         public void Show()
         {
-            RefreshControls();
+            Bind();
             gameObject.SetActive(true);
             transform.SetAsLastSibling();
         }
@@ -354,7 +491,7 @@ namespace ProjectArtOfAll.UI
                 new Vector2(x, -y), new Vector2(width, height), alignment);
         }
 
-        /// <summary>一行「标签 + 开关按钮」，返回按钮本身。</summary>
+        /// <summary>一行 Map2 风格「灰底卡片 + 标签 + 描边开关按钮」，返回按钮本身。</summary>
         private Button MakeToggle(
             Transform parent,
             string label,
@@ -362,30 +499,47 @@ namespace ProjectArtOfAll.UI
             System.Action onClick,
             string objectName = null)
         {
+            const float rowHeight = 42f;
+            GameObject rowBg = BoardHudOverlayFactory.CreateBar(
+                parent,
+                "Row_" + label,
+                new Vector2(0f, 1f),
+                new Vector2(1f, 1f),
+                new Vector2(28f, -(y + rowHeight)),
+                new Vector2(-28f, -y),
+                SoftPanelGray);
+            Outline rowOutline = rowBg.AddComponent<Outline>();
+            rowOutline.effectColor = DividerGray;
+            rowOutline.effectDistance = new Vector2(1f, -1f);
+
             string labelObjectName = string.IsNullOrEmpty(objectName)
                 ? label + "Label"
                 : objectName.Replace("Button_", string.Empty) + "Label";
-            Label(parent, labelObjectName, label, 24f, y, 200f, 26f,
-                14, FontStyle.Normal, TextAnchor.MiddleLeft).color = TextColor;
+            Label(parent, labelObjectName, label, 44f, y, 260f, rowHeight,
+                16, FontStyle.Bold, TextAnchor.MiddleLeft).color = InkBlack;
 
-            return MakeButton(
+            return MakeActionButton(
                 parent,
                 "开",
-                PanelWidth - 24f - 120f,
-                y - 2f,
-                120f,
-                30f,
+                PanelWidth - 36f - 132f,
+                y + 5f,
+                132f,
+                32f,
+                TacticalYellow,
+                InkBlack,
                 onClick,
                 objectName);
         }
 
-        private Button MakeButton(
+        private Button MakeActionButton(
             Transform parent,
             string label,
             float x,
             float y,
             float width,
             float height,
+            Color bgColor,
+            Color textColor,
             System.Action onClick,
             string objectName = null)
         {
@@ -394,13 +548,26 @@ namespace ProjectArtOfAll.UI
                 string.IsNullOrEmpty(objectName) ? "Button_" + label : objectName,
                 new Vector2(0f, 1f), new Vector2(0f, 1f),
                 new Vector2(x, -(y + height)), new Vector2(x + width, -y),
-                new Color(0.89f, 0.64f, 0.20f, 1f));
+                bgColor);
             Image image = buttonObject.GetComponent<Image>();
             image.raycastTarget = true;
 
+            Outline outline = buttonObject.AddComponent<Outline>();
+            outline.effectColor = InkBlack;
+            outline.effectDistance = new Vector2(2f, -2f);
+
             Button button = buttonObject.AddComponent<Button>();
-            button.transition = Selectable.Transition.None;
+            button.transition = Selectable.Transition.ColorTint;
             button.targetGraphic = image;
+            ColorBlock colors = button.colors;
+            colors.normalColor = bgColor;
+            colors.highlightedColor = bgColor == TacticalYellow
+                ? TacticalYellowHover
+                : (bgColor == InkBlack ? new Color(0.16f, 0.18f, 0.22f, 1f) : HoverGray);
+            colors.selectedColor = colors.highlightedColor;
+            colors.pressedColor = bgColor == InkBlack ? InkBlack : TacticalYellow;
+            colors.fadeDuration = 0.07f;
+            button.colors = colors;
             button.onClick.AddListener(() => onClick?.Invoke());
 
             Text text = BoardHudOverlayFactory.CreateText(
@@ -412,78 +579,8 @@ namespace ProjectArtOfAll.UI
             rect.pivot = new Vector2(0.5f, 0.5f);
             rect.offsetMin = Vector2.zero;
             rect.offsetMax = Vector2.zero;
-            text.color = new Color(0.09f, 0.08f, 0.05f, 1f);
+            text.color = textColor;
             return button;
-        }
-
-        private static Slider MakeSlider(
-            Transform parent,
-            Vector2 anchoredPosition,
-            Vector2 size,
-            float minimum,
-            float maximum,
-            float value)
-        {
-            GameObject sliderObject = new GameObject(
-                "Slider",
-                typeof(RectTransform),
-                typeof(Slider));
-            RectTransform rect = sliderObject.GetComponent<RectTransform>();
-            rect.SetParent(parent, false);
-            rect.anchorMin = new Vector2(0f, 1f);
-            rect.anchorMax = new Vector2(0f, 1f);
-            rect.pivot = new Vector2(0f, 1f);
-            rect.sizeDelta = size;
-            rect.anchoredPosition = anchoredPosition;
-
-            GameObject background = BoardHudOverlayFactory.CreateBar(
-                sliderObject.transform, "Background",
-                new Vector2(0f, 0.5f), new Vector2(1f, 0.5f),
-                new Vector2(0f, -5f), new Vector2(0f, 5f),
-                new Color(0.16f, 0.20f, 0.22f, 1f));
-            background.GetComponent<Image>().raycastTarget = false;
-
-            GameObject fillArea = new GameObject("Fill Area", typeof(RectTransform));
-            RectTransform fillAreaRect = fillArea.GetComponent<RectTransform>();
-            fillAreaRect.SetParent(sliderObject.transform, false);
-            fillAreaRect.anchorMin = new Vector2(0f, 0.5f);
-            fillAreaRect.anchorMax = new Vector2(1f, 0.5f);
-            fillAreaRect.offsetMin = new Vector2(0f, -5f);
-            fillAreaRect.offsetMax = new Vector2(0f, 5f);
-
-            GameObject fill = BoardHudOverlayFactory.CreateBar(
-                fillArea.transform, "Fill",
-                new Vector2(0f, 0f), new Vector2(1f, 1f),
-                Vector2.zero, Vector2.zero,
-                new Color(0.89f, 0.64f, 0.20f, 0.95f));
-            fill.GetComponent<Image>().raycastTarget = false;
-
-            GameObject handleArea = new GameObject("Handle Slide Area", typeof(RectTransform));
-            RectTransform handleAreaRect = handleArea.GetComponent<RectTransform>();
-            handleAreaRect.SetParent(sliderObject.transform, false);
-            handleAreaRect.anchorMin = Vector2.zero;
-            handleAreaRect.anchorMax = Vector2.one;
-            handleAreaRect.offsetMin = Vector2.zero;
-            handleAreaRect.offsetMax = Vector2.zero;
-
-            GameObject handle = BoardHudOverlayFactory.CreateBar(
-                handleArea.transform, "Handle",
-                new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(-9f, -12f), new Vector2(9f, 12f),
-                new Color(0.98f, 0.86f, 0.52f, 1f));
-            Image handleImage = handle.GetComponent<Image>();
-            handleImage.raycastTarget = true;
-
-            Slider slider = sliderObject.GetComponent<Slider>();
-            slider.transition = Selectable.Transition.None;
-            slider.fillRect = fill.GetComponent<RectTransform>();
-            slider.handleRect = handle.GetComponent<RectTransform>();
-            slider.targetGraphic = handleImage;
-            slider.direction = Slider.Direction.LeftToRight;
-            slider.minValue = minimum;
-            slider.maxValue = maximum;
-            slider.value = value;
-            return slider;
         }
     }
 }

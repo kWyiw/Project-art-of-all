@@ -97,8 +97,18 @@ namespace ProjectArtOfAll.Core.Match
 
         public bool MeetsCurrentNorma()
         {
-            return Level >= 6 ||
-                   NormaRules.MeetsThreshold(Level, Norma, Shards, Wins);
+            if (Level >= 6)
+            {
+                return true;
+            }
+
+            if (Level <= 1)
+            {
+                return NormaRules.MeetsThreshold(Level, NormaType.Shard, Shards, Wins) ||
+                       NormaRules.MeetsThreshold(Level, NormaType.Wins, Shards, Wins);
+            }
+
+            return NormaRules.MeetsThreshold(Level, Norma, Shards, Wins);
         }
 
         /// <summary>事件给的临时战斗增益（R-EVT-003），按剩余场次从多到少排列。</summary>

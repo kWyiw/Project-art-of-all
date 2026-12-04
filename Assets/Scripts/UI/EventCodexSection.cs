@@ -54,11 +54,11 @@ namespace ProjectArtOfAll.UI
         private readonly List<GameObject> tileObjects = new List<GameObject>();
         private readonly List<FilterBinding> filterBindings = new List<FilterBinding>();
 
-        private RectTransform root;
-        private RectTransform content;
-        private Text galleryTitle;
-        private Text galleryCount;
-        private Font font;
+        [SerializeField] private RectTransform root;
+        [SerializeField] private RectTransform content;
+        [SerializeField] private Text galleryTitle;
+        [SerializeField] private Text galleryCount;
+        [SerializeField] private Font font;
 
         private int stageFilter;
         private EventCategoryFilter categoryFilter = EventCategoryFilter.All;
@@ -74,17 +74,23 @@ namespace ProjectArtOfAll.UI
             rect.offsetMin = Vector2.zero;
             rect.offsetMax = Vector2.zero;
 
+            go.SetActive(false);
             EventCodexSection section = go.AddComponent<EventCodexSection>();
             section.root = rect;
             section.font = font != null ? font : BoardHudOverlayFactory.CreateFont();
             section.Build();
-            go.SetActive(false);
             return section;
+        }
+
+        private void Awake()
+        {
+            EnsureBound();
         }
 
         public void Show()
         {
             gameObject.SetActive(true);
+            EnsureBound();
             RefreshGallery();
         }
 
@@ -92,6 +98,109 @@ namespace ProjectArtOfAll.UI
         {
             CardTooltipHost.Hide();
             gameObject.SetActive(false);
+        }
+
+        public void EnsureBound()
+        {
+            if (root == null)
+            {
+                root = transform as RectTransform;
+            }
+
+            if (font == null)
+            {
+                font = BoardHudOverlayFactory.CreateFont();
+            }
+
+            if (root == null)
+            {
+                return;
+            }
+
+            if (content == null)
+            {
+                content = root.Find("EventGallery/Viewport/Content") as RectTransform;
+            }
+
+            if (galleryTitle == null)
+            {
+                galleryTitle = root.Find("EventGallery/Header")?.GetComponent<Text>();
+            }
+
+            if (galleryCount == null)
+            {
+                galleryCount = root.Find("EventGallery/Count")?.GetComponent<Text>();
+            }
+
+            if (content == null || root.Find("EventFilters") == null)
+            {
+                RebuildAll();
+            }
+
+            RebindFilters();
+        }
+
+        private void RebuildAll()
+        {
+            for (int i = root.childCount - 1; i >= 0; i--)
+            {
+                GameObject child = root.GetChild(i).gameObject;
+                child.SetActive(false);
+                if (Application.isPlaying)
+                {
+                    child.transform.SetParent(null, false);
+                    Destroy(child);
+                }
+                else
+                {
+                    DestroyImmediate(child);
+                }
+            }
+
+            tileObjects.Clear();
+            filterBindings.Clear();
+            Build();
+        }
+
+        private void RebindFilters()
+        {
+            filterBindings.Clear();
+            BindExistingFilter("StageAll", () => stageFilter == 0, () => { stageFilter = 0; RefreshGallery(); });
+            BindExistingFilter("Stage1", () => stageFilter == 1, () => { stageFilter = 1; RefreshGallery(); });
+            BindExistingFilter("Stage2", () => stageFilter == 2, () => { stageFilter = 2; RefreshGallery(); });
+            BindExistingFilter("Stage3", () => stageFilter == 3, () => { stageFilter = 3; RefreshGallery(); });
+
+            BindExistingFilter("CatAll", () => categoryFilter == EventCategoryFilter.All, () => { categoryFilter = EventCategoryFilter.All; RefreshGallery(); });
+            BindExistingFilter("CatCards", () => categoryFilter == EventCategoryFilter.Cards, () => { categoryFilter = EventCategoryFilter.Cards; RefreshGallery(); });
+            BindExistingFilter("CatBuff", () => categoryFilter == EventCategoryFilter.CombatBuff, () => { categoryFilter = EventCategoryFilter.CombatBuff; RefreshGallery(); });
+            BindExistingFilter("CatMove", () => categoryFilter == EventCategoryFilter.Movement, () => { categoryFilter = EventCategoryFilter.Movement; RefreshGallery(); });
+            BindExistingFilter("CatTrade", () => categoryFilter == EventCategoryFilter.ResourceTrade, () => { categoryFilter = EventCategoryFilter.ResourceTrade; RefreshGallery(); });
+
+            BindExistingFilter("LimAll", () => !limitedCardFilter.HasValue, () => { limitedCardFilter = null; RefreshGallery(); });
+            BindExistingFilter("LimYes", () => limitedCardFilter == true, () => { limitedCardFilter = true; RefreshGallery(); });
+            BindExistingFilter("LimNo", () => limitedCardFilter == false, () => { limitedCardFilter = false; RefreshGallery(); });
+        }
+
+        private void BindExistingFilter(string buttonName, Func<bool> selected, Action onClick)
+        {
+            Button[] buttons = GetComponentsInChildren<Button>(true);
+            for (int i = 0; i < buttons.Length; i++)
+            {
+                if (buttons[i].gameObject.name != buttonName)
+                {
+                    continue;
+                }
+
+                buttons[i].onClick.RemoveAllListeners();
+                buttons[i].onClick.AddListener(() => onClick?.Invoke());
+                filterBindings.Add(new FilterBinding
+                {
+                    Button = buttons[i],
+                    Background = buttons[i].GetComponent<Image>(),
+                    Selected = selected
+                });
+                return;
+            }
         }
 
         private void Build()
@@ -274,6 +383,27 @@ namespace ProjectArtOfAll.UI
             }
 
             tileObjects.Clear();
+
+            // 防御性清理可能残留的旧事件卡片节点
+            for (int i = content.childCount - 1; i >= 0; i--)
+            {
+                Transform child = content.GetChild(i);
+                if (!child.name.StartsWith("Event_", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                child.gameObject.SetActive(false);
+                if (Application.isPlaying)
+                {
+                    child.SetParent(null, false);
+                    Destroy(child.gameObject);
+                }
+                else
+                {
+                    DestroyImmediate(child.gameObject);
+                }
+            }
 
             IReadOnlyList<MatchEventDefinition> events = EventCatalogMetadata.Filter(
                 stageFilter,

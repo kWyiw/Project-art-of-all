@@ -122,6 +122,7 @@ namespace ProjectArtOfAll.Board
         private GameObject modalDimOverlay;
         private GameObject quickPauseDimOverlay;
         private CanvasGroup warpFadeGroup;
+        private Button globalSettingsButton;
         private Button globalPauseButton;
         private Button tileIconToggleButton;
         private Image tileIconToggleBackground;
@@ -155,9 +156,6 @@ namespace ProjectArtOfAll.Board
         private int humanPlayerId = -1;
         private int bannerRound = -1;
         private int eventCursor = -1;
-        private int qualityFrames;
-        private float qualityElapsed;
-        private bool autoDegraded;
 
         private void Awake()
         {
@@ -807,12 +805,17 @@ namespace ProjectArtOfAll.Board
 
             if (eventFeed != null)
             {
+                eventFeed.ApplyBottomRightStyle();
                 eventFeed.gameObject.SetActive(visible);
+                if (visible)
+                {
+                    eventFeed.transform.SetAsLastSibling();
+                }
             }
 
             if (fieldInfo != null)
             {
-                fieldInfo.gameObject.SetActive(visible);
+                fieldInfo.gameObject.SetActive(false);
             }
         }
 
@@ -1635,6 +1638,21 @@ namespace ProjectArtOfAll.Board
 
             EnsureHomeUpgradeWinsButton();
             homeStopHandler = onChosen;
+
+            Color inkBlack = new Color(0.07f, 0.08f, 0.10f, 1f);
+            Color tacticalYellow = new Color(0.97f, 0.78f, 0.06f, 1f);
+            Color softGray = new Color(0.945f, 0.955f, 0.97f, 1f);
+            ApplyMap2UpgradeModalChrome(
+                homeStopView.Overlay,
+                homeStopView.Panel,
+                homeStopView.Title,
+                homeStopView.Body,
+                "HOME // UPGRADE",
+                "LV UP",
+                660f,
+                326f,
+                224f);
+
             if (homeStopView.Title != null)
             {
                 homeStopView.Title.text = string.IsNullOrEmpty(title)
@@ -1645,52 +1663,71 @@ namespace ProjectArtOfAll.Board
             if (homeStopView.Body != null)
             {
                 homeStopView.Body.text = string.IsNullOrEmpty(body)
-                    ? "达到所需 C 或 P 即可升级。"
+                    ? "达到当前指定路线目标即可升级。"
                     : body;
             }
 
-            StyleHomeUpgradeButton(
-                homeStopView.StopButton,
-                homeStopView.StopLabel,
-                string.IsNullOrEmpty(shardsLabel) ? "消耗 C 升级" : shardsLabel,
-                allowShardsUpgrade,
-                new Color(0.89f, 0.64f, 0.20f, 1f),
-                new Color(1f, 0.91f, 0.65f, 0.72f),
-                new Color(0.055f, 0.074f, 0.075f, 1f),
-                new Vector2(36f, -202f));
+            bool showShardsButton = !string.IsNullOrEmpty(shardsLabel);
+            bool showWinsButton = !string.IsNullOrEmpty(winsLabel);
+            if (!showShardsButton && !showWinsButton)
+            {
+                showShardsButton = true;
+            }
+
+            bool twoUpgradeButtons = showShardsButton && showWinsButton;
+            float btnW = twoUpgradeButtons ? 186f : 282f;
+            float shardsX = 36f;
+            float winsX = twoUpgradeButtons ? 237f : 36f;
+            float continueX = twoUpgradeButtons ? 438f : 342f;
+
+            if (homeStopView.StopButton != null)
+            {
+                homeStopView.StopButton.gameObject.SetActive(showShardsButton);
+                if (showShardsButton)
+                {
+                    StyleHomeUpgradeButton(
+                        homeStopView.StopButton,
+                        homeStopView.StopLabel,
+                        shardsLabel,
+                        allowShardsUpgrade,
+                        tacticalYellow,
+                        inkBlack,
+                        inkBlack,
+                        new Vector2(shardsX, -242f),
+                        btnW);
+                }
+            }
 
             if (homeUpgradeWinsButton != null)
             {
-                StyleHomeUpgradeButton(
-                    homeUpgradeWinsButton,
-                    homeUpgradeWinsLabel,
-                    string.IsNullOrEmpty(winsLabel) ? "消耗 P 升级" : winsLabel,
-                    allowWinsUpgrade,
-                    new Color(0.16f, 0.48f, 0.68f, 1f),
-                    new Color(0.45f, 0.82f, 0.96f, 0.78f),
-                    Color.white,
-                    new Vector2(243f, -202f));
+                homeUpgradeWinsButton.gameObject.SetActive(showWinsButton);
+                if (showWinsButton)
+                {
+                    StyleHomeUpgradeButton(
+                        homeUpgradeWinsButton,
+                        homeUpgradeWinsLabel,
+                        winsLabel,
+                        allowWinsUpgrade,
+                        twoUpgradeButtons ? inkBlack : tacticalYellow,
+                        inkBlack,
+                        twoUpgradeButtons ? tacticalYellow : inkBlack,
+                        new Vector2(winsX, -242f),
+                        btnW);
+                }
             }
 
             if (homeStopView.ContinueButton != null)
             {
-                RectTransform continueRect = homeStopView.ContinueButton.GetComponent<RectTransform>();
-                if (continueRect != null)
-                {
-                    continueRect.anchorMin = new Vector2(0f, 1f);
-                    continueRect.anchorMax = new Vector2(0f, 1f);
-                    continueRect.pivot = new Vector2(0f, 1f);
-                    continueRect.anchoredPosition = new Vector2(450f, -202f);
-                    continueRect.sizeDelta = new Vector2(194f, 60f);
-                }
-            }
-
-            if (homeStopView.ContinueLabel != null)
-            {
-                homeStopView.ContinueLabel.text = string.IsNullOrEmpty(continueLabel)
-                    ? "继续前进"
-                    : continueLabel;
-                homeStopView.ContinueLabel.fontSize = 19;
+                StyleHomeUpgradeButton(
+                    homeStopView.ContinueButton,
+                    homeStopView.ContinueLabel,
+                    string.IsNullOrEmpty(continueLabel) ? "继续前进" : continueLabel,
+                    true,
+                    softGray,
+                    inkBlack,
+                    inkBlack,
+                    new Vector2(continueX, -242f),
+                    btnW);
             }
 
             homeStopView.Overlay.SetActive(true);
@@ -1712,6 +1749,167 @@ namespace ProjectArtOfAll.Board
             homeStopView.ContinueButton.onClick.AddListener(
                 () => ResolveHomeStop(HomeUpgradeChoice.Decline));
             return true;
+        }
+
+        private void ApplyMap2UpgradeModalChrome(
+            GameObject overlay,
+            RectTransform panel,
+            Text title,
+            Text body,
+            string headerTagText,
+            string headerBadgeText,
+            float panelWidth,
+            float panelHeight,
+            float dividerTop)
+        {
+            Color inkBlack = new Color(0.07f, 0.08f, 0.10f, 1f);
+            Color bodyInk = new Color(0.22f, 0.25f, 0.30f, 1f);
+            Color tacticalYellow = new Color(0.97f, 0.78f, 0.06f, 1f);
+            Color dividerGray = new Color(0.84f, 0.86f, 0.89f, 1f);
+            const float headerH = 40f;
+
+            if (overlay != null)
+            {
+                Image scrim = overlay.GetComponent<Image>();
+                if (scrim != null)
+                {
+                    scrim.color = new Color(0.03f, 0.04f, 0.06f, 0.72f);
+                }
+            }
+
+            if (panel == null)
+            {
+                return;
+            }
+
+            panel.sizeDelta = new Vector2(panelWidth, panelHeight);
+            Image panelImg = panel.GetComponent<Image>();
+            if (panelImg != null)
+            {
+                panelImg.color = Color.white;
+            }
+
+            Outline panelOutline = panel.GetComponent<Outline>() ?? panel.gameObject.AddComponent<Outline>();
+            panelOutline.effectColor = inkBlack;
+            panelOutline.effectDistance = new Vector2(2f, -2f);
+
+            Shadow panelShadow = panel.GetComponent<Shadow>() ?? panel.gameObject.AddComponent<Shadow>();
+            panelShadow.effectColor = new Color(0f, 0f, 0f, 0.36f);
+            panelShadow.effectDistance = new Vector2(8f, -10f);
+
+            Transform legacyRule = panel.Find("BrassRule");
+            if (legacyRule != null)
+            {
+                legacyRule.gameObject.SetActive(false);
+            }
+
+            Font useFont = HudFont ?? BoardHudOverlayFactory.CreateFont();
+            Font timesFont = Font.CreateDynamicFontFromOSFont("Times New Roman", 16) ?? useFont;
+
+            Transform headerTf = panel.Find("Map2HeaderBar");
+            if (headerTf == null)
+            {
+                GameObject headerObj = BoardHudOverlayFactory.CreateBar(
+                    panel,
+                    "Map2HeaderBar",
+                    new Vector2(0f, 1f),
+                    new Vector2(1f, 1f),
+                    new Vector2(0f, -headerH),
+                    Vector2.zero,
+                    inkBlack);
+                Text tag = BoardHudOverlayFactory.CreateText(
+                    headerObj.transform,
+                    "HeaderTag",
+                    headerTagText,
+                    timesFont,
+                    14,
+                    FontStyle.Bold,
+                    new Vector2(20f, 0f),
+                    new Vector2(360f, headerH),
+                    TextAnchor.MiddleLeft);
+                tag.color = Color.white;
+
+                Text badge = BoardHudOverlayFactory.CreateText(
+                    headerObj.transform,
+                    "HeaderBadge",
+                    headerBadgeText,
+                    timesFont,
+                    12,
+                    FontStyle.Bold,
+                    new Vector2(panelWidth - 156f, 0f),
+                    new Vector2(136f, headerH),
+                    TextAnchor.MiddleRight);
+                badge.color = tacticalYellow;
+            }
+            else
+            {
+                Text tag = headerTf.Find("HeaderTag")?.GetComponent<Text>();
+                if (tag != null) tag.text = headerTagText;
+                Text badge = headerTf.Find("HeaderBadge")?.GetComponent<Text>();
+                if (badge != null) badge.text = headerBadgeText;
+            }
+
+            if (panel.Find("Map2LeftStrip") == null)
+            {
+                BoardHudOverlayFactory.CreateBar(
+                    panel,
+                    "Map2LeftStrip",
+                    new Vector2(0f, 0f),
+                    new Vector2(0f, 1f),
+                    Vector2.zero,
+                    new Vector2(6f, -headerH),
+                    tacticalYellow);
+            }
+
+            if (panel.Find("Map2TitleSwatch") == null)
+            {
+                BoardHudOverlayFactory.CreateBar(
+                    panel,
+                    "Map2TitleSwatch",
+                    new Vector2(0f, 1f),
+                    new Vector2(0f, 1f),
+                    new Vector2(28f, -88f),
+                    new Vector2(34f, -60f),
+                    tacticalYellow);
+            }
+
+            Transform dividerTf = panel.Find("Map2FooterDivider");
+            if (dividerTf == null)
+            {
+                GameObject divObj = BoardHudOverlayFactory.CreateBar(
+                    panel,
+                    "Map2FooterDivider",
+                    new Vector2(0f, 1f),
+                    new Vector2(1f, 1f),
+                    new Vector2(28f, -(dividerTop + 1f)),
+                    new Vector2(-28f, -dividerTop),
+                    dividerGray);
+                dividerTf = divObj.transform;
+            }
+            else if (dividerTf is RectTransform divRect)
+            {
+                divRect.offsetMin = new Vector2(28f, -(dividerTop + 1f));
+                divRect.offsetMax = new Vector2(-28f, -dividerTop);
+            }
+            dividerTf.SetAsFirstSibling();
+
+            if (title != null)
+            {
+                title.fontSize = 28;
+                title.fontStyle = FontStyle.Bold;
+                title.color = inkBlack;
+                title.rectTransform.anchoredPosition = new Vector2(44f, -56f);
+                title.rectTransform.sizeDelta = new Vector2(panelWidth - 80f, 38f);
+            }
+
+            if (body != null)
+            {
+                body.fontSize = 17;
+                body.color = bodyInk;
+                body.lineSpacing = 1.28f;
+                body.rectTransform.anchoredPosition = new Vector2(36f, -106f);
+                body.rectTransform.sizeDelta = new Vector2(panelWidth - 72f, Mathf.Max(60f, dividerTop - 118f));
+            }
         }
 
         private void EnsureHomeUpgradeWinsButton()
@@ -1748,7 +1946,9 @@ namespace ProjectArtOfAll.Board
             Color activeBg,
             Color activeOutline,
             Color activeText,
-            Vector2 position)
+            Vector2 position,
+            float width = 194f,
+            float height = 56f)
         {
             if (button == null)
             {
@@ -1762,32 +1962,31 @@ namespace ProjectArtOfAll.Board
                 rect.anchorMax = new Vector2(0f, 1f);
                 rect.pivot = new Vector2(0f, 1f);
                 rect.anchoredPosition = position;
-                rect.sizeDelta = new Vector2(194f, 60f);
+                rect.sizeDelta = new Vector2(width, height);
             }
+
+            Color disabledBg = new Color(0.90f, 0.91f, 0.93f, 1f);
+            Color disabledOutline = new Color(0.70f, 0.72f, 0.76f, 1f);
+            Color disabledText = new Color(0.55f, 0.58f, 0.62f, 1f);
 
             Image bg = button.GetComponent<Image>();
             if (bg != null)
             {
-                bg.color = enabled ? activeBg : new Color(0.24f, 0.25f, 0.26f, 1f);
+                bg.color = enabled ? activeBg : disabledBg;
             }
 
-            Outline outline = button.GetComponent<Outline>();
-            if (outline != null)
-            {
-                outline.effectColor = enabled
-                    ? activeOutline
-                    : new Color(0.45f, 0.46f, 0.45f, 0.55f);
-            }
+            Outline outline = button.GetComponent<Outline>() ?? button.gameObject.AddComponent<Outline>();
+            outline.effectColor = enabled ? activeOutline : disabledOutline;
+            outline.effectDistance = new Vector2(2f, -2f);
 
             button.interactable = enabled;
             if (label != null)
             {
                 label.text = text;
                 label.fontSize = 18;
-                label.lineSpacing = 1.12f;
-                label.color = enabled
-                    ? activeText
-                    : new Color(0.60f, 0.61f, 0.59f, 1f);
+                label.fontStyle = FontStyle.Bold;
+                label.lineSpacing = 1.15f;
+                label.color = enabled ? activeText : disabledText;
             }
         }
 
@@ -1835,6 +2034,19 @@ namespace ProjectArtOfAll.Board
             int shardTarget = NormaRules.GetThreshold(player.Level, NormaType.Shard);
             int winsTarget = NormaRules.GetThreshold(player.Level, NormaType.Wins);
 
+            Color inkBlack = new Color(0.07f, 0.08f, 0.10f, 1f);
+            Color tacticalYellow = new Color(0.97f, 0.78f, 0.06f, 1f);
+            ApplyMap2UpgradeModalChrome(
+                normaChoiceView.Overlay,
+                normaChoiceView.Panel,
+                normaChoiceView.Title,
+                normaChoiceView.Body,
+                "NORMA // ROUTE SELECT",
+                "NEXT GOAL",
+                740f,
+                386f,
+                256f);
+
             normaChoiceHandler = onChosen;
             normaChoiceView.Title.text = string.Concat(
                 "升级成功 · P",
@@ -1842,28 +2054,44 @@ namespace ProjectArtOfAll.Board
                 " 升到 Lv.",
                 player.Level.ToString());
             normaChoiceView.Body.text = string.Concat(
-                "下一级从 Lv.",
+                "请指定 Lv.",
                 player.Level.ToString(),
-                " 升到 Lv.",
+                " → Lv.",
                 (player.Level + 1).ToString(),
-                "。\n只能选择一条路线，选定后到下次升级前不能更改。\n",
-                "碎片 Norma：持有 ",
+                " 的升级路线（选定后到下次升级前不可更改，达标后在 Home 直接升级且不消耗 G/P）：\n",
+                "• 碎片路线 (G)：持有 ",
                 shardTarget.ToString(),
                 " 碎片（当前 ",
                 player.Shards.ToString(),
-                "）\n胜场 Norma：累计 ",
+                "）\n• 胜场路线 (P)：累计 ",
                 winsTarget.ToString(),
                 " 胜场（当前 ",
                 player.Wins.ToString(),
                 "）");
-            normaChoiceView.ShardLabel.text = string.Concat(
-                "碎片 Norma\n目标：持有 ",
-                shardTarget.ToString(),
-                " 碎片");
-            normaChoiceView.WinsLabel.text = string.Concat(
-                "胜场 Norma\n目标：累计 ",
-                winsTarget.ToString(),
-                " 胜场");
+
+            StyleHomeUpgradeButton(
+                normaChoiceView.ShardButton,
+                normaChoiceView.ShardLabel,
+                string.Concat("碎片路线 (G)\n目标：持有 ", shardTarget.ToString(), " 碎片"),
+                true,
+                tacticalYellow,
+                inkBlack,
+                inkBlack,
+                new Vector2(36f, -274f),
+                322f,
+                78f);
+
+            StyleHomeUpgradeButton(
+                normaChoiceView.WinsButton,
+                normaChoiceView.WinsLabel,
+                string.Concat("胜场路线 (P)\n目标：累计 ", winsTarget.ToString(), " 胜场"),
+                true,
+                inkBlack,
+                inkBlack,
+                tacticalYellow,
+                new Vector2(382f, -274f),
+                322f,
+                78f);
 
             normaChoiceView.ShardButton.onClick.RemoveAllListeners();
             normaChoiceView.ShardButton.onClick.AddListener(
@@ -2339,6 +2567,11 @@ namespace ProjectArtOfAll.Board
                 topLeft.SetAsLastSibling();
             }
 
+            if (globalSettingsButton != null)
+            {
+                globalSettingsButton.transform.SetAsLastSibling();
+            }
+
             if (globalPauseButton != null)
             {
                 globalPauseButton.transform.SetAsLastSibling();
@@ -2608,6 +2841,11 @@ namespace ProjectArtOfAll.Board
                 }
             }
 
+            if (globalSettingsButton != null)
+            {
+                globalSettingsButton.interactable = false;
+            }
+
             if (globalPauseButton != null)
             {
                 globalPauseButton.interactable = false;
@@ -2630,6 +2868,11 @@ namespace ProjectArtOfAll.Board
             combatLeftPlayer = null;
             topRightEnemyCard?.SlideOut();
             topEnemyCardBand?.SlideOut();
+
+            if (globalSettingsButton != null)
+            {
+                globalSettingsButton.interactable = true;
+            }
 
             if (globalPauseButton != null)
             {
@@ -2690,6 +2933,11 @@ namespace ProjectArtOfAll.Board
             if (topRightEnemyCard != null)
             {
                 topRightEnemyCard.transform.SetAsLastSibling();
+            }
+
+            if (globalSettingsButton != null)
+            {
+                globalSettingsButton.transform.SetAsLastSibling();
             }
 
             if (globalPauseButton != null)
@@ -2759,6 +3007,11 @@ namespace ProjectArtOfAll.Board
                 topRightEnemyCard.transform.SetAsLastSibling();
             }
 
+            if (globalSettingsButton != null)
+            {
+                globalSettingsButton.transform.SetAsLastSibling();
+            }
+
             if (globalPauseButton != null)
             {
                 globalPauseButton.transform.SetAsLastSibling();
@@ -2799,14 +3052,26 @@ namespace ProjectArtOfAll.Board
             float inv = 1f - Mathf.Clamp01(combatCornerSlideT);
             float eased = 1f - (inv * inv * inv);
 
+            float cornerY = Mathf.Lerp(-TopRightMargin, TopRightHiddenY, eased);
+            if (globalSettingsButton != null)
+            {
+                RectTransform settingsRect = globalSettingsButton.GetComponent<RectTransform>();
+                if (settingsRect != null)
+                {
+                    settingsRect.anchoredPosition = new Vector2(
+                        -TopRightMargin,
+                        cornerY);
+                }
+            }
+
             if (globalPauseButton != null)
             {
                 RectTransform pauseRect = globalPauseButton.GetComponent<RectTransform>();
                 if (pauseRect != null)
                 {
                     pauseRect.anchoredPosition = new Vector2(
-                        -TopRightMargin,
-                        Mathf.Lerp(-TopRightMargin, TopRightHiddenY, eased));
+                        -(TopRightMargin + TopRightButtonSize + TopRightButtonGap),
+                        cornerY);
                 }
             }
 
@@ -2816,8 +3081,8 @@ namespace ProjectArtOfAll.Board
                 if (toggleRect != null)
                 {
                     toggleRect.anchoredPosition = new Vector2(
-                        -(TopRightMargin + TopRightButtonSize + TopRightButtonGap),
-                        Mathf.Lerp(-TopRightMargin, TopRightHiddenY, eased));
+                        -(TopRightMargin + (TopRightButtonSize + TopRightButtonGap) * 2f),
+                        cornerY);
                 }
             }
 
@@ -2922,6 +3187,10 @@ namespace ProjectArtOfAll.Board
                 animatePosition: true);
 
             // 3. 右上角 UI：原地淡出替换
+            AddAvgHudEntry(
+                globalSettingsButton != null ? globalSettingsButton.transform : transform.Find("GlobalSettingsButton"),
+                Vector2.zero,
+                animatePosition: false);
             AddAvgHudEntry(
                 globalPauseButton != null ? globalPauseButton.transform : transform.Find("GlobalPauseButton"),
                 Vector2.zero,
@@ -3218,6 +3487,7 @@ namespace ProjectArtOfAll.Board
                 pauseOverlay.Bind(TogglePause);
             }
 
+            EnsureGlobalSettingsButton();
             EnsureGlobalPauseButton();
             EnsureTileIconToggleButton();
             if (testUiButton != null)
@@ -3267,6 +3537,28 @@ namespace ProjectArtOfAll.Board
             return missing == null ? string.Empty : string.Join(", ", missing);
         }
 
+        private void EnsureGlobalSettingsButton()
+        {
+            Transform existing = transform.Find("GlobalSettingsButton");
+            if (existing != null)
+            {
+                globalSettingsButton = existing.GetComponent<Button>();
+                ApplyCornerButtonLayout(
+                    globalSettingsButton != null ? globalSettingsButton.GetComponent<RectTransform>() : null,
+                    -TopRightMargin);
+            }
+            else
+            {
+                globalSettingsButton = CreateGlobalSettingsButton((RectTransform)transform);
+            }
+
+            if (globalSettingsButton != null)
+            {
+                globalSettingsButton.onClick.RemoveAllListeners();
+                globalSettingsButton.onClick.AddListener(TogglePause);
+            }
+        }
+
         private void EnsureGlobalPauseButton()
         {
             Transform existing = transform.Find("GlobalPauseButton");
@@ -3295,7 +3587,7 @@ namespace ProjectArtOfAll.Board
                 tileIconToggleButton = existing.GetComponent<Button>();
                 ApplyCornerButtonLayout(
                     tileIconToggleButton != null ? tileIconToggleButton.GetComponent<RectTransform>() : null,
-                    -(TopRightMargin + TopRightButtonSize + TopRightButtonGap));
+                    -(TopRightMargin + (TopRightButtonSize + TopRightButtonGap) * 2f));
             }
             else
             {
@@ -3520,13 +3812,39 @@ namespace ProjectArtOfAll.Board
         private const string EyeSlashResourcePath = "UI/icon_eye_slash";
         private static readonly Color InkBlack = new Color(0.07f, 0.08f, 0.10f, 1f);
         private static Sprite cachedEyeSlashSprite;
+        private static Sprite cachedGearSprite;
+
+        public static Button CreateGlobalSettingsButton(RectTransform parent)
+        {
+            Button btn = CreateTopRightCornerButton(
+                parent,
+                "GlobalSettingsButton",
+                -TopRightMargin);
+
+            GameObject iconObj = new GameObject("GearIcon", typeof(RectTransform), typeof(Image));
+            iconObj.transform.SetParent(btn.transform, false);
+            RectTransform iconRect = iconObj.GetComponent<RectTransform>();
+            iconRect.anchorMin = new Vector2(0.5f, 0.5f);
+            iconRect.anchorMax = new Vector2(0.5f, 0.5f);
+            iconRect.pivot = new Vector2(0.5f, 0.5f);
+            iconRect.anchoredPosition = Vector2.zero;
+            iconRect.sizeDelta = new Vector2(EyeIconSize, EyeIconSize);
+
+            Image iconImg = iconObj.GetComponent<Image>();
+            iconImg.sprite = LoadGearIconSprite();
+            iconImg.preserveAspect = true;
+            iconImg.color = InkBlack;
+            iconImg.raycastTarget = false;
+
+            return btn;
+        }
 
         public static Button CreateGlobalPauseButton(RectTransform parent)
         {
             Button btn = CreateTopRightCornerButton(
                 parent,
                 "GlobalPauseButton",
-                -TopRightMargin);
+                -(TopRightMargin + TopRightButtonSize + TopRightButtonGap));
 
             for (int i = 0; i < 2; i++)
             {
@@ -3551,7 +3869,7 @@ namespace ProjectArtOfAll.Board
             Button btn = CreateTopRightCornerButton(
                 parent,
                 "TileIconToggleButton",
-                -(TopRightMargin + TopRightButtonSize + TopRightButtonGap));
+                -(TopRightMargin + (TopRightButtonSize + TopRightButtonGap) * 2f));
 
             GameObject iconObj = new GameObject("EyeIcon", typeof(RectTransform), typeof(Image));
             iconObj.transform.SetParent(btn.transform, false);
@@ -3625,7 +3943,9 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
-            ApplyCornerButtonLayout(button.GetComponent<RectTransform>(), -TopRightMargin);
+            ApplyCornerButtonLayout(
+                button.GetComponent<RectTransform>(),
+                -(TopRightMargin + TopRightButtonSize + TopRightButtonGap));
             for (int i = 0; i < 2; i++)
             {
                 Transform bar = button.transform.Find("Bar_" + i);
@@ -3663,6 +3983,64 @@ namespace ProjectArtOfAll.Board
             }
 
             return cachedEyeSlashSprite;
+        }
+
+        private static Sprite LoadGearIconSprite()
+        {
+            if (cachedGearSprite != null)
+            {
+                return cachedGearSprite;
+            }
+
+            const int size = 128;
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.filterMode = FilterMode.Bilinear;
+
+            float center = (size - 1) * 0.5f;
+            const float innerHole = 17f;
+            const float bodyRadius = 38f;
+            const float toothOuter = 54f;
+            const int teeth = 8;
+            const float sector = Mathf.PI * 2f / teeth;
+
+            Color32[] pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                float dy = y - center;
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = x - center;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    float angle = Mathf.Atan2(dy, dx);
+                    if (angle < 0f) angle += Mathf.PI * 2f;
+
+                    float localAngle = Mathf.Abs(((angle + sector * 0.5f) % sector) - sector * 0.5f);
+                    float toothHalfAngle = Mathf.Lerp(0.24f, 0.16f, Mathf.Clamp01((r - bodyRadius) / (toothOuter - bodyRadius)));
+                    float toothEdge = (localAngle - toothHalfAngle) * Mathf.Max(r, 1f);
+
+                    // 齿轮主体圆环 + 8 个对称齿
+                    float distBody = r - bodyRadius;
+                    float distTooth = Mathf.Max(r - toothOuter, toothEdge);
+                    float distOuter = Mathf.Min(distBody, distTooth);
+                    float distHole = innerHole - r;
+                    float signedDist = Mathf.Max(distOuter, distHole);
+
+                    float alpha = Mathf.Clamp01(0.5f - signedDist / 1.6f);
+                    byte a = (byte)Mathf.RoundToInt(alpha * 255f);
+                    pixels[y * size + x] = new Color32(255, 255, 255, a);
+                }
+            }
+
+            tex.SetPixels32(pixels);
+            tex.Apply();
+            cachedGearSprite = Sprite.Create(
+                tex,
+                new Rect(0f, 0f, size, size),
+                new Vector2(0.5f, 0.5f),
+                100f);
+            cachedGearSprite.hideFlags = HideFlags.DontUnloadUnusedAsset;
+            return cachedGearSprite;
         }
 
         private void EnsureNormaChoiceView()
@@ -3717,7 +4095,7 @@ namespace ProjectArtOfAll.Board
                 boardGameplay = FindObjectOfType<BoardGameplayController>();
             }
 
-            if (cardBand != null && !autoDegraded)
+            if (cardBand != null)
             {
                 cardBand.UserScale = GameSettings.CardScale;
                 cardBand.ApplyScreenLayout();
@@ -3729,6 +4107,7 @@ namespace ProjectArtOfAll.Board
             }
 
             boardGameplay.SetCameraFollow(GameSettings.CameraFollow);
+            boardGameplay.ApplyCpuDifficulty((CpuDifficulty)GameSettings.CpuDifficultyLevel);
         }
 
         private void OnGameSettingsChanged(string _)
@@ -3742,48 +4121,10 @@ namespace ProjectArtOfAll.Board
         }
 
         /// <summary>
-        /// S2 自动降档：连续 3 秒平均帧率低于 35 就把卡槽收到 80%，
-        /// 每个进程只降一次（降了之后不再尝试恢复，避免在临界帧率上来回抖）。
+        /// 性能优化(实验性)占位入口：当前仅保留开关配置，不施加实际降档效果。
         /// </summary>
         private void TickAutoQuality()
         {
-            if (!Application.isPlaying || autoDegraded)
-            {
-                return;
-            }
-
-            GameSettings.EnsureLoaded();
-            if (!GameSettings.AutoQuality)
-            {
-                qualityFrames = 0;
-                qualityElapsed = 0f;
-                return;
-            }
-
-            qualityFrames++;
-            qualityElapsed += Time.unscaledDeltaTime;
-            if (qualityElapsed < 3f)
-            {
-                return;
-            }
-
-            float fps = qualityFrames / qualityElapsed;
-            qualityFrames = 0;
-            qualityElapsed = 0f;
-            if (fps >= 35f)
-            {
-                return;
-            }
-
-            autoDegraded = true;
-            Debug.Log("[Board] 自动降档：平均 " + Mathf.RoundToInt(fps) + " FPS → 卡槽 80%。");
-
-            if (cardBand != null)
-            {
-                cardBand.UserScale = 0.8f;
-                cardBand.ApplyScreenLayout();
-            }
-
         }
 
         /// <summary>

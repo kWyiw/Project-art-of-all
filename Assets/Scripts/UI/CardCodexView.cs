@@ -81,6 +81,7 @@ namespace ProjectArtOfAll.UI
         private int sizeFilter;
         private CardTag tagFilter = CardTag.None;
         private CardUnlockKind? acquisitionFilter;
+        private bool upgradedOnly;
         private Func<CardDefinition, string> acquireHandler;
         private string closeLabel = "返回主页面";
         private bool closeOnEscape = true;
@@ -124,11 +125,11 @@ namespace ProjectArtOfAll.UI
             background.color = ScreenBackdrop;
             background.raycastTarget = true;
 
+            rootObject.SetActive(false);
             CardCodexView view = rootObject.AddComponent<CardCodexView>();
             view.font = font;
             view.root = rect;
             view.Build();
-            rootObject.SetActive(false);
             return view;
         }
 
@@ -265,6 +266,7 @@ namespace ProjectArtOfAll.UI
             if (root.Find("HeaderBar") == null ||
                 root.Find("CodexHub") == null ||
                 root.Find("BackToHub") == null ||
+                FindButton("TypeUpgraded") == null ||
                 (Application.isEditor && root.Find("CombatSim") == null))
             {
                 RebuildHierarchyForMap2Style();
@@ -306,6 +308,25 @@ namespace ProjectArtOfAll.UI
                 "全部",
                 () => tagFilter == CardTag.None,
                 () => { tagFilter = CardTag.None; RefreshGallery(); });
+            BindFilterButton(
+                "TypeUpgraded",
+                "✦ 强化",
+                () => upgradedOnly,
+                () =>
+                {
+                    upgradedOnly = !upgradedOnly;
+                    if (upgradedOnly &&
+                        (acquisitionFilter == CardUnlockKind.Normal ||
+                         acquisitionFilter == CardUnlockKind.EventLimited))
+                    {
+                        acquisitionFilter = null;
+                    }
+                    else if (!upgradedOnly && acquisitionFilter == CardUnlockKind.FusionUpgrade)
+                    {
+                        acquisitionFilter = null;
+                    }
+                    RefreshGallery();
+                });
             foreach (CardTag tag in CardCatalogMetadata.TypeFilters)
             {
                 CardTag captured = tag;
@@ -325,17 +346,17 @@ namespace ProjectArtOfAll.UI
                 "AcqNormal",
                 "正常获得",
                 () => acquisitionFilter == CardUnlockKind.Normal,
-                () => { acquisitionFilter = CardUnlockKind.Normal; RefreshGallery(); });
+                () => { acquisitionFilter = CardUnlockKind.Normal; upgradedOnly = false; RefreshGallery(); });
             BindFilterButton(
                 "AcqEvent",
                 "事件限定",
                 () => acquisitionFilter == CardUnlockKind.EventLimited,
-                () => { acquisitionFilter = CardUnlockKind.EventLimited; RefreshGallery(); });
+                () => { acquisitionFilter = CardUnlockKind.EventLimited; upgradedOnly = false; RefreshGallery(); });
             BindFilterButton(
                 "AcqUpgrade",
                 "融合升级",
                 () => acquisitionFilter == CardUnlockKind.FusionUpgrade,
-                () => { acquisitionFilter = CardUnlockKind.FusionUpgrade; RefreshGallery(); });
+                () => { acquisitionFilter = CardUnlockKind.FusionUpgrade; upgradedOnly = true; RefreshGallery(); });
         }
 
         private void BindButton(string name, Action action)
@@ -738,7 +759,7 @@ namespace ProjectArtOfAll.UI
                     ? "选择要查阅的图鉴分类：珍宝图鉴或事件图鉴。"
                     : (isEvent
                         ? "按出现阶段、效果类型与限定珍宝筛选；悬停关联珍宝查看完整设计稿效果。"
-                        : "按尺寸、类型与获取方式筛选；悬停或点击任意卡牌查看完整设计稿效果。");
+                        : "按尺寸、类型与获取方式筛选；点击任意卡牌查看完整设计稿效果。");
             }
 
             if (subtitleObject != null) subtitleObject.SetActive(true);
@@ -927,6 +948,23 @@ namespace ProjectArtOfAll.UI
             AddFilterButton(panel, "TypeAll", "全部", 18f, 230f, 114f, 32f,
                 () => tagFilter == CardTag.None,
                 () => { tagFilter = CardTag.None; RefreshGallery(); });
+            AddFilterButton(panel, "TypeUpgraded", "✦ 强化", 146f, 230f, 114f, 32f,
+                () => upgradedOnly,
+                () =>
+                {
+                    upgradedOnly = !upgradedOnly;
+                    if (upgradedOnly &&
+                        (acquisitionFilter == CardUnlockKind.Normal ||
+                         acquisitionFilter == CardUnlockKind.EventLimited))
+                    {
+                        acquisitionFilter = null;
+                    }
+                    else if (!upgradedOnly && acquisitionFilter == CardUnlockKind.FusionUpgrade)
+                    {
+                        acquisitionFilter = null;
+                    }
+                    RefreshGallery();
+                });
 
             IReadOnlyList<CardTag> tags = CardCatalogMetadata.TypeFilters;
             for (int index = 0; index < tags.Count; index++)
@@ -1134,16 +1172,25 @@ namespace ProjectArtOfAll.UI
                 }
             }
 
-            IReadOnlyList<CardDefinition> cards = CardCatalogMetadata.Filter(
+            IReadOnlyList<CardDefinition> baseFiltered = CardCatalogMetadata.Filter(
                 sizeFilter,
                 tagFilter,
                 acquisitionFilter);
+            List<CardDefinition> cards = new List<CardDefinition>(baseFiltered.Count);
+            for (int index = 0; index < baseFiltered.Count; index++)
+            {
+                if (baseFiltered[index].IsUpgraded == upgradedOnly)
+                {
+                    cards.Add(baseFiltered[index]);
+                }
+            }
+
             galleryTitle.text = BuildFilterTitle();
             galleryCount.text = string.Concat(
                 cards.Count,
                 " / ",
                 CardCatalogMetadata.All.Count,
-                " 张 · 基础牌与融合升级牌均计入",
+                upgradedOnly ? " 张 · 当前仅显示强化牌" : " 张 · 当前仅显示未强化牌",
                 combatSimMode
                     ? " · 战斗模拟模式：拖入上下卡槽或点击「敌」「我」"
                     : (acquireHandler == null ? string.Empty : " · 开发者模式：可点击获得"));
@@ -1346,6 +1393,7 @@ namespace ProjectArtOfAll.UI
             List<string> parts = new List<string>();
             parts.Add(sizeFilter <= 0 ? "全部尺寸" : sizeFilter + "c");
             parts.Add(tagFilter == CardTag.None ? "全部类型" : CardText.TagName(tagFilter));
+            parts.Add(upgradedOnly ? "强化版" : "未强化");
             parts.Add(acquisitionFilter.HasValue
                 ? CardCatalogMetadata.AcquisitionLabel(acquisitionFilter.Value)
                 : "全部获取方式");

@@ -159,6 +159,9 @@ namespace ProjectArtOfAll.Core.Match
                 case GrantCardCommand grant:
                     HandleDeveloperGrantCard(grant);
                     break;
+                case SetPlayerStatsCommand setStats:
+                    HandleDeveloperSetStats(setStats);
+                    break;
                 case HomeUpgradeCommand homeUpgrade:
                     HandleHomeUpgrade(homeUpgrade);
                     break;
@@ -478,6 +481,36 @@ namespace ProjectArtOfAll.Core.Match
                 definition,
                 "Developer",
                 "The developer grant does not fit in the player's Bag.");
+        }
+
+        private void HandleDeveloperSetStats(SetPlayerStatsCommand command)
+        {
+            MatchPlayerState player = State.Players.FirstOrDefault(
+                seat => seat.Id == command.PlayerId);
+            if (player == null)
+            {
+                throw new ArgumentOutOfRangeException(nameof(command.PlayerId));
+            }
+
+            if (command.Shards.HasValue)
+            {
+                int targetShards = Math.Max(0, command.Shards.Value);
+                int delta = targetShards - player.Shards;
+                if (delta != 0)
+                {
+                    AddShards(player, delta);
+                }
+            }
+
+            if (command.Wins.HasValue)
+            {
+                int targetWins = Math.Max(0, command.Wins.Value);
+                int delta = targetWins - player.Wins;
+                if (delta != 0)
+                {
+                    AddWins(player, delta);
+                }
+            }
         }
 
         /// <summary>
@@ -1587,8 +1620,6 @@ namespace ProjectArtOfAll.Core.Match
                 {
                     return;
                 }
-
-                AddShards(player, -requiredShards);
             }
             else if (resolvedChoice == HomeUpgradeChoice.SpendWins)
             {
@@ -1596,8 +1627,6 @@ namespace ProjectArtOfAll.Core.Match
                 {
                     return;
                 }
-
-                AddWins(player, -requiredWins);
             }
 
             int previousLevel = player.Level;
@@ -1628,16 +1657,22 @@ namespace ProjectArtOfAll.Core.Match
             int requiredShards,
             int requiredWins)
         {
-            if (requested == HomeUpgradeChoice.SpendShards ||
-                requested == HomeUpgradeChoice.SpendWins)
-            {
-                return requested;
-            }
-
             bool hasShards = player.Shards >= requiredShards;
             bool hasWins = player.Wins >= requiredWins;
-            if (player.Norma == NormaType.Shard)
+
+            // 第一次升级（Lv.1 → Lv.2）尚未指定路线：G 和 P 任意一项达标即可升级。
+            if (player.Level <= 1)
             {
+                if (requested == HomeUpgradeChoice.SpendShards)
+                {
+                    return hasShards ? HomeUpgradeChoice.SpendShards : HomeUpgradeChoice.Decline;
+                }
+
+                if (requested == HomeUpgradeChoice.SpendWins)
+                {
+                    return hasWins ? HomeUpgradeChoice.SpendWins : HomeUpgradeChoice.Decline;
+                }
+
                 if (hasShards)
                 {
                     return HomeUpgradeChoice.SpendShards;
@@ -1646,12 +1681,23 @@ namespace ProjectArtOfAll.Core.Match
                 return hasWins ? HomeUpgradeChoice.SpendWins : HomeUpgradeChoice.Decline;
             }
 
-            if (hasWins)
+            // Lv.2 及之后严格按当前指定的 Norma 路线判定升级资格。
+            if (player.Norma == NormaType.Shard)
             {
-                return HomeUpgradeChoice.SpendWins;
+                if (requested == HomeUpgradeChoice.SpendWins)
+                {
+                    return HomeUpgradeChoice.Decline;
+                }
+
+                return hasShards ? HomeUpgradeChoice.SpendShards : HomeUpgradeChoice.Decline;
             }
 
-            return hasShards ? HomeUpgradeChoice.SpendShards : HomeUpgradeChoice.Decline;
+            if (requested == HomeUpgradeChoice.SpendShards)
+            {
+                return HomeUpgradeChoice.Decline;
+            }
+
+            return hasWins ? HomeUpgradeChoice.SpendWins : HomeUpgradeChoice.Decline;
         }
 
         private void EndCurrentTurn()

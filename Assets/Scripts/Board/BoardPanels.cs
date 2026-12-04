@@ -447,20 +447,44 @@ namespace ProjectArtOfAll.Board
     }
 
     /// <summary>
-    /// 局内辅助面板：继续 / 重开本局。Esc 已改为全局设置入口，此面板保留给后续页面操作调用。
+    /// 融合后的局内设置页面：左栏为局内操作（继续 / 重开 / 回主页面 / 退出），
+    /// 右栏为系统设置（镜头跟随 / 掉帧自动降档 / CPU 难度 / 开发者模式 / 恢复默认），
+    /// 底部展示本局种子。对齐 Map2 工业风白底黑边规范。
     /// </summary>
     public class PauseOverlayView : MonoBehaviour
     {
-        private static readonly Color ScrimColor = new Color(0.012f, 0.02f, 0.024f, 0.72f);
-        private static readonly Color PanelColor = new Color(0.048f, 0.078f, 0.09f, 0.99f);
-        private static readonly Color Brass = new Color(0.92f, 0.69f, 0.27f, 1f);
-        private static readonly Color TextColor = new Color(0.94f, 0.93f, 0.88f, 1f);
-        private static readonly Color MutedText = new Color(0.64f, 0.66f, 0.63f, 1f);
+        private const float PanelWidth = 860f;
+        private const float PanelHeight = 520f;
+        private const float HeaderHeight = 40f;
+
+        private static readonly Color ScrimColor = new Color(0.03f, 0.04f, 0.06f, 0.72f);
+        private static readonly Color PureWhite = Color.white;
+        private static readonly Color InkBlack = new Color(0.07f, 0.08f, 0.10f, 1f);
+        private static readonly Color TacticalYellow = new Color(0.97f, 0.78f, 0.06f, 1f);
+        private static readonly Color TacticalYellowHover = new Color(1f, 0.84f, 0.22f, 1f);
+        private static readonly Color SoftPanelGray = new Color(0.945f, 0.955f, 0.97f, 1f);
+        private static readonly Color HoverGray = new Color(0.89f, 0.91f, 0.94f, 1f);
+        private static readonly Color DangerBg = new Color(0.985f, 0.92f, 0.92f, 1f);
+        private static readonly Color DangerHover = new Color(0.96f, 0.84f, 0.84f, 1f);
+        private static readonly Color DangerInk = new Color(0.74f, 0.16f, 0.16f, 1f);
+        private static readonly Color MutedSlate = new Color(0.42f, 0.46f, 0.52f, 1f);
+        private static readonly Color DividerGray = new Color(0.84f, 0.86f, 0.89f, 1f);
 
         [SerializeField] private Font font;
         [SerializeField] private Button resumeButton;
         [SerializeField] private Text seedText;
         [SerializeField] private ProjectArtOfAll.UI.GameSettingsPanel settingsPanel;
+
+        private Button followButton;
+        private Text followLabel;
+        private Button autoButton;
+        private Text autoLabel;
+        private Button difficultyButton;
+        private Text difficultyLabel;
+        private Button developerButton;
+        private Text developerLabel;
+        private System.Action resumeCallback;
+        private string cachedSeedDisplay = string.Empty;
 
         public bool IsOpen => gameObject.activeSelf;
         public ProjectArtOfAll.UI.GameSettingsPanel SettingsPanel => settingsPanel;
@@ -485,252 +509,421 @@ namespace ProjectArtOfAll.Board
             scrim.color = ScrimColor;
             scrim.raycastTarget = true;
 
-            PauseOverlayView view =
-                rootObject.AddComponent<PauseOverlaySceneView>();
-            view.font = font;
-            view.Build(onResume);
-            view.ApplyArknightsStyle();
             rootObject.SetActive(false);
+            PauseOverlayView view = rootObject.AddComponent<PauseOverlaySceneView>();
+            view.font = font != null ? font : BoardHudOverlayFactory.CreateFont();
+            view.resumeCallback = onResume;
+            view.BuildUnifiedPanel();
             return view;
         }
 
-        private const float PanelWidth = 520f;
-        private const float PanelHeight = 520f;
-
         public void ApplyArknightsStyle()
         {
-            Color inkBlack = new Color(0.07f, 0.08f, 0.10f, 1f);
-            Color tacticalYellow = new Color(0.97f, 0.78f, 0.06f, 1f);
-            Color mutedSlate = new Color(0.42f, 0.46f, 0.52f, 1f);
-            Color dividerGray = new Color(0.84f, 0.86f, 0.89f, 1f);
-            Color secondaryBtnBg = new Color(0.94f, 0.95f, 0.97f, 1f);
+            Transform panel = transform.Find("Panel");
+            if (panel == null || panel.Find("UnifiedInGameSettings") == null)
+            {
+                RebuildUnifiedPanel();
+            }
+        }
+
+        private void RebuildUnifiedPanel()
+        {
+            for (int i = transform.childCount - 1; i >= 0; i--)
+            {
+                GameObject child = transform.GetChild(i).gameObject;
+                child.SetActive(false);
+                if (Application.isPlaying)
+                {
+                    child.transform.SetParent(null, false);
+                    Destroy(child);
+                }
+                else
+                {
+                    DestroyImmediate(child);
+                }
+            }
+
+            if (settingsPanel != null)
+            {
+                settingsPanel.Hide();
+            }
+
+            resumeButton = null;
+            seedText = null;
+            followButton = null;
+            followLabel = null;
+            autoButton = null;
+            autoLabel = null;
+            difficultyButton = null;
+            difficultyLabel = null;
+            developerButton = null;
+            developerLabel = null;
+
+            BuildUnifiedPanel();
+        }
+
+        private void BuildUnifiedPanel()
+        {
+            if (font == null)
+            {
+                font = BoardHudOverlayFactory.CreateFont();
+            }
 
             Image scrim = GetComponent<Image>();
             if (scrim != null)
             {
-                scrim.color = new Color(0f, 0f, 0f, 0.60f);
+                scrim.color = ScrimColor;
                 scrim.raycastTarget = true;
             }
 
-            Transform panel = transform.Find("Panel");
-            if (panel == null)
-            {
-                return;
-            }
+            GameObject panelObject = new GameObject(
+                "Panel",
+                typeof(RectTransform),
+                typeof(Image),
+                typeof(Outline),
+                typeof(Shadow));
+            RectTransform panel = panelObject.GetComponent<RectTransform>();
+            panel.SetParent(transform, false);
+            panel.anchorMin = new Vector2(0.5f, 0.5f);
+            panel.anchorMax = new Vector2(0.5f, 0.5f);
+            panel.pivot = new Vector2(0.5f, 0.5f);
+            panel.anchoredPosition = Vector2.zero;
+            panel.sizeDelta = new Vector2(PanelWidth, PanelHeight);
 
-            Image panelBg = panel.GetComponent<Image>();
-            if (panelBg != null)
-            {
-                panelBg.color = Color.white;
-            }
+            Image panelImg = panelObject.GetComponent<Image>();
+            panelImg.color = PureWhite;
+            panelImg.raycastTarget = true;
 
-            Outline panelBorder = panel.GetComponent<Outline>();
-            if (panelBorder == null)
-            {
-                panelBorder = panel.gameObject.AddComponent<Outline>();
-            }
-            panelBorder.effectColor = inkBlack;
-            panelBorder.effectDistance = new Vector2(2f, -2f);
+            Outline panelOutline = panelObject.GetComponent<Outline>();
+            panelOutline.effectColor = InkBlack;
+            panelOutline.effectDistance = new Vector2(2f, -2f);
 
-            Shadow panelShadow = panel.GetComponent<Shadow>();
-            if (panelShadow == null)
-            {
-                panelShadow = panel.gameObject.AddComponent<Shadow>();
-            }
-            panelShadow.effectColor = new Color(0f, 0f, 0f, 0.42f);
+            Shadow panelShadow = panelObject.GetComponent<Shadow>();
+            panelShadow.effectColor = new Color(0f, 0f, 0f, 0.40f);
             panelShadow.effectDistance = new Vector2(8f, -10f);
 
-            Font useFont = font != null ? font : BoardHudOverlayFactory.CreateFont();
-            if (panel.Find("HeaderBar") == null)
-            {
-                GameObject header = BoardHudOverlayFactory.CreateBar(
-                    panel, "HeaderBar",
-                    new Vector2(0f, 1f), new Vector2(1f, 1f),
-                    new Vector2(0f, -36f), Vector2.zero,
-                    inkBlack);
-                Font timesFont = Font.CreateDynamicFontFromOSFont("Times New Roman", 18);
-                Text headerTag = BoardHudOverlayFactory.CreateText(
-                    header.transform, "HeaderTag", "SYSTEM // PAUSE",
-                    timesFont != null ? timesFont : useFont, 15, FontStyle.Bold,
-                    new Vector2(16f, 0f), new Vector2(240f, 36f), TextAnchor.MiddleLeft);
-                headerTag.color = Color.white;
+            // 标记节点：用于识别已完成双栏融合
+            GameObject marker = new GameObject("UnifiedInGameSettings", typeof(RectTransform));
+            marker.transform.SetParent(panel, false);
 
-                Text standbyTag = BoardHudOverlayFactory.CreateText(
-                    header.transform, "StandbyTag", "STANDBY",
-                    useFont, 11, FontStyle.Bold,
-                    new Vector2(PanelWidth - 136f, 0f), new Vector2(120f, 36f), TextAnchor.MiddleRight);
-                standbyTag.color = tacticalYellow;
-            }
+            // 顶部 40px 工业风黑色标头条
+            GameObject headerBar = BoardHudOverlayFactory.CreateBar(
+                panel,
+                "HeaderBar",
+                new Vector2(0f, 1f),
+                new Vector2(1f, 1f),
+                new Vector2(0f, -HeaderHeight),
+                Vector2.zero,
+                InkBlack);
 
-            Transform leftStrip = panel.Find("LeftYellowStrip");
-            if (leftStrip != null)
-            {
-                if (Application.isPlaying)
-                {
-                    Destroy(leftStrip.gameObject);
-                }
-                else
-                {
-                    DestroyImmediate(leftStrip.gameObject);
-                }
-            }
+            Font timesFont = Font.CreateDynamicFontFromOSFont("Times New Roman", 16) ?? font;
+            Text headerTag = BoardHudOverlayFactory.CreateText(
+                headerBar.transform,
+                "HeaderTag",
+                "SYSTEM // IN-GAME SETTINGS",
+                timesFont,
+                14,
+                FontStyle.Bold,
+                new Vector2(20f, 0f),
+                new Vector2(380f, HeaderHeight),
+                TextAnchor.MiddleLeft);
+            headerTag.color = PureWhite;
 
-            Text titleText = panel.Find("Title")?.GetComponent<Text>();
-            if (titleText != null)
-            {
-                titleText.color = inkBlack;
-                titleText.rectTransform.anchoredPosition = new Vector2(24f, -62f);
-            }
+            Text standbyTag = BoardHudOverlayFactory.CreateText(
+                headerBar.transform,
+                "StandbyTag",
+                "PAUSED",
+                timesFont,
+                12,
+                FontStyle.Bold,
+                new Vector2(PanelWidth - 140f, 0f),
+                new Vector2(120f, HeaderHeight),
+                TextAnchor.MiddleRight);
+            standbyTag.color = TacticalYellow;
 
-            Text hintText = panel.Find("Hint")?.GetComponent<Text>();
-            if (hintText != null)
-            {
-                hintText.gameObject.SetActive(false);
-            }
+            // 左侧 6px 战术黄强调竖条
+            BoardHudOverlayFactory.CreateBar(
+                panel,
+                "LeftAccentStrip",
+                new Vector2(0f, 0f),
+                new Vector2(0f, 1f),
+                Vector2.zero,
+                new Vector2(6f, -HeaderHeight),
+                TacticalYellow);
 
-            Transform divider = panel.Find("Divider");
-            if (divider != null)
-            {
-                RectTransform divRect = divider as RectTransform;
-                if (divRect != null)
-                {
-                    float divLeft = PanelWidth * 0.5f - 70f;
-                    divRect.offsetMin = new Vector2(divLeft, -412f);
-                    divRect.offsetMax = new Vector2(divLeft + 140f, -410.5f);
-                }
-                Image divImg = divider.GetComponent<Image>();
-                if (divImg != null)
-                {
-                    divImg.color = dividerGray;
-                }
-            }
+            // ---- 左栏：局内操作（x = 28..284）----
+            BoardHudOverlayFactory.CreateBar(
+                panel,
+                "LeftSwatch",
+                new Vector2(0f, 1f),
+                new Vector2(0f, 1f),
+                new Vector2(28f, -86f),
+                new Vector2(34f, -60f),
+                TacticalYellow);
 
-            Text footerText = panel.Find("Footer")?.GetComponent<Text>();
-            if (footerText != null)
-            {
-                footerText.gameObject.SetActive(false);
-            }
-
-            if (seedText != null)
-            {
-                seedText.color = mutedSlate;
-                seedText.rectTransform.anchoredPosition = new Vector2(24f, -428f);
-            }
-
-            string[] btnOrder =
-            {
-                "Button_继续游戏",
-                "Button_重开本局",
-                "Button_回主页面",
-                "Button_设置",
-                "Button_退出游戏"
-            };
-            for (int b = 0; b < btnOrder.Length; b++)
-            {
-                Transform btnTf = panel.Find(btnOrder[b]);
-                if (btnTf is RectTransform btnRect)
-                {
-                    float y = 114f + b * 54f;
-                    float btnLeft = (PanelWidth - 184f) * 0.5f;
-                    btnRect.offsetMin = new Vector2(btnLeft, -(y + 44f));
-                    btnRect.offsetMax = new Vector2(btnLeft + 184f, -y);
-                }
-            }
-
-            Button[] buttons = panel.GetComponentsInChildren<Button>(true);
-            for (int i = 0; i < buttons.Length; i++)
-            {
-                Button btn = buttons[i];
-                bool isPrimary = btn.gameObject.name == "Button_继续游戏";
-                Image btnImg = btn.GetComponent<Image>();
-                if (btnImg != null)
-                {
-                    btnImg.color = isPrimary ? tacticalYellow : secondaryBtnBg;
-                }
-
-                Outline btnBorder = btn.GetComponent<Outline>();
-                if (btnBorder == null)
-                {
-                    btnBorder = btn.gameObject.AddComponent<Outline>();
-                }
-                btnBorder.effectColor = inkBlack;
-                btnBorder.effectDistance = new Vector2(2f, -2f);
-
-                Text btnText = btn.GetComponentInChildren<Text>(true);
-                if (btnText != null)
-                {
-                    btnText.color = inkBlack;
-                }
-            }
-        }
-
-        private void Build(System.Action onResume)
-        {
-            GameObject panelObject = BoardHudOverlayFactory.CreateBar(
-                transform, "Panel",
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(-PanelWidth * 0.5f, -PanelHeight * 0.5f),
-                new Vector2(PanelWidth * 0.5f, PanelHeight * 0.5f),
-                PanelColor);
-
-            Text title = Label(
-                panelObject.transform, "Title", "已暂停", 24f, 24f, 472f, 34f,
-                26, FontStyle.Bold, TextAnchor.MiddleCenter);
-            title.color = Brass;
-
-            Text hint = Label(
-                panelObject.transform, "Hint", "玩法进行中 · 点击继续返回对局", 24f, 60f, 472f, 22f,
-                13, FontStyle.Normal, TextAnchor.MiddleCenter);
-            hint.color = MutedText;
-
-            resumeButton = MakeButton(panelObject.transform, "继续游戏", 96f, onResume);
-            MakeButton(panelObject.transform, "重开本局", 150f, RestartScene);
-            MakeButton(panelObject.transform, "回主页面", 204f, ProjectArtOfAll.Flow.GameSession.BackToMenu);
-            MakeButton(panelObject.transform, "设置", 258f, OpenSettings);
-            MakeButton(panelObject.transform, "退出游戏", 312f, QuitGame);
+            Label(panel, "Title", "局内菜单", 44f, 56f, 240f, 32f,
+                24, FontStyle.Bold, TextAnchor.MiddleLeft).color = InkBlack;
+            Label(panel, "Hint", "对局已暂停 · 选择操作", 44f, 88f, 240f, 20f,
+                13, FontStyle.Normal, TextAnchor.MiddleLeft).color = MutedSlate;
 
             BoardHudOverlayFactory.CreateBar(
-                panelObject.transform, "Divider",
-                new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(24f, -368f), new Vector2(PanelWidth - 24f, -367f),
-                new Color(0.86f, 0.62f, 0.20f, 0.55f));
+                panel,
+                "LeftDivider",
+                new Vector2(0f, 1f),
+                new Vector2(0f, 1f),
+                new Vector2(28f, -118f),
+                new Vector2(284f, -117f),
+                DividerGray);
 
-            Text footer = Label(
-                panelObject.transform, "Footer", "数值与规则不受设置影响", 24f, 380f, 472f, 22f,
+            MakeStyledButton(panel, "Button_重开本局", "重开本局", 28f, 136f, 256f, 50f,
+                SoftPanelGray, HoverGray, InkBlack, RestartScene);
+            MakeStyledButton(panel, "Button_回主页面", "回主页面", 28f, 200f, 256f, 50f,
+                SoftPanelGray, HoverGray, InkBlack, ProjectArtOfAll.Flow.GameSession.BackToMenu);
+            resumeButton = MakeStyledButton(panel, "Button_继续游戏", "继续游戏", 28f, 264f, 256f, 50f,
+                TacticalYellow, TacticalYellowHover, InkBlack, () => resumeCallback?.Invoke());
+            MakeStyledButton(panel, "Button_退出游戏", "退出游戏", 28f, 328f, 256f, 50f,
+                DangerBg, DangerHover, DangerInk, QuitGame);
+
+            // 中间竖向分割线（x = 306）
+            BoardHudOverlayFactory.CreateBar(
+                panel,
+                "VerticalDivider",
+                new Vector2(0f, 1f),
+                new Vector2(0f, 1f),
+                new Vector2(306f, -456f),
+                new Vector2(307f, -58f),
+                DividerGray);
+
+            // ---- 右栏：系统设置（x = 330..832）----
+            BoardHudOverlayFactory.CreateBar(
+                panel,
+                "RightSwatch",
+                new Vector2(0f, 1f),
+                new Vector2(0f, 1f),
+                new Vector2(330f, -86f),
+                new Vector2(336f, -60f),
+                InkBlack);
+
+            Label(panel, "SettingsTitle", "系统设置", 346f, 56f, 460f, 32f,
+                24, FontStyle.Bold, TextAnchor.MiddleLeft).color = InkBlack;
+            Label(panel, "SettingsHint", "表现选项与本地开发工具（即时生效）", 346f, 88f, 460f, 20f,
+                13, FontStyle.Normal, TextAnchor.MiddleLeft).color = MutedSlate;
+
+            BoardHudOverlayFactory.CreateBar(
+                panel,
+                "RightDivider",
+                new Vector2(0f, 1f),
+                new Vector2(0f, 1f),
+                new Vector2(330f, -118f),
+                new Vector2(832f, -117f),
+                DividerGray);
+
+            followButton = MakeSettingRow(panel, "镜头跟随", 136f, () =>
+                ProjectArtOfAll.Flow.GameSettings.CameraFollow = !ProjectArtOfAll.Flow.GameSettings.CameraFollow,
+                out followLabel);
+            autoButton = MakeSettingRow(panel, "性能优化(实验性)", 190f, () =>
+                ProjectArtOfAll.Flow.GameSettings.AutoQuality = !ProjectArtOfAll.Flow.GameSettings.AutoQuality,
+                out autoLabel);
+            difficultyButton = MakeSettingRow(panel, "CPU 难度", 244f, () =>
+                ProjectArtOfAll.Flow.GameSettings.CpuDifficultyLevel =
+                    (ProjectArtOfAll.Flow.GameSettings.CpuDifficultyLevel + 1) % 3,
+                out difficultyLabel);
+#if UNITY_EDITOR
+            developerButton = MakeSettingRow(panel, "开发者模式", 298f, () =>
+                ProjectArtOfAll.Flow.GameSettings.DeveloperMode = !ProjectArtOfAll.Flow.GameSettings.DeveloperMode,
+                out developerLabel,
+                "Button_DeveloperMode");
+#endif
+
+            Label(panel, "SettingsFooterHint", "设置会自动保存到 PlayerPrefs，下次启动沿用",
+                330f, 384f, 502f, 40f, 12, FontStyle.Normal, TextAnchor.MiddleLeft).color = MutedSlate;
+
+            // 底部全宽分割线 + 本局种子信息
+            BoardHudOverlayFactory.CreateBar(
+                panel,
+                "Divider",
+                new Vector2(0f, 1f),
+                new Vector2(1f, 1f),
+                new Vector2(28f, -468f),
+                new Vector2(-28f, -467f),
+                DividerGray);
+
+            seedText = Label(panel, "Seed", cachedSeedDisplay, 28f, 478f, PanelWidth - 56f, 26f,
                 12, FontStyle.Normal, TextAnchor.MiddleCenter);
-            footer.color = MutedText;
+            seedText.color = MutedSlate;
 
-            seedText = Label(
-                panelObject.transform, "Seed", string.Empty, 24f, 404f, 472f, 22f,
-                11, FontStyle.Normal, TextAnchor.MiddleCenter);
-            seedText.color = new Color(0.52f, 0.56f, 0.54f, 1f);
+            RefreshSettingsControls();
         }
 
-        /// <summary>把本局种子写在暂停菜单底部：同一种子能完全复现这一局。</summary>
-        public void SetSeed(ulong seed, bool fixedSeed)
+        private Button MakeSettingRow(
+            Transform parent,
+            string label,
+            float y,
+            System.Action onClick,
+            out Text valueLabel,
+            string buttonName = null)
         {
-            if (seedText == null)
+            const float rowLeft = 330f;
+            const float rowWidth = 502f;
+            const float rowHeight = 44f;
+
+            GameObject rowBg = BoardHudOverlayFactory.CreateBar(
+                parent,
+                "Row_" + label,
+                new Vector2(0f, 1f),
+                new Vector2(0f, 1f),
+                new Vector2(rowLeft, -(y + rowHeight)),
+                new Vector2(rowLeft + rowWidth, -y),
+                SoftPanelGray);
+            Outline rowOutline = rowBg.AddComponent<Outline>();
+            rowOutline.effectColor = DividerGray;
+            rowOutline.effectDistance = new Vector2(1f, -1f);
+
+            Label(parent, label + "Label", label, rowLeft + 16f, y, 280f, rowHeight,
+                16, FontStyle.Bold, TextAnchor.MiddleLeft).color = InkBlack;
+
+            Button btn = MakeStyledButton(
+                parent,
+                string.IsNullOrEmpty(buttonName) ? "Toggle_" + label : buttonName,
+                "开",
+                rowLeft + rowWidth - 140f,
+                y + 5f,
+                132f,
+                34f,
+                TacticalYellow,
+                TacticalYellowHover,
+                InkBlack,
+                onClick);
+            valueLabel = btn.GetComponentInChildren<Text>(true);
+            return btn;
+        }
+
+        private Button MakeStyledButton(
+            Transform parent,
+            string objectName,
+            string label,
+            float x,
+            float y,
+            float width,
+            float height,
+            Color bgColor,
+            Color hoverColor,
+            Color textColor,
+            System.Action onClick)
+        {
+            GameObject buttonObject = BoardHudOverlayFactory.CreateBar(
+                parent,
+                objectName,
+                new Vector2(0f, 1f),
+                new Vector2(0f, 1f),
+                new Vector2(x, -(y + height)),
+                new Vector2(x + width, -y),
+                bgColor);
+            Image image = buttonObject.GetComponent<Image>();
+            image.raycastTarget = true;
+
+            Outline outline = buttonObject.AddComponent<Outline>();
+            outline.effectColor = InkBlack;
+            outline.effectDistance = new Vector2(2f, -2f);
+
+            Button button = buttonObject.AddComponent<Button>();
+            button.transition = Selectable.Transition.ColorTint;
+            button.targetGraphic = image;
+            ColorBlock colors = button.colors;
+            colors.normalColor = bgColor;
+            colors.highlightedColor = hoverColor;
+            colors.selectedColor = hoverColor;
+            colors.pressedColor = bgColor == DangerBg ? DangerHover : TacticalYellow;
+            colors.fadeDuration = 0.07f;
+            button.colors = colors;
+            button.onClick.AddListener(() => onClick?.Invoke());
+
+            Text text = BoardHudOverlayFactory.CreateText(
+                buttonObject.transform, "Label", label, font, 16, FontStyle.Bold,
+                Vector2.zero, new Vector2(width, height), TextAnchor.MiddleCenter);
+            RectTransform rect = text.rectTransform;
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+            text.color = textColor;
+            return button;
+        }
+
+        private void RefreshSettingsControls()
+        {
+            ProjectArtOfAll.Flow.GameSettings.EnsureLoaded();
+
+            if (followLabel != null)
+            {
+                followLabel.text = ProjectArtOfAll.Flow.GameSettings.CameraFollow ? "开" : "关";
+                ApplyToggleVisual(followButton, ProjectArtOfAll.Flow.GameSettings.CameraFollow);
+            }
+
+            if (autoLabel != null)
+            {
+                autoLabel.text = ProjectArtOfAll.Flow.GameSettings.AutoQuality ? "开" : "关";
+                ApplyToggleVisual(autoButton, ProjectArtOfAll.Flow.GameSettings.AutoQuality);
+            }
+
+            if (difficultyLabel != null)
+            {
+                difficultyLabel.text = ProjectArtOfAll.Flow.GameSettings.CpuDifficultyLabel;
+                ApplyToggleVisual(difficultyButton, true);
+            }
+
+            if (developerLabel != null)
+            {
+                developerLabel.text = ProjectArtOfAll.Flow.GameSettings.DeveloperMode ? "开" : "关";
+                ApplyToggleVisual(developerButton, ProjectArtOfAll.Flow.GameSettings.DeveloperMode);
+            }
+        }
+
+        private static void ApplyToggleVisual(Button button, bool active)
+        {
+            if (button == null)
             {
                 return;
             }
 
-            seedText.text = seed == 0UL
+            Color baseColor = active ? TacticalYellow : SoftPanelGray;
+            Color hoverColor = active ? TacticalYellowHover : HoverGray;
+            Image bg = button.GetComponent<Image>();
+            if (bg != null)
+            {
+                bg.color = baseColor;
+            }
+
+            ColorBlock colors = button.colors;
+            colors.normalColor = baseColor;
+            colors.highlightedColor = hoverColor;
+            colors.selectedColor = hoverColor;
+            colors.pressedColor = TacticalYellow;
+            button.colors = colors;
+        }
+
+        private void OnSettingsChanged(string _)
+        {
+            RefreshSettingsControls();
+        }
+
+        private void OnDestroy()
+        {
+            ProjectArtOfAll.Flow.GameSettings.Changed -= OnSettingsChanged;
+        }
+
+        /// <summary>把本局种子写在局内设置面板底部：同一种子能完全复现这一局。</summary>
+        public void SetSeed(ulong seed, bool fixedSeed)
+        {
+            cachedSeedDisplay = seed == 0UL
                 ? string.Empty
                 : $"本局种子 {ProjectArtOfAll.Core.Match.MatchSeed.Describe(seed)}" +
                   (fixedSeed ? "（固定）" : " · 重开本局会换种子");
-        }
-
-        /// <summary>打开共用设置面板（与主菜单里的是同一个类、同一份 GameSettings）。</summary>
-        private void OpenSettings()
-        {
-            if (settingsPanel == null)
+            if (seedText != null)
             {
-                settingsPanel = ProjectArtOfAll.UI.GameSettingsPanel.Create(
-                    (RectTransform)transform.parent, font);
-                settingsPanel.Bind();
+                seedText.text = cachedSeedDisplay;
             }
-
-            settingsPanel.Show();
         }
 
         /// <summary>左上角锚点定位的文字（x/y 从面板左上角量起，y 向下为负）。</summary>
@@ -751,50 +944,9 @@ namespace ProjectArtOfAll.Board
                 new Vector2(x, -y), new Vector2(width, height), alignment);
         }
 
-        private Button MakeButton(Transform parent, string label, float y, System.Action onClick)
-        {
-            const float width = 184f;
-            return MakeTopButton(
-                parent, label, (PanelWidth - width) * 0.5f, y, width, 44f, onClick);
-        }
-
-        private Button MakeTopButton(
-            Transform parent,
-            string label,
-            float x,
-            float y,
-            float width,
-            float height,
-            System.Action onClick)
-        {
-            GameObject buttonObject = BoardHudOverlayFactory.CreateBar(
-                parent, "Button_" + label,
-                new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(x, -(y + height)), new Vector2(x + width, -y),
-                new Color(0.89f, 0.64f, 0.20f, 1f));
-            Image image = buttonObject.GetComponent<Image>();
-            image.raycastTarget = true;
-
-            Button button = buttonObject.AddComponent<Button>();
-            button.transition = Selectable.Transition.None;
-            button.targetGraphic = image;
-            button.onClick.AddListener(() => onClick?.Invoke());
-
-            Text text = BoardHudOverlayFactory.CreateText(
-                buttonObject.transform, "Label", label, font, 15, FontStyle.Bold,
-                Vector2.zero, new Vector2(width, height), TextAnchor.MiddleCenter);
-            RectTransform rect = text.rectTransform;
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.offsetMin = Vector2.zero;
-            rect.offsetMax = Vector2.zero;
-            text.color = new Color(0.09f, 0.08f, 0.05f, 1f);
-            return button;
-        }
-
         private static void RestartScene()
         {
+            Time.timeScale = 1f;
             UnityEngine.SceneManagement.SceneManager.LoadScene(
                 UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
         }
@@ -810,6 +962,13 @@ namespace ProjectArtOfAll.Board
 
         public void Show()
         {
+            ApplyArknightsStyle();
+            RefreshSettingsControls();
+            if (seedText != null)
+            {
+                seedText.text = cachedSeedDisplay;
+            }
+
             gameObject.SetActive(true);
             if (resumeButton != null)
             {
@@ -824,38 +983,19 @@ namespace ProjectArtOfAll.Board
 
         public void Bind(System.Action onResume)
         {
+            resumeCallback = onResume;
             ApplyArknightsStyle();
-            if (settingsPanel != null)
+
+            ProjectArtOfAll.Flow.GameSettings.Changed -= OnSettingsChanged;
+            ProjectArtOfAll.Flow.GameSettings.Changed += OnSettingsChanged;
+
+            if (resumeButton != null)
             {
-                settingsPanel.Bind();
+                resumeButton.onClick.RemoveAllListeners();
+                resumeButton.onClick.AddListener(() => resumeCallback?.Invoke());
             }
 
-            Button[] buttons = GetComponentsInChildren<Button>(true);
-            for (int index = 0; index < buttons.Length; index++)
-            {
-                Button button = buttons[index];
-                button.onClick.RemoveAllListeners();
-                switch (button.gameObject.name)
-                {
-                    case "Button_继续游戏":
-                        resumeButton = button;
-                        button.onClick.AddListener(() => onResume?.Invoke());
-                        break;
-                    case "Button_重开本局":
-                        button.onClick.AddListener(RestartScene);
-                        break;
-                    case "Button_回主页面":
-                        button.onClick.AddListener(
-                            ProjectArtOfAll.Flow.GameSession.BackToMenu);
-                        break;
-                    case "Button_设置":
-                        button.onClick.AddListener(OpenSettings);
-                        break;
-                    case "Button_退出游戏":
-                        button.onClick.AddListener(QuitGame);
-                        break;
-                }
-            }
+            RefreshSettingsControls();
         }
     }
 }

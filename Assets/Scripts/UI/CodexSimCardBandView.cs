@@ -748,14 +748,17 @@ namespace ProjectArtOfAll.UI
             Text metaText = BoardHudOverlayFactory.CreateText(
                 widget.transform,
                 "Meta",
-                CardText.Meta(card.Definition),
+                CardText.FaceMeta(card.Definition),
                 font,
                 fontSize - 4,
                 FontStyle.Normal,
-                new Vector2(10f, -8f - fontSize - 10f),
-                new Vector2(width - 20f, fontSize + 4f),
+                new Vector2(10f, -8f - fontSize - 8f),
+                new Vector2(width - 20f, (fontSize + 4f) * 2.2f),
                 TextAnchor.UpperLeft);
             metaText.color = InkBlack;
+            metaText.lineSpacing = 1.1f;
+            metaText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            metaText.verticalOverflow = VerticalWrapMode.Overflow;
 
             RectTransform canvasRect = CardTooltipHost.CanvasRect(transform);
             if (canvasRect != null)

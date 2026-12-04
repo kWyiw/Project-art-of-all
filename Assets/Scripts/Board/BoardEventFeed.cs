@@ -18,11 +18,12 @@ namespace ProjectArtOfAll.Board
         private const float ItemInterval = 0.42f;
         private const float RowHeight = 24f;
 
-        private static readonly Color PlainColor = new Color(0.86f, 0.88f, 0.84f, 1f);
-        private static readonly Color GainColor = new Color(0.55f, 0.85f, 0.52f, 1f);
-        private static readonly Color LossColor = new Color(0.92f, 0.48f, 0.40f, 1f);
-        private static readonly Color BrassColor = new Color(0.94f, 0.74f, 0.32f, 1f);
-        private static readonly Color PanelColor = new Color(0.04f, 0.07f, 0.08f, 0.78f);
+        private static readonly Color PlainColor = new Color(0.96f, 0.97f, 0.98f, 1f);
+        private static readonly Color GainColor = new Color(0.46f, 0.96f, 0.62f, 1f);
+        private static readonly Color LossColor = new Color(1.00f, 0.54f, 0.50f, 1f);
+        private static readonly Color BrassColor = new Color(1.00f, 0.84f, 0.34f, 1f);
+        private static readonly Color PanelColor = new Color(0.14f, 0.16f, 0.19f, 0.86f);
+        private static readonly Color BorderColor = new Color(0.85f, 0.88f, 0.92f, 0.28f);
 
         private struct Entry
         {
@@ -40,13 +41,53 @@ namespace ProjectArtOfAll.Board
             GameObject rootObject = new GameObject("BoardEventFeed", typeof(RectTransform));
             RectTransform rect = rootObject.GetComponent<RectTransform>();
             rect.SetParent(parent, false);
-            rect.anchorMin = new Vector2(0f, 1f);
-            rect.anchorMax = new Vector2(0f, 1f);
-            rect.pivot = new Vector2(0f, 1f);
-            rect.anchoredPosition = new Vector2(16f, -256f);
-            rect.sizeDelta = new Vector2(360f, RowCount * RowHeight + 12f);
-            rootObject.AddComponent<BoardEventFeed>().Build(font);
-            return rootObject.GetComponent<BoardEventFeed>();
+            BoardEventFeed feed = rootObject.AddComponent<BoardEventFeed>();
+            feed.Build(font);
+            feed.ApplyBottomRightStyle();
+            return feed;
+        }
+
+        private void Awake()
+        {
+            ApplyBottomRightStyle();
+        }
+
+        private void OnEnable()
+        {
+            ApplyBottomRightStyle();
+        }
+
+        /// <summary>统一将调试信息框定位至左下角，并应用深灰色半透明底板与高对比文字样式。</summary>
+        public void ApplyBottomRightStyle()
+        {
+            RectTransform rect = transform as RectTransform;
+            if (rect != null)
+            {
+                rect.anchorMin = new Vector2(0f, 0f);
+                rect.anchorMax = new Vector2(0f, 0f);
+                rect.pivot = new Vector2(0f, 0f);
+                rect.anchoredPosition = new Vector2(16f, 20f);
+                rect.sizeDelta = new Vector2(360f, RowCount * RowHeight + 16f);
+            }
+
+            Transform backdropTf = transform.Find("Backdrop");
+            if (backdropTf != null)
+            {
+                Image backdrop = backdropTf.GetComponent<Image>();
+                if (backdrop != null)
+                {
+                    backdrop.color = PanelColor;
+                    backdrop.raycastTarget = false;
+                }
+
+                Outline outline = backdropTf.GetComponent<Outline>();
+                if (outline == null)
+                {
+                    outline = backdropTf.gameObject.AddComponent<Outline>();
+                }
+                outline.effectColor = BorderColor;
+                outline.effectDistance = new Vector2(1.5f, -1.5f);
+            }
         }
 
         private void Build(Font font)
@@ -130,8 +171,8 @@ namespace ProjectArtOfAll.Board
                     Entry entry = shown[i];
                     rows[i].text = entry.Text;
                     Color color = entry.Color;
-                    // 越旧越淡，最上面一条最亮。
-                    color.a = i == 0 ? 1f : Mathf.Lerp(0.32f, 0.8f, 1f - (i / (float)RowCount));
+                    // 越旧略淡，保持深灰底上的高对比可读性。
+                    color.a = i == 0 ? 1f : Mathf.Lerp(0.68f, 0.95f, 1f - (i / (float)RowCount));
                     rows[i].color = color;
                 }
                 else

@@ -762,6 +762,43 @@ namespace ProjectArtOfAll.Board
             return message;
         }
 
+        /// <summary>
+        /// 开发者快捷数值修改入口：右键左上角信息栏 G/P 直接设置碎片数或胜场，不推进回合。
+        /// </summary>
+        public bool SetDeveloperPlayerStats(int playerId, int? shards = null, int? wins = null)
+        {
+            if (!GameSettings.DeveloperMode || match == null || match.IsFinished)
+            {
+                return false;
+            }
+
+            try
+            {
+                match.Submit(new SetPlayerStatsCommand(playerId, shards, wins));
+            }
+            catch (System.Exception error)
+            {
+                hud?.SetMatchStatus("修改失败：" + error.Message);
+                return false;
+            }
+
+            string msg = shards.HasValue
+                ? $"开发者修改：玩家 {playerId + 1} 碎片设为 {Mathf.Max(0, shards.Value)}"
+                : (wins.HasValue
+                    ? $"开发者修改：玩家 {playerId + 1} 胜场设为 {Mathf.Max(0, wins.Value)}"
+                    : string.Empty);
+
+            hud?.RefreshPlayerPanels(match.State);
+            hud?.PumpEvents(match);
+            hud?.RefreshFieldInfo(match.State, mapDisplayName);
+            if (!string.IsNullOrEmpty(msg))
+            {
+                UpdateHudStatus(msg);
+            }
+
+            return true;
+        }
+
         public void RollDice()
         {
             RollDice(null);
@@ -1307,8 +1344,10 @@ namespace ProjectArtOfAll.Board
 
             int requiredShards = NormaRules.GetThreshold(player.Level, NormaType.Shard);
             int requiredWins = NormaRules.GetThreshold(player.Level, NormaType.Wins);
-            bool hasEnoughC = player.Shards >= requiredShards;
-            bool hasEnoughP = player.Wins >= requiredWins;
+            bool isFirstUpgrade = player.Level <= 1;
+            bool isShardRoute = player.Norma == NormaType.Shard;
+            bool hasEnoughC = (isFirstUpgrade || isShardRoute) && player.Shards >= requiredShards;
+            bool hasEnoughP = (isFirstUpgrade || !isShardRoute) && player.Wins >= requiredWins;
             bool canUpgrade = hasEnoughC || hasEnoughP;
 
             string title = node.Id == player.HomeNode
@@ -1323,24 +1362,31 @@ namespace ProjectArtOfAll.Board
             int nextCapacity = nextLevel >= 6
                 ? LoadoutRules.BagCapacity
                 : LoadoutRules.GetBattleCapacity(nextLevel);
-            string requirementSummary =
-                $"持有 C {player.Shards}/{requiredShards}（碎片）  或  P {player.Wins}/{requiredWins}（胜场）";
+            string requirementSummary = isFirstUpgrade
+                ? $"首次升级不限路线：G {player.Shards}/{requiredShards}（碎片）  或  P {player.Wins}/{requiredWins}（胜场）"
+                : (isShardRoute
+                    ? $"当前指定路线：碎片路线 (G) · G {player.Shards}/{requiredShards}"
+                    : $"当前指定路线：胜场路线 (P) · P {player.Wins}/{requiredWins}");
             string body;
             if (canUpgrade)
             {
                 body = stoppingHere
-                    ? $"{requirementSummary}\n任一项达标即可扣除对应点数升级：Lv.{player.Level} → Lv.{nextLevel}（战斗栏开放至 {nextCapacity}c）。"
-                    : $"{requirementSummary}\n任一项达标即可停下并扣除对应点数升级为 Lv.{nextLevel}（战斗栏开放至 {nextCapacity}c，会放弃本轮剩余步数）。";
+                    ? $"{requirementSummary}\n已达到升级目标，可直接升级：Lv.{player.Level} → Lv.{nextLevel}（战斗栏开放至 {nextCapacity}c，不消耗 G/P）。"
+                    : $"{requirementSummary}\n已达到升级目标，可停下直接升级为 Lv.{nextLevel}（战斗栏开放至 {nextCapacity}c，不消耗 G/P，会放弃本轮剩余步数）。";
             }
             else
             {
                 body = stoppingHere
-                    ? $"{requirementSummary}\nC 与 P 均未达到升级要求，当前无法升级。"
-                    : $"{requirementSummary}\nC 与 P 均未达到升级要求，当前无法升级（继续前进可保留剩余步数）。";
+                    ? $"{requirementSummary}\n尚未达到升级目标，暂无法升级。"
+                    : $"{requirementSummary}\n尚未达到升级目标，暂无法升级（继续前进可保留剩余步数）。";
             }
 
-            string shardsBtnLabel = $"消耗 {requiredShards} C\n升级";
-            string winsBtnLabel = $"消耗 {requiredWins} P\n升级";
+            string shardsBtnLabel = (isFirstUpgrade || isShardRoute)
+                ? (isFirstUpgrade ? $"G 达标 ({requiredShards})\n立即升级" : $"碎片路线升级 (G ≥ {requiredShards})")
+                : string.Empty;
+            string winsBtnLabel = (isFirstUpgrade || !isShardRoute)
+                ? (isFirstUpgrade ? $"P 达标 ({requiredWins})\n立即升级" : $"胜场路线升级 (P ≥ {requiredWins})")
+                : string.Empty;
             string skipBtnLabel = stoppingHere
                 ? (canUpgrade ? "暂不升级" : "跳过")
                 : "继续前进";
@@ -2298,9 +2344,11 @@ namespace ProjectArtOfAll.Board
                     continue;
                 }
 
-                // 准备房间里每个座位都可以单独挑风格与难度；没有房间信息时
-                // （例如直接在编辑器里开对局场景）回退到按座位号确定性分配。
-                CpuPersonality personality = LobbyState.PersonalityFor(player.Id);
+                // 保留各座位的人格风格，难度统一应用当前设置里的 CPU 难度档位。
+                CpuPersonality basePersonality = LobbyState.PersonalityFor(player.Id);
+                CpuPersonality personality = CpuPersonality.Create(
+                    basePersonality.Archetype,
+                    (CpuDifficulty)GameSettings.CpuDifficultyLevel);
                 cpuBrains[player.Id] = new CpuBrain(
                     player.Id,
                     personality,
@@ -2313,6 +2361,34 @@ namespace ProjectArtOfAll.Board
             Debug.Log(string.Concat(
                 "[Board] cpu brains ", cpuBrains.Count.ToString(),
                 " map=", GameSession.SelectedMapId));
+        }
+
+        /// <summary>局内调整 CPU 难度后立即刷新所有非真人席位的 AI 决策参数。</summary>
+        public void ApplyCpuDifficulty(CpuDifficulty difficulty)
+        {
+            if (match == null || humanSeat < 0 || cpuBrains.Count == 0)
+            {
+                return;
+            }
+
+            List<int> seatIds = cpuBrains.Keys.ToList();
+            for (int i = 0; i < seatIds.Count; i++)
+            {
+                int seatId = seatIds[i];
+                CpuBrain current = cpuBrains[seatId];
+                if (current == null || current.Personality.Difficulty == difficulty)
+                {
+                    continue;
+                }
+
+                CpuPersonality updated = CpuPersonality.Create(
+                    current.Personality.Archetype,
+                    difficulty);
+                cpuBrains[seatId] = new CpuBrain(
+                    seatId,
+                    updated,
+                    MatchSeed.Derive(activeSeed, 0x43505500UL + (ulong)seatId + (ulong)((int)difficulty * 31)));
+            }
         }
 
         /// <summary>状态行里显示的 CPU 人格标签。</summary>

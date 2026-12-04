@@ -349,6 +349,22 @@ namespace ProjectArtOfAll.Core.Cards
                 TagList(card.Tags));
         }
 
+        /// <summary>两行卡面摘要：第一行「尺寸 · 冷却」，第二行「标签」，避免 1c 卡面水平溢出。</summary>
+        public static string FaceMeta(CardDefinition card)
+        {
+            if (card == null)
+            {
+                return string.Empty;
+            }
+
+            return string.Concat(
+                card.SlotSize.ToString(),
+                "c · ",
+                Cooldown(card),
+                "\n",
+                TagList(card.Tags));
+        }
+
         /// <summary>
         /// 棋盘层的被动（设计稿里写在「战斗外成长」那些行）。这些规则没有战斗事件可以挂，
         /// 由 BoardCardEconomy 按基础牌 id 结算，卡面文案在这里补一句，别让玩家以为它没效果。

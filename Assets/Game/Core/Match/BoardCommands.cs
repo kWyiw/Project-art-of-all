@@ -156,6 +156,24 @@ namespace ProjectArtOfAll.Core.Match
     }
 
     /// <summary>
+    /// Local developer-only stats editor (shards / wins). The UI gates this command
+    /// behind GameSettings.DeveloperMode; it never advances the turn.
+    /// </summary>
+    public sealed class SetPlayerStatsCommand : IMatchCommand
+    {
+        public SetPlayerStatsCommand(int playerId, int? shards = null, int? wins = null)
+        {
+            PlayerId = playerId;
+            Shards = shards;
+            Wins = wins;
+        }
+
+        public int PlayerId { get; }
+        public int? Shards { get; }
+        public int? Wins { get; }
+    }
+
+    /// <summary>
     /// 事件格上的选择（R-EVT-001）。<see cref="OptionIndex"/> 取 -1 表示不参与、
     /// 直接走完这一轮，所以碎片不够时永远有出路。
     /// </summary>

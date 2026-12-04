@@ -1214,7 +1214,8 @@ namespace ProjectArtOfAll.UI
             cg.alpha = 0.92f;
 
             AddLabel(rect, "Name", card.DisplayName, 10f, 8f, width - 20f, 26f, 16, FontStyle.Bold, TextAnchor.UpperLeft, InkBlack);
-            AddLabel(rect, "Meta", CardText.Meta(card), 10f, 36f, width - 20f, 22f, 12, FontStyle.Normal, TextAnchor.UpperLeft, BodyInk);
+            Text ghostMeta = AddLabel(rect, "Meta", CardText.FaceMeta(card), 10f, 34f, width - 20f, 44f, 12, FontStyle.Normal, TextAnchor.UpperLeft, BodyInk);
+            ghostMeta.lineSpacing = 1.1f;
 
             rect.SetAsLastSibling();
             dragGhost = go;

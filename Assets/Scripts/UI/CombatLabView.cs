@@ -905,8 +905,8 @@ namespace ProjectArtOfAll.UI
                 ghost, CardRowRenderer.FrameColor(card.SlotSize), 2f, 9f);
             AddText(ghost, "Name", card.DisplayName, 10f, 8f, WidthOf(card) - 20f, 30f,
                 17, FontStyle.Bold, TextAnchor.MiddleLeft, TextColor);
-            AddText(ghost, "Meta", CardText.Meta(card), 10f, 42f, WidthOf(card) - 20f, 22f,
-                12, FontStyle.Normal, TextAnchor.MiddleLeft, MutedText);
+            AddText(ghost, "Meta", CardText.FaceMeta(card), 10f, 40f, WidthOf(card) - 20f, 42f,
+                12, FontStyle.Normal, TextAnchor.UpperLeft, MutedText);
             AddText(ghost, "Slots", card.SlotSize + "c", 10f, 102f, 40f, 20f,
                 13, FontStyle.Bold, TextAnchor.MiddleLeft, CardRowRenderer.FrameColor(card.SlotSize));
 
