@@ -962,6 +962,8 @@ namespace ProjectArtOfAll.Board
                 MapNode currentNode = graph.GetNode(current);
                 bool isFinalStep = step + 1 >= steps;
                 bool isHomeTile = currentNode.TileType == TileType.Home;
+                bool isOwnHome = isHomeTile && currentNode.OwnerPlayerId == movingPlayer.Id;
+                bool canStopAtHome = isOwnHome || (isHomeTile && isFinalStep);
                 MatchPlayerState defender = FindPlayerAtNode(
                     current,
                     movingPlayer.Id);
@@ -999,9 +1001,13 @@ namespace ProjectArtOfAll.Board
                             encounterNode = current;
                             avoidEncounter = false;
                             countdownPlayedForDefenderId = defender.Id;
+                            if (isHomeTile && !canStopAtHome)
+                            {
+                                homeUpgradeChoice = HomeUpgradeChoice.Decline;
+                            }
                             UpdateHudStatus("停下开战  ·  玩家 " + (defender.Id + 1).ToString());
                         }
-                        else if (!isHomeTile)
+                        else if (!canStopAtHome || movingPlayer.Level >= 6)
                         {
                             continue;
                         }
@@ -1065,7 +1071,8 @@ namespace ProjectArtOfAll.Board
 
                 // 2. 战斗判断结束后：若刚刚选择了开战，则先结算战斗并在战后再按最新 C/P 弹出升级窗口；
                 // 否则立即核对玩家持有的 C 和 P 并弹出升级窗口。
-                if (!automaticPlayer && isHomeTile && movingPlayer.Level < 6)
+                // 自家 Home 经过或抵达都可停留升级；他人 Home 只有抵达（isFinalStep）才可停留升级。
+                if (!automaticPlayer && canStopAtHome && movingPlayer.Level < 6)
                 {
                     if (encounterNode == current && !avoidEncounter)
                     {

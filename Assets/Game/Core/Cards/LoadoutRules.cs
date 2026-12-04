@@ -38,20 +38,21 @@ namespace ProjectArtOfAll.Core.Cards
         /// CJ-5.1 / CJ-6.2：背包这一排固定 10c，战斗栏的宽度另算（CJ-5.2）。所以判断
         /// “背包还放不放得下”只看 <paramref name="bagWidth"/>——装到战斗栏上的牌不占背包容量，
         /// 否则 4 级以后满装备的玩家会连一张奖励牌都拿不了。
+        /// <paramref name="requiredWidth"/> 既可以是单张牌的格数（1–3c），也可以是事件选项一次发放多张牌的总格数（如 2×2c = 4c）。
         /// </summary>
-        public static bool FitsInBag(int bagWidth, int cardSize)
+        public static bool FitsInBag(int bagWidth, int requiredWidth)
         {
-            if (cardSize <= 0)
+            if (requiredWidth <= 0)
             {
                 return true;
             }
 
-            if (cardSize > 3)
+            if (bagWidth < 0 || requiredWidth > BagCapacity)
             {
                 return false;
             }
 
-            return bagWidth + cardSize <= BagCapacity;
+            return bagWidth + requiredWidth <= BagCapacity;
         }
 
         /// <summary>

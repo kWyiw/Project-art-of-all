@@ -8,8 +8,9 @@ namespace ProjectArtOfAll.Core.Board
     {
         /// <summary>
         /// Finds every path on which the current player may voluntarily stop.
-        /// A stop is legal at the player's own Home or at a node containing another player.
-        /// The start node and the final non-stopping node are intentionally not candidates.
+        /// A stop is legal at the player's own Home (passing or arriving), at another
+        /// player's Home when arriving on the final step, or at a node containing another player.
+        /// The start node and non-stopping intermediate/final nodes are not candidates.
         /// </summary>
         public static IReadOnlyList<MovementCandidate> FindStopCandidates(
             MapGraph graph,
@@ -155,7 +156,8 @@ namespace ProjectArtOfAll.Core.Board
             {
                 path.Add(next);
 
-                if (IsStoppable(graph.GetNode(next), playerId, occupants))
+                bool isFinalStep = stepsLeft == 1;
+                if (IsStoppable(graph.GetNode(next), playerId, occupants, isFinalStep))
                 {
                     candidates.Add(new MovementCandidate(next, path));
                 }
@@ -347,9 +349,11 @@ namespace ProjectArtOfAll.Core.Board
         private static bool IsStoppable(
             MapNode node,
             int playerId,
-            IReadOnlyDictionary<int, List<int>> occupants)
+            IReadOnlyDictionary<int, List<int>> occupants,
+            bool isFinalStep)
         {
-            if (node.TileType == TileType.Home)
+            if (node.TileType == TileType.Home &&
+                (node.OwnerPlayerId == playerId || isFinalStep))
             {
                 return true;
             }

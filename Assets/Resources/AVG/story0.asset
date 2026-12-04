@@ -73,7 +73,7 @@ MonoBehaviour:
     autoAdvanceDelay: -1
   - speakerName: 
     speakerColor: {r: 0.97, g: 0.78, b: 0.06, a: 1}
-    dialogue: "\u773C\u524D\u51FA\u73B0\u7684\u4ECD\u662F\u719F\u6089\u7684\u56DE\u5ECA"
+    dialogue: "\u5C11\u5973\u8D70\u8FC7\u8F6C\u89D2\uFF0C\u773C\u524D\u51FA\u73B0\u7684\u4ECD\u662F\u719F\u6089\u7684\u56DE\u5ECA\u3002"
     backgroundAction: 0
     backgroundTexture: {fileID: 0}
     backgroundTint: {r: 1, g: 1, b: 1, a: 1}
@@ -118,7 +118,7 @@ MonoBehaviour:
     characterDirectives: []
     voiceOrSfxClip: {fileID: 0}
     autoAdvanceDelay: -1
-  - speakerName: "\u5C0F\u7EA2\u5E3D"
+  - speakerName: "\"\u5BB9\u5668\""
     speakerColor: {r: 0.84, g: 0.22, b: 0.2, a: 1}
     dialogue: "\u2026\u2026\u8FD9\u91CC\uFF0C\u7A76\u7ADF\u662F\u4EC0\u4E48\u5730\u65B9\uFF1F"
     backgroundAction: 0
@@ -252,7 +252,7 @@ MonoBehaviour:
     autoAdvanceDelay: -1
   - speakerName: 
     speakerColor: {r: 0.97, g: 0.78, b: 0.06, a: 1}
-    dialogue: "\u5979\u518D\u6B21\u5411\u524D\u8D70\u53BB"
+    dialogue: "\u5979\u518D\u6B21\u5411\u524D\u8D70\u53BB\u3002"
     backgroundAction: 0
     backgroundTexture: {fileID: 0}
     backgroundTint: {r: 1, g: 1, b: 1, a: 1}
@@ -401,7 +401,7 @@ MonoBehaviour:
         ease: 1
     voiceOrSfxClip: {fileID: 0}
     autoAdvanceDelay: -1
-  - speakerName: "\u5C0F\u7EA2\u5E3D"
+  - speakerName: "\"\u5BB9\u5668\""
     speakerColor: {r: 0.84, g: 0.22, b: 0.2, a: 1}
     dialogue: "\u53C8\u56DE\u6765\u4E86\u2026\u2026"
     backgroundAction: 0
@@ -542,9 +542,56 @@ MonoBehaviour:
     characterDirectives: []
     voiceOrSfxClip: {fileID: 0}
     autoAdvanceDelay: -1
+  - speakerName: "\"\u5BB9\u5668\""
+    speakerColor: {r: 0.84, g: 0.22, b: 0.2, a: 1}
+    dialogue: "\u600E\u4E48\u4F1A\u2026\u2026"
+    backgroundAction: 0
+    backgroundTexture: {fileID: 0}
+    backgroundTint: {r: 1, g: 1, b: 1, a: 1}
+    backgroundVariantFadeDuration: 0.2
+    backgroundMotion:
+      enabled: 0
+      duration: 0
+      offsetFrom: {x: 0, y: 0}
+      offsetTo: {x: 0, y: 0}
+      scaleFrom: {x: 1, y: 1}
+      scaleTo: {x: 1, y: 1}
+      alphaFrom: 1
+      alphaTo: 1
+      ease: 0
+    cgRegionZoom:
+      enabled: 0
+      continueFromCurrent: 1
+      startRegion:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 1
+        height: 1
+      endRegion:
+        serializedVersion: 2
+        x: 0.25
+        y: 0.25
+        width: 0.5
+        height: 0.5
+      duration: 2.8
+      ease: 0
+      allowViewportEdgeGap: 0
+    blackCurtain:
+      action: 0
+      direction: 0
+      exitDirection: 1
+      duration: 0.45
+      holdDuration: 0.12
+      featherWidth: 180
+      ease: 2
+      deferVisualsUntilCovered: 0
+    characterDirectives: []
+    voiceOrSfxClip: {fileID: 0}
+    autoAdvanceDelay: -1
   - speakerName: 
     speakerColor: {r: 0.97, g: 0.78, b: 0.06, a: 1}
-    dialogue: "\u4E00\u9635\u76EE\u7729\uFF0C\u5C11\u5973\u773C\u524D\u53D1\u9ED1\uFF0C\u5411\u4E0B\u5760\u53BB"
+    dialogue: "\u4E00\u9635\u76EE\u7729\uFF0C\u5C11\u5973\u773C\u524D\u53D1\u9ED1\uFF0C\u5411\u4E0B\u5760\u53BB\u3002"
     backgroundAction: 0
     backgroundTexture: {fileID: 0}
     backgroundTint: {r: 1, g: 1, b: 1, a: 1}

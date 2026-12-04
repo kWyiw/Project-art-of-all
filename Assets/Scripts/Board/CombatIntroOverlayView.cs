@@ -89,6 +89,7 @@ namespace ProjectArtOfAll.Board
         private Text countdownMillisText;
         private RectTransform countdownProgressFill;
         private Text countdownHintText;
+        private Button countdownSkipButton;
 
         // Combat active compact strip
         private GameObject combatStripObj;
@@ -468,6 +469,11 @@ namespace ProjectArtOfAll.Board
                 countdownHintText.color = MutedSlate;
             }
 
+            if (countdownSkipButton != null)
+            {
+                countdownSkipButton.interactable = true;
+            }
+
             ApplyCountdownVisual(CountdownDuration);
         }
 
@@ -584,6 +590,21 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
+            CompleteCountdown();
+        }
+
+        private void CompleteCountdown()
+        {
+            if (state != IntroState.Countdown)
+            {
+                return;
+            }
+
+            if (countdownSkipButton != null)
+            {
+                countdownSkipButton.interactable = false;
+            }
+
             Action completion = onCountdownCompleted ?? onPromptAccepted;
             onCountdownCompleted = null;
             onPromptAccepted = null;
@@ -594,6 +615,18 @@ namespace ProjectArtOfAll.Board
             }
 
             completion?.Invoke();
+        }
+
+        private void HandleCountdownSkipClicked()
+        {
+            if (state != IntroState.Countdown)
+            {
+                return;
+            }
+
+            countdownRemaining = 0f;
+            countdownReachedZero = true;
+            CompleteCountdown();
         }
 
         private void ApplyCountdownVisual(float remainingSeconds)
@@ -982,7 +1015,33 @@ namespace ProjectArtOfAll.Board
             vsRect.anchorMax = new Vector2(1f, 1f);
             vsRect.pivot = new Vector2(0.5f, 1f);
             vsRect.anchoredPosition = new Vector2(0f, -14f);
-            vsRect.sizeDelta = new Vector2(0f, 30f);
+            vsRect.sizeDelta = new Vector2(-160f, 30f);
+
+            countdownSkipButton = CreateStripButton(
+                rect,
+                "CountdownSkipButton",
+                "Skip",
+                font,
+                new Vector2(10f, -2f),
+                new Vector2(68f, 28f),
+                SoftPanelGray,
+                InkBlack,
+                out Text countdownSkipLabel);
+            RectTransform skipRect = countdownSkipButton.GetComponent<RectTransform>();
+            skipRect.anchorMin = new Vector2(1f, 1f);
+            skipRect.anchorMax = new Vector2(1f, 1f);
+            skipRect.pivot = new Vector2(1f, 1f);
+            skipRect.anchoredPosition = new Vector2(10f, -2f);
+            Outline skipOutline = countdownSkipButton.GetComponent<Outline>();
+            if (skipOutline != null)
+            {
+                skipOutline.effectColor = InkBlack;
+            }
+            if (countdownSkipLabel != null)
+            {
+                countdownSkipLabel.fontSize = 14;
+            }
+            countdownSkipButton.onClick.AddListener(HandleCountdownSkipClicked);
 
             // 中央倒计时 07:00（秒 : 毫秒拆分固定位置，冒号绝对居中不抖动）
             GameObject clockRow = new GameObject("ClockRow", typeof(RectTransform));

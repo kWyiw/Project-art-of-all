@@ -1,50 +1,96 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
+using ProjectArtOfAll.AVG;
 using ProjectArtOfAll.Board;
 using ProjectArtOfAll.Core.Cards;
+using ProjectArtOfAll.Core.Match;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace ProjectArtOfAll.UI
 {
-    /// <summary>Runtime-built, filterable catalog for every base and upgraded card definition.</summary>
+    /// <summary>
+    /// 可筛选的珍宝图鉴界面（对齐 Map2 白底、2px 墨黑描边、浅阴影与白底高对比度关键字规范）。
+    /// 供主菜单「珍宝图鉴」与棋盘内开发者图鉴共用。
+    /// </summary>
     [DisallowMultipleComponent]
     public sealed class CardCodexView : MonoBehaviour
     {
+        private const float TopHeaderHeight = 40f;
         private const float FilterPanelWidth = 280f;
         private const float GalleryLeft = 332f;
-        private const float GalleryTop = 124f;
-        private const float GalleryHeight = 888f;
+        private const float GalleryTop = 132f;
+        private const float GalleryHeight = 884f;
+        private const float SimGalleryTop = 186f;
+        private const float SimGalleryHeight = 708f;
         private const int GridColumns = 3;
 
-        private static readonly Color BackgroundColor = new Color(0.025f, 0.036f, 0.044f, 1f);
-        private static readonly Color PanelColor = new Color(0.052f, 0.073f, 0.084f, 0.98f);
-        private static readonly Color TileColor = new Color(0.082f, 0.108f, 0.118f, 1f);
-        private static readonly Color EventTileColor = new Color(0.19f, 0.145f, 0.075f, 1f);
-        private static readonly Color UpgradeTileColor = new Color(0.085f, 0.145f, 0.145f, 1f);
-        private static readonly Color ButtonColor = new Color(0.13f, 0.17f, 0.18f, 1f);
-        private static readonly Color Brass = new Color(0.92f, 0.70f, 0.31f, 1f);
-        private static readonly Color TextColor = new Color(0.94f, 0.93f, 0.88f, 1f);
-        private static readonly Color MutedText = new Color(0.62f, 0.66f, 0.65f, 1f);
-        private static readonly Color Accent = new Color(0.39f, 0.72f, 0.76f, 1f);
-        private static readonly Color UpgradeAccent = new Color(0.51f, 0.76f, 0.58f, 1f);
+        private static readonly Color ScreenBackdrop = AvgUiTheme.BackdropGray;
+        private static readonly Color PanelWhite = AvgUiTheme.PureWhite;
+        private static readonly Color ViewportSurface = new Color(0.945f, 0.955f, 0.97f, 1f);
+        private static readonly Color SecondaryButtonBg = new Color(0.945f, 0.955f, 0.97f, 1f);
+        private static readonly Color SecondaryButtonHover = new Color(0.89f, 0.91f, 0.94f, 1f);
+        private static readonly Color InkBlack = AvgUiTheme.InkBlack;
+        private static readonly Color BodyInk = AvgUiTheme.BodyInk;
+        private static readonly Color MutedText = AvgUiTheme.MutedGray;
+        private static readonly Color DividerGray = AvgUiTheme.DividerGray;
+        private static readonly Color TacticalYellow = AvgUiTheme.TacticalYellow;
+        private static readonly Color TacticalYellowHover = new Color(1f, 0.84f, 0.22f, 1f);
+        private static readonly Color NormalAcqInk = new Color(0.00f, 0.45f, 0.72f, 1f);
+        private static readonly Color EventAcqInk = new Color(0.70f, 0.44f, 0.02f, 1f);
+        private static readonly Color UpgradeAcqInk = new Color(0.08f, 0.50f, 0.34f, 1f);
+        private static readonly Color EventBadgeBg = new Color(1f, 0.95f, 0.80f, 1f);
+        private static readonly Color UpgradeBadgeBg = new Color(0.88f, 0.96f, 0.91f, 1f);
+        private static readonly Color NormalBadgeBg = new Color(0.89f, 0.95f, 0.99f, 1f);
 
         private readonly List<GameObject> tileObjects = new List<GameObject>();
         private readonly List<FilterBinding> filterBindings = new List<FilterBinding>();
+
+        private enum CodexPage
+        {
+            Hub = 0,
+            Treasure = 1,
+            Event = 2
+        }
 
         [SerializeField] private Font font;
         [SerializeField] private RectTransform root;
         [SerializeField] private RectTransform content;
         [SerializeField] private Text galleryTitle;
         [SerializeField] private Text galleryCount;
+        private Text headerTagText;
+        private Text titleText;
+        private Text subtitleText;
+        private GameObject codexHub;
+        private EventCodexSection eventSection;
+        private RectTransform filterPanel;
+        private RectTransform galleryPanel;
+        private GameObject filterLegend;
+        private GameObject filterLegendDivider;
+        private GameObject subtitleObject;
+        private GameObject topRuleObject;
+        private Button backToHubButton;
+        private Button combatSimButton;
+        private Button closeButton;
+        private CodexCombatSimController combatSim;
+        private CodexPage currentPage = CodexPage.Hub;
+        private bool combatSimMode;
+        private float currentPanelTop = GalleryTop;
+        private float currentPanelHeight = GalleryHeight;
         private int sizeFilter;
         private CardTag tagFilter = CardTag.None;
         private CardUnlockKind? acquisitionFilter;
         private Func<CardDefinition, string> acquireHandler;
         private string closeLabel = "返回主页面";
         private bool closeOnEscape = true;
+
+        private bool CanUseCombatSim =>
+#if UNITY_EDITOR
+            Application.isEditor && acquireHandler == null && currentPage == CodexPage.Treasure;
+#else
+            false;
+#endif
 
         private sealed class FilterBinding
         {
@@ -75,7 +121,7 @@ namespace ProjectArtOfAll.UI
             rect.offsetMax = Vector2.zero;
 
             Image background = rootObject.GetComponent<Image>();
-            background.color = BackgroundColor;
+            background.color = ScreenBackdrop;
             background.raycastTarget = true;
 
             CardCodexView view = rootObject.AddComponent<CardCodexView>();
@@ -90,7 +136,64 @@ namespace ProjectArtOfAll.UI
         {
             if (closeOnEscape && Input.GetKeyDown(KeyCode.Escape))
             {
-                Hide();
+                if (combatSimMode)
+                {
+                    ExitCombatSimMode(immediate: false);
+                }
+                else if (currentPage != CodexPage.Hub && acquireHandler == null)
+                {
+                    SwitchPage(CodexPage.Hub);
+                }
+                else
+                {
+                    Hide();
+                }
+            }
+
+            TickPickerGeometry();
+        }
+
+        private void TickPickerGeometry()
+        {
+            if (filterPanel == null || galleryPanel == null)
+            {
+                return;
+            }
+
+            float targetTop = combatSimMode ? SimGalleryTop : GalleryTop;
+            float targetHeight = combatSimMode ? SimGalleryHeight : GalleryHeight;
+            if (Mathf.Abs(currentPanelTop - targetTop) < 0.4f &&
+                Mathf.Abs(currentPanelHeight - targetHeight) < 0.4f)
+            {
+                if (!Mathf.Approximately(currentPanelTop, targetTop) ||
+                    !Mathf.Approximately(currentPanelHeight, targetHeight))
+                {
+                    currentPanelTop = targetTop;
+                    currentPanelHeight = targetHeight;
+                    ApplyPickerGeometry(currentPanelTop, currentPanelHeight);
+                }
+
+                return;
+            }
+
+            float factor = 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime);
+            currentPanelTop = Mathf.Lerp(currentPanelTop, targetTop, factor);
+            currentPanelHeight = Mathf.Lerp(currentPanelHeight, targetHeight, factor);
+            ApplyPickerGeometry(currentPanelTop, currentPanelHeight);
+        }
+
+        private void ApplyPickerGeometry(float top, float height)
+        {
+            if (filterPanel != null)
+            {
+                filterPanel.anchoredPosition = new Vector2(32f, -top);
+                filterPanel.sizeDelta = new Vector2(FilterPanelWidth, height);
+            }
+
+            if (galleryPanel != null)
+            {
+                galleryPanel.anchoredPosition = new Vector2(GalleryLeft, -top);
+                galleryPanel.sizeDelta = new Vector2(1556f, height);
             }
         }
 
@@ -98,9 +201,12 @@ namespace ProjectArtOfAll.UI
         {
             gameObject.SetActive(true);
             transform.SetAsLastSibling();
+            combatSimMode = false;
+            currentPanelTop = GalleryTop;
+            currentPanelHeight = GalleryHeight;
             Bind();
-            RefreshGallery();
-            FocusFirstFilter();
+            ApplyPickerGeometry(currentPanelTop, currentPanelHeight);
+            SwitchPage(acquireHandler != null ? CodexPage.Treasure : CodexPage.Hub);
         }
 
         /// <summary>
@@ -113,6 +219,10 @@ namespace ProjectArtOfAll.UI
             acquireHandler = enabled ? onAcquire : null;
             closeLabel = enabled ? "返回游戏" : "返回主页面";
             closeOnEscape = !enabled;
+            if (enabled && combatSimMode)
+            {
+                ExitCombatSimMode(immediate: true);
+            }
             if (IsOpen)
             {
                 Bind();
@@ -122,6 +232,11 @@ namespace ProjectArtOfAll.UI
 
         public void Hide()
         {
+            if (combatSimMode || (combatSim != null && combatSim.IsSimOpen))
+            {
+                ExitCombatSimMode(immediate: true);
+            }
+
             CardTooltipHost.Hide();
             gameObject.SetActive(false);
         }
@@ -147,9 +262,23 @@ namespace ProjectArtOfAll.UI
                 return;
             }
 
+            if (root.Find("HeaderBar") == null ||
+                root.Find("CodexHub") == null ||
+                root.Find("BackToHub") == null ||
+                (Application.isEditor && root.Find("CombatSim") == null))
+            {
+                RebuildHierarchyForMap2Style();
+            }
+
+            CacheSceneReferences();
+
             filterBindings.Clear();
-            BindButton("Close", Hide);
-            SetButtonLabel("Close", closeLabel);
+            BindButton("Close", HandleCloseButtonClicked);
+            BindButton("CombatSim", HandleCombatSimButtonClicked);
+            BindButton("BackToHub", () => SwitchPage(CodexPage.Hub));
+            BindButton("HubTreasure", () => SwitchPage(CodexPage.Treasure));
+            BindButton("HubEvent", () => SwitchPage(CodexPage.Event));
+            SyncHeaderButtons();
 
             BindFilterButton("SizeAll", "全部", () => sizeFilter == 0, () =>
             {
@@ -241,6 +370,7 @@ namespace ProjectArtOfAll.UI
             {
                 labelText.text = label;
                 labelText.font = font;
+                labelText.color = InkBlack;
             }
 
             filterBindings.Add(new FilterBinding
@@ -273,63 +403,528 @@ namespace ProjectArtOfAll.UI
             {
                 text.text = label;
                 text.font = font;
+                text.color = InkBlack;
             }
+        }
+
+        private void RebuildHierarchyForMap2Style()
+        {
+            for (int index = root.childCount - 1; index >= 0; index--)
+            {
+                GameObject child = root.GetChild(index).gameObject;
+                child.SetActive(false);
+                if (Application.isPlaying)
+                {
+                    // 立即脱离父节点，避免同帧后续 Bind() 的 GetComponentsInChildren 抓到待销毁旧按钮
+                    child.transform.SetParent(null, false);
+                    Destroy(child);
+                }
+                else
+                {
+                    DestroyImmediate(child);
+                }
+            }
+
+            filterBindings.Clear();
+            tileObjects.Clear();
+            Image bg = root.GetComponent<Image>();
+            if (bg != null)
+            {
+                bg.color = ScreenBackdrop;
+                bg.raycastTarget = true;
+            }
+
+            Build();
         }
 
         private void Build()
         {
+            // 顶部工业风黑色标头条，对齐 Map2 弹窗顶栏规范
+            AddBar(
+                root,
+                "HeaderBar",
+                new Vector2(0f, 1f),
+                new Vector2(1f, 1f),
+                new Vector2(0f, -TopHeaderHeight),
+                Vector2.zero,
+                InkBlack);
+
+            Font timesFont = Font.CreateDynamicFontFromOSFont("Times New Roman", 18);
+            Text headerTag = AddText(
+                root,
+                "HeaderTag",
+                "CATALOG // CARD CODEX",
+                36f,
+                0f,
+                380f,
+                TopHeaderHeight,
+                15,
+                FontStyle.Bold,
+                TextAnchor.MiddleLeft,
+                PanelWhite);
+            if (timesFont != null)
+            {
+                headerTag.font = timesFont;
+            }
+            headerTagText = headerTag;
+
+            AddText(
+                root,
+                "ArchiveTag",
+                "ARCHIVE",
+                1720f,
+                0f,
+                160f,
+                TopHeaderHeight,
+                12,
+                FontStyle.Bold,
+                TextAnchor.MiddleRight,
+                TacticalYellow);
+
+            AddBar(
+                root,
+                "TitleAccentStrip",
+                new Vector2(0f, 1f),
+                new Vector2(0f, 1f),
+                new Vector2(36f, -92f),
+                new Vector2(42f, -54f),
+                TacticalYellow);
+
+            titleText = AddText(root, "Title", "图鉴", 54f, 48f, 620f, 44f,
+                32, FontStyle.Bold, TextAnchor.MiddleLeft, InkBlack);
+            subtitleText = AddText(root, "Subtitle",
+                "选择要查阅的图鉴分类：珍宝图鉴或事件图鉴。",
+                56f, 90f, 1280f, 24f,
+                15, FontStyle.Normal, TextAnchor.MiddleLeft, BodyInk);
+            subtitleObject = subtitleText.gameObject;
+
+            backToHubButton = CreateMap2Button(
+                root,
+                "BackToHub",
+                "← 切换图鉴",
+                220f,
+                52f,
+                132f,
+                36f,
+                SecondaryButtonBg,
+                () => SwitchPage(CodexPage.Hub));
+            backToHubButton.gameObject.SetActive(false);
+
             AddBar(
                 root,
                 "TopRule",
                 new Vector2(0f, 1f),
                 new Vector2(1f, 1f),
-                new Vector2(0f, -118f),
-                new Vector2(0f, -116f),
-                new Color(0.86f, 0.62f, 0.20f, 0.45f));
+                new Vector2(32f, -122f),
+                new Vector2(-32f, -120f),
+                DividerGray);
+            topRuleObject = root.Find("TopRule")?.gameObject;
 
-            AddText(root, "Title", "卡牌图鉴", 40f, 24f, 620f, 52f,
-                34, FontStyle.Bold, TextAnchor.MiddleLeft, Brass);
-            AddText(root, "Subtitle",
-                "按尺寸、类型与获取方式筛选；悬停任意卡牌查看完整设计稿效果。",
-                42f, 75f, 1300f, 26f,
-                16, FontStyle.Normal, TextAnchor.MiddleLeft, MutedText);
+            combatSimButton = CreateMap2Button(
+                root,
+                "CombatSim",
+                "战斗模拟",
+                -244f,
+                54f,
+                196f,
+                48f,
+                TacticalYellow,
+                HandleCombatSimButtonClicked);
+            AddSoftShadow(combatSimButton.gameObject, new Vector2(4f, -5f));
+            combatSimButton.gameObject.SetActive(CanUseCombatSim);
 
-            CreateButton(root, "Close", "返回主页面", -40f, 24f, 210f, 48f,
-                new Color(0.30f, 0.16f, 0.12f, 0.96f), Hide);
+            closeButton = CreateMap2Button(
+                root,
+                "Close",
+                closeLabel,
+                -32f,
+                54f,
+                196f,
+                48f,
+                PanelWhite,
+                HandleCloseButtonClicked);
+            AddSoftShadow(closeButton.gameObject, new Vector2(4f, -5f));
 
+            BuildCodexHub();
             BuildFilterPanel();
             BuildGalleryPanel();
+            eventSection = EventCodexSection.Create(root, font);
+        }
+
+        private void BuildCodexHub()
+        {
+            RectTransform hub = CreateRect("CodexHub", root);
+            hub.anchorMin = Vector2.zero;
+            hub.anchorMax = Vector2.one;
+            hub.offsetMin = Vector2.zero;
+            hub.offsetMax = Vector2.zero;
+            codexHub = hub.gameObject;
+
+            // 左侧大按钮：珍宝图鉴
+            BuildHubBigButton(
+                hub,
+                "HubTreasure",
+                left: 48f,
+                top: 148f,
+                width: 896f,
+                height: 848f,
+                accentColor: TacticalYellow,
+                codeTag: "01 // TREASURE ARCHIVE",
+                bigLabel: "珍宝",
+                subLabel: "珍宝图鉴",
+                statText: $"共 {CardCatalogMetadata.All.Count} 张珍宝 · 覆盖 1c / 2c / 3c 与融合升级",
+                description: "按尺寸、类型与获取方式筛选，悬停查看全部珍宝的完整设计稿效果与属性词条。",
+                ctaLabel: "进入珍宝图鉴  →",
+                onClick: () => SwitchPage(CodexPage.Treasure));
+
+            // 右侧大按钮：事件图鉴
+            BuildHubBigButton(
+                hub,
+                "HubEvent",
+                left: 976f,
+                top: 148f,
+                width: 896f,
+                height: 848f,
+                accentColor: new Color(0.80f, 0.20f, 0.20f, 1f),
+                codeTag: "02 // EVENT ARCHIVE",
+                bigLabel: "事件",
+                subLabel: "事件图鉴",
+                statText: $"共 {EventCatalogMetadata.All.Count} 个事件 · 覆盖阶段 ① / ② / ③",
+                description: "按出现阶段、效果类型与限定珍宝筛选，查看所有事件选项、费用与关联限定卡牌。",
+                ctaLabel: "进入事件图鉴  →",
+                onClick: () => SwitchPage(CodexPage.Event));
+        }
+
+        private void BuildHubBigButton(
+            RectTransform parent,
+            string name,
+            float left,
+            float top,
+            float width,
+            float height,
+            Color accentColor,
+            string codeTag,
+            string bigLabel,
+            string subLabel,
+            string statText,
+            string description,
+            string ctaLabel,
+            Action onClick)
+        {
+            RectTransform card = CreateRect(name, parent);
+            card.anchorMin = new Vector2(0f, 1f);
+            card.anchorMax = new Vector2(0f, 1f);
+            card.pivot = new Vector2(0f, 1f);
+            card.anchoredPosition = new Vector2(left, -top);
+            card.sizeDelta = new Vector2(width, height);
+
+            AvgUiTheme.ApplyWhiteCardStyle(card.gameObject, PanelWhite, raycastTarget: true);
+            Shadow shadow = card.GetComponent<Shadow>();
+            if (shadow != null)
+            {
+                shadow.effectDistance = new Vector2(8f, -10f);
+            }
+
+            Image bg = card.GetComponent<Image>();
+            Button button = card.gameObject.AddComponent<Button>();
+            button.targetGraphic = bg;
+            ColorBlock colors = button.colors;
+            colors.normalColor = PanelWhite;
+            colors.highlightedColor = new Color(0.965f, 0.972f, 0.985f, 1f);
+            colors.pressedColor = new Color(0.92f, 0.94f, 0.96f, 1f);
+            colors.selectedColor = colors.highlightedColor;
+            colors.fadeDuration = 0.08f;
+            button.colors = colors;
+            button.onClick.AddListener(() => onClick?.Invoke());
+
+            // 顶部 10px 工业风强调条 + 左侧 8px 竖条
+            AddBar(card, "TopAccent", new Vector2(0f, 1f), new Vector2(1f, 1f),
+                new Vector2(0f, -10f), Vector2.zero, accentColor);
+            AddBar(card, "LeftAccent", new Vector2(0f, 0f), new Vector2(0f, 1f),
+                Vector2.zero, new Vector2(8f, 0f), accentColor);
+
+            // 英文编号标签
+            Font timesFont = Font.CreateDynamicFontFromOSFont("Times New Roman", 18);
+            Text code = AddText(card, "CodeTag", codeTag, 48f, 44f, 640f, 28f,
+                16, FontStyle.Bold, TextAnchor.MiddleLeft, MutedText);
+            if (timesFont != null)
+            {
+                code.font = timesFont;
+            }
+
+            // 超大主标题（珍宝 / 事件）
+            AddText(card, "BigLabel", bigLabel, 48f, 118f, 780f, 110f,
+                76, FontStyle.Bold, TextAnchor.MiddleLeft, InkBlack);
+
+            // 副标题与装饰色块
+            AddBar(card, "SubSwatch", new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(48f, -262f), new Vector2(64f, -246f), accentColor);
+            AddText(card, "SubLabel", subLabel, 76f, 236f, 600f, 36f,
+                24, FontStyle.Bold, TextAnchor.MiddleLeft, InkBlack);
+
+            // 分隔线
+            AddBar(card, "Divider", new Vector2(0f, 1f), new Vector2(1f, 1f),
+                new Vector2(48f, -298f), new Vector2(-48f, -296f), DividerGray);
+
+            // 统计徽章条
+            AddBar(card, "StatBg", new Vector2(0f, 1f), new Vector2(1f, 1f),
+                new Vector2(48f, -384f), new Vector2(-48f, -326f), ViewportSurface);
+            AddText(card, "StatText", statText, 68f, 332f, width - 136f, 46f,
+                18, FontStyle.Bold, TextAnchor.MiddleLeft, InkBlack);
+
+            // 描述文案
+            AddText(card, "Desc", description, 48f, 418f, width - 96f, 120f,
+                18, FontStyle.Normal, TextAnchor.UpperLeft, BodyInk);
+
+            // 右下角进入指示条
+            RectTransform cta = CreateRect("CtaPill", card);
+            cta.anchorMin = new Vector2(1f, 0f);
+            cta.anchorMax = new Vector2(1f, 0f);
+            cta.pivot = new Vector2(1f, 0f);
+            cta.anchoredPosition = new Vector2(-48f, 44f);
+            cta.sizeDelta = new Vector2(248f, 56f);
+            cta.gameObject.AddComponent<Image>().color = InkBlack;
+            Text ctaText = AddText(cta, "Label", ctaLabel, 0f, 0f, 248f, 56f,
+                18, FontStyle.Bold, TextAnchor.MiddleCenter,
+                accentColor == TacticalYellow ? TacticalYellow : PanelWhite);
+            ctaText.rectTransform.anchorMin = Vector2.zero;
+            ctaText.rectTransform.anchorMax = Vector2.one;
+            ctaText.rectTransform.offsetMin = Vector2.zero;
+            ctaText.rectTransform.offsetMax = Vector2.zero;
+        }
+
+        private void SwitchPage(CodexPage page)
+        {
+            if (combatSimMode)
+            {
+                ExitCombatSimMode(immediate: true);
+            }
+
+            CardTooltipHost.Hide();
+            currentPage = page;
+
+            bool isHub = page == CodexPage.Hub;
+            bool isTreasure = page == CodexPage.Treasure;
+            bool isEvent = page == CodexPage.Event;
+
+            if (codexHub != null) codexHub.SetActive(isHub);
+            SetPickerPanelsVisible(isTreasure);
+            if (eventSection == null && isEvent)
+            {
+                eventSection = EventCodexSection.Create(root, font);
+            }
+
+            if (eventSection != null)
+            {
+                if (isEvent) eventSection.Show();
+                else eventSection.Hide();
+            }
+
+            if (headerTagText != null)
+            {
+                headerTagText.text = isHub
+                    ? "CATALOG // CODEX HUB"
+                    : (isEvent ? "CATALOG // EVENT CODEX" : "CATALOG // CARD CODEX");
+            }
+
+            if (titleText != null)
+            {
+                titleText.text = isHub ? "图鉴" : (isEvent ? "事件图鉴" : "珍宝图鉴");
+            }
+
+            if (subtitleText != null)
+            {
+                subtitleText.text = isHub
+                    ? "选择要查阅的图鉴分类：珍宝图鉴或事件图鉴。"
+                    : (isEvent
+                        ? "按出现阶段、效果类型与限定珍宝筛选；悬停关联珍宝查看完整设计稿效果。"
+                        : "按尺寸、类型与获取方式筛选；悬停或点击任意卡牌查看完整设计稿效果。");
+            }
+
+            if (subtitleObject != null) subtitleObject.SetActive(true);
+            if (topRuleObject != null) topRuleObject.SetActive(true);
+
+            SyncHeaderButtons();
+
+            if (isTreasure)
+            {
+                RefreshGallery();
+                FocusFirstFilter();
+            }
+        }
+
+        private void CacheSceneReferences()
+        {
+            headerTagText = root.Find("HeaderTag")?.GetComponent<Text>();
+            titleText = root.Find("Title")?.GetComponent<Text>();
+            subtitleText = root.Find("Subtitle")?.GetComponent<Text>();
+            codexHub = root.Find("CodexHub")?.gameObject;
+            eventSection = root.Find("EventCodexSection")?.GetComponent<EventCodexSection>();
+            filterPanel = root.Find("CodexFilters") as RectTransform;
+            galleryPanel = root.Find("CodexGallery") as RectTransform;
+            subtitleObject = root.Find("Subtitle")?.gameObject;
+            topRuleObject = root.Find("TopRule")?.gameObject;
+            backToHubButton = FindButton("BackToHub");
+            combatSimButton = FindButton("CombatSim");
+            closeButton = FindButton("Close");
+            if (filterPanel != null)
+            {
+                filterLegend = filterPanel.Find("Legend")?.gameObject;
+                filterLegendDivider = filterPanel.Find("LegendDivider")?.gameObject;
+            }
+        }
+
+        private void HandleCombatSimButtonClicked()
+        {
+            if (!CanUseCombatSim)
+            {
+                return;
+            }
+
+            if (!combatSimMode)
+            {
+                EnterCombatSimMode();
+                return;
+            }
+
+            combatSim?.StartSimulation();
+        }
+
+        private void HandleCloseButtonClicked()
+        {
+            if (combatSimMode)
+            {
+                ExitCombatSimMode(immediate: false);
+                return;
+            }
+
+            Hide();
+        }
+
+        private void EnterCombatSimMode()
+        {
+            if (!CanUseCombatSim || combatSimMode)
+            {
+                return;
+            }
+
+            combatSimMode = true;
+            if (combatSim == null)
+            {
+                combatSim = CodexCombatSimController.Create(root, font, OnCombatSimPlayingChanged);
+            }
+
+            combatSim.EnterSimMode();
+            SyncHeaderButtons();
+            SetPickerChromeForSim(true);
+            RefreshGallery();
+            KeepHeaderButtonsOnTop();
+        }
+
+        private void ExitCombatSimMode(bool immediate)
+        {
+            combatSimMode = false;
+            combatSim?.ExitSimMode(immediate);
+            SetPickerPanelsVisible(true);
+            SetPickerChromeForSim(false);
+            if (immediate)
+            {
+                currentPanelTop = GalleryTop;
+                currentPanelHeight = GalleryHeight;
+                ApplyPickerGeometry(currentPanelTop, currentPanelHeight);
+            }
+
+            SyncHeaderButtons();
+            RefreshGallery();
+        }
+
+        private void OnCombatSimPlayingChanged(bool playing)
+        {
+            SetPickerPanelsVisible(!playing);
+            SyncHeaderButtons();
+            KeepHeaderButtonsOnTop();
+        }
+
+        private void SetPickerPanelsVisible(bool visible)
+        {
+            if (filterPanel != null) filterPanel.gameObject.SetActive(visible);
+            if (galleryPanel != null) galleryPanel.gameObject.SetActive(visible);
+        }
+
+        private void SetPickerChromeForSim(bool inSim)
+        {
+            if (subtitleObject != null) subtitleObject.SetActive(!inSim);
+            if (topRuleObject != null) topRuleObject.SetActive(!inSim);
+            if (filterLegend != null) filterLegend.SetActive(!inSim);
+            if (filterLegendDivider != null) filterLegendDivider.SetActive(!inSim);
+        }
+
+        private void SyncHeaderButtons()
+        {
+            if (backToHubButton != null)
+            {
+                bool showBack = acquireHandler == null && currentPage != CodexPage.Hub && !combatSimMode;
+                backToHubButton.gameObject.SetActive(showBack);
+            }
+
+            if (combatSimButton != null)
+            {
+                combatSimButton.gameObject.SetActive(CanUseCombatSim);
+                bool playing = combatSim != null && combatSim.IsPlayingBattle;
+                combatSimButton.interactable = !playing;
+                SetButtonLabel("CombatSim", !combatSimMode ? "战斗模拟" : (playing ? "模拟中..." : "开始模拟"));
+            }
+
+            if (closeButton != null)
+            {
+                SetButtonLabel("Close", combatSimMode ? "停止模拟" : closeLabel);
+            }
+        }
+
+        private void KeepHeaderButtonsOnTop()
+        {
+            if (combatSimButton != null) combatSimButton.transform.SetAsLastSibling();
+            if (closeButton != null) closeButton.transform.SetAsLastSibling();
         }
 
         private void BuildFilterPanel()
         {
-            RectTransform panel = CreatePanel(
+            RectTransform panel = CreateWhiteCardPanel(
                 "CodexFilters",
                 32f,
                 GalleryTop,
                 FilterPanelWidth,
                 GalleryHeight);
 
-            AddText(panel, "Header", "筛选", 18f, 14f, 220f, 34f,
-                24, FontStyle.Bold, TextAnchor.MiddleLeft, Brass);
+            AddBar(
+                panel,
+                "HeaderStrip",
+                new Vector2(0f, 1f),
+                new Vector2(0f, 1f),
+                new Vector2(16f, -44f),
+                new Vector2(21f, -20f),
+                InkBlack);
+
+            AddText(panel, "Header", "筛选", 30f, 16f, 220f, 32f,
+                22, FontStyle.Bold, TextAnchor.MiddleLeft, InkBlack);
 
             AddSectionLabel(panel, "尺寸", 58f);
-            AddFilterButton(panel, "SizeAll", "全部", 18f, 88f, 112f, 34f,
+            AddFilterButton(panel, "SizeAll", "全部", 18f, 88f, 114f, 34f,
                 () => sizeFilter == 0,
                 () => { sizeFilter = 0; RefreshGallery(); });
-            AddFilterButton(panel, "Size1", "1c", 142f, 88f, 112f, 34f,
+            AddFilterButton(panel, "Size1", "1c", 146f, 88f, 114f, 34f,
                 () => sizeFilter == 1,
                 () => { sizeFilter = 1; RefreshGallery(); });
-            AddFilterButton(panel, "Size2", "2c", 18f, 130f, 112f, 34f,
+            AddFilterButton(panel, "Size2", "2c", 18f, 130f, 114f, 34f,
                 () => sizeFilter == 2,
                 () => { sizeFilter = 2; RefreshGallery(); });
-            AddFilterButton(panel, "Size3", "3c", 142f, 130f, 112f, 34f,
+            AddFilterButton(panel, "Size3", "3c", 146f, 130f, 114f, 34f,
                 () => sizeFilter == 3,
                 () => { sizeFilter = 3; RefreshGallery(); });
 
-            AddDivider(panel, 184f);
-            AddSectionLabel(panel, "类型", 204f);
-            AddFilterButton(panel, "TypeAll", "全部", 18f, 234f, 112f, 32f,
+            AddDivider(panel, 182f);
+            AddSectionLabel(panel, "类型", 200f);
+            AddFilterButton(panel, "TypeAll", "全部", 18f, 230f, 114f, 32f,
                 () => tagFilter == CardTag.None,
                 () => { tagFilter = CardTag.None; RefreshGallery(); });
 
@@ -343,64 +938,90 @@ namespace ProjectArtOfAll.UI
                     panel,
                     "Type_" + captured,
                     CardText.TagName(captured),
-                    18f + column * 124f,
-                    234f + (row + 1) * 38f,
-                    112f,
+                    18f + column * 128f,
+                    230f + (row + 1) * 38f,
+                    114f,
                     32f,
                     () => tagFilter == captured,
                     () => { tagFilter = captured; RefreshGallery(); });
             }
 
-            float acquisitionTop = 492f;
+            float acquisitionTop = 488f;
             AddDivider(panel, acquisitionTop);
-            AddSectionLabel(panel, "获取方式", acquisitionTop + 20f);
-            AddFilterButton(panel, "AcqAll", "全部", 18f, acquisitionTop + 50f, 234f, 34f,
+            AddSectionLabel(panel, "获取方式", acquisitionTop + 18f);
+            AddFilterButton(panel, "AcqAll", "全部", 18f, acquisitionTop + 48f, 242f, 34f,
                 () => !acquisitionFilter.HasValue,
                 () => { acquisitionFilter = null; RefreshGallery(); });
-            AddFilterButton(panel, "AcqNormal", "正常获得", 18f, acquisitionTop + 92f, 234f, 34f,
+            AddFilterButton(panel, "AcqNormal", "正常获得", 18f, acquisitionTop + 90f, 242f, 34f,
                 () => acquisitionFilter == CardUnlockKind.Normal,
                 () => { acquisitionFilter = CardUnlockKind.Normal; RefreshGallery(); });
-            AddFilterButton(panel, "AcqEvent", "事件限定", 18f, acquisitionTop + 134f, 234f, 34f,
+            AddFilterButton(panel, "AcqEvent", "事件限定", 18f, acquisitionTop + 132f, 242f, 34f,
                 () => acquisitionFilter == CardUnlockKind.EventLimited,
                 () => { acquisitionFilter = CardUnlockKind.EventLimited; RefreshGallery(); });
-            AddFilterButton(panel, "AcqUpgrade", "融合升级", 18f, acquisitionTop + 176f, 234f, 34f,
+            AddFilterButton(panel, "AcqUpgrade", "融合升级", 18f, acquisitionTop + 174f, 242f, 34f,
                 () => acquisitionFilter == CardUnlockKind.FusionUpgrade,
                 () => { acquisitionFilter = CardUnlockKind.FusionUpgrade; RefreshGallery(); });
 
-            AddText(panel, "Legend",
+            AddBar(
+                panel,
+                "LegendDivider",
+                new Vector2(0f, 1f),
+                new Vector2(1f, 1f),
+                new Vector2(16f, -(GalleryHeight - 86f)),
+                new Vector2(-16f, -(GalleryHeight - 86f) + 1f),
+                DividerGray);
+            filterLegendDivider = panel.Find("LegendDivider")?.gameObject;
+            Text legendText = AddText(panel, "Legend",
                 "事件限定：只在事件中获得\n融合升级：获得同名牌后自动升级",
                 18f,
-                GalleryHeight - 74f,
+                GalleryHeight - 72f,
                 244f,
-                50f,
+                52f,
                 13,
                 FontStyle.Normal,
                 TextAnchor.UpperLeft,
                 MutedText);
+            filterLegend = legendText.gameObject;
+            filterPanel = panel;
         }
 
         private void BuildGalleryPanel()
         {
-            RectTransform panel = CreatePanel(
+            RectTransform panel = CreateWhiteCardPanel(
                 "CodexGallery",
                 GalleryLeft,
                 GalleryTop,
                 1556f,
                 GalleryHeight);
+            galleryPanel = panel;
 
-            galleryTitle = AddText(panel, "Header", "全部卡牌", 18f, 14f, 520f, 34f,
-                24, FontStyle.Bold, TextAnchor.MiddleLeft, Brass);
-            galleryCount = AddText(panel, "Count", string.Empty, 18f, 46f, 520f, 22f,
-                14, FontStyle.Normal, TextAnchor.MiddleLeft, MutedText);
+            AddBar(
+                panel,
+                "HeaderStrip",
+                new Vector2(0f, 1f),
+                new Vector2(0f, 1f),
+                new Vector2(18f, -44f),
+                new Vector2(23f, -20f),
+                TacticalYellow);
+
+            galleryTitle = AddText(panel, "Header", "全部卡牌", 32f, 16f, 720f, 32f,
+                22, FontStyle.Bold, TextAnchor.MiddleLeft, InkBlack);
+            galleryCount = AddText(panel, "Count", string.Empty, 32f, 48f, 920f, 22f,
+                14, FontStyle.Normal, TextAnchor.MiddleLeft, BodyInk);
+
+            AddDivider(panel, 78f);
 
             RectTransform viewport = CreateRect("Viewport", panel);
             viewport.anchorMin = new Vector2(0f, 0f);
             viewport.anchorMax = new Vector2(1f, 1f);
-            viewport.offsetMin = new Vector2(14f, 14f);
-            viewport.offsetMax = new Vector2(-14f, -82f);
+            viewport.offsetMin = new Vector2(16f, 16f);
+            viewport.offsetMax = new Vector2(-32f, -88f);
             viewport.gameObject.AddComponent<RectMask2D>();
             Image viewportImage = viewport.gameObject.AddComponent<Image>();
-            viewportImage.color = new Color(0.018f, 0.026f, 0.031f, 0.7f);
+            viewportImage.color = ViewportSurface;
+            Outline vpOutline = viewport.gameObject.AddComponent<Outline>();
+            vpOutline.effectColor = DividerGray;
+            vpOutline.effectDistance = new Vector2(1f, -1f);
 
             content = CreateRect("Content", viewport);
             content.anchorMin = new Vector2(0f, 1f);
@@ -410,15 +1031,17 @@ namespace ProjectArtOfAll.UI
             content.sizeDelta = Vector2.zero;
 
             GridLayoutGroup grid = content.gameObject.AddComponent<GridLayoutGroup>();
-            grid.padding = new RectOffset(10, 10, 10, 10);
+            grid.padding = new RectOffset(12, 12, 12, 12);
             grid.spacing = new Vector2(14f, 14f);
             grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
             grid.constraintCount = GridColumns;
-            grid.cellSize = new Vector2(486f, 158f);
+            grid.cellSize = new Vector2(482f, 164f);
             grid.childAlignment = TextAnchor.UpperLeft;
 
             ContentSizeFitter fitter = content.gameObject.AddComponent<ContentSizeFitter>();
             fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            Scrollbar scrollbar = BuildVerticalScrollbar(panel);
 
             ScrollRect scroll = panel.gameObject.AddComponent<ScrollRect>();
             scroll.viewport = viewport;
@@ -426,7 +1049,42 @@ namespace ProjectArtOfAll.UI
             scroll.horizontal = false;
             scroll.vertical = true;
             scroll.movementType = ScrollRect.MovementType.Clamped;
-            scroll.scrollSensitivity = 34f;
+            scroll.scrollSensitivity = 40f;
+            scroll.verticalScrollbar = scrollbar;
+            scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.Permanent;
+        }
+
+        private static Scrollbar BuildVerticalScrollbar(RectTransform panel)
+        {
+            RectTransform trackRect = CreateRect("Scrollbar", panel);
+            trackRect.anchorMin = new Vector2(1f, 0f);
+            trackRect.anchorMax = new Vector2(1f, 1f);
+            trackRect.offsetMin = new Vector2(-22f, 16f);
+            trackRect.offsetMax = new Vector2(-12f, -88f);
+
+            Image trackBg = trackRect.gameObject.AddComponent<Image>();
+            trackBg.color = AvgUiTheme.TrackGray;
+
+            RectTransform slidingArea = CreateRect("SlidingArea", trackRect);
+            slidingArea.anchorMin = Vector2.zero;
+            slidingArea.anchorMax = Vector2.one;
+            slidingArea.offsetMin = Vector2.zero;
+            slidingArea.offsetMax = Vector2.zero;
+
+            RectTransform handleRect = CreateRect("Handle", slidingArea);
+            handleRect.anchorMin = Vector2.zero;
+            handleRect.anchorMax = Vector2.one;
+            handleRect.offsetMin = Vector2.zero;
+            handleRect.offsetMax = Vector2.zero;
+
+            Image handleImage = handleRect.gameObject.AddComponent<Image>();
+            handleImage.color = InkBlack;
+
+            Scrollbar scrollbar = trackRect.gameObject.AddComponent<Scrollbar>();
+            scrollbar.direction = Scrollbar.Direction.BottomToTop;
+            scrollbar.handleRect = handleRect;
+            scrollbar.targetGraphic = handleImage;
+            return scrollbar;
         }
 
         private void RefreshGallery()
@@ -443,6 +1101,7 @@ namespace ProjectArtOfAll.UI
                     tileObjects[index].SetActive(false);
                     if (Application.isPlaying)
                     {
+                        tileObjects[index].transform.SetParent(null, false);
                         Destroy(tileObjects[index]);
                     }
                     else
@@ -466,6 +1125,7 @@ namespace ProjectArtOfAll.UI
                 child.gameObject.SetActive(false);
                 if (Application.isPlaying)
                 {
+                    child.SetParent(null, false);
                     Destroy(child.gameObject);
                 }
                 else
@@ -484,7 +1144,9 @@ namespace ProjectArtOfAll.UI
                 " / ",
                 CardCatalogMetadata.All.Count,
                 " 张 · 基础牌与融合升级牌均计入",
-                acquireHandler == null ? string.Empty : " · 开发者模式：可点击获得");
+                combatSimMode
+                    ? " · 战斗模拟模式：拖入上下卡槽或点击「敌」「我」"
+                    : (acquireHandler == null ? string.Empty : " · 开发者模式：可点击获得"));
 
             for (int index = 0; index < cards.Count; index++)
             {
@@ -497,78 +1159,172 @@ namespace ProjectArtOfAll.UI
         private void BuildCardTile(CardDefinition card)
         {
             CardUnlockKind acquisition = CardCatalogMetadata.AcquisitionOf(card);
-            Color tileColor = acquisition == CardUnlockKind.EventLimited
-                ? EventTileColor
-                : acquisition == CardUnlockKind.FusionUpgrade
-                    ? UpgradeTileColor
-                    : TileColor;
+            Color tierColor = CardRowRenderer.FrameColor(card.SlotSize);
+            Color tierAccent = Color.Lerp(tierColor, InkBlack, 0.28f);
 
             RectTransform tile = CreateRect("Codex_" + card.Id, content);
-            Image image = tile.gameObject.AddComponent<Image>();
-            image.color = tileColor;
+            AvgUiTheme.ApplyWhiteCardStyle(tile.gameObject, PanelWhite, raycastTarget: true);
+            Shadow shadow = tile.GetComponent<Shadow>();
+            if (shadow != null)
+            {
+                shadow.effectDistance = new Vector2(4f, -5f);
+            }
 
+            // 左侧 6px 尺寸色带（1c 铜 / 2c 青钢 / 3c 金），与 Map2 卡框规范一致
             AddBar(
                 tile,
                 "Edge",
                 new Vector2(0f, 0f),
                 new Vector2(0f, 1f),
                 Vector2.zero,
-                new Vector2(5f, 0f),
-                CardRowRenderer.FrameColor(card.SlotSize));
+                new Vector2(6f, 0f),
+                tierColor);
 
-            AddText(tile, "Name", card.DisplayName, 16f, 10f, 330f, 28f,
-                21, FontStyle.Bold, TextAnchor.MiddleLeft, TextColor);
-            AddText(tile, "Size", card.SlotSize + "c", 410f, 10f, 58f, 28f,
-                16, FontStyle.Bold, TextAnchor.MiddleRight,
-                CardRowRenderer.FrameColor(card.SlotSize));
-            AddText(tile, "Meta", CardText.Meta(card), 16f, 39f, 380f, 20f,
+            // 标题前 10x10 色块 + 牌名 + 右上尺寸角标（与 CardTooltip 一致）
+            AddBar(
+                tile,
+                "Swatch",
+                new Vector2(0f, 1f),
+                new Vector2(0f, 1f),
+                new Vector2(18f, -30f),
+                new Vector2(28f, -20f),
+                tierColor);
+
+            AddText(tile, "Name", card.DisplayName, 36f, 11f, 330f, 28f,
+                20, FontStyle.Bold, TextAnchor.MiddleLeft, InkBlack);
+
+            AddBar(
+                tile,
+                "SizeBadge",
+                new Vector2(1f, 1f),
+                new Vector2(1f, 1f),
+                new Vector2(-68f, -35f),
+                new Vector2(-14f, -13f),
+                tierAccent);
+            AddText(tile, "Size", card.SlotSize + "c", 414f, 13f, 54f, 22f,
+                14, FontStyle.Bold, TextAnchor.MiddleCenter, PanelWhite);
+
+            string metaText = string.Concat(CardText.Meta(card), " · 价值 ", card.Value.ToString());
+            AddText(tile, "Meta", metaText, 18f, 41f, 344f, 20f,
                 12, FontStyle.Normal, TextAnchor.MiddleLeft, MutedText);
 
-            Color acquisitionColor = acquisition == CardUnlockKind.EventLimited
-                ? Brass
-                : acquisition == CardUnlockKind.FusionUpgrade
-                    ? UpgradeAccent
-                    : Accent;
+            Color acqInk;
+            Color acqBg;
+            switch (acquisition)
+            {
+                case CardUnlockKind.EventLimited:
+                    acqInk = EventAcqInk;
+                    acqBg = EventBadgeBg;
+                    break;
+                case CardUnlockKind.FusionUpgrade:
+                    acqInk = UpgradeAcqInk;
+                    acqBg = UpgradeBadgeBg;
+                    break;
+                default:
+                    acqInk = NormalAcqInk;
+                    acqBg = NormalBadgeBg;
+                    break;
+            }
+
+            AddBar(
+                tile,
+                "AcqBadge",
+                new Vector2(1f, 1f),
+                new Vector2(1f, 1f),
+                new Vector2(-94f, -61f),
+                new Vector2(-14f, -41f),
+                acqBg);
             AddText(
                 tile,
                 "Acquisition",
                 CardCatalogMetadata.AcquisitionLabel(acquisition),
-                378f,
-                39f,
-                90f,
+                388f,
+                41f,
+                80f,
                 20f,
-                12,
+                11,
                 FontStyle.Bold,
-                TextAnchor.MiddleRight,
-                acquisitionColor);
-            AddText(tile, "Type", CardText.TagList(card.Tags), 16f, 62f, 454f, 20f,
-                13, FontStyle.Normal, TextAnchor.MiddleLeft, TextColor);
+                TextAnchor.MiddleCenter,
+                acqInk);
+
+            AddBar(
+                tile,
+                "Divider",
+                new Vector2(0f, 1f),
+                new Vector2(1f, 1f),
+                new Vector2(18f, -68f),
+                new Vector2(-14f, -67f),
+                DividerGray);
+
+            AddText(tile, "Type", CardText.TagList(card.Tags), 18f, 72f, 448f, 20f,
+                13, FontStyle.Bold, TextAnchor.MiddleLeft, InkBlack);
 
             IReadOnlyList<string> body = CardDesignText.Lines(card);
             string summary = body.Count == 0
                 ? CardText.GeneratedDescription(card)
                 : string.Join("  ", body);
-            if (summary.Length > 86)
+            if (summary.Length > 76)
             {
-                summary = summary.Substring(0, 84) + "…";
+                summary = summary.Substring(0, 74) + "…";
             }
 
-            float bodyWidth = acquireHandler == null ? 454f : 350f;
-            AddText(tile, "Body", summary, 16f, 88f, bodyWidth, 54f,
-                13, FontStyle.Normal, TextAnchor.UpperLeft, MutedText);
+            float bodyWidth = (acquireHandler != null || combatSimMode) ? 344f : 448f;
+            Text bodyText = AddText(
+                tile,
+                "Body",
+                CardTooltipText.Colorize(summary),
+                18f,
+                96f,
+                bodyWidth,
+                56f,
+                13,
+                FontStyle.Normal,
+                TextAnchor.UpperLeft,
+                BodyInk);
+            bodyText.supportRichText = true;
 
-            if (acquireHandler != null)
+            if (combatSimMode && combatSim != null)
             {
                 CardDefinition captured = card;
-                Button acquire = CreateButton(
+                Button addTop = CreateMap2Button(
+                    tile,
+                    "AddEnemy",
+                    "敌",
+                    376f,
+                    108f,
+                    44f,
+                    38f,
+                    new Color(0.98f, 0.88f, 0.88f, 1f),
+                    () => combatSim.AddCardQuick(captured, toTop: true));
+                addTop.transform.SetAsLastSibling();
+
+                Button addBottom = CreateMap2Button(
+                    tile,
+                    "AddSelf",
+                    "我",
+                    426f,
+                    108f,
+                    44f,
+                    38f,
+                    TacticalYellow,
+                    () => combatSim.AddCardQuick(captured, toTop: false));
+                addBottom.transform.SetAsLastSibling();
+
+                CodexSimDragHandler drag = tile.gameObject.AddComponent<CodexSimDragHandler>();
+                drag.BindCodexCard(combatSim, captured);
+            }
+            else if (acquireHandler != null)
+            {
+                CardDefinition captured = card;
+                Button acquire = CreateMap2Button(
                     tile,
                     "Acquire",
                     "获得",
                     378f,
-                    102f,
+                    108f,
                     90f,
                     38f,
-                    new Color(0.55f, 0.38f, 0.10f, 1f),
+                    TacticalYellow,
                     () =>
                     {
                         string result = acquireHandler?.Invoke(captured);
@@ -607,7 +1363,16 @@ namespace ProjectArtOfAll.UI
             Func<bool> selected,
             Action onClick)
         {
-            Button button = CreateButton(parent, name, label, left, top, width, height, ButtonColor, onClick);
+            Button button = CreateMap2Button(
+                parent,
+                name,
+                label,
+                left,
+                top,
+                width,
+                height,
+                SecondaryButtonBg,
+                onClick);
             Image background = button.GetComponent<Image>();
             filterBindings.Add(new FilterBinding
             {
@@ -622,20 +1387,34 @@ namespace ProjectArtOfAll.UI
             for (int index = 0; index < filterBindings.Count; index++)
             {
                 FilterBinding binding = filterBindings[index];
+                if (binding == null || binding.Button == null)
+                {
+                    continue;
+                }
+
                 bool selected = binding.Selected();
-                Color color = selected
-                    ? new Color(0.33f, 0.27f, 0.14f, 1f)
-                    : ButtonColor;
-                binding.Background.color = color;
+                Color baseColor = selected ? TacticalYellow : SecondaryButtonBg;
+                Color hoverColor = selected ? TacticalYellowHover : SecondaryButtonHover;
+
+                if (binding.Background != null)
+                {
+                    binding.Background.color = baseColor;
+                }
+
                 ColorBlock colors = binding.Button.colors;
-                colors.normalColor = color;
+                colors.normalColor = baseColor;
+                colors.highlightedColor = hoverColor;
+                colors.selectedColor = hoverColor;
+                colors.pressedColor = TacticalYellow;
                 binding.Button.colors = colors;
             }
         }
 
         private void FocusFirstFilter()
         {
-            if (filterBindings.Count == 0 || EventSystem.current == null)
+            if (filterBindings.Count == 0 ||
+                filterBindings[0]?.Button == null ||
+                EventSystem.current == null)
             {
                 return;
             }
@@ -643,7 +1422,7 @@ namespace ProjectArtOfAll.UI
             EventSystem.current.SetSelectedGameObject(filterBindings[0].Button.gameObject);
         }
 
-        private RectTransform CreatePanel(
+        private RectTransform CreateWhiteCardPanel(
             string name,
             float left,
             float top,
@@ -656,15 +1435,21 @@ namespace ProjectArtOfAll.UI
             panel.pivot = new Vector2(0f, 1f);
             panel.anchoredPosition = new Vector2(left, -top);
             panel.sizeDelta = new Vector2(width, height);
-            Image image = panel.gameObject.AddComponent<Image>();
-            image.color = PanelColor;
+
+            AvgUiTheme.ApplyWhiteCardStyle(panel.gameObject, PanelWhite, raycastTarget: true);
+            Shadow shadow = panel.GetComponent<Shadow>();
+            if (shadow != null)
+            {
+                shadow.effectDistance = new Vector2(6f, -8f);
+            }
+
             return panel;
         }
 
         private void AddSectionLabel(Transform parent, string label, float top)
         {
             AddText(parent, "Section_" + label, label, 18f, top, 220f, 24f,
-                15, FontStyle.Bold, TextAnchor.MiddleLeft, Accent);
+                15, FontStyle.Bold, TextAnchor.MiddleLeft, InkBlack);
         }
 
         private void AddDivider(Transform parent, float top)
@@ -676,10 +1461,10 @@ namespace ProjectArtOfAll.UI
                 new Vector2(1f, 1f),
                 new Vector2(16f, -top),
                 new Vector2(-16f, -top + 1f),
-                new Color(0.86f, 0.62f, 0.20f, 0.25f));
+                DividerGray);
         }
 
-        private Button CreateButton(
+        private Button CreateMap2Button(
             Transform parent,
             string name,
             string label,
@@ -708,30 +1493,42 @@ namespace ProjectArtOfAll.UI
             Image background = rect.gameObject.AddComponent<Image>();
             background.color = color;
 
+            Outline outline = rect.gameObject.AddComponent<Outline>();
+            outline.effectColor = InkBlack;
+            outline.effectDistance = new Vector2(2f, -2f);
+
             Button button = rect.gameObject.AddComponent<Button>();
             button.targetGraphic = background;
             ColorBlock colors = button.colors;
             colors.normalColor = color;
-            colors.highlightedColor = new Color(
-                Mathf.Min(1f, color.r + 0.12f),
-                Mathf.Min(1f, color.g + 0.12f),
-                Mathf.Min(1f, color.b + 0.12f),
-                1f);
-            colors.pressedColor = Brass;
+            colors.highlightedColor = color == TacticalYellow ? TacticalYellowHover : SecondaryButtonHover;
+            colors.pressedColor = TacticalYellow;
             colors.selectedColor = colors.highlightedColor;
             colors.fadeDuration = 0.07f;
             button.colors = colors;
             button.onClick.AddListener(() => onClick?.Invoke());
 
             AddText(rect, "Label", label, 0f, 0f, width, height,
-                15, FontStyle.Bold, TextAnchor.MiddleCenter, TextColor);
+                15, FontStyle.Bold, TextAnchor.MiddleCenter, InkBlack);
             return button;
+        }
+
+        private static void AddSoftShadow(GameObject target, Vector2 distance)
+        {
+            Shadow shadow = target.GetComponent<Shadow>();
+            if (shadow == null)
+            {
+                shadow = target.AddComponent<Shadow>();
+            }
+
+            shadow.effectColor = AvgUiTheme.DropShadowColor;
+            shadow.effectDistance = distance;
         }
 
         private Text AddText(
             Transform parent,
             string name,
-            string content,
+            string contentText,
             float left,
             float top,
             float width,
@@ -752,7 +1549,7 @@ namespace ProjectArtOfAll.UI
             text.font = font;
             text.fontSize = size;
             text.fontStyle = style;
-            text.text = content;
+            text.text = contentText;
             text.alignment = alignment;
             text.horizontalOverflow = HorizontalWrapMode.Wrap;
             text.verticalOverflow = VerticalWrapMode.Truncate;

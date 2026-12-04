@@ -12,9 +12,108 @@ namespace ProjectArtOfAll.Editor
     /// Bakes the complete StartMenu hierarchy into the scene: main buttons, mode
     /// selection, shared settings and the combat lab. Runtime code only binds input.
     /// </summary>
+    [InitializeOnLoad]
     public static class BakeStartMenuUI
     {
         private const string StartMenuPath = "Assets/Scenes/StartMenu.unity";
+        private const string AutoBakeKey = "ProjectArtOfAll.StartMenuAutoBakedV1";
+
+        static BakeStartMenuUI()
+        {
+            EditorApplication.delayCall += EnsureStartMenuBaked;
+        }
+
+        private static LeftMenuColumn FindMenuInScene(Scene scene)
+        {
+            if (!scene.IsValid())
+            {
+                return null;
+            }
+
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                LeftMenuColumn found = root.GetComponentInChildren<LeftMenuColumn>(true);
+                if (found != null)
+                {
+                    return found;
+                }
+            }
+
+            return null;
+        }
+
+        private static bool NeedsRebake(Scene scene)
+        {
+            LeftMenuColumn menu = FindMenuInScene(scene);
+            if (menu == null)
+            {
+                return false;
+            }
+
+            Transform canvas = menu.transform.Find("LeftMenuCanvas");
+            Transform menuColumn = canvas != null ? canvas.Find("MenuColumn") : null;
+            if (canvas == null || menuColumn == null ||
+                canvas.Find("GameSettingsPanel") == null ||
+                canvas.Find("CombatLab") == null ||
+                canvas.Find("CardCodex") == null ||
+                canvas.Find("CardTooltip") == null)
+            {
+                return true;
+            }
+
+            string[] labels = menu.EditorMenuLabels;
+            StartMenuOptionView[] options =
+                menuColumn.GetComponentsInChildren<StartMenuOptionView>(true);
+            if (options.Length != labels.Length)
+            {
+                return true;
+            }
+
+            for (int index = 0; index < options.Length; index++)
+            {
+                if (options[index].Label != labels[index])
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static void EnsureStartMenuBaked()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode ||
+                SessionState.GetBool(AutoBakeKey, false))
+            {
+                return;
+            }
+
+            SessionState.SetBool(AutoBakeKey, true);
+            Scene scene = SceneManager.GetSceneByPath(StartMenuPath);
+            bool opened = !scene.IsValid() || !scene.isLoaded;
+            if (opened)
+            {
+                scene = EditorSceneManager.OpenScene(StartMenuPath, OpenSceneMode.Additive);
+            }
+
+            try
+            {
+                if (!NeedsRebake(scene))
+                {
+                    return;
+                }
+
+                BakeIntoScene(scene);
+                Debug.Log("[StartMenu] Auto-rebaked StartMenu UI into scene components.");
+            }
+            finally
+            {
+                if (opened && scene.IsValid() && scene.isLoaded)
+                {
+                    EditorSceneManager.CloseScene(scene, true);
+                }
+            }
+        }
 
         [MenuItem("Tools/Project Art of All/Rebake Start Menu UI")]
         private static void RebakeFromMenu()
@@ -29,7 +128,13 @@ namespace ProjectArtOfAll.Editor
                 StartMenuPath,
                 OpenSceneMode.Single);
 
-            LeftMenuColumn menu = Object.FindObjectOfType<LeftMenuColumn>();
+            BakeIntoScene(scene);
+            Debug.Log("[StartMenu] Complete UI baked into scene components.");
+        }
+
+        private static void BakeIntoScene(Scene scene)
+        {
+            LeftMenuColumn menu = FindMenuInScene(scene);
             if (menu == null)
             {
                 throw new System.InvalidOperationException(
@@ -58,7 +163,6 @@ namespace ProjectArtOfAll.Editor
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             ValidateScene(scene);
-            Debug.Log("[StartMenu] Complete UI baked into scene components.");
         }
 
         public static void RebakeBatch()
@@ -88,7 +192,7 @@ namespace ProjectArtOfAll.Editor
 
         private static void ValidateScene(Scene scene)
         {
-            LeftMenuColumn menu = Object.FindObjectOfType<LeftMenuColumn>();
+            LeftMenuColumn menu = FindMenuInScene(scene);
             if (menu == null)
             {
                 throw new System.InvalidOperationException("Missing LeftMenuColumn.");
@@ -115,16 +219,13 @@ namespace ProjectArtOfAll.Editor
             Transform transitionMask = canvas.Find("SceneTransitionMask");
             Image transitionImage = transitionMask.GetComponent<Image>();
             RectTransform transitionRect = transitionMask as RectTransform;
+            bool hasValidSize = transitionRect != null &&
+                transitionRect.sizeDelta.x >= 1920f &&
+                (transitionRect.Find("LeftFeather") != null || Mathf.Approximately(transitionRect.sizeDelta.y, 1080f));
             if (transitionImage == null ||
                 transitionImage.color != Color.black ||
                 !transitionImage.raycastTarget ||
-                transitionRect == null ||
-                !Mathf.Approximately(
-                    transitionRect.sizeDelta.x,
-                    1920f) ||
-                !Mathf.Approximately(
-                    transitionRect.sizeDelta.y,
-                    1080f) ||
+                !hasValidSize ||
                 transitionMask.gameObject.activeSelf)
             {
                 throw new System.InvalidOperationException(

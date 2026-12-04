@@ -23258,7 +23258,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1408894807}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 1799111899}
+  m_Script: {fileID: 11500000, guid: b4848cbe6e064630913a8e0b235cc363, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
 --- !u!114 &1408894810
@@ -29701,7 +29701,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1765033523}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 1799111899}
+  m_Script: {fileID: 11500000, guid: b4848cbe6e064630913a8e0b235cc363, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
 --- !u!114 &1765033526
@@ -30084,21 +30084,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1793486013}
   m_CullTransparentMesh: 1
---- !u!115 &1799111899
-MonoScript:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: 
-  serializedVersion: 7
-  m_DefaultReferences: {}
-  m_Icon: {fileID: 0}
-  m_Type: 0
-  m_ExecutionOrder: 0
-  m_ClassName: LockedStripeScroller
-  m_Namespace: ProjectArtOfAll.Board
-  m_AssemblyName: Assembly-CSharp
 --- !u!1 &1799895544
 GameObject:
   m_ObjectHideFlags: 0

@@ -139,9 +139,41 @@ namespace ProjectArtOfAll.Core.Checks
                     previousNodeId: -1,
                     remainingSteps: 1,
                     playerNodeIds: playerNodes);
-            Assert(homeCandidates.Count == 1 &&
-                   homeCandidates[0].TargetNodeId == 0,
+            Assert(
+                homeCandidates.Count == 1 &&
+                homeCandidates[0].TargetNodeId == 0,
                 "The player's own Home must be stoppable.");
+
+            MapGraph homeRuleGraph = MapGraph.Create(
+                new[]
+                {
+                    new MapNode(0, TileType.Home, 0, 1),
+                    new MapNode(1, TileType.Home, 1, 2),
+                    new MapNode(2, TileType.Home, 2, 3),
+                    new MapNode(3, TileType.Home, 3, 0)
+                },
+                playerCount: 4);
+            Dictionary<int, int> emptyOccupants = new Dictionary<int, int>
+            {
+                { 0, 0 },
+                { 1, 3 },
+                { 2, 3 },
+                { 3, 3 }
+            };
+            IReadOnlyList<MovementCandidate> otherHomePassCandidates =
+                MovementSolver.FindStopCandidates(
+                    homeRuleGraph,
+                    playerId: 0,
+                    startNodeId: 0,
+                    previousNodeId: -1,
+                    remainingSteps: 2,
+                    playerNodeIds: emptyOccupants);
+            Assert(
+                !otherHomePassCandidates.Any(c => c.TargetNodeId == 1 && c.Steps < 2),
+                "Passing through another player's Home must not allow stopping early.");
+            Assert(
+                otherHomePassCandidates.Any(c => c.TargetNodeId == 2 && c.Steps == 2),
+                "Arriving on another player's Home on the final step must remain stoppable.");
 
             IReadOnlyList<int> path = MovementSolver.ResolvePathByChoices(
                 graph,
@@ -1484,6 +1516,9 @@ namespace ProjectArtOfAll.Core.Checks
             Assert(LoadoutRules.FitsInBag(0, 3), "An empty bag must fit a 3c card.");
             Assert(LoadoutRules.FitsInBag(7, 3), "A bag holding 7c must still fit a 3c card.");
             Assert(!LoadoutRules.FitsInBag(8, 3), "A bag holding 8c must reject a 3c card.");
+            Assert(LoadoutRules.FitsInBag(0, 4), "An empty bag must fit a 4c multi-card event reward (e.g. 2x2c).");
+            Assert(LoadoutRules.FitsInBag(6, 4), "A bag holding 6c must fit a 4c multi-card event reward.");
+            Assert(!LoadoutRules.FitsInBag(7, 4), "A bag holding 7c must reject a 4c multi-card event reward.");
             Assert(!LoadoutRules.FitsInBag(10, 1), "A full bag must reject any card.");
             Assert(LoadoutRules.FitsInBag(10, 0), "A zero-width effect must never be blocked.");
 

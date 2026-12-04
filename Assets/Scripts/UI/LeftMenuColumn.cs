@@ -156,9 +156,8 @@ namespace ProjectArtOfAll.UI
             return new[]
             {
                 new MenuEntry("开始游戏", StartGame),
-                new MenuEntry("卡牌图鉴", OpenCodex),
+                new MenuEntry("图鉴", OpenCodex),
                 new MenuEntry("设置", OpenSettings),
-                new MenuEntry("战斗模拟", OpenCombatLab),
                 new MenuEntry("退出游戏", QuitGame)
             };
         }
@@ -312,6 +311,7 @@ namespace ProjectArtOfAll.UI
             if (menuColumn != null)
             {
                 menuColumn.gameObject.SetActive(false);
+                menuColumn.SetParent(null, false);
                 Destroy(menuColumn.gameObject);
                 menuColumn = null;
             }
