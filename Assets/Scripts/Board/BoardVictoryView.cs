@@ -68,8 +68,8 @@ namespace ProjectArtOfAll.Board
                 "VictoryPanel",
                 typeof(RectTransform),
                 typeof(Image),
-                typeof(Outline),
-                typeof(Shadow),
+                typeof(ProjectArtOfAll.UI.PixelOutline),
+                typeof(ProjectArtOfAll.UI.PixelShadow),
                 typeof(CanvasGroup));
             RectTransform panel = panelObj.GetComponent<RectTransform>();
             panel.SetParent(overlayRect, false);
@@ -192,7 +192,7 @@ namespace ProjectArtOfAll.Board
                 new Vector2(-240f, -182f),
                 new Vector2(240f, -124f),
                 StatsBg);
-            Outline statsOutline = statsBox.AddComponent<Outline>();
+            Outline statsOutline = statsBox.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
             statsOutline.effectColor = DividerGray;
             statsOutline.effectDistance = new Vector2(1f, -1f);
 
@@ -232,7 +232,7 @@ namespace ProjectArtOfAll.Board
                 "ReturnToMenuButton",
                 typeof(RectTransform),
                 typeof(Image),
-                typeof(Outline),
+                typeof(ProjectArtOfAll.UI.PixelOutline),
                 typeof(Button));
             RectTransform btnRect = btnObj.GetComponent<RectTransform>();
             btnRect.SetParent(contentRect, false);

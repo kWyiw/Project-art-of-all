@@ -199,8 +199,8 @@ namespace ProjectArtOfAll.Board
                 "BoardTileTooltip",
                 typeof(RectTransform),
                 typeof(Image),
-                typeof(Outline),
-                typeof(Shadow),
+                typeof(ProjectArtOfAll.UI.PixelOutline),
+                typeof(ProjectArtOfAll.UI.PixelShadow),
                 typeof(CanvasGroup));
             rootObject.transform.SetParent(parent, false);
 
@@ -279,7 +279,7 @@ namespace ProjectArtOfAll.Board
             Outline border = GetComponent<Outline>();
             if (border == null)
             {
-                border = gameObject.AddComponent<Outline>();
+                border = gameObject.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
             }
 
             border.effectColor = InkBlack;
@@ -288,7 +288,7 @@ namespace ProjectArtOfAll.Board
             Shadow shadow = GetComponent<Shadow>();
             if (shadow == null)
             {
-                shadow = gameObject.AddComponent<Shadow>();
+                shadow = gameObject.AddComponent<ProjectArtOfAll.UI.PixelShadow>();
             }
 
             shadow.effectColor = DropShadowColor;
@@ -765,9 +765,14 @@ namespace ProjectArtOfAll.Board
     {
         private const float HoldSeconds = 1.1f;
         private const float FadeSeconds = 0.7f;
+        private const float BannerWidth = 520f;
+        private const float BannerHeight = 86f;
 
-        private static readonly Color TitleColor = new Color(0.96f, 0.80f, 0.42f, 1f);
-        private static readonly Color SubColor = new Color(0.82f, 0.84f, 0.80f, 1f);
+        private static readonly Color CardBgColor = Color.white;
+        private static readonly Color BorderGray = new Color(0.45f, 0.49f, 0.54f, 1f);
+        private static readonly Color ShadowColor = new Color(0f, 0f, 0f, 0.25f);
+        private static readonly Color TitleColor = new Color(0.07f, 0.08f, 0.10f, 1f);
+        private static readonly Color SubColor = new Color(0.38f, 0.42f, 0.48f, 1f);
 
         [SerializeField] private Text titleLabel;
         [SerializeField] private Text subLabel;
@@ -787,7 +792,7 @@ namespace ProjectArtOfAll.Board
             rect.anchorMax = new Vector2(0.5f, 1f);
             rect.pivot = new Vector2(0.5f, 1f);
             rect.anchoredPosition = new Vector2(0f, -66f);
-            rect.sizeDelta = new Vector2(520f, 76f);
+            rect.sizeDelta = new Vector2(BannerWidth, BannerHeight);
 
             BoardRoundBanner banner =
                 rootObject.AddComponent<BoardRoundBannerSceneView>();
@@ -799,27 +804,87 @@ namespace ProjectArtOfAll.Board
             return banner;
         }
 
+        private void Awake()
+        {
+            EnsureChrome();
+        }
+
         private void Build(Font font)
         {
             titleLabel = BoardHudOverlayFactory.CreateText(
                 transform, "Title", string.Empty, font, 40, FontStyle.Bold,
-                new Vector2(0f, 0f), new Vector2(520f, 46f), TextAnchor.MiddleCenter);
-            titleLabel.color = TitleColor;
-            titleLabel.rectTransform.anchorMin = new Vector2(0f, 1f);
-            titleLabel.rectTransform.anchorMax = new Vector2(1f, 1f);
-            titleLabel.rectTransform.pivot = new Vector2(0.5f, 1f);
-            titleLabel.rectTransform.anchoredPosition = new Vector2(0f, 0f);
-            titleLabel.rectTransform.sizeDelta = new Vector2(0f, 46f);
+                new Vector2(0f, -6f), new Vector2(BannerWidth, 44f), TextAnchor.MiddleCenter);
 
             subLabel = BoardHudOverlayFactory.CreateText(
                 transform, "Sub", string.Empty, font, 14, FontStyle.Normal,
-                new Vector2(0f, -46f), new Vector2(520f, 20f), TextAnchor.MiddleCenter);
-            subLabel.color = SubColor;
-            subLabel.rectTransform.anchorMin = new Vector2(0f, 1f);
-            subLabel.rectTransform.anchorMax = new Vector2(1f, 1f);
-            subLabel.rectTransform.pivot = new Vector2(0.5f, 1f);
-            subLabel.rectTransform.anchoredPosition = new Vector2(0f, -46f);
-            subLabel.rectTransform.sizeDelta = new Vector2(0f, 20f);
+                new Vector2(0f, -52f), new Vector2(BannerWidth, 24f), TextAnchor.MiddleCenter);
+
+            EnsureChrome();
+        }
+
+        private void EnsureChrome()
+        {
+            if (transform is RectTransform rect)
+            {
+                rect.sizeDelta = new Vector2(BannerWidth, BannerHeight);
+            }
+
+            Image bg = GetComponent<Image>();
+            if (bg == null)
+            {
+                bg = gameObject.AddComponent<Image>();
+            }
+
+            bg.color = CardBgColor;
+            bg.raycastTarget = false;
+
+            Outline outline = GetComponent<Outline>();
+            if (outline == null)
+            {
+                outline = gameObject.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
+            }
+
+            outline.effectColor = BorderGray;
+            outline.effectDistance = new Vector2(2f, -2f);
+
+            Shadow dropShadow = null;
+            Shadow[] shadows = GetComponents<Shadow>();
+            for (int i = 0; i < shadows.Length; i++)
+            {
+                if (shadows[i] != null && !(shadows[i] is Outline))
+                {
+                    dropShadow = shadows[i];
+                    break;
+                }
+            }
+
+            if (dropShadow == null)
+            {
+                dropShadow = gameObject.AddComponent<ProjectArtOfAll.UI.PixelShadow>();
+            }
+
+            dropShadow.effectColor = ShadowColor;
+            dropShadow.effectDistance = new Vector2(4f, -5f);
+
+            if (titleLabel != null)
+            {
+                titleLabel.color = TitleColor;
+                titleLabel.rectTransform.anchorMin = new Vector2(0f, 1f);
+                titleLabel.rectTransform.anchorMax = new Vector2(1f, 1f);
+                titleLabel.rectTransform.pivot = new Vector2(0.5f, 1f);
+                titleLabel.rectTransform.anchoredPosition = new Vector2(0f, -6f);
+                titleLabel.rectTransform.sizeDelta = new Vector2(0f, 44f);
+            }
+
+            if (subLabel != null)
+            {
+                subLabel.color = SubColor;
+                subLabel.rectTransform.anchorMin = new Vector2(0f, 1f);
+                subLabel.rectTransform.anchorMax = new Vector2(1f, 1f);
+                subLabel.rectTransform.pivot = new Vector2(0.5f, 1f);
+                subLabel.rectTransform.anchoredPosition = new Vector2(0f, -52f);
+                subLabel.rectTransform.sizeDelta = new Vector2(0f, 24f);
+            }
         }
 
         public void Show(int round, string subtitle)
@@ -829,6 +894,7 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
+            EnsureChrome();
             titleLabel.text = "第 " + round + " 轮";
             if (subLabel != null)
             {

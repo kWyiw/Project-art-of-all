@@ -147,8 +147,7 @@ namespace ProjectArtOfAll.UI
             CodexCombatSimController ctrl = go.AddComponent<CodexCombatSimController>();
             ctrl.hostRoot = hostRoot;
             ctrl.font = font != null ? font : BoardHudOverlayFactory.CreateFont();
-            ctrl.numericFont = Font.CreateDynamicFontFromOSFont(
-                new[] { "Times New Roman", "Consolas", "Arial" }, 48) ?? ctrl.font;
+            ctrl.numericFont = DynamicFontGuard.GetSerifFont() ?? ctrl.font;
             ctrl.onPlayingChanged = onPlayingChanged;
             ctrl.Build();
             go.SetActive(false);
@@ -828,8 +827,8 @@ namespace ProjectArtOfAll.UI
                 "CombatHudStrip",
                 typeof(RectTransform),
                 typeof(Image),
-                typeof(Outline),
-                typeof(Shadow));
+                typeof(ProjectArtOfAll.UI.PixelOutline),
+                typeof(ProjectArtOfAll.UI.PixelShadow));
             combatStripObj.transform.SetParent(arenaLayer, false);
             RectTransform stripRect = combatStripObj.GetComponent<RectTransform>();
             stripRect.anchorMin = new Vector2(0.5f, 0.5f);
@@ -894,7 +893,7 @@ namespace ProjectArtOfAll.UI
                 "ResultBanner",
                 typeof(RectTransform),
                 typeof(Image),
-                typeof(Outline));
+                typeof(ProjectArtOfAll.UI.PixelOutline));
             resultBannerObj.transform.SetParent(arenaLayer, false);
             RectTransform bannerRect = resultBannerObj.GetComponent<RectTransform>();
             bannerRect.anchorMin = new Vector2(0.5f, 0.5f);
@@ -1217,7 +1216,7 @@ namespace ProjectArtOfAll.UI
             img.color = new Color(0.98f, 0.97f, 0.93f, 0.96f);
             img.raycastTarget = false;
 
-            Outline outline = go.AddComponent<Outline>();
+            Outline outline = go.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
             outline.effectColor = CardRowRenderer.FrameColor(card.SlotSize);
             outline.effectDistance = new Vector2(2.5f, -2.5f);
 
@@ -1334,7 +1333,7 @@ namespace ProjectArtOfAll.UI
             Color textColor,
             Action onClick)
         {
-            GameObject go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Outline), typeof(Button));
+            GameObject go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(ProjectArtOfAll.UI.PixelOutline), typeof(Button));
             go.transform.SetParent(parent, false);
             RectTransform rect = go.GetComponent<RectTransform>();
             rect.anchorMin = new Vector2(0f, 1f);
@@ -1367,7 +1366,7 @@ namespace ProjectArtOfAll.UI
             Color textColor,
             out Text label)
         {
-            GameObject go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Outline), typeof(Button));
+            GameObject go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(ProjectArtOfAll.UI.PixelOutline), typeof(Button));
             go.transform.SetParent(parent, false);
             RectTransform rect = go.GetComponent<RectTransform>();
             rect.anchorMin = new Vector2(1f, 0.5f);

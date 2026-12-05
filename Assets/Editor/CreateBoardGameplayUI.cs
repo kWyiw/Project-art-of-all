@@ -166,7 +166,7 @@ namespace ProjectArtOfAll.Editor
                 "MatchStatus",
                 typeof(RectTransform),
                 typeof(Image),
-                typeof(Outline));
+                typeof(ProjectArtOfAll.UI.PixelOutline));
             statusObject.transform.SetParent(parent, false);
 
             RectTransform rect = statusObject.GetComponent<RectTransform>();
@@ -226,7 +226,7 @@ namespace ProjectArtOfAll.Editor
                     typeof(RectTransform),
                     typeof(Image),
                     typeof(Button),
-                    typeof(Outline));
+                    typeof(ProjectArtOfAll.UI.PixelOutline));
                 arrow.transform.SetParent(layer.transform, false);
 
                 RectTransform rect = arrow.GetComponent<RectTransform>();
@@ -298,7 +298,7 @@ namespace ProjectArtOfAll.Editor
                 "CardDrawerRoot",
                 typeof(RectTransform),
                 typeof(Image),
-                typeof(Outline));
+                typeof(ProjectArtOfAll.UI.PixelOutline));
             drawer.transform.SetParent(parent, false);
             RectTransform rect = drawer.GetComponent<RectTransform>();
             rect.anchorMin = new Vector2(0.5f, 0f);
@@ -364,7 +364,7 @@ namespace ProjectArtOfAll.Editor
                 typeof(RectTransform),
                 typeof(Image),
                 typeof(Button),
-                typeof(Outline));
+                typeof(ProjectArtOfAll.UI.PixelOutline));
             handle.transform.SetParent(parent, false);
 
             RectTransform rect = handle.GetComponent<RectTransform>();
@@ -410,7 +410,7 @@ namespace ProjectArtOfAll.Editor
                 typeof(RectTransform),
                 typeof(Image),
                 typeof(Button),
-                typeof(Outline));
+                typeof(ProjectArtOfAll.UI.PixelOutline));
             dice.transform.SetParent(parent, false);
 
             RectTransform rect = dice.GetComponent<RectTransform>();
@@ -472,7 +472,7 @@ namespace ProjectArtOfAll.Editor
                 name,
                 typeof(RectTransform),
                 typeof(Image),
-                typeof(Outline));
+                typeof(ProjectArtOfAll.UI.PixelOutline));
             slot.transform.SetParent(parent, false);
 
             RectTransform rect = slot.GetComponent<RectTransform>();

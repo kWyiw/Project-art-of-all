@@ -276,7 +276,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 43109018}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: cfabb0440166ab443bba8876756fdfa9, type: 3}
+  m_Script: {fileID: 11500000, guid: 96f88585d1754ac89919f4c1c822dfcc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   m_EffectColor: {r: 0, g: 0, b: 0, a: 0.35}
@@ -291,7 +291,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 43109018}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Script: {fileID: 11500000, guid: 24900ccaa9aa49aaa65bc0dbf8afde08, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   m_EffectColor: {r: 0.07, g: 0.08, b: 0.1, a: 1}
@@ -528,7 +528,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 128355600}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Script: {fileID: 11500000, guid: 24900ccaa9aa49aaa65bc0dbf8afde08, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   m_EffectColor: {r: 0.07, g: 0.08, b: 0.1, a: 1}
@@ -1409,7 +1409,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 532950507}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: cfabb0440166ab443bba8876756fdfa9, type: 3}
+  m_Script: {fileID: 11500000, guid: 96f88585d1754ac89919f4c1c822dfcc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   m_EffectColor: {r: 0, g: 0, b: 0, a: 0.35}
@@ -1424,7 +1424,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 532950507}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Script: {fileID: 11500000, guid: 24900ccaa9aa49aaa65bc0dbf8afde08, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   m_EffectColor: {r: 0.07, g: 0.08, b: 0.1, a: 1}
@@ -1597,7 +1597,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 564295214}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: cfabb0440166ab443bba8876756fdfa9, type: 3}
+  m_Script: {fileID: 11500000, guid: 96f88585d1754ac89919f4c1c822dfcc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   m_EffectColor: {r: 0, g: 0, b: 0, a: 0.35}
@@ -1612,7 +1612,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 564295214}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Script: {fileID: 11500000, guid: 24900ccaa9aa49aaa65bc0dbf8afde08, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   m_EffectColor: {r: 0.07, g: 0.08, b: 0.1, a: 1}
@@ -2886,7 +2886,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1310611307}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: cfabb0440166ab443bba8876756fdfa9, type: 3}
+  m_Script: {fileID: 11500000, guid: 96f88585d1754ac89919f4c1c822dfcc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   m_EffectColor: {r: 0, g: 0, b: 0, a: 0.35}
@@ -2901,7 +2901,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1310611307}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Script: {fileID: 11500000, guid: 24900ccaa9aa49aaa65bc0dbf8afde08, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   m_EffectColor: {r: 0.07, g: 0.08, b: 0.1, a: 1}
@@ -3564,7 +3564,7 @@ Canvas:
   m_RenderMode: 0
   m_Camera: {fileID: 0}
   m_PlaneDistance: 100
-  m_PixelPerfect: 0
+  m_PixelPerfect: 1
   m_ReceivesEvents: 1
   m_OverrideSorting: 0
   m_OverridePixelPerfect: 0
@@ -4579,7 +4579,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1989806650}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: cfabb0440166ab443bba8876756fdfa9, type: 3}
+  m_Script: {fileID: 11500000, guid: 96f88585d1754ac89919f4c1c822dfcc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   m_EffectColor: {r: 0, g: 0, b: 0, a: 0.5}
@@ -4594,7 +4594,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1989806650}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Script: {fileID: 11500000, guid: 24900ccaa9aa49aaa65bc0dbf8afde08, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   m_EffectColor: {r: 0, g: 0, b: 0, a: 0.35}
@@ -4754,7 +4754,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 2030882142}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: cfabb0440166ab443bba8876756fdfa9, type: 3}
+  m_Script: {fileID: 11500000, guid: 96f88585d1754ac89919f4c1c822dfcc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   m_EffectColor: {r: 0, g: 0, b: 0, a: 0.5}
@@ -4769,7 +4769,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 2030882142}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Script: {fileID: 11500000, guid: 24900ccaa9aa49aaa65bc0dbf8afde08, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   m_EffectColor: {r: 0, g: 0, b: 0, a: 0.35}
@@ -5358,7 +5358,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 2147221199}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: cfabb0440166ab443bba8876756fdfa9, type: 3}
+  m_Script: {fileID: 11500000, guid: 96f88585d1754ac89919f4c1c822dfcc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   m_EffectColor: {r: 0, g: 0, b: 0, a: 0.5}
@@ -5373,7 +5373,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 2147221199}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Script: {fileID: 11500000, guid: 24900ccaa9aa49aaa65bc0dbf8afde08, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   m_EffectColor: {r: 0, g: 0, b: 0, a: 0.35}

@@ -234,7 +234,7 @@ namespace ProjectArtOfAll.Board
                 "CombatPlaybackPanel",
                 typeof(RectTransform),
                 typeof(Image),
-                typeof(Outline));
+                typeof(ProjectArtOfAll.UI.PixelOutline));
             panelObject.transform.SetParent(overlay, false);
 
             panel = (RectTransform)panelObject.transform;

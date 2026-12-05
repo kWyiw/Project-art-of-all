@@ -363,7 +363,7 @@ namespace ProjectArtOfAll.Board
             Outline border = diceButton.GetComponent<Outline>();
             if (border == null)
             {
-                border = diceButton.gameObject.AddComponent<Outline>();
+                border = diceButton.gameObject.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
             }
             border.effectColor = inkBlack;
             border.effectDistance = new Vector2(2f, -2f);
@@ -371,7 +371,7 @@ namespace ProjectArtOfAll.Board
             Shadow shadow = diceButton.GetComponent<Shadow>();
             if (shadow == null)
             {
-                shadow = diceButton.gameObject.AddComponent<Shadow>();
+                shadow = diceButton.gameObject.AddComponent<ProjectArtOfAll.UI.PixelShadow>();
             }
             shadow.effectColor = new Color(0f, 0f, 0f, 0.35f);
             shadow.effectDistance = new Vector2(5f, -6f);
@@ -379,7 +379,7 @@ namespace ProjectArtOfAll.Board
             Font baseFont = diceResult != null && diceResult.font != null
                 ? diceResult.font
                 : BoardHudOverlayFactory.CreateFont();
-            Font timesFont = Font.CreateDynamicFontFromOSFont("Times New Roman", 42);
+            Font timesFont = DynamicFontGuard.GetSerifFont();
 
             Transform oldTitle = diceRect.Find("Title");
             if (oldTitle != null)
@@ -1536,7 +1536,7 @@ namespace ProjectArtOfAll.Board
             Outline border = target.GetComponent<Outline>();
             if (border == null)
             {
-                border = target.AddComponent<Outline>();
+                border = target.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
             }
 
             border.effectColor = ForkArrowInkColor;
@@ -1545,7 +1545,7 @@ namespace ProjectArtOfAll.Board
             Shadow shadow = target.GetComponent<Shadow>();
             if (shadow == null)
             {
-                shadow = target.AddComponent<Shadow>();
+                shadow = target.AddComponent<ProjectArtOfAll.UI.PixelShadow>();
             }
 
             shadow.effectColor = new Color(0f, 0f, 0f, 0.35f);
@@ -1790,11 +1790,11 @@ namespace ProjectArtOfAll.Board
                 panelImg.color = Color.white;
             }
 
-            Outline panelOutline = panel.GetComponent<Outline>() ?? panel.gameObject.AddComponent<Outline>();
+            Outline panelOutline = panel.GetComponent<Outline>() ?? panel.gameObject.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
             panelOutline.effectColor = inkBlack;
             panelOutline.effectDistance = new Vector2(2f, -2f);
 
-            Shadow panelShadow = panel.GetComponent<Shadow>() ?? panel.gameObject.AddComponent<Shadow>();
+            Shadow panelShadow = panel.GetComponent<Shadow>() ?? panel.gameObject.AddComponent<ProjectArtOfAll.UI.PixelShadow>();
             panelShadow.effectColor = new Color(0f, 0f, 0f, 0.36f);
             panelShadow.effectDistance = new Vector2(8f, -10f);
 
@@ -1805,7 +1805,7 @@ namespace ProjectArtOfAll.Board
             }
 
             Font useFont = HudFont ?? BoardHudOverlayFactory.CreateFont();
-            Font timesFont = Font.CreateDynamicFontFromOSFont("Times New Roman", 16) ?? useFont;
+            Font timesFont = DynamicFontGuard.GetSerifFont() ?? useFont;
 
             Transform headerTf = panel.Find("Map2HeaderBar");
             if (headerTf == null)
@@ -1976,7 +1976,7 @@ namespace ProjectArtOfAll.Board
                 bg.color = enabled ? activeBg : disabledBg;
             }
 
-            Outline outline = button.GetComponent<Outline>() ?? button.gameObject.AddComponent<Outline>();
+            Outline outline = button.GetComponent<Outline>() ?? button.gameObject.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
             outline.effectColor = enabled ? activeOutline : disabledOutline;
             outline.effectDistance = new Vector2(2f, -2f);
 
@@ -3547,6 +3547,12 @@ namespace ProjectArtOfAll.Board
                 ApplyCornerButtonLayout(
                     globalSettingsButton != null ? globalSettingsButton.GetComponent<RectTransform>() : null,
                     -TopRightMargin);
+                Transform gearTf = existing.Find("GearIcon");
+                Image gearImg = gearTf != null ? gearTf.GetComponent<Image>() : null;
+                if (gearImg != null && gearImg.sprite == null)
+                {
+                    gearImg.sprite = LoadGearIconSprite();
+                }
             }
             else
             {
@@ -3556,8 +3562,34 @@ namespace ProjectArtOfAll.Board
             if (globalSettingsButton != null)
             {
                 globalSettingsButton.onClick.RemoveAllListeners();
-                globalSettingsButton.onClick.AddListener(TogglePause);
+                if (!HasPersistentListener(globalSettingsButton.onClick, this, nameof(TogglePause)))
+                {
+                    globalSettingsButton.onClick.AddListener(TogglePause);
+                }
             }
+        }
+
+        private static bool HasPersistentListener(
+            UnityEngine.Events.UnityEventBase unityEvent,
+            UnityEngine.Object expectedTarget,
+            string expectedMethodName)
+        {
+            if (unityEvent == null)
+            {
+                return false;
+            }
+
+            int count = unityEvent.GetPersistentEventCount();
+            for (int i = 0; i < count; i++)
+            {
+                if (unityEvent.GetPersistentTarget(i) == expectedTarget &&
+                    unityEvent.GetPersistentMethodName(i) == expectedMethodName)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private void EnsureGlobalPauseButton()
@@ -3899,8 +3931,8 @@ namespace ProjectArtOfAll.Board
                 objectName,
                 typeof(RectTransform),
                 typeof(Image),
-                typeof(Outline),
-                typeof(Shadow),
+                typeof(ProjectArtOfAll.UI.PixelOutline),
+                typeof(ProjectArtOfAll.UI.PixelShadow),
                 typeof(Button));
             RectTransform rect = btnObj.GetComponent<RectTransform>();
             rect.SetParent(parent, false);
@@ -3921,6 +3953,34 @@ namespace ProjectArtOfAll.Board
             Button btn = btnObj.GetComponent<Button>();
             btn.transition = Selectable.Transition.ColorTint;
             return btn;
+        }
+
+        public static void RelayoutTopRightButtons(RectTransform hudRoot)
+        {
+            if (hudRoot == null)
+            {
+                return;
+            }
+
+            Transform settingsTf = hudRoot.Find("GlobalSettingsButton");
+            if (settingsTf != null)
+            {
+                ApplyCornerButtonLayout(settingsTf as RectTransform, -TopRightMargin);
+            }
+
+            Transform pauseTf = hudRoot.Find("GlobalPauseButton");
+            if (pauseTf != null)
+            {
+                ApplyPauseButtonLayout(pauseTf.GetComponent<Button>());
+            }
+
+            Transform toggleTf = hudRoot.Find("TileIconToggleButton");
+            if (toggleTf != null)
+            {
+                ApplyCornerButtonLayout(
+                    toggleTf as RectTransform,
+                    -(TopRightMargin + (TopRightButtonSize + TopRightButtonGap) * 2f));
+            }
         }
 
         private static void ApplyCornerButtonLayout(RectTransform rect, float offsetX)

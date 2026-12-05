@@ -82,6 +82,7 @@ namespace ProjectArtOfAll.AVG
 
             Canvas canvas = canvasObject.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.pixelPerfect = true;
             canvas.sortingOrder = sortingOrder;
 
             CanvasScaler scaler = canvasObject.GetComponent<CanvasScaler>();
@@ -419,7 +420,7 @@ namespace ProjectArtOfAll.AVG
             UnityEngine.UI.Image badgeBg = continueIndicator.gameObject.AddComponent<UnityEngine.UI.Image>();
             badgeBg.color = AvgUiTheme.TacticalYellow;
             badgeBg.raycastTarget = false;
-            Outline badgeOutline = continueIndicator.gameObject.AddComponent<Outline>();
+            Outline badgeOutline = continueIndicator.gameObject.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
             badgeOutline.effectColor = AvgUiTheme.InkBlack;
             badgeOutline.effectDistance = new Vector2(1.5f, -1.5f);
 

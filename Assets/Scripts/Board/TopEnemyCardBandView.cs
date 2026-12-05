@@ -17,7 +17,7 @@ namespace ProjectArtOfAll.Board
     public sealed class TopEnemyCardBandView : MonoBehaviour
     {
         private const float BandWidth = 1004f; // 与我方卡槽带去除左右 88px 撕毁区后的 10 格轨道一致
-        private const float RowHeight = 125f;  // (272 - 22) * 0.5
+        private const float RowHeight = 135f;  // (292 - 22) * 0.5，对齐 88:118 预览比例
         private const float HandleHeight = 22f;
         private const float TopBleed = 4f;
         private const float BandHeight = TopBleed + RowHeight + HandleHeight;
@@ -95,7 +95,7 @@ namespace ProjectArtOfAll.Board
                 "Panel",
                 typeof(RectTransform),
                 typeof(Image),
-                typeof(Outline));
+                typeof(ProjectArtOfAll.UI.PixelOutline));
             panelObj.transform.SetParent(root, false);
             RectTransform panelRect = panelObj.GetComponent<RectTransform>();
             panelRect.anchorMin = Vector2.zero;
@@ -433,7 +433,8 @@ namespace ProjectArtOfAll.Board
             }
 
             int unlocked = Mathf.Clamp(unlockedCapacity, 1, TotalCapacity);
-            float cellWidth = BandWidth / TotalCapacity;
+            const float cellGap = 0f;
+            float cellWidth = (BandWidth - cellGap * (TotalCapacity - 1)) / TotalCapacity;
             int leftLocked = Mathf.Max(0, TotalCapacity - unlocked) / 2;
 
             CardBandSceneView.BuildCenteredBattleTrackWithLockedWings(
@@ -441,7 +442,7 @@ namespace ProjectArtOfAll.Board
                 unlocked,
                 TotalCapacity,
                 cellWidth,
-                0f,
+                cellGap,
                 RowHeight,
                 0f);
 
@@ -492,8 +493,9 @@ namespace ProjectArtOfAll.Board
                     continue;
                 }
 
-                float x = (leftLocked + slot.Column) * cellWidth;
-                float width = Mathf.Max(1, slot.Card.Definition.SlotSize) * cellWidth;
+                int slotSize = Mathf.Max(1, slot.Card.Definition.SlotSize);
+                float x = (leftLocked + slot.Column) * (cellWidth + cellGap);
+                float width = slotSize * cellWidth + (slotSize - 1) * cellGap;
                 string bonus = CardRowRenderer.BonusBadge(slots, slot.Card.Uid, ownerWins, ownerRegeneration);
                 AddCardWidget(slot.Card, x, width, bonus, attachCooldownShades);
             }
@@ -538,7 +540,7 @@ namespace ProjectArtOfAll.Board
                 AddBonusBadge(widget.transform, width, bonus);
             }
 
-            const int fontSize = 16;
+            const int fontSize = 12;
             Text name = BoardHudOverlayFactory.CreateText(
                 widget.transform,
                 "Name",
@@ -546,23 +548,26 @@ namespace ProjectArtOfAll.Board
                 font,
                 fontSize,
                 FontStyle.Bold,
-                new Vector2(10f, -8f),
-                new Vector2(width - 20f, fontSize + 8f),
+                new Vector2(9f, -11f),
+                new Vector2(width - 18f, fontSize + 8f),
                 TextAnchor.UpperLeft);
             name.color = TextColor;
+            name.resizeTextForBestFit = true;
+            name.resizeTextMinSize = 9;
+            name.resizeTextMaxSize = fontSize;
 
             Text meta = BoardHudOverlayFactory.CreateText(
                 widget.transform,
                 "Meta",
                 CardText.FaceMeta(card.Definition),
                 font,
-                fontSize - 4,
+                fontSize - 2,
                 FontStyle.Normal,
-                new Vector2(10f, -8f - fontSize - 8f),
-                new Vector2(width - 20f, (fontSize + 4f) * 2.2f),
+                new Vector2(9f, -11f - fontSize - 12f),
+                new Vector2(width - 18f, (fontSize + 4f) * 2.4f),
                 TextAnchor.UpperLeft);
-            meta.color = BrassColor;
-            meta.lineSpacing = 1.1f;
+            meta.color = TextColor;
+            meta.lineSpacing = 1.2f;
             meta.horizontalOverflow = HorizontalWrapMode.Wrap;
             meta.verticalOverflow = VerticalWrapMode.Overflow;
 

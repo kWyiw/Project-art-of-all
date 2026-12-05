@@ -103,7 +103,7 @@ namespace ProjectArtOfAll.Board
             // 3. 顶部黑色战术信息栏（镜像：状态标签在左，主标签在右）
             GameObject headerBar = CreateRectBar(root, "HeaderBar", InkBlack, 0f, 0f, CardWidth, headerHeight);
             headerBar.GetComponent<Image>().raycastTarget = true;
-            Font timesFont = Font.CreateDynamicFontFromOSFont("Times New Roman", 54);
+            Font timesFont = DynamicFontGuard.GetSerifFont();
             Font numFont = timesFont != null ? timesFont : baseFont;
 
             Text statusDot = CreateSharpLabel(
@@ -122,7 +122,7 @@ namespace ProjectArtOfAll.Board
             Image rightStripImg = rightStripObj.GetComponent<Image>();
 
             // 5. 镜像干员头像框（右侧 x = 160..274）
-            GameObject frameObj = new GameObject("PortraitFrame", typeof(RectTransform), typeof(Image), typeof(Outline));
+            GameObject frameObj = new GameObject("PortraitFrame", typeof(RectTransform), typeof(Image), typeof(ProjectArtOfAll.UI.PixelOutline));
             RectTransform frameRect = frameObj.GetComponent<RectTransform>();
             frameRect.SetParent(root, false);
             SetBox(frameRect, 160f, -50f, 114f, 114f);
@@ -580,7 +580,7 @@ namespace ProjectArtOfAll.Board
             Color color,
             TextAnchor alignment)
         {
-            const int oversample = 3;
+            const int oversample = 1;
             Text label = CreateLabel(parent, name, text, font, size * oversample, style, color, alignment);
             label.rectTransform.localScale = Vector3.one / oversample;
             StartMenuTextEffect fx = label.gameObject.AddComponent<StartMenuTextEffect>();
@@ -606,7 +606,7 @@ namespace ProjectArtOfAll.Board
             Color color,
             TextAnchor alignment)
         {
-            const int oversample = 3;
+            const int oversample = 1;
             Text label = CreateLabel(parent, name, text, font, size * oversample, style, color, alignment);
             label.rectTransform.localScale = Vector3.one / oversample;
             return label;

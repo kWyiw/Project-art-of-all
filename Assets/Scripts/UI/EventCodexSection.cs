@@ -323,7 +323,7 @@ namespace ProjectArtOfAll.UI
             viewport.gameObject.AddComponent<RectMask2D>();
             Image viewportImage = viewport.gameObject.AddComponent<Image>();
             viewportImage.color = ViewportSurface;
-            Outline vpOutline = viewport.gameObject.AddComponent<Outline>();
+            Outline vpOutline = viewport.gameObject.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
             vpOutline.effectColor = DividerGray;
             vpOutline.effectDistance = new Vector2(1f, -1f);
 
@@ -559,7 +559,7 @@ namespace ProjectArtOfAll.UI
             bg.color = ViewportSurface;
             bg.raycastTarget = false;
 
-            Outline outline = row.gameObject.AddComponent<Outline>();
+            Outline outline = row.gameObject.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
             outline.effectColor = DividerGray;
             outline.effectDistance = new Vector2(1f, -1f);
 
@@ -648,7 +648,7 @@ namespace ProjectArtOfAll.UI
             bg.color = LimitedBadgeBg;
             bg.raycastTarget = true;
 
-            Outline outline = chip.gameObject.AddComponent<Outline>();
+            Outline outline = chip.gameObject.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
             outline.effectColor = InkBlack;
             outline.effectDistance = new Vector2(1.5f, -1.5f);
 
@@ -713,7 +713,7 @@ namespace ProjectArtOfAll.UI
             Image background = rect.gameObject.AddComponent<Image>();
             background.color = SecondaryButtonBg;
 
-            Outline outline = rect.gameObject.AddComponent<Outline>();
+            Outline outline = rect.gameObject.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
             outline.effectColor = InkBlack;
             outline.effectDistance = new Vector2(2f, -2f);
 

@@ -155,7 +155,7 @@ namespace ProjectArtOfAll.Board
                 AddBonusBadge(widget.transform, width, bonusBadge);
             }
 
-            int fontSize = Mathf.RoundToInt(16f * Mathf.Min(Scale, 1.6f));
+            int fontSize = Mathf.RoundToInt(12f * Mathf.Min(Scale, 1.25f));
             Text name = BoardHudOverlayFactory.CreateText(
                 widget.transform,
                 "Name",
@@ -163,23 +163,26 @@ namespace ProjectArtOfAll.Board
                 font,
                 fontSize,
                 FontStyle.Bold,
-                new Vector2(10f, -8f),
-                new Vector2(width - 20f, fontSize + 8f),
+                new Vector2(9f, -11f),
+                new Vector2(width - 18f, fontSize + 8f),
                 TextAnchor.UpperLeft);
             name.color = TextColor;
+            name.resizeTextForBestFit = true;
+            name.resizeTextMinSize = 9;
+            name.resizeTextMaxSize = fontSize;
 
             Text meta = BoardHudOverlayFactory.CreateText(
                 widget.transform,
                 "Meta",
                 CardText.FaceMeta(card.Definition),
                 font,
-                Mathf.Max(11, fontSize - 4),
+                Mathf.Max(9, fontSize - 2),
                 FontStyle.Normal,
-                new Vector2(10f, -8f - fontSize - 8f),
-                new Vector2(width - 20f, (fontSize + 4f) * 2.2f),
+                new Vector2(9f, -11f - fontSize - 12f),
+                new Vector2(width - 18f, (fontSize + 4f) * 2.4f),
                 TextAnchor.UpperLeft);
-            meta.color = InBattle ? Brass : MutedColor;
-            meta.lineSpacing = 1.1f;
+            meta.color = TextColor;
+            meta.lineSpacing = 1.2f;
             meta.horizontalOverflow = HorizontalWrapMode.Wrap;
             meta.verticalOverflow = VerticalWrapMode.Overflow;
 

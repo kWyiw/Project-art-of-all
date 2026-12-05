@@ -122,7 +122,7 @@ namespace ProjectArtOfAll.Board
             // 3. 顶部加宽 1.5 倍的黑色战术信息栏（36px）
             GameObject headerBar = CreateRectBar(root, "HeaderBar", InkBlack, 0f, 0f, 292f, headerHeight);
             headerBar.GetComponent<Image>().raycastTarget = true;
-            Font timesFont = Font.CreateDynamicFontFromOSFont("Times New Roman", 54);
+            Font timesFont = DynamicFontGuard.GetSerifFont();
             Text headerTag = CreateSharpLabel(
                 headerBar.transform, "HeaderTag", "OPERATOR",
                 timesFont != null ? timesFont : font, 18, FontStyle.Bold, PureWhite, TextAnchor.MiddleLeft);
@@ -138,7 +138,7 @@ namespace ProjectArtOfAll.Board
             Image leftStripImg = leftStripObj.GetComponent<Image>();
 
             // 5. 干员头像框（2px 黑边 + 浅灰战术底 + 头像）
-            GameObject frameObj = new GameObject("PortraitFrame", typeof(RectTransform), typeof(Image), typeof(Outline));
+            GameObject frameObj = new GameObject("PortraitFrame", typeof(RectTransform), typeof(Image), typeof(ProjectArtOfAll.UI.PixelOutline));
             RectTransform frameRect = frameObj.GetComponent<RectTransform>();
             frameRect.SetParent(root, false);
             SetBox(frameRect, 18f, -50f, 114f, 114f);
@@ -470,8 +470,8 @@ namespace ProjectArtOfAll.Board
                 "DevStatInputPopup",
                 typeof(RectTransform),
                 typeof(Image),
-                typeof(Outline),
-                typeof(Shadow));
+                typeof(ProjectArtOfAll.UI.PixelOutline),
+                typeof(ProjectArtOfAll.UI.PixelShadow));
             popup.transform.SetParent(transform, false);
             RectTransform rect = popup.GetComponent<RectTransform>();
             SetBox(rect, 298f, -88f, 224f, 88f);
@@ -490,7 +490,7 @@ namespace ProjectArtOfAll.Board
             SetBox(devInputTitle.rectTransform, 10f, 0f, 204f, 24f);
 
             // InputField
-            GameObject fieldObj = new GameObject("InputField", typeof(RectTransform), typeof(Image), typeof(Outline), typeof(InputField));
+            GameObject fieldObj = new GameObject("InputField", typeof(RectTransform), typeof(Image), typeof(ProjectArtOfAll.UI.PixelOutline), typeof(InputField));
             fieldObj.transform.SetParent(popup.transform, false);
             SetBox(fieldObj.GetComponent<RectTransform>(), 10f, -34f, 128f, 34f);
             fieldObj.GetComponent<Image>().color = PortraitBackdrop;
@@ -511,7 +511,7 @@ namespace ProjectArtOfAll.Board
             devInputField.characterLimit = 6;
 
             // Confirm Button
-            GameObject okObj = new GameObject("OkButton", typeof(RectTransform), typeof(Image), typeof(Outline), typeof(Button));
+            GameObject okObj = new GameObject("OkButton", typeof(RectTransform), typeof(Image), typeof(ProjectArtOfAll.UI.PixelOutline), typeof(Button));
             okObj.transform.SetParent(popup.transform, false);
             SetBox(okObj.GetComponent<RectTransform>(), 146f, -34f, 68f, 34f);
             okObj.GetComponent<Image>().color = TacticalYellow;
@@ -599,7 +599,7 @@ namespace ProjectArtOfAll.Board
             Color color,
             TextAnchor alignment)
         {
-            const int oversample = 3;
+            const int oversample = 1;
             Text label = CreateLabel(parent, name, text, font, size * oversample, style, color, alignment);
             label.rectTransform.localScale = Vector3.one / oversample;
             StartMenuTextEffect fx = label.gameObject.AddComponent<StartMenuTextEffect>();
@@ -625,7 +625,7 @@ namespace ProjectArtOfAll.Board
             Color color,
             TextAnchor alignment)
         {
-            const int oversample = 3;
+            const int oversample = 1;
             Text label = CreateLabel(parent, name, text, font, size * oversample, style, color, alignment);
             label.rectTransform.localScale = Vector3.one / oversample;
             return label;

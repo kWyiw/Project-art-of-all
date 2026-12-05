@@ -55,8 +55,8 @@ namespace ProjectArtOfAll.Board
                 "CardTooltip",
                 typeof(RectTransform),
                 typeof(Image),
-                typeof(Outline),
-                typeof(Shadow),
+                typeof(ProjectArtOfAll.UI.PixelOutline),
+                typeof(ProjectArtOfAll.UI.PixelShadow),
                 typeof(CanvasGroup));
             RectTransform rect = rootObject.GetComponent<RectTransform>();
             rect.SetParent(parent, false);
@@ -102,7 +102,7 @@ namespace ProjectArtOfAll.Board
             Outline frame = GetComponent<Outline>();
             if (frame == null)
             {
-                frame = gameObject.AddComponent<Outline>();
+                frame = gameObject.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
             }
 
             frame.effectColor = InkBlack;
@@ -111,7 +111,7 @@ namespace ProjectArtOfAll.Board
             Shadow dropShadow = GetComponent<Shadow>();
             if (dropShadow == null)
             {
-                dropShadow = gameObject.AddComponent<Shadow>();
+                dropShadow = gameObject.AddComponent<ProjectArtOfAll.UI.PixelShadow>();
             }
 
             dropShadow.effectColor = DropShadowColor;

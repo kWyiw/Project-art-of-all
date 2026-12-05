@@ -1,4 +1,5 @@
 using System;
+using ProjectArtOfAll.UI;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -325,7 +326,7 @@ namespace ProjectArtOfAll.Board
                 "EncounterPanel",
                 typeof(RectTransform),
                 typeof(Image),
-                typeof(Outline));
+                typeof(ProjectArtOfAll.UI.PixelOutline));
             panelObject.transform.SetParent(overlay.transform, false);
 
             RectTransform panel = panelObject.GetComponent<RectTransform>();
@@ -553,7 +554,7 @@ namespace ProjectArtOfAll.Board
                 "CardViewPanel",
                 typeof(RectTransform),
                 typeof(Image),
-                typeof(Outline));
+                typeof(ProjectArtOfAll.UI.PixelOutline));
             panelObject.transform.SetParent(overlay.transform, false);
 
             RectTransform panel = panelObject.GetComponent<RectTransform>();
@@ -736,7 +737,7 @@ namespace ProjectArtOfAll.Board
                 "RewardChoicePanel",
                 typeof(RectTransform),
                 typeof(Image),
-                typeof(Outline));
+                typeof(ProjectArtOfAll.UI.PixelOutline));
             panelObject.transform.SetParent(overlay.transform, false);
 
             RectTransform panel = panelObject.GetComponent<RectTransform>();
@@ -799,7 +800,7 @@ namespace ProjectArtOfAll.Board
                     typeof(RectTransform),
                     typeof(Image),
                     typeof(Button),
-                    typeof(Outline));
+                    typeof(ProjectArtOfAll.UI.PixelOutline));
                 optionObject.transform.SetParent(panel, false);
 
                 RectTransform option = optionObject.GetComponent<RectTransform>();
@@ -926,7 +927,7 @@ namespace ProjectArtOfAll.Board
                 Outline panelOutline = panel.GetComponent<Outline>();
                 if (panelOutline == null)
                 {
-                    panelOutline = panel.gameObject.AddComponent<Outline>();
+                    panelOutline = panel.gameObject.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
                 }
                 panelOutline.effectColor = inkBlack;
                 panelOutline.effectDistance = new Vector2(2f, -2f);
@@ -934,7 +935,7 @@ namespace ProjectArtOfAll.Board
                 Shadow panelShadow = panel.GetComponent<Shadow>();
                 if (panelShadow == null)
                 {
-                    panelShadow = panel.gameObject.AddComponent<Shadow>();
+                    panelShadow = panel.gameObject.AddComponent<ProjectArtOfAll.UI.PixelShadow>();
                 }
                 panelShadow.effectColor = new Color(0f, 0f, 0f, 0.42f);
                 panelShadow.effectDistance = new Vector2(8f, -10f);
@@ -995,7 +996,7 @@ namespace ProjectArtOfAll.Board
                     Outline optOutline = btn.GetComponent<Outline>();
                     if (optOutline == null)
                     {
-                        optOutline = btn.gameObject.AddComponent<Outline>();
+                        optOutline = btn.gameObject.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
                     }
                     optOutline.effectColor = cardOutline;
                     optOutline.effectDistance = new Vector2(1.5f, -1.5f);
@@ -1068,7 +1069,7 @@ namespace ProjectArtOfAll.Board
                 "EventPanel",
                 typeof(RectTransform),
                 typeof(Image),
-                typeof(Outline));
+                typeof(ProjectArtOfAll.UI.PixelOutline));
             panelObject.transform.SetParent(overlay.transform, false);
 
             RectTransform panel = panelObject.GetComponent<RectTransform>();
@@ -1134,7 +1135,7 @@ namespace ProjectArtOfAll.Board
                     typeof(RectTransform),
                     typeof(Image),
                     typeof(Button),
-                    typeof(Outline));
+                    typeof(ProjectArtOfAll.UI.PixelOutline));
                 optionObject.transform.SetParent(panel, false);
 
                 RectTransform option = optionObject.GetComponent<RectTransform>();
@@ -1276,7 +1277,7 @@ namespace ProjectArtOfAll.Board
                 Outline panelOutline = panel.GetComponent<Outline>();
                 if (panelOutline == null)
                 {
-                    panelOutline = panel.gameObject.AddComponent<Outline>();
+                    panelOutline = panel.gameObject.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
                 }
                 panelOutline.effectColor = inkBlack;
                 panelOutline.effectDistance = new Vector2(2f, -2f);
@@ -1284,7 +1285,7 @@ namespace ProjectArtOfAll.Board
                 Shadow panelShadow = panel.GetComponent<Shadow>();
                 if (panelShadow == null)
                 {
-                    panelShadow = panel.gameObject.AddComponent<Shadow>();
+                    panelShadow = panel.gameObject.AddComponent<ProjectArtOfAll.UI.PixelShadow>();
                 }
                 panelShadow.effectColor = new Color(0f, 0f, 0f, 0.42f);
                 panelShadow.effectDistance = new Vector2(8f, -10f);
@@ -1345,7 +1346,7 @@ namespace ProjectArtOfAll.Board
                     Outline optOutline = btn.GetComponent<Outline>();
                     if (optOutline == null)
                     {
-                        optOutline = btn.gameObject.AddComponent<Outline>();
+                        optOutline = btn.gameObject.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
                     }
                     optOutline.effectColor = cardOutline;
                     optOutline.effectDistance = new Vector2(1.5f, -1.5f);
@@ -1409,7 +1410,7 @@ namespace ProjectArtOfAll.Board
                 Outline leaveOutline = view.LeaveButton.GetComponent<Outline>();
                 if (leaveOutline == null)
                 {
-                    leaveOutline = view.LeaveButton.gameObject.AddComponent<Outline>();
+                    leaveOutline = view.LeaveButton.gameObject.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
                 }
                 leaveOutline.effectColor = inkBlack;
                 leaveOutline.effectDistance = new Vector2(2f, -2f);
@@ -1457,7 +1458,7 @@ namespace ProjectArtOfAll.Board
                 "ShopPanel",
                 typeof(RectTransform),
                 typeof(Image),
-                typeof(Outline));
+                typeof(ProjectArtOfAll.UI.PixelOutline));
             panelObject.transform.SetParent(overlay.transform, false);
 
             RectTransform panel = panelObject.GetComponent<RectTransform>();
@@ -1522,7 +1523,7 @@ namespace ProjectArtOfAll.Board
                     typeof(RectTransform),
                     typeof(Image),
                     typeof(Button),
-                    typeof(Outline));
+                    typeof(ProjectArtOfAll.UI.PixelOutline));
                 optionObject.transform.SetParent(panel, false);
 
                 RectTransform option = optionObject.GetComponent<RectTransform>();
@@ -1613,7 +1614,7 @@ namespace ProjectArtOfAll.Board
                 typeof(RectTransform),
                 typeof(Image),
                 typeof(Button),
-                typeof(Outline));
+                typeof(ProjectArtOfAll.UI.PixelOutline));
             rerollObject.transform.SetParent(panel, false);
             RectTransform rerollRect = rerollObject.GetComponent<RectTransform>();
             rerollRect.anchorMin = new Vector2(0f, 0f);
@@ -1652,7 +1653,7 @@ namespace ProjectArtOfAll.Board
                 typeof(RectTransform),
                 typeof(Image),
                 typeof(Button),
-                typeof(Outline));
+                typeof(ProjectArtOfAll.UI.PixelOutline));
             leaveObject.transform.SetParent(panel, false);
             RectTransform leaveRect = leaveObject.GetComponent<RectTransform>();
             leaveRect.anchorMin = new Vector2(1f, 0f);
@@ -1728,7 +1729,7 @@ namespace ProjectArtOfAll.Board
                 Outline panelOutline = panel.GetComponent<Outline>();
                 if (panelOutline == null)
                 {
-                    panelOutline = panel.gameObject.AddComponent<Outline>();
+                    panelOutline = panel.gameObject.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
                 }
                 panelOutline.effectColor = inkBlack;
                 panelOutline.effectDistance = new Vector2(2f, -2f);
@@ -1736,7 +1737,7 @@ namespace ProjectArtOfAll.Board
                 Shadow panelShadow = panel.GetComponent<Shadow>();
                 if (panelShadow == null)
                 {
-                    panelShadow = panel.gameObject.AddComponent<Shadow>();
+                    panelShadow = panel.gameObject.AddComponent<ProjectArtOfAll.UI.PixelShadow>();
                 }
                 panelShadow.effectColor = new Color(0f, 0f, 0f, 0.42f);
                 panelShadow.effectDistance = new Vector2(8f, -10f);
@@ -1785,7 +1786,7 @@ namespace ProjectArtOfAll.Board
                     Outline optOutline = btn.GetComponent<Outline>();
                     if (optOutline == null)
                     {
-                        optOutline = btn.gameObject.AddComponent<Outline>();
+                        optOutline = btn.gameObject.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
                     }
                     optOutline.effectColor = cardOutline;
                     optOutline.effectDistance = new Vector2(1.5f, -1.5f);
@@ -1829,7 +1830,7 @@ namespace ProjectArtOfAll.Board
                 Outline rerollOutline = view.RerollButton.GetComponent<Outline>();
                 if (rerollOutline == null)
                 {
-                    rerollOutline = view.RerollButton.gameObject.AddComponent<Outline>();
+                    rerollOutline = view.RerollButton.gameObject.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
                 }
                 rerollOutline.effectColor = inkBlack;
                 rerollOutline.effectDistance = new Vector2(2f, -2f);
@@ -1861,7 +1862,7 @@ namespace ProjectArtOfAll.Board
                 Outline leaveOutline = view.LeaveButton.GetComponent<Outline>();
                 if (leaveOutline == null)
                 {
-                    leaveOutline = view.LeaveButton.gameObject.AddComponent<Outline>();
+                    leaveOutline = view.LeaveButton.gameObject.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
                 }
                 leaveOutline.effectColor = inkBlack;
                 leaveOutline.effectDistance = new Vector2(2f, -2f);
@@ -1905,7 +1906,7 @@ namespace ProjectArtOfAll.Board
                 "CombatResultPanel",
                 typeof(RectTransform),
                 typeof(Image),
-                typeof(Outline));
+                typeof(ProjectArtOfAll.UI.PixelOutline));
             panelObject.transform.SetParent(overlay.transform, false);
 
             RectTransform panel = panelObject.GetComponent<RectTransform>();
@@ -1923,7 +1924,7 @@ namespace ProjectArtOfAll.Board
             panelOutline.effectColor = new Color(0.07f, 0.08f, 0.10f, 1f);
             panelOutline.effectDistance = new Vector2(2f, -2f);
 
-            Shadow panelShadow = panelObject.AddComponent<Shadow>();
+            Shadow panelShadow = panelObject.AddComponent<ProjectArtOfAll.UI.PixelShadow>();
             panelShadow.effectColor = new Color(0f, 0f, 0f, 0.42f);
             panelShadow.effectDistance = new Vector2(8f, -10f);
 
@@ -2021,7 +2022,7 @@ namespace ProjectArtOfAll.Board
             Outline panelOutline = panel.GetComponent<Outline>();
             if (panelOutline == null)
             {
-                panelOutline = panel.gameObject.AddComponent<Outline>();
+                panelOutline = panel.gameObject.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
             }
             panelOutline.effectColor = inkBlack;
             panelOutline.effectDistance = new Vector2(2f, -2f);
@@ -2029,7 +2030,7 @@ namespace ProjectArtOfAll.Board
             Shadow panelShadow = panel.GetComponent<Shadow>();
             if (panelShadow == null)
             {
-                panelShadow = panel.gameObject.AddComponent<Shadow>();
+                panelShadow = panel.gameObject.AddComponent<ProjectArtOfAll.UI.PixelShadow>();
             }
             panelShadow.effectColor = new Color(0f, 0f, 0f, 0.42f);
             panelShadow.effectDistance = new Vector2(8f, -10f);
@@ -2095,7 +2096,7 @@ namespace ProjectArtOfAll.Board
                 Outline closeOutline = view.CloseButton.GetComponent<Outline>();
                 if (closeOutline == null)
                 {
-                    closeOutline = view.CloseButton.gameObject.AddComponent<Outline>();
+                    closeOutline = view.CloseButton.gameObject.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
                 }
                 closeOutline.effectColor = inkBlack;
                 closeOutline.effectDistance = new Vector2(2f, -2f);
@@ -2162,7 +2163,7 @@ namespace ProjectArtOfAll.Board
                 "CardRow",
                 typeof(RectTransform),
                 typeof(Image),
-                typeof(Outline));
+                typeof(ProjectArtOfAll.UI.PixelOutline));
             row.transform.SetParent(content, false);
 
             RectTransform rect = row.GetComponent<RectTransform>();
@@ -2220,38 +2221,10 @@ namespace ProjectArtOfAll.Board
             return row;
         }
 
-        private static Font cachedFont;
-
-        /// <summary>整个进程共用一份动态字体：反复创建会在下一次对局里拿不到字形。</summary>
+        /// <summary>整个进程共用一份经过预热与重排保护的动态字体。</summary>
         public static Font CreateFont()
         {
-            if (cachedFont != null)
-            {
-                return cachedFont;
-            }
-
-            cachedFont = Font.CreateDynamicFontFromOSFont(
-                new[]
-                {
-                    "Microsoft YaHei UI",
-                    "Microsoft YaHei",
-                    "PingFang SC",
-                    "Noto Sans CJK SC",
-                    "Arial"
-                },
-                22);
-            if (cachedFont == null)
-            {
-                cachedFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            }
-
-            if (cachedFont != null)
-            {
-                // 战斗回放每场都会重建文本对象，字体本身不能被回收。
-                cachedFont.hideFlags = HideFlags.DontUnloadUnusedAsset;
-            }
-
-            return cachedFont;
+            return DynamicFontGuard.GetUiFont();
         }
 
         private static Text CreateLoadoutText(
@@ -2291,7 +2264,7 @@ namespace ProjectArtOfAll.Board
                 typeof(RectTransform),
                 typeof(Image),
                 typeof(Button),
-                typeof(Outline));
+                typeof(ProjectArtOfAll.UI.PixelOutline));
             buttonObject.transform.SetParent(parent, false);
 
             RectTransform rect = buttonObject.GetComponent<RectTransform>();
@@ -2356,7 +2329,7 @@ namespace ProjectArtOfAll.Board
             Image image = buttonObject.GetComponent<Image>();
             image.raycastTarget = true;
 
-            Outline outline = buttonObject.AddComponent<Outline>();
+            Outline outline = buttonObject.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
             outline.effectColor = new Color(1f, 0.91f, 0.65f, 0.82f);
             outline.effectDistance = new Vector2(2f, -2f);
 
@@ -2483,7 +2456,7 @@ namespace ProjectArtOfAll.Board
                 "NormaChoicePanel",
                 typeof(RectTransform),
                 typeof(Image),
-                typeof(Outline));
+                typeof(ProjectArtOfAll.UI.PixelOutline));
             panelObject.transform.SetParent(overlay.transform, false);
 
             RectTransform panel = panelObject.GetComponent<RectTransform>();
@@ -2602,7 +2575,7 @@ namespace ProjectArtOfAll.Board
                 "HomeStopPanel",
                 typeof(RectTransform),
                 typeof(Image),
-                typeof(Outline));
+                typeof(ProjectArtOfAll.UI.PixelOutline));
             panelObject.transform.SetParent(overlay.transform, false);
 
             RectTransform panel = panelObject.GetComponent<RectTransform>();

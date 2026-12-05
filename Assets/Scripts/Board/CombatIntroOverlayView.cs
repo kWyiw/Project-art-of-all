@@ -56,7 +56,6 @@ namespace ProjectArtOfAll.Board
 
         private static readonly Dictionary<string, Sprite> CachedIllustrationSprites =
             new Dictionary<string, Sprite>();
-        private static Font cachedNumericFont;
 
         private RectTransform rootRect;
         private CanvasGroup rootGroup;
@@ -737,8 +736,8 @@ namespace ProjectArtOfAll.Board
                 "CenterWindow",
                 typeof(RectTransform),
                 typeof(Image),
-                typeof(Outline),
-                typeof(Shadow));
+                typeof(ProjectArtOfAll.UI.PixelOutline),
+                typeof(ProjectArtOfAll.UI.PixelShadow));
             windowObj.transform.SetParent(root, false);
             centerWindow = windowObj.GetComponent<RectTransform>();
             centerWindow.anchorMin = new Vector2(0.5f, 0.5f);
@@ -818,8 +817,8 @@ namespace ProjectArtOfAll.Board
                 "CombatHudStrip",
                 typeof(RectTransform),
                 typeof(Image),
-                typeof(Outline),
-                typeof(Shadow));
+                typeof(ProjectArtOfAll.UI.PixelOutline),
+                typeof(ProjectArtOfAll.UI.PixelShadow));
             combatStripObj.transform.SetParent(parent, false);
             RectTransform rect = combatStripObj.GetComponent<RectTransform>();
             rect.anchorMin = new Vector2(0.5f, 0.5f);
@@ -904,7 +903,7 @@ namespace ProjectArtOfAll.Board
                 name,
                 typeof(RectTransform),
                 typeof(Image),
-                typeof(Outline),
+                typeof(ProjectArtOfAll.UI.PixelOutline),
                 typeof(Button));
             go.transform.SetParent(parent, false);
             RectTransform rect = go.GetComponent<RectTransform>();
@@ -1219,7 +1218,7 @@ namespace ProjectArtOfAll.Board
                 name,
                 typeof(RectTransform),
                 typeof(Image),
-                typeof(Outline),
+                typeof(ProjectArtOfAll.UI.PixelOutline),
                 typeof(Button));
             btnObj.transform.SetParent(parent, false);
 
@@ -1294,21 +1293,7 @@ namespace ProjectArtOfAll.Board
 
         private static Font GetNumericFont(Font fallback)
         {
-            if (cachedNumericFont != null)
-            {
-                return cachedNumericFont;
-            }
-
-            cachedNumericFont = Font.CreateDynamicFontFromOSFont(
-                new[] { "Times New Roman", "Consolas", "Arial" },
-                48);
-            if (cachedNumericFont == null)
-            {
-                return fallback;
-            }
-
-            cachedNumericFont.hideFlags = HideFlags.DontUnloadUnusedAsset;
-            return cachedNumericFont;
+            return ProjectArtOfAll.UI.DynamicFontGuard.GetSerifFont() ?? fallback;
         }
 
         private static float EaseOutCubic(float t)

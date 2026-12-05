@@ -54,6 +54,41 @@ namespace ProjectArtOfAll.Editor
             Debug.Log("[GameplayUI] Validation passed.");
         }
 
+        [MenuItem("Tools/Project Art of All/Bake Settings Button To Map2")]
+        public static void BakeSettingsButtonToMap2()
+        {
+            if (!Application.isBatchMode &&
+                !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            {
+                return;
+            }
+
+            Scene scene = EditorSceneManager.OpenScene(Map2Path, OpenSceneMode.Single);
+            GameObject hud = GameObject.Find(HudName);
+            BoardHudController controller = hud != null
+                ? hud.GetComponent<BoardHudController>()
+                : Object.FindObjectOfType<BoardHudController>();
+            if (controller == null)
+            {
+                throw new System.InvalidOperationException(
+                    Map2Path + " has no GameplayHUD.");
+            }
+
+            DestroyChild(controller.transform, "GlobalSettingsButton");
+            Button settingsButton =
+                BoardHudController.CreateGlobalSettingsButton((RectTransform)controller.transform);
+            settingsButton.transform.SetAsLastSibling();
+            UnityEventTools.AddPersistentListener(
+                settingsButton.onClick,
+                controller.TogglePause);
+            BoardHudController.RelayoutTopRightButtons((RectTransform)controller.transform);
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[GameplayUI] Baked GlobalSettingsButton into Map2.unity.");
+        }
+
         [MenuItem("Tools/Project Art of All/Probe Map2 Forks")]
         public static void ProbeMap2Forks()
         {
@@ -215,6 +250,7 @@ namespace ProjectArtOfAll.Editor
             DestroyChild(controller.transform, BakedRootName);
             DestroyChild(controller.transform, "CardBandShadow");
             DestroyChild(controller.transform, "CardBand");
+            DestroyChild(controller.transform, "GlobalSettingsButton");
 
             Font font = BoardHudOverlayFactory.CreateFont();
             GameObject baked = new GameObject(BakedRootName, typeof(RectTransform));
@@ -331,6 +367,14 @@ namespace ProjectArtOfAll.Editor
             UnityEventTools.AddPersistentListener(
                 testUiButton.onClick,
                 controller.ToggleTestUi);
+
+            Button settingsButton =
+                BoardHudController.CreateGlobalSettingsButton((RectTransform)controller.transform);
+            settingsButton.transform.SetAsLastSibling();
+            UnityEventTools.AddPersistentListener(
+                settingsButton.onClick,
+                controller.TogglePause);
+            BoardHudController.RelayoutTopRightButtons((RectTransform)controller.transform);
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);

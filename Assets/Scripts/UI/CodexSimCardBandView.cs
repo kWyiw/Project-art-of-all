@@ -131,7 +131,7 @@ namespace ProjectArtOfAll.UI
                 "Panel",
                 typeof(RectTransform),
                 typeof(Image),
-                typeof(Outline));
+                typeof(ProjectArtOfAll.UI.PixelOutline));
             panelObj.transform.SetParent(root, false);
             RectTransform panelRect = panelObj.GetComponent<RectTransform>();
             panelRect.anchorMin = Vector2.zero;
@@ -522,7 +522,7 @@ namespace ProjectArtOfAll.UI
 
             if (slotDropHighlight == null)
             {
-                GameObject go = new GameObject("SlotDropHighlight", typeof(RectTransform), typeof(Image), typeof(Outline));
+                GameObject go = new GameObject("SlotDropHighlight", typeof(RectTransform), typeof(Image), typeof(ProjectArtOfAll.UI.PixelOutline));
                 go.transform.SetParent(battleRow, false);
                 slotDropHighlight = go.GetComponent<RectTransform>();
                 slotDropHighlight.anchorMin = new Vector2(0f, 1f);
@@ -736,7 +736,7 @@ namespace ProjectArtOfAll.UI
                 AddBonusBadge(widget.transform, width, bonus);
             }
 
-            const int fontSize = 16;
+            const int fontSize = 12;
             Text nameText = BoardHudOverlayFactory.CreateText(
                 widget.transform,
                 "Name",
@@ -744,23 +744,26 @@ namespace ProjectArtOfAll.UI
                 font,
                 fontSize,
                 FontStyle.Bold,
-                new Vector2(10f, -8f),
-                new Vector2(width - 20f, fontSize + 8f),
+                new Vector2(9f, -11f),
+                new Vector2(width - 18f, fontSize + 8f),
                 TextAnchor.UpperLeft);
             nameText.color = InkBlack;
+            nameText.resizeTextForBestFit = true;
+            nameText.resizeTextMinSize = 9;
+            nameText.resizeTextMaxSize = fontSize;
 
             Text metaText = BoardHudOverlayFactory.CreateText(
                 widget.transform,
                 "Meta",
                 CardText.FaceMeta(card.Definition),
                 font,
-                fontSize - 4,
+                fontSize - 2,
                 FontStyle.Normal,
-                new Vector2(10f, -8f - fontSize - 8f),
-                new Vector2(width - 20f, (fontSize + 4f) * 2.2f),
+                new Vector2(9f, -11f - fontSize - 12f),
+                new Vector2(width - 18f, (fontSize + 4f) * 2.4f),
                 TextAnchor.UpperLeft);
             metaText.color = InkBlack;
-            metaText.lineSpacing = 1.1f;
+            metaText.lineSpacing = 1.2f;
             metaText.horizontalOverflow = HorizontalWrapMode.Wrap;
             metaText.verticalOverflow = VerticalWrapMode.Overflow;
 
@@ -892,7 +895,7 @@ namespace ProjectArtOfAll.UI
             image = obj.GetComponent<Image>();
             image.raycastTarget = true;
 
-            Outline border = obj.AddComponent<Outline>();
+            Outline border = obj.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
             border.effectColor = InkBlack;
             border.effectDistance = new Vector2(2f, -2f);
 

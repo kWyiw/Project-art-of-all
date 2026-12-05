@@ -587,8 +587,8 @@ namespace ProjectArtOfAll.Board
                 "Panel",
                 typeof(RectTransform),
                 typeof(Image),
-                typeof(Outline),
-                typeof(Shadow));
+                typeof(ProjectArtOfAll.UI.PixelOutline),
+                typeof(ProjectArtOfAll.UI.PixelShadow));
             RectTransform panel = panelObject.GetComponent<RectTransform>();
             panel.SetParent(transform, false);
             panel.anchorMin = new Vector2(0.5f, 0.5f);
@@ -623,7 +623,7 @@ namespace ProjectArtOfAll.Board
                 Vector2.zero,
                 InkBlack);
 
-            Font timesFont = Font.CreateDynamicFontFromOSFont("Times New Roman", 16) ?? font;
+            Font timesFont = ProjectArtOfAll.UI.DynamicFontGuard.GetSerifFont() ?? font;
             Text headerTag = BoardHudOverlayFactory.CreateText(
                 headerBar.transform,
                 "HeaderTag",
@@ -802,7 +802,7 @@ namespace ProjectArtOfAll.Board
                 new Vector2(rowLeft, -(y + rowHeight)),
                 new Vector2(rowLeft + rowWidth, -y),
                 SoftPanelGray);
-            Outline rowOutline = rowBg.AddComponent<Outline>();
+            Outline rowOutline = rowBg.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
             rowOutline.effectColor = DividerGray;
             rowOutline.effectDistance = new Vector2(1f, -1f);
 
@@ -849,7 +849,7 @@ namespace ProjectArtOfAll.Board
             Image image = buttonObject.GetComponent<Image>();
             image.raycastTarget = true;
 
-            Outline outline = buttonObject.AddComponent<Outline>();
+            Outline outline = buttonObject.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
             outline.effectColor = InkBlack;
             outline.effectDistance = new Vector2(2f, -2f);
 

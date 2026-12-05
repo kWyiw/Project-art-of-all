@@ -475,7 +475,7 @@ namespace ProjectArtOfAll.UI
                 Vector2.zero,
                 InkBlack);
 
-            Font timesFont = Font.CreateDynamicFontFromOSFont("Times New Roman", 18);
+            Font timesFont = DynamicFontGuard.GetSerifFont();
             Text headerTag = AddText(
                 root,
                 "HeaderTag",
@@ -670,7 +670,7 @@ namespace ProjectArtOfAll.UI
                 Vector2.zero, new Vector2(8f, 0f), accentColor);
 
             // 英文编号标签
-            Font timesFont = Font.CreateDynamicFontFromOSFont("Times New Roman", 18);
+            Font timesFont = DynamicFontGuard.GetSerifFont();
             Text code = AddText(card, "CodeTag", codeTag, 48f, 44f, 640f, 28f,
                 16, FontStyle.Bold, TextAnchor.MiddleLeft, MutedText);
             if (timesFont != null)
@@ -1139,7 +1139,7 @@ namespace ProjectArtOfAll.UI
             viewport.gameObject.AddComponent<RectMask2D>();
             Image viewportImage = viewport.gameObject.AddComponent<Image>();
             viewportImage.color = ViewportSurface;
-            Outline vpOutline = viewport.gameObject.AddComponent<Outline>();
+            Outline vpOutline = viewport.gameObject.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
             vpOutline.effectColor = DividerGray;
             vpOutline.effectDistance = new Vector2(1f, -1f);
 
@@ -1672,7 +1672,7 @@ namespace ProjectArtOfAll.UI
             Image background = rect.gameObject.AddComponent<Image>();
             background.color = color;
 
-            Outline outline = rect.gameObject.AddComponent<Outline>();
+            Outline outline = rect.gameObject.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
             outline.effectColor = InkBlack;
             outline.effectDistance = new Vector2(2f, -2f);
 
@@ -1697,7 +1697,7 @@ namespace ProjectArtOfAll.UI
             Shadow shadow = target.GetComponent<Shadow>();
             if (shadow == null)
             {
-                shadow = target.AddComponent<Shadow>();
+                shadow = target.AddComponent<ProjectArtOfAll.UI.PixelShadow>();
             }
 
             shadow.effectColor = AvgUiTheme.DropShadowColor;

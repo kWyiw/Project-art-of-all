@@ -60,7 +60,7 @@ namespace ProjectArtOfAll.UI
                 new Vector2(rowLeft, -(y + rowHeight)),
                 new Vector2(rowLeft + rowWidth, -y),
                 SoftPanelGray);
-            Outline rowOutline = rowBg.AddComponent<Outline>();
+            Outline rowOutline = rowBg.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
             rowOutline.effectColor = DividerGray;
             rowOutline.effectDistance = new Vector2(1f, -1f);
 
@@ -156,11 +156,11 @@ namespace ProjectArtOfAll.UI
             Image listImage = listObject.GetComponent<Image>();
             listImage.raycastTarget = true;
 
-            Outline listOutline = listObject.AddComponent<Outline>();
+            Outline listOutline = listObject.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
             listOutline.effectColor = InkBlack;
             listOutline.effectDistance = new Vector2(2f, -2f);
 
-            Shadow listShadow = listObject.AddComponent<Shadow>();
+            Shadow listShadow = listObject.AddComponent<ProjectArtOfAll.UI.PixelShadow>();
             listShadow.effectColor = new Color(0f, 0f, 0f, 0.28f);
             listShadow.effectDistance = new Vector2(4f, -6f);
 
@@ -355,7 +355,7 @@ namespace ProjectArtOfAll.UI
 
             if (addOutline)
             {
-                Outline outline = buttonObject.AddComponent<Outline>();
+                Outline outline = buttonObject.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
                 outline.effectColor = InkBlack;
                 outline.effectDistance = new Vector2(2f, -2f);
             }

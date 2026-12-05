@@ -56,7 +56,7 @@ namespace ProjectArtOfAll.Board
             bg.raycastTarget = false;
 
             // 血条底槽（自适应宽，右边缘留出 188px 给血量/血上限与护盾）
-            GameObject trackObj = new GameObject("Track", typeof(RectTransform), typeof(Image), typeof(Outline));
+            GameObject trackObj = new GameObject("Track", typeof(RectTransform), typeof(Image), typeof(ProjectArtOfAll.UI.PixelOutline));
             trackObj.transform.SetParent(rect, false);
             RectTransform trackRect = trackObj.GetComponent<RectTransform>();
             trackRect.anchorMin = new Vector2(0f, 0.5f);
@@ -224,7 +224,7 @@ namespace ProjectArtOfAll.Board
             label.alignment = TextAnchor.MiddleRight;
             label.raycastTarget = false;
 
-            Outline outline = go.AddComponent<Outline>();
+            Outline outline = go.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
             outline.effectColor = MutedInk * 0.1f;
             outline.effectColor = new Color(0f, 0f, 0f, 0.85f);
             outline.effectDistance = new Vector2(1.5f, -1.5f);

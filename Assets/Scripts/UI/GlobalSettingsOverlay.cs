@@ -56,6 +56,7 @@ namespace ProjectArtOfAll.UI
 
             Canvas canvas = root.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.pixelPerfect = true;
             canvas.sortingOrder = SortingOrder;
 
             CanvasScaler scaler = root.GetComponent<CanvasScaler>();

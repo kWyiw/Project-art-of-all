@@ -113,7 +113,7 @@ namespace ProjectArtOfAll.UI
                 Vector2.zero,
                 InkBlack);
 
-            Font timesFont = Font.CreateDynamicFontFromOSFont("Times New Roman", 16);
+            Font timesFont = DynamicFontGuard.GetSerifFont();
             Text headerTag = BoardHudOverlayFactory.CreateText(
                 headerBar.transform,
                 "HeaderTag",
@@ -560,7 +560,7 @@ namespace ProjectArtOfAll.UI
                 new Vector2(28f, -(y + rowHeight)),
                 new Vector2(-28f, -y),
                 SoftPanelGray);
-            Outline rowOutline = rowBg.AddComponent<Outline>();
+            Outline rowOutline = rowBg.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
             rowOutline.effectColor = DividerGray;
             rowOutline.effectDistance = new Vector2(1f, -1f);
 
@@ -604,7 +604,7 @@ namespace ProjectArtOfAll.UI
             Image image = buttonObject.GetComponent<Image>();
             image.raycastTarget = true;
 
-            Outline outline = buttonObject.AddComponent<Outline>();
+            Outline outline = buttonObject.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
             outline.effectColor = InkBlack;
             outline.effectDistance = new Vector2(2f, -2f);
 

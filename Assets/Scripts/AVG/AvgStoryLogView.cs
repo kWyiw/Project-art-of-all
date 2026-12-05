@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using ProjectArtOfAll.UI;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -395,7 +396,7 @@ namespace ProjectArtOfAll.AVG
             Outline outline = target.GetComponent<Outline>();
             if (outline == null)
             {
-                outline = target.AddComponent<Outline>();
+                outline = target.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
             }
 
             outline.effectColor = InkBlack;
@@ -405,7 +406,7 @@ namespace ProjectArtOfAll.AVG
             Shadow[] shadows = target.GetComponents<Shadow>();
             for (int index = 0; index < shadows.Length; index++)
             {
-                if (shadows[index] != null && shadows[index].GetType() == typeof(Shadow))
+                if (shadows[index] != null && !(shadows[index] is Outline))
                 {
                     dropShadow = shadows[index];
                     break;
@@ -414,7 +415,7 @@ namespace ProjectArtOfAll.AVG
 
             if (dropShadow == null)
             {
-                dropShadow = target.AddComponent<Shadow>();
+                dropShadow = target.AddComponent<ProjectArtOfAll.UI.PixelShadow>();
             }
 
             dropShadow.effectColor = DropShadowColor;
@@ -446,7 +447,7 @@ namespace ProjectArtOfAll.AVG
             Outline outline = target.GetComponent<Outline>();
             if (outline == null)
             {
-                outline = target.AddComponent<Outline>();
+                outline = target.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
             }
 
             outline.effectColor = DropShadowColor;
@@ -456,7 +457,7 @@ namespace ProjectArtOfAll.AVG
             Shadow[] shadows = target.GetComponents<Shadow>();
             for (int index = 0; index < shadows.Length; index++)
             {
-                if (shadows[index] != null && shadows[index].GetType() == typeof(Shadow))
+                if (shadows[index] != null && !(shadows[index] is Outline))
                 {
                     dropShadow = shadows[index];
                     break;
@@ -465,7 +466,7 @@ namespace ProjectArtOfAll.AVG
 
             if (dropShadow == null)
             {
-                dropShadow = target.AddComponent<Shadow>();
+                dropShadow = target.AddComponent<ProjectArtOfAll.UI.PixelShadow>();
             }
 
             dropShadow.effectColor = new Color(0f, 0f, 0f, 0.5f);
@@ -495,68 +496,14 @@ namespace ProjectArtOfAll.AVG
             }
         }
 
-        private static Font cachedFont;
-        private static Font cachedTitleFont;
-
         public static Font GetFont()
         {
-            if (cachedFont != null)
-            {
-                return cachedFont;
-            }
-
-            cachedFont = Font.CreateDynamicFontFromOSFont(
-                new[]
-                {
-                    "Microsoft YaHei UI",
-                    "Microsoft YaHei",
-                    "PingFang SC",
-                    "Noto Sans CJK SC",
-                    "Arial"
-                },
-                24);
-
-            if (cachedFont == null)
-            {
-                cachedFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            }
-
-            if (cachedFont != null)
-            {
-                cachedFont.hideFlags = HideFlags.DontUnloadUnusedAsset;
-            }
-
-            return cachedFont;
+            return DynamicFontGuard.GetUiFont();
         }
 
         public static Font GetHeaderFont()
         {
-            if (cachedTitleFont != null)
-            {
-                return cachedTitleFont;
-            }
-
-            cachedTitleFont = Font.CreateDynamicFontFromOSFont(
-                new[]
-                {
-                    "Times New Roman",
-                    "Times",
-                    "Liberation Serif",
-                    "Arial"
-                },
-                32);
-
-            if (cachedTitleFont == null)
-            {
-                cachedTitleFont = GetFont();
-            }
-
-            if (cachedTitleFont != null)
-            {
-                cachedTitleFont.hideFlags = HideFlags.DontUnloadUnusedAsset;
-            }
-
-            return cachedTitleFont;
+            return DynamicFontGuard.GetSerifFont();
         }
     }
 }

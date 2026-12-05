@@ -39,8 +39,6 @@ namespace ProjectArtOfAll.UI
         private static readonly Color MutedText = new Color(0.58f, 0.62f, 0.62f, 1f);
         private static readonly Color VersionColor = new Color(0.58f, 0.58f, 0.58f, 0.92f);
 
-        private static Font menuFont;
-        private static Font titleFont;
 
         [SerializeField] private RectTransform canvasRect;
         [SerializeField] private RectTransform menuColumn;
@@ -178,6 +176,7 @@ namespace ProjectArtOfAll.UI
 
             Canvas canvas = canvasObject.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.pixelPerfect = true;
             canvas.sortingOrder = 100;
 
             CanvasScaler scaler = canvasObject.GetComponent<CanvasScaler>();
@@ -987,53 +986,12 @@ namespace ProjectArtOfAll.UI
 
         private static Font GetMenuFont()
         {
-            if (menuFont != null)
-            {
-                return menuFont;
-            }
-
-            menuFont = Font.CreateDynamicFontFromOSFont(
-                new[]
-                {
-                    "Microsoft YaHei UI",
-                    "Microsoft YaHei",
-                    "PingFang SC",
-                    "Noto Sans CJK SC",
-                    "Arial"
-                },
-                28);
-
-            if (menuFont == null)
-            {
-                menuFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            }
-
-            return menuFont;
+            return DynamicFontGuard.GetUiFont();
         }
 
         private static Font GetTitleFont()
         {
-            if (titleFont != null)
-            {
-                return titleFont;
-            }
-
-            titleFont = Font.CreateDynamicFontFromOSFont(
-                new[]
-                {
-                    TitleFontName,
-                    "Times",
-                    "Liberation Serif",
-                    "DejaVu Serif"
-                },
-                TitleTextSize);
-
-            if (titleFont == null)
-            {
-                titleFont = GetMenuFont();
-            }
-
-            return titleFont;
+            return DynamicFontGuard.GetSerifFont();
         }
 
         private void ApplyMenuFont()

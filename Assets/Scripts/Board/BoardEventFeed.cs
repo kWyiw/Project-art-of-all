@@ -83,7 +83,7 @@ namespace ProjectArtOfAll.Board
                 Outline outline = backdropTf.GetComponent<Outline>();
                 if (outline == null)
                 {
-                    outline = backdropTf.gameObject.AddComponent<Outline>();
+                    outline = backdropTf.gameObject.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
                 }
                 outline.effectColor = BorderColor;
                 outline.effectDistance = new Vector2(1.5f, -1.5f);

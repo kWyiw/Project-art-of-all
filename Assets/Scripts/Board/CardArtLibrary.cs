@@ -14,7 +14,7 @@ namespace ProjectArtOfAll.Board
         private const string Folder = "CardPlaceholders/";
 
         /// <summary>盖在占位图上的底板透明度：太低看不清字，太高又盖掉画。</summary>
-        public const float PlateAlpha = 0.58f;
+        public const float PlateAlpha = 0.36f;
 
         private static readonly Dictionary<int, Sprite> cache = new Dictionary<int, Sprite>();
 

@@ -46,7 +46,7 @@ namespace ProjectArtOfAll.UI
                 new Vector2(rowLeft, -(y + rowHeight)),
                 new Vector2(rowLeft + rowWidth, -y),
                 SoftPanelGray);
-            Outline rowOutline = rowBg.AddComponent<Outline>();
+            Outline rowOutline = rowBg.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
             rowOutline.effectColor = DividerGray;
             rowOutline.effectDistance = new Vector2(1f, -1f);
 

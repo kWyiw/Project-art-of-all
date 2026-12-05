@@ -171,7 +171,7 @@ namespace ProjectArtOfAll.Board
                 Outline border = bandRoot.GetComponent<Outline>();
                 if (border == null)
                 {
-                    border = bandRoot.gameObject.AddComponent<Outline>();
+                    border = bandRoot.gameObject.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
                 }
                 border.effectColor = inkBlack;
                 border.effectDistance = new Vector2(2f, -2f);
@@ -346,7 +346,7 @@ namespace ProjectArtOfAll.Board
                 Outline sellBorder = sellZone.GetComponent<Outline>();
                 if (sellBorder == null)
                 {
-                    sellBorder = sellZone.gameObject.AddComponent<Outline>();
+                    sellBorder = sellZone.gameObject.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
                 }
                 sellBorder.effectColor = inkBlack;
                 sellBorder.effectDistance = new Vector2(2f, -2f);
@@ -428,7 +428,7 @@ namespace ProjectArtOfAll.Board
             Outline leftBorder = sellZoneLeft.GetComponent<Outline>();
             if (leftBorder == null)
             {
-                leftBorder = sellZoneLeft.gameObject.AddComponent<Outline>();
+                leftBorder = sellZoneLeft.gameObject.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
             }
             leftBorder.effectColor = borderColor;
             leftBorder.effectDistance = new Vector2(2f, -2f);
@@ -677,7 +677,7 @@ namespace ProjectArtOfAll.Board
             float width,
             float cellHeight)
         {
-            GameObject wing = new GameObject(name, typeof(RectTransform), typeof(RawImage), typeof(Outline));
+            GameObject wing = new GameObject(name, typeof(RectTransform), typeof(RawImage), typeof(ProjectArtOfAll.UI.PixelOutline));
             RectTransform rect = wing.GetComponent<RectTransform>();
             rect.SetParent(parent, false);
             rect.anchorMin = new Vector2(0f, 1f);
@@ -709,7 +709,7 @@ namespace ProjectArtOfAll.Board
             float x = 16f)
         {
             float totalWidth = cellCount * cellWidth + Mathf.Max(0, cellCount - 1) * gap;
-            GameObject track = new GameObject("SlotTrack", typeof(RectTransform), typeof(Image), typeof(Outline));
+            GameObject track = new GameObject("SlotTrack", typeof(RectTransform), typeof(Image), typeof(ProjectArtOfAll.UI.PixelOutline));
             RectTransform rect = track.GetComponent<RectTransform>();
             rect.SetParent(row, false);
             rect.anchorMin = new Vector2(0f, 1f);
