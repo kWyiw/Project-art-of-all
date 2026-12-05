@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using ProjectArtOfAll.Core.Board;
 using ProjectArtOfAll.Flow;
@@ -126,14 +127,165 @@ namespace ProjectArtOfAll.Board
     /// <summary>Board layouts that are generated at runtime (everything except the baked board).</summary>
     public static class BoardMapLibrary
     {
-        private static BoardMapDefinition sweetRing;
+        private static readonly Dictionary<string, BoardMapDefinition> Registry =
+            new Dictionary<string, BoardMapDefinition>(StringComparer.Ordinal);
+        private static bool defaultsRegistered;
 
-        public static BoardMapDefinition SweetRing => sweetRing ?? (sweetRing = CreateSweetRing());
+        public static BoardMapDefinition SweetRing
+        {
+            get
+            {
+                EnsureDefaults();
+                return Registry[MapCatalog.SweetRingId];
+            }
+        }
+
+        /// <summary>Registers a generated board definition so runtime, UI, and editor tools can look it up by id.</summary>
+        public static void Register(BoardMapDefinition definition)
+        {
+            if (definition == null || string.IsNullOrEmpty(definition.Id))
+            {
+                throw new ArgumentException("BoardMapDefinition and its Id must be non-empty.", nameof(definition));
+            }
+
+            EnsureDefaults();
+            Registry[definition.Id] = definition;
+        }
 
         /// <summary>Definition for a generated board, or null when the scene board should be used.</summary>
         public static BoardMapDefinition For(string mapId)
         {
-            return mapId == MapCatalog.SweetRingId ? SweetRing : null;
+            if (string.IsNullOrEmpty(mapId))
+            {
+                return null;
+            }
+
+            EnsureDefaults();
+            return Registry.TryGetValue(mapId, out BoardMapDefinition definition)
+                ? definition
+                : null;
+        }
+
+        private static void EnsureDefaults()
+        {
+            if (defaultsRegistered)
+            {
+                return;
+            }
+
+            defaultsRegistered = true;
+            BoardMapDefinition sweetRing = CreateSweetRing();
+            Registry[sweetRing.Id] = sweetRing;
+        }
+
+        /// <summary>
+        /// Builds a <see cref="BoardMapDefinition"/> from an ASCII sketch matrix.
+        /// H = home, Y = reward, G = shop, R = monster, B = event, P = warp, N/W = neutral, '.' = empty.
+        /// </summary>
+        public static BoardMapDefinition CreateFromSketch(
+            string id,
+            string displayName,
+            IReadOnlyList<string> sketchRows,
+            Func<int, int, int> homeOwnerSelector = null,
+            IReadOnlyList<MapCell> straightOnlyCells = null,
+            IReadOnlyList<BoardMapTeleport> teleports = null,
+            IReadOnlyList<BoardMapEdge> customEdges = null,
+            float rotationYDegrees = 0f,
+            float tileScale = 1f)
+        {
+            if (sketchRows == null || sketchRows.Count == 0)
+            {
+                throw new ArgumentException("Sketch rows must be non-empty.", nameof(sketchRows));
+            }
+
+            List<BoardMapCell> cells = new List<BoardMapCell>();
+            int nextHomeOwner = 0;
+            for (int row = 0; row < sketchRows.Count; row++)
+            {
+                string line = sketchRows[row] ?? string.Empty;
+                for (int column = 0; column < line.Length; column++)
+                {
+                    char code = line[column];
+                    if (code == '.')
+                    {
+                        continue;
+                    }
+
+                    int owner = -1;
+                    if (code == 'H')
+                    {
+                        owner = homeOwnerSelector != null
+                            ? homeOwnerSelector(row, column)
+                            : nextHomeOwner++;
+                    }
+
+                    cells.Add(new BoardMapCell(
+                        row,
+                        column,
+                        Parse(code),
+                        owner,
+                        ContainsCell(straightOnlyCells, row, column)));
+                }
+            }
+
+            IReadOnlyList<BoardMapEdge> edges = customEdges ?? BuildGridNeighbourEdges(sketchRows);
+            return new BoardMapDefinition(
+                id,
+                displayName,
+                cells,
+                rotationYDegrees,
+                teleports,
+                edges,
+                tileScale);
+        }
+
+        private static List<BoardMapEdge> BuildGridNeighbourEdges(IReadOnlyList<string> sketchRows)
+        {
+            List<BoardMapEdge> edges = new List<BoardMapEdge>();
+            for (int row = 0; row < sketchRows.Count; row++)
+            {
+                string line = sketchRows[row] ?? string.Empty;
+                for (int column = 0; column < line.Length; column++)
+                {
+                    if (line[column] == '.')
+                    {
+                        continue;
+                    }
+
+                    if (column + 1 < line.Length && line[column + 1] != '.')
+                    {
+                        edges.Add(new BoardMapEdge(row, column, row, column + 1));
+                    }
+
+                    if (row + 1 < sketchRows.Count &&
+                        sketchRows[row + 1] != null &&
+                        column < sketchRows[row + 1].Length &&
+                        sketchRows[row + 1][column] != '.')
+                    {
+                        edges.Add(new BoardMapEdge(row, column, row + 1, column));
+                    }
+                }
+            }
+
+            return edges;
+        }
+
+        private static bool ContainsCell(IReadOnlyList<MapCell> cells, int row, int column)
+        {
+            if (cells == null)
+            {
+                return false;
+            }
+
+            for (int index = 0; index < cells.Count; index++)
+            {
+                if (cells[index].Row == row && cells[index].Column == column)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>
@@ -155,68 +307,21 @@ namespace ProjectArtOfAll.Board
 
         private static BoardMapDefinition CreateSweetRing()
         {
-            List<BoardMapCell> cells = new List<BoardMapCell>(36);
-            for (int row = 0; row < SketchRows.Length; row++)
-            {
-                string line = SketchRows[row];
-                for (int column = 0; column < line.Length; column++)
-                {
-                    char code = line[column];
-                    if (code == '.')
-                    {
-                        continue;
-                    }
-
-                    cells.Add(new BoardMapCell(
-                        row,
-                        column,
-                        Parse(code),
-                        code == 'H' ? HomeOwnerFor(row, column) : -1,
-                        IsStraightOnly(row, column)));
-                }
-            }
-
-            // Every pair of neighbouring squares is linked; the loops they form keep the board
-            // walkable under the corridor rule.
-            List<BoardMapEdge> edges = new List<BoardMapEdge>(40);
-            for (int row = 0; row < SketchRows.Length; row++)
-            {
-                string line = SketchRows[row];
-                for (int column = 0; column < line.Length; column++)
-                {
-                    if (line[column] == '.')
-                    {
-                        continue;
-                    }
-
-                    if (column + 1 < line.Length && line[column + 1] != '.')
-                    {
-                        edges.Add(new BoardMapEdge(row, column, row, column + 1));
-                    }
-
-                    if (row + 1 < SketchRows.Length &&
-                        column < SketchRows[row + 1].Length &&
-                        SketchRows[row + 1][column] != '.')
-                    {
-                        edges.Add(new BoardMapEdge(row, column, row + 1, column));
-                    }
-                }
-            }
-
             List<BoardMapTeleport> teleports = new List<BoardMapTeleport>
             {
                 new BoardMapTeleport(1, 6, 7, 4),
                 new BoardMapTeleport(3, 2, 5, 8)
             };
 
-            return new BoardMapDefinition(
+            return CreateFromSketch(
                 MapCatalog.SweetRingId,
                 "甜点回廊",
-                cells,
-                0f,
+                SketchRows,
+                HomeOwnerFor,
+                StraightOnlyCells,
                 teleports,
-                edges,
-                1f);
+                rotationYDegrees: 0f,
+                tileScale: 1f);
         }
 
         /// <summary>
@@ -230,19 +335,6 @@ namespace ProjectArtOfAll.Board
             new MapCell(5, 3),
             new MapCell(6, 6)
         };
-
-        private static bool IsStraightOnly(int row, int column)
-        {
-            foreach (MapCell cell in StraightOnlyCells)
-            {
-                if (cell.Row == row && cell.Column == column)
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
 
         /// <summary>The four home squares own one seat each, in the order the sketch numbers them.</summary>
         private static int HomeOwnerFor(int row, int column)        {
@@ -278,6 +370,9 @@ namespace ProjectArtOfAll.Board
                     return TileType.Warp;
                 case 'B':
                     return TileType.Event;
+                case 'N':
+                case 'W':
+                    return TileType.Neutral;
                 default:
                     return TileType.Reward;
             }

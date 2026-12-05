@@ -8,8 +8,11 @@ namespace ProjectArtOfAll.Flow
         /// <summary>The original 68-tile board baked into the match scene.</summary>
         Classic = 0,
 
-        /// <summary>Sweet-tooth board: a diamond ring with a small loop on every side, 68 tiles.</summary>
-        SweetRing = 1
+        /// <summary>Sweet-tooth board: a diamond ring with a small loop on every side, 36 tiles.</summary>
+        SweetRing = 1,
+
+        /// <summary>Additional data-driven / custom baked boards added in future updates.</summary>
+        Custom = 2
     }
 
     /// <summary>One selectable board. Maps are data, so adding a board never touches the kernel.</summary>
@@ -22,7 +25,9 @@ namespace ProjectArtOfAll.Flow
             string subtitle,
             string description,
             BoardMapKind kind,
-            int tileCount)
+            int tileCount,
+            bool useCenterVisuals = false,
+            bool playOpeningAnimation = false)
         {
             Id = id ?? throw new ArgumentNullException(nameof(id));
             SceneName = sceneName ?? throw new ArgumentNullException(nameof(sceneName));
@@ -31,6 +36,8 @@ namespace ProjectArtOfAll.Flow
             Description = description ?? string.Empty;
             Kind = kind;
             TileCount = tileCount;
+            UseCenterVisuals = useCenterVisuals;
+            PlayOpeningAnimation = playOpeningAnimation;
         }
 
         public string Id { get; }
@@ -48,6 +55,12 @@ namespace ProjectArtOfAll.Flow
 
         public int TileCount { get; }
 
+        /// <summary>是否在开局时生成/刷新棋盘中心圆盘与外围边框。</summary>
+        public bool UseCenterVisuals { get; }
+
+        /// <summary>是否在进场时播放棋盘升起与立绘落位开场演出。</summary>
+        public bool PlayOpeningAnimation { get; }
+
         /// <summary>True when the board's topology also needs its code-side definition.</summary>
         public bool IsGenerated => Kind != BoardMapKind.Classic;
     }
@@ -58,7 +71,7 @@ namespace ProjectArtOfAll.Flow
         public const string ClassicId = "classic";
         public const string SweetRingId = "sweet-ring";
 
-        private static readonly BoardMapInfo[] Maps =
+        private static readonly List<BoardMapInfo> Maps = new List<BoardMapInfo>
         {
             new BoardMapInfo(
                 ClassicId,
@@ -67,7 +80,9 @@ namespace ProjectArtOfAll.Flow
                 "12 × 12 棋盘 · 68 格",
                 "四角各有一个家，8 个三岔口把棋盘切成环线；商店、奖励、怪物与传送门交错分布。",
                 BoardMapKind.Classic,
-                68),
+                68,
+                useCenterVisuals: false,
+                playOpeningAnimation: false),
             new BoardMapInfo(
                 SweetRingId,
                 "Map2",
@@ -75,12 +90,34 @@ namespace ProjectArtOfAll.Flow
                 "手绘方格环带 · 36 格",
                 "照着草图逐格复刻：11 × 9 的方格上摆出一圈环带，四个角各有一个家，左右两条侧环由三格拐角接回主环，紫色传送门两两相对。",
                 BoardMapKind.SweetRing,
-                36)
+                36,
+                useCenterVisuals: true,
+                playOpeningAnimation: true)
         };
 
         private static string selectedId = ClassicId;
 
         public static IReadOnlyList<BoardMapInfo> All => Maps;
+
+        /// <summary>Registers a new map entry (or replaces an existing entry with the same id).</summary>
+        public static void Register(BoardMapInfo map)
+        {
+            if (map == null)
+            {
+                throw new ArgumentNullException(nameof(map));
+            }
+
+            for (int index = 0; index < Maps.Count; index++)
+            {
+                if (string.Equals(Maps[index].Id, map.Id, StringComparison.Ordinal))
+                {
+                    Maps[index] = map;
+                    return;
+                }
+            }
+
+            Maps.Add(map);
+        }
 
         /// <summary>Id of the board the next match uses. Unknown ids fall back to the first board.</summary>
         public static string SelectedId
@@ -98,7 +135,7 @@ namespace ProjectArtOfAll.Flow
                 return null;
             }
 
-            for (int index = 0; index < Maps.Length; index++)
+            for (int index = 0; index < Maps.Count; index++)
             {
                 if (string.Equals(Maps[index].Id, id, StringComparison.Ordinal))
                 {

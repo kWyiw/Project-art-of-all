@@ -6,8 +6,7 @@ namespace ProjectArtOfAll.Flow
 {
     /// <summary>
     /// Each physical map scene owns one baked board. This component makes opening
-    /// Map1 or Map2 directly in the editor behave exactly like entering it through
-    /// the MainGame dimension transit.
+    /// Map1 or Map2 directly in the editor behave like entering it from the lobby.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class MapSceneBootstrap : MonoBehaviour

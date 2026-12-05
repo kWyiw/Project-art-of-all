@@ -8,7 +8,7 @@ using UnityEngine.UI;
 namespace ProjectArtOfAll.UI
 {
     /// <summary>
-    /// 全局 Esc 设置入口。除 StartMenu、MainGame 和跨场景加载黑幕外，
+    /// 全局 Esc 设置入口。除 StartMenu 和跨场景加载黑幕外，
     /// 任意页面都打开同一份 <see cref="GameSettingsPanel"/>，暂不另做页面专属样式。
     /// </summary>
     [DefaultExecutionOrder(-1000)]
@@ -125,8 +125,7 @@ namespace ProjectArtOfAll.UI
             Scene scene = SceneManager.GetActiveScene();
             if (!scene.IsValid() ||
                 !scene.isLoaded ||
-                scene.name == GameSession.MenuSceneName ||
-                scene.name == GameSession.MatchSceneName)
+                scene.name == GameSession.MenuSceneName)
             {
                 return false;
             }

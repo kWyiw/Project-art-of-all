@@ -674,6 +674,41 @@ namespace ProjectArtOfAll.Core.Checks
                     .Any(card => card.Id == "rusted_blade+"),
                 "The catalog must expose upgraded cards individually.");
 
+            // 拼音首字母 a-z 排序（首字相同顺延到后续字符）
+            Assert(
+                PinyinSort.InitialsOf("发电机") == "fdj" &&
+                PinyinSort.InitialsOf("粉碎机") == "fsj" &&
+                PinyinSort.InitialsOf("占位符1") == "zwf1",
+                "PinyinSort.InitialsOf must extract a-z initials and digits.");
+
+            IReadOnlyList<CardDefinition> sortedCards = CardCatalogMetadata.Filter();
+            for (int i = 1; i < sortedCards.Count; i++)
+            {
+                Assert(
+                    PinyinSort.Compare(sortedCards[i - 1].DisplayName, sortedCards[i].DisplayName) <= 0,
+                    $"Card codex must be sorted by Pinyin initials: '{sortedCards[i - 1].DisplayName}' vs '{sortedCards[i].DisplayName}'.");
+            }
+
+            List<string> cardIdsInOrder = sortedCards.Select(c => c.Id).ToList();
+            Assert(
+                cardIdsInOrder.IndexOf("generator") < cardIdsInOrder.IndexOf("shredder") &&
+                cardIdsInOrder.IndexOf("torch") < cardIdsInOrder.IndexOf("torch+") &&
+                cardIdsInOrder.IndexOf("torch+") < cardIdsInOrder.IndexOf("golden_chariot") &&
+                cardIdsInOrder.IndexOf("placeholder_1") < cardIdsInOrder.IndexOf("placeholder_7"),
+                "Overlapping card initials must fall through to subsequent characters.");
+
+            IReadOnlyList<MatchEventDefinition> sortedEvents = EventCatalogMetadata.Filter();
+            Assert(
+                sortedEvents.Select(e => e.Id).SequenceEqual(new[]
+                {
+                    "biovirus",
+                    "mystery_drink",
+                    "raid",
+                    "expedition",
+                    "unknown_trail"
+                }),
+                "Event codex must be sorted by Pinyin initials (sh < sm < ss < tx < wz).");
+
             Console.WriteLine(
                 $"[codex] definitions={all.Count} normal=62 event=4 upgrades=53");
         }
@@ -696,8 +731,40 @@ namespace ProjectArtOfAll.Core.Checks
 
             // 伤害必须上色——这条是回归断言（之前它就漏在匹配表外）。
             string damage = CardKeywords.Colorize("1d6 伤害");
-            Assert(damage.Contains("<b>伤害</b>") && damage.Contains(CardKeywords.DamageColor),
-                "Damage text must be coloured.");
+            Assert(
+                damage.Contains("<b>1D6</b>") &&
+                damage.Contains("<b>伤害</b>") &&
+                damage.Contains(CardKeywords.DamageColor),
+                "Damage text must bold uppercase 1D6 and colour 伤害.");
+
+            string scaledDice = CardKeywords.Colorize("恢复Xd4生命，d6投出了3点。");
+            Assert(
+                scaledDice.Contains("<b>XD4</b>") &&
+                scaledDice.Contains("<b>D6</b>") &&
+                !scaledDice.Contains("<b>Xd4</b>"),
+                "Dice notation must bold and uppercase d -> D.");
+
+            // +x 修正：高亮粗体放在 +x 上，「修正」保持普通文本。
+            string rubber = CardKeywords.Colorize("己方所有护盾牌的护盾值+1修正。");
+            Assert(
+                rubber.Contains("<b>+1</b>") &&
+                rubber.Contains(CardKeywords.DiceColor) &&
+                !rubber.Contains("<b>修正</b>"),
+                "+x 修正 must bold and colour +x instead of 修正.");
+
+            string poisonMod = CardKeywords.Colorize("此牌每次被加速时，+1中毒修正。");
+            Assert(
+                poisonMod.Contains("<b>+1</b>") &&
+                poisonMod.Contains("<b>中毒</b>") &&
+                !poisonMod.Contains("<b>修正</b>"),
+                "+x 中毒修正 must bold +x and 中毒 without bolding 修正.");
+
+            string suffixMod = CardKeywords.Colorize("你的所有武器牌伤害修正+2。");
+            Assert(
+                suffixMod.Contains("<b>+2</b>") &&
+                suffixMod.Contains("<b>伤害</b>") &&
+                !suffixMod.Contains("<b>修正</b>"),
+                "修正+x must bold +x without bolding 修正.");
 
             // 每张牌的每段效果 / 光环 / 被动文案，只要提到状态词就必须至少着色一次。
             string[] mustColour =
@@ -3085,7 +3152,9 @@ namespace ProjectArtOfAll.Core.Checks
                 changeCount == 2 && piggyOwner.Shards == 2 && piggyOwner.BattleCards.Count == 0,
                 "Selling 价值=2 存钱罐 must grant 2g and add 2 separate 「零钱」 into the Bag.");
 
-            // 6. 氪金游戏机：1d20/1d30 伤盾，开战背包每有 1 张吉祥物冷却 -1s。
+            // 6. 氪金游戏机：1d20/1d30 伤盾，开战背包每有 1 张藏品冷却 -1s。
+            Assert(CardText.TagName(CardTag.Mascot) == "藏品",
+                "Mascot tag display name must be 藏品.");
             CombatSimulation arcadeSim = new CombatSimulation(
                 Duel(
                     new[] { new CardInstance(9550, catalog.Get("pay_to_win_arcade+")) },

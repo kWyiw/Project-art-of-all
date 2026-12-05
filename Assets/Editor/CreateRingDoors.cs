@@ -100,7 +100,7 @@ namespace ProjectArtOfAll.Editor
             serializedPortal.FindProperty("angleDegrees").floatValue = angle;
             serializedPortal.FindProperty("frameWidth").floatValue = FrameWidth;
             serializedPortal.FindProperty("frameHeight").floatValue = FrameHeight;
-            serializedPortal.FindProperty("targetScene").stringValue = "MainGame";
+            serializedPortal.FindProperty("targetScene").stringValue = string.Empty;
             serializedPortal.ApplyModifiedPropertiesWithoutUndo();
 
             float postOffset = (FrameWidth - BarThickness) * 0.5f;

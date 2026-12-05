@@ -274,7 +274,7 @@ namespace ProjectArtOfAll.Core.Cards
                 ["biovirus"] = new[]
                 {
                     "主动：对自己和对手造成1d4中毒。",
-                    "被动：每次战斗后强制将自己和对手背包中一张1c牌永久转化为生化病毒。无法出售。",
+                    "被动：每次战斗后强制将自己和对手背包中一张1c牌永久转化为瘟疫表征。无法出售。",
                 },
                 ["mother"] = new[]
                 {
@@ -327,7 +327,7 @@ namespace ProjectArtOfAll.Core.Cards
                 ["pay_to_win_arcade"] = new[]
                 {
                     "主动：造成1d20伤害，获得1d20护盾。",
-                    "被动：你背包中每有一张吉祥物牌，其冷却时间减1。",
+                    "被动：你背包中每有一张藏品牌，其冷却时间减1。",
                 },
                 ["savings_fund"] = new[]
                 {
@@ -590,7 +590,7 @@ namespace ProjectArtOfAll.Core.Cards
                 ["pay_to_win_arcade"] = new[]
                 {
                     "主动：造成1d30伤害，获得1d30护盾。",
-                    "被动：你背包中每有一张吉祥物牌，其冷却时间减1。",
+                    "被动：你背包中每有一张藏品牌，其冷却时间减1。",
                 },
                 ["savings_fund"] = new[]
                 {

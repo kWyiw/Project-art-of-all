@@ -1,3 +1,4 @@
+using ProjectArtOfAll.UI;
 using UnityEngine.SceneManagement;
 
 namespace ProjectArtOfAll.Flow
@@ -18,9 +19,6 @@ namespace ProjectArtOfAll.Flow
     /// </summary>
     public static class GameSession
     {
-        /// <summary>中转场景：根据本局选择加载 Map1 或 Map2。</summary>
-        public const string MatchSceneName = "MainGame";
-
         public const string Map1SceneName = "Map1";
         public const string Map2SceneName = "Map2";
 
@@ -105,10 +103,19 @@ namespace ProjectArtOfAll.Flow
             SceneManager.LoadScene(LobbySceneName);
         }
 
-        /// <summary>选地图页点「开始对局」：用当前选中的棋盘加载对局场景。</summary>
+        /// <summary>选地图页点「开始对局」：用当前选中的棋盘直接加载对应对局场景。</summary>
         public static void StartMatch()
         {
-            SceneManager.LoadScene(MatchSceneName);
+            if (SceneTransitionOverlay.IsActive)
+            {
+                return;
+            }
+
+            string targetScene = SelectedMapSceneName;
+            if (!SceneTransitionOverlay.Play(targetScene, null))
+            {
+                SceneManager.LoadScene(targetScene);
+            }
         }
 
         /// <summary>局内暂停菜单的「回主页面」：清掉本局模式，回到主页面。</summary>

@@ -633,20 +633,25 @@ namespace ProjectArtOfAll.UI
                 40, FontStyle.Bold, TextAnchor.MiddleCenter, Brass);
 
             Label(holder, "Subtitle",
-                "两套棋盘规则完全一致，只有布局不同；选好后点「开始对局」。",
+                "各棋盘规则完全一致，只有布局不同；选好后点「开始对局」。",
                 0f, 108f, ReferenceWidth, 26f,
                 18, FontStyle.Normal, TextAnchor.MiddleCenter, MutedText);
 
             IReadOnlyList<BoardMapInfo> maps = MapCatalog.All;
-            float rowWidth = maps.Count * MapCardWidth + Mathf.Max(0, maps.Count - 1) * MapCardGap;
+            float gap = maps.Count <= 3 ? MapCardGap : 24f;
+            float cardWidth = maps.Count <= 3
+                ? MapCardWidth
+                : Mathf.Max(320f, (ReferenceWidth - 160f - (maps.Count - 1) * gap) / maps.Count);
+            float rowWidth = maps.Count * cardWidth + Mathf.Max(0, maps.Count - 1) * gap;
             float startX = (ReferenceWidth - rowWidth) * 0.5f;
             for (int index = 0; index < maps.Count; index++)
             {
                 BuildMapCard(
                     holder,
                     maps[index],
-                    startX + index * (MapCardWidth + MapCardGap),
-                    170f);
+                    startX + index * (cardWidth + gap),
+                    170f,
+                    cardWidth);
             }
 
             MakeButton(holder, "StartMatchButton", "开始对局",
@@ -676,10 +681,11 @@ namespace ProjectArtOfAll.UI
                 16, FontStyle.Normal, TextAnchor.MiddleCenter, Accent);
         }
 
-        private void BuildMapCard(RectTransform parent, BoardMapInfo map, float x, float y)
+        private void BuildMapCard(RectTransform parent, BoardMapInfo map, float x, float y, float cardWidth)
         {
             bool selected = MapCatalog.Get(map.Id) != null
                             && string.Equals(MapCatalog.SelectedId, map.Id, StringComparison.Ordinal);
+            BoardMapDefinition definition = BoardMapLibrary.For(map.Id);
 
             GameObject cardObject = BoardHudOverlayFactory.CreateBar(
                 parent,
@@ -687,7 +693,7 @@ namespace ProjectArtOfAll.UI
                 new Vector2(0f, 1f),
                 new Vector2(0f, 1f),
                 new Vector2(x, -(y + MapCardHeight)),
-                new Vector2(x + MapCardWidth, -y),
+                new Vector2(x + cardWidth, -y),
                 selected ? new Color(0.11f, 0.16f, 0.15f, 1f) : CardColor);
             RectTransform card = cardObject.GetComponent<RectTransform>();
 
@@ -713,24 +719,24 @@ namespace ProjectArtOfAll.UI
                 Vector2.zero,
                 selected ? Brass : new Color(0.30f, 0.33f, 0.34f, 1f));
 
-            Label(card, "Name", map.DisplayName, 26f, 22f, MapCardWidth - 52f, 40f,
+            Label(card, "Name", map.DisplayName, 26f, 22f, cardWidth - 52f, 40f,
                 30, FontStyle.Bold, TextAnchor.MiddleLeft, selected ? Brass : TextColor);
 
-            Label(card, "Subtitle", map.Subtitle, 26f, 66f, MapCardWidth - 52f, 26f,
+            Label(card, "Subtitle", map.Subtitle, 26f, 66f, cardWidth - 52f, 26f,
                 17, FontStyle.Normal, TextAnchor.MiddleLeft, Accent);
 
-            Label(card, "Description", map.Description, 26f, 108f, MapCardWidth - 52f, 150f,
+            Label(card, "Description", map.Description, 26f, 108f, cardWidth - 52f, 150f,
                 18, FontStyle.Normal, TextAnchor.UpperLeft, TextColor).horizontalOverflow =
                 HorizontalWrapMode.Wrap;
 
-            Label(card, "TileCount", map.TileCount + " 格 · " + TileMixLabel(map.Kind),
-                26f, 274f, MapCardWidth - 52f, 26f,
+            Label(card, "TileCount", map.TileCount + " 格 · " + TileMixLabel(map, definition),
+                26f, 274f, cardWidth - 52f, 26f,
                 16, FontStyle.Normal, TextAnchor.MiddleLeft, MutedText);
 
-            BuildMapPreview(card, map.Kind, 26f, 314f, MapCardWidth - 52f, 96f);
+            BuildMapPreview(card, map, definition, 26f, 314f, cardWidth - 52f, 96f);
 
             Label(card, "State", selected ? "● 已选择" : "○ 点击选择",
-                26f, MapCardHeight - 42f, MapCardWidth - 52f, 24f,
+                26f, MapCardHeight - 42f, cardWidth - 52f, 24f,
                 16, FontStyle.Bold, TextAnchor.MiddleLeft, selected ? Brass : MutedText);
         }
 
@@ -740,7 +746,8 @@ namespace ProjectArtOfAll.UI
         /// </summary>
         private void BuildMapPreview(
             Transform parent,
-            BoardMapKind kind,
+            BoardMapInfo map,
+            BoardMapDefinition definition,
             float x,
             float y,
             float width,
@@ -757,9 +764,9 @@ namespace ProjectArtOfAll.UI
             RectTransform rect = preview.GetComponent<RectTransform>();
 
             const float pad = 10f;
-            if (kind == BoardMapKind.SweetRing)
+            if (definition != null && definition.Cells != null && definition.Cells.Count > 0)
             {
-                DrawRingPreview(rect, width, height, pad);
+                DrawDefinitionPreview(rect, definition, width, height, pad);
             }
             else
             {
@@ -767,10 +774,15 @@ namespace ProjectArtOfAll.UI
             }
         }
 
-        /// <summary>甜点回廊：按真实地块坐标画一圈彩色点阵（方格环带，不做旋转）。</summary>
-        private static void DrawRingPreview(RectTransform rect, float width, float height, float pad)
+        /// <summary>数据驱动地图：按真实地块坐标自动计算包围盒并绘制彩色点阵。</summary>
+        private static void DrawDefinitionPreview(
+            RectTransform rect,
+            BoardMapDefinition definition,
+            float width,
+            float height,
+            float pad)
         {
-            IReadOnlyList<BoardMapCell> cells = BoardMapLibrary.SweetRing.Cells;
+            IReadOnlyList<BoardMapCell> cells = definition.Cells;
             int minRow = int.MaxValue;
             int maxRow = int.MinValue;
             int minColumn = int.MaxValue;
@@ -858,21 +870,24 @@ namespace ProjectArtOfAll.UI
             }
         }
 
-        private static string TileMixLabel(BoardMapKind kind)
+        private static string TileMixLabel(BoardMapInfo map, BoardMapDefinition definition)
         {
-            if (kind != BoardMapKind.SweetRing)
+            if (definition == null || definition.Cells == null || definition.Cells.Count == 0)
             {
-                return "奖励 10 · 怪物 12 · 商店 4 · 事件 14 · 传送 4 · 家 4 · 空地 20";
+                return map != null && map.Kind == BoardMapKind.Classic
+                    ? "奖励 10 · 怪物 12 · 商店 4 · 事件 14 · 传送 4 · 家 4 · 空地 20"
+                    : "场景烘焙棋盘";
             }
 
-            // 直接数生成棋盘的数据，改布局不用回来改文案。
+            // 直接数生成棋盘的数据，改布局或加新地图都不用回来改文案。
             int rewards = 0;
             int monsters = 0;
             int shops = 0;
             int events = 0;
             int warps = 0;
             int homes = 0;
-            IReadOnlyList<BoardMapCell> cells = BoardMapLibrary.SweetRing.Cells;
+            int neutrals = 0;
+            IReadOnlyList<BoardMapCell> cells = definition.Cells;
             for (int index = 0; index < cells.Count; index++)
             {
                 switch (cells[index].Type)
@@ -895,10 +910,13 @@ namespace ProjectArtOfAll.UI
                     case TileType.Home:
                         homes++;
                         break;
+                    default:
+                        neutrals++;
+                        break;
                 }
             }
 
-            return string.Format(
+            string summary = string.Format(
                 "奖励 {0} · 怪物 {1} · 商店 {2} · 事件 {3} · 传送 {4} · 家 {5}",
                 rewards,
                 monsters,
@@ -906,6 +924,7 @@ namespace ProjectArtOfAll.UI
                 events,
                 warps,
                 homes);
+            return neutrals > 0 ? string.Concat(summary, " · 空地 ", neutrals) : summary;
         }
 
         /// <summary>准备房间的「开始游戏」只是进入选地图页，真正开局在 <see cref="StartMatch"/>。</summary>

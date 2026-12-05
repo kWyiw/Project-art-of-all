@@ -66,6 +66,8 @@ namespace ProjectArtOfAll.UI
         private EventCodexSection eventSection;
         private RectTransform filterPanel;
         private RectTransform galleryPanel;
+        private RectTransform galleryViewport;
+        private Text emptyGalleryLabel;
         private GameObject filterLegend;
         private GameObject filterLegendDivider;
         private GameObject subtitleObject;
@@ -358,6 +360,8 @@ namespace ProjectArtOfAll.UI
                 "融合升级",
                 () => acquisitionFilter == CardUnlockKind.FusionUpgrade,
                 () => { acquisitionFilter = CardUnlockKind.FusionUpgrade; upgradedOnly = true; RefreshGallery(); });
+
+            ApplyFilterSidebarLayout();
         }
 
         private void BindButton(string name, Action action)
@@ -946,10 +950,12 @@ namespace ProjectArtOfAll.UI
 
             AddDivider(panel, 182f);
             AddSectionLabel(panel, "类型", 200f);
-            AddFilterButton(panel, "TypeAll", "全部", 18f, 230f, 114f, 30f,
+            const float typeButtonHeight = 28f;
+            const float typeRowStep = 36f;
+            AddFilterButton(panel, "TypeAll", "全部", 18f, 230f, 114f, typeButtonHeight,
                 () => tagFilter == CardTag.None,
                 () => { tagFilter = CardTag.None; RefreshGallery(); });
-            AddFilterButton(panel, "TypeUpgraded", "✦ 强化", 146f, 230f, 114f, 30f,
+            AddFilterButton(panel, "TypeUpgraded", "✦ 强化", 146f, 230f, 114f, typeButtonHeight,
                 () => upgradedOnly,
                 () =>
                 {
@@ -968,7 +974,6 @@ namespace ProjectArtOfAll.UI
                 });
 
             IReadOnlyList<CardTag> tags = CardCatalogMetadata.TypeFilters;
-            const float typeRowStep = 34f;
             for (int index = 0; index < tags.Count; index++)
             {
                 CardTag captured = tags[index];
@@ -981,25 +986,27 @@ namespace ProjectArtOfAll.UI
                     18f + column * 128f,
                     230f + (row + 1) * typeRowStep,
                     114f,
-                    30f,
+                    typeButtonHeight,
                     () => tagFilter == captured,
                     () => { tagFilter = captured; RefreshGallery(); });
             }
 
             int typeRowCount = (tags.Count + 1) / 2;
-            float acquisitionTop = 230f + (typeRowCount + 1) * typeRowStep + 8f;
+            float acquisitionTop = 230f + (typeRowCount + 1) * typeRowStep + 10f;
             AddDivider(panel, acquisitionTop);
             AddSectionLabel(panel, "获取方式", acquisitionTop + 14f);
-            AddFilterButton(panel, "AcqAll", "全部", 18f, acquisitionTop + 42f, 242f, 30f,
+            const float acqButtonHeight = 30f;
+            const float acqRowStep = 38f;
+            AddFilterButton(panel, "AcqAll", "全部", 18f, acquisitionTop + 42f, 242f, acqButtonHeight,
                 () => !acquisitionFilter.HasValue,
                 () => { acquisitionFilter = null; RefreshGallery(); });
-            AddFilterButton(panel, "AcqNormal", "正常获得", 18f, acquisitionTop + 78f, 242f, 30f,
+            AddFilterButton(panel, "AcqNormal", "正常获得", 18f, acquisitionTop + 42f + acqRowStep, 242f, acqButtonHeight,
                 () => acquisitionFilter == CardUnlockKind.Normal,
                 () => { acquisitionFilter = CardUnlockKind.Normal; RefreshGallery(); });
-            AddFilterButton(panel, "AcqEvent", "事件限定", 18f, acquisitionTop + 114f, 242f, 30f,
+            AddFilterButton(panel, "AcqEvent", "事件限定", 18f, acquisitionTop + 42f + acqRowStep * 2f, 242f, acqButtonHeight,
                 () => acquisitionFilter == CardUnlockKind.EventLimited,
                 () => { acquisitionFilter = CardUnlockKind.EventLimited; RefreshGallery(); });
-            AddFilterButton(panel, "AcqUpgrade", "融合升级", 18f, acquisitionTop + 150f, 242f, 30f,
+            AddFilterButton(panel, "AcqUpgrade", "融合升级", 18f, acquisitionTop + 42f + acqRowStep * 3f, 242f, acqButtonHeight,
                 () => acquisitionFilter == CardUnlockKind.FusionUpgrade,
                 () => { acquisitionFilter = CardUnlockKind.FusionUpgrade; RefreshGallery(); });
 
@@ -1024,6 +1031,77 @@ namespace ProjectArtOfAll.UI
                 MutedText);
             filterLegend = legendText.gameObject;
             filterPanel = panel;
+        }
+
+        private void ApplyFilterSidebarLayout()
+        {
+            if (filterPanel == null)
+            {
+                return;
+            }
+
+            const float typeButtonHeight = 28f;
+            const float typeRowStep = 36f;
+            SetFilterRect(filterPanel, "TypeAll", 18f, 230f, 114f, typeButtonHeight);
+            SetFilterRect(filterPanel, "TypeUpgraded", 146f, 230f, 114f, typeButtonHeight);
+
+            IReadOnlyList<CardTag> tags = CardCatalogMetadata.TypeFilters;
+            for (int index = 0; index < tags.Count; index++)
+            {
+                int column = index % 2;
+                int row = index / 2;
+                SetFilterRect(
+                    filterPanel,
+                    "Type_" + tags[index],
+                    18f + column * 128f,
+                    230f + (row + 1) * typeRowStep,
+                    114f,
+                    typeButtonHeight);
+            }
+
+            int typeRowCount = (tags.Count + 1) / 2;
+            float acquisitionTop = 230f + (typeRowCount + 1) * typeRowStep + 10f;
+
+            int dividerIndex = 0;
+            for (int i = 0; i < filterPanel.childCount; i++)
+            {
+                Transform child = filterPanel.GetChild(i);
+                if (child.name == "Divider")
+                {
+                    if (dividerIndex == 1 && child is RectTransform divRect)
+                    {
+                        divRect.offsetMin = new Vector2(16f, -acquisitionTop);
+                        divRect.offsetMax = new Vector2(-16f, -acquisitionTop + 1f);
+                        break;
+                    }
+
+                    dividerIndex++;
+                }
+            }
+
+            SetFilterRect(filterPanel, "Section_获取方式", 18f, acquisitionTop + 14f, 220f, 24f);
+            const float acqButtonHeight = 30f;
+            const float acqRowStep = 38f;
+            SetFilterRect(filterPanel, "AcqAll", 18f, acquisitionTop + 42f, 242f, acqButtonHeight);
+            SetFilterRect(filterPanel, "AcqNormal", 18f, acquisitionTop + 42f + acqRowStep, 242f, acqButtonHeight);
+            SetFilterRect(filterPanel, "AcqEvent", 18f, acquisitionTop + 42f + acqRowStep * 2f, 242f, acqButtonHeight);
+            SetFilterRect(filterPanel, "AcqUpgrade", 18f, acquisitionTop + 42f + acqRowStep * 3f, 242f, acqButtonHeight);
+        }
+
+        private static void SetFilterRect(
+            Transform panel,
+            string childName,
+            float left,
+            float top,
+            float width,
+            float height)
+        {
+            Transform child = panel.Find(childName);
+            if (child is RectTransform rect)
+            {
+                rect.anchoredPosition = new Vector2(left, -top);
+                rect.sizeDelta = new Vector2(width, height);
+            }
         }
 
         private void BuildGalleryPanel()
@@ -1053,6 +1131,7 @@ namespace ProjectArtOfAll.UI
             AddDivider(panel, 78f);
 
             RectTransform viewport = CreateRect("Viewport", panel);
+            galleryViewport = viewport;
             viewport.anchorMin = new Vector2(0f, 0f);
             viewport.anchorMax = new Vector2(1f, 1f);
             viewport.offsetMin = new Vector2(16f, 16f);
@@ -1203,7 +1282,56 @@ namespace ProjectArtOfAll.UI
                 BuildCardTile(cards[index]);
             }
 
+            EnsureEmptyGalleryLabel();
+            if (emptyGalleryLabel != null)
+            {
+                emptyGalleryLabel.gameObject.SetActive(cards.Count == 0);
+            }
+
             RefreshFilterColors();
+        }
+
+        private void EnsureEmptyGalleryLabel()
+        {
+            if (emptyGalleryLabel != null)
+            {
+                return;
+            }
+
+            Transform viewport = galleryViewport != null
+                ? galleryViewport
+                : (content != null ? content.parent : null);
+            if (viewport == null)
+            {
+                return;
+            }
+
+            Transform existing = viewport.Find("EmptyLabel");
+            if (existing != null)
+            {
+                emptyGalleryLabel = existing.GetComponent<Text>();
+                return;
+            }
+
+            GameObject go = new GameObject("EmptyLabel", typeof(RectTransform), typeof(Text));
+            RectTransform rect = go.GetComponent<RectTransform>();
+            rect.SetParent(viewport, false);
+            rect.anchorMin = new Vector2(0.5f, 0.5f);
+            rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = Vector2.zero;
+            rect.sizeDelta = new Vector2(360f, 64f);
+
+            Text label = go.GetComponent<Text>();
+            label.font = font != null ? font : BoardHudOverlayFactory.CreateFont();
+            label.text = "-无-";
+            label.fontSize = 28;
+            label.fontStyle = FontStyle.Bold;
+            label.alignment = TextAnchor.MiddleCenter;
+            label.color = MutedText;
+            label.raycastTarget = false;
+            emptyGalleryLabel = label;
+            go.SetActive(false);
         }
 
         private void BuildCardTile(CardDefinition card)

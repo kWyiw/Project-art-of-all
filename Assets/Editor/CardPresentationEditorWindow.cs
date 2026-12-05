@@ -86,6 +86,7 @@ namespace ProjectArtOfAll.Editor
             public string defaultName;
             public string displayName;
             public string upgradedDisplayName;
+            public string intro;
             public string artNote;
             public string spriteAssetPath;
             public string upgradedSpriteAssetPath;
@@ -467,6 +468,26 @@ namespace ProjectArtOfAll.Editor
             }
 
             GUILayout.Space(4f);
+            EditorGUILayout.BeginHorizontal();
+            EditorGUILayout.LabelField("卡牌简介（显示在卡详情页标题下方）", EditorStyles.miniBoldLabel);
+            if (GUILayout.Button("清空", GUILayout.Width(48f)))
+            {
+                Undo.RecordObject(catalog, "Clear Card Intro");
+                entry.intro = string.Empty;
+                changed = true;
+            }
+
+            EditorGUILayout.EndHorizontal();
+            EditorGUI.BeginChangeCheck();
+            string editedIntro = EditorGUILayout.TextArea(entry.intro ?? string.Empty, GUILayout.MinHeight(44f));
+            if (EditorGUI.EndChangeCheck())
+            {
+                Undo.RecordObject(catalog, "Edit Card Intro");
+                entry.intro = editedIntro;
+                changed = true;
+            }
+
+            GUILayout.Space(4f);
             EditorGUILayout.LabelField("艺术史 / 美术设计备注（仅编辑参考，不影响游戏内文本）", EditorStyles.miniLabel);
             EditorGUI.BeginChangeCheck();
             string editedNote = EditorGUILayout.TextArea(entry.artNote ?? string.Empty, GUILayout.MinHeight(46f));
@@ -603,6 +624,7 @@ namespace ProjectArtOfAll.Editor
                 Undo.RecordObject(catalog, "Reset Card Presentation");
                 entry.displayName = string.Empty;
                 entry.upgradedDisplayName = string.Empty;
+                entry.intro = string.Empty;
                 entry.artSprite = null;
                 entry.upgradedArtSprite = null;
                 entry.artTint = Color.white;
@@ -764,9 +786,10 @@ namespace ProjectArtOfAll.Editor
             GUILayout.Label("ID", EditorStyles.miniBoldLabel, GUILayout.Width(120f));
             GUILayout.Label("尺寸 & 词条", EditorStyles.miniBoldLabel, GUILayout.Width(135f));
             GUILayout.Label("默认原名", EditorStyles.miniBoldLabel, GUILayout.Width(100f));
-            GUILayout.Label("自定义名称（留空=原名）", EditorStyles.miniBoldLabel, GUILayout.Width(160f));
-            GUILayout.Label("升级名（选填）", EditorStyles.miniBoldLabel, GUILayout.Width(120f));
-            GUILayout.Label("卡面 Sprite", EditorStyles.miniBoldLabel, GUILayout.Width(150f));
+            GUILayout.Label("自定义名称（留空=原名）", EditorStyles.miniBoldLabel, GUILayout.Width(140f));
+            GUILayout.Label("升级名（选填）", EditorStyles.miniBoldLabel, GUILayout.Width(105f));
+            GUILayout.Label("卡牌简介", EditorStyles.miniBoldLabel, GUILayout.Width(180f));
+            GUILayout.Label("卡面 Sprite", EditorStyles.miniBoldLabel, GUILayout.Width(135f));
             GUILayout.Label("美术备注", EditorStyles.miniBoldLabel, GUILayout.ExpandWidth(true));
             GUILayout.Label("操作", EditorStyles.miniBoldLabel, GUILayout.Width(54f));
             EditorGUILayout.EndHorizontal();
@@ -784,22 +807,23 @@ namespace ProjectArtOfAll.Editor
                 GUILayout.Label(card.DefaultDisplayName, EditorStyles.miniLabel, GUILayout.Width(100f));
 
                 EditorGUI.BeginChangeCheck();
-                string nextName = EditorGUILayout.TextField(entry.displayName ?? string.Empty, GUILayout.Width(160f));
+                string nextName = EditorGUILayout.TextField(entry.displayName ?? string.Empty, GUILayout.Width(140f));
                 string nextUpName = entry.upgradedDisplayName ?? string.Empty;
                 if (card.CanUpgrade)
                 {
-                    nextUpName = EditorGUILayout.TextField(nextUpName, GUILayout.Width(120f));
+                    nextUpName = EditorGUILayout.TextField(nextUpName, GUILayout.Width(105f));
                 }
                 else
                 {
-                    GUILayout.Label("—", EditorStyles.centeredGreyMiniLabel, GUILayout.Width(120f));
+                    GUILayout.Label("—", EditorStyles.centeredGreyMiniLabel, GUILayout.Width(105f));
                 }
 
+                string nextIntro = EditorGUILayout.TextField(entry.intro ?? string.Empty, GUILayout.Width(180f));
                 Sprite nextSprite = (Sprite)EditorGUILayout.ObjectField(
                     entry.artSprite,
                     typeof(Sprite),
                     false,
-                    GUILayout.Width(150f));
+                    GUILayout.Width(135f));
                 string nextNote = EditorGUILayout.TextField(entry.artNote ?? string.Empty, GUILayout.ExpandWidth(true));
                 if (EditorGUI.EndChangeCheck())
                 {
@@ -810,6 +834,7 @@ namespace ProjectArtOfAll.Editor
                         entry.upgradedDisplayName = nextUpName;
                     }
 
+                    entry.intro = nextIntro;
                     entry.artSprite = nextSprite;
                     entry.artNote = nextNote;
                     anyChanged = true;
@@ -971,6 +996,7 @@ namespace ProjectArtOfAll.Editor
                     defaultName = card.DefaultDisplayName,
                     displayName = entry != null ? (entry.displayName ?? string.Empty) : string.Empty,
                     upgradedDisplayName = entry != null ? (entry.upgradedDisplayName ?? string.Empty) : string.Empty,
+                    intro = entry != null ? (entry.intro ?? string.Empty) : string.Empty,
                     artNote = entry != null ? (entry.artNote ?? string.Empty) : string.Empty,
                     spriteAssetPath = entry != null && entry.artSprite != null
                         ? AssetDatabase.GetAssetPath(entry.artSprite)
@@ -1025,6 +1051,7 @@ namespace ProjectArtOfAll.Editor
                     ? string.Empty
                     : nextName.Trim();
                 entry.upgradedDisplayName = rec.upgradedDisplayName != null ? rec.upgradedDisplayName.Trim() : string.Empty;
+                entry.intro = rec.intro != null ? rec.intro.Trim() : string.Empty;
                 entry.artNote = rec.artNote ?? string.Empty;
 
                 if (!string.IsNullOrEmpty(rec.spriteAssetPath))
@@ -1228,6 +1255,8 @@ namespace ProjectArtOfAll.Editor
                         card.Id.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0 ||
                         card.DisplayName.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0 ||
                         card.DefaultDisplayName.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        (entry != null && !string.IsNullOrEmpty(entry.intro) &&
+                         entry.intro.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0) ||
                         (entry != null && !string.IsNullOrEmpty(entry.artNote) &&
                          entry.artNote.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0);
                     if (!hit)
@@ -1366,6 +1395,7 @@ namespace ProjectArtOfAll.Editor
                 AppendJsonField(sb, "defaultName", r.defaultName, trailingComma: true);
                 AppendJsonField(sb, "displayName", r.displayName, trailingComma: true);
                 AppendJsonField(sb, "upgradedDisplayName", r.upgradedDisplayName, trailingComma: true);
+                AppendJsonField(sb, "intro", r.intro, trailingComma: true);
                 AppendJsonField(sb, "artNote", r.artNote, trailingComma: true);
                 AppendJsonField(sb, "spriteAssetPath", r.spriteAssetPath, trailingComma: true);
                 AppendJsonField(sb, "upgradedSpriteAssetPath", r.upgradedSpriteAssetPath, trailingComma: false);
@@ -1516,6 +1546,9 @@ namespace ProjectArtOfAll.Editor
                         break;
                     case "upgradedDisplayName":
                         record.upgradedDisplayName = value;
+                        break;
+                    case "intro":
+                        record.intro = value;
                         break;
                     case "artNote":
                         record.artNote = value;

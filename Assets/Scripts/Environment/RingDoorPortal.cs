@@ -22,7 +22,7 @@ namespace ProjectArtOfAll.Environment
 
         [Header("Transition")]
         [SerializeField, Min(0.05f)] private float crossingDepth = 0.5f;
-        [SerializeField] private string targetScene = "MainGame";
+        [SerializeField] private string targetScene = string.Empty;
 
         private ReadyRoomPlayerController player;
         private LobbyScreen lobby;
@@ -105,7 +105,15 @@ namespace ProjectArtOfAll.Environment
             {
                 isTransitioning = true;
                 GameEntryContext.SetEntryAngle(angleDegrees);
-                SceneManager.LoadScene(targetScene);
+                if (string.IsNullOrEmpty(targetScene))
+                {
+                    GameSession.StartMatch();
+                }
+                else
+                {
+                    SceneManager.LoadScene(targetScene);
+                }
+
                 return;
             }
 

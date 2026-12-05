@@ -454,7 +454,7 @@ namespace ProjectArtOfAll.Board
     public class PauseOverlayView : MonoBehaviour
     {
         private const float PanelWidth = 860f;
-        private const float PanelHeight = 520f;
+        private const float PanelHeight = 566f;
         private const float HeaderHeight = 40f;
 
         private static readonly Color ScrimColor = new Color(0.03f, 0.04f, 0.06f, 0.72f);
@@ -475,6 +475,8 @@ namespace ProjectArtOfAll.Board
         [SerializeField] private Text seedText;
         [SerializeField] private ProjectArtOfAll.UI.GameSettingsPanel settingsPanel;
 
+        private ProjectArtOfAll.UI.ResolutionDropdownControl resolutionDropdown;
+        private ProjectArtOfAll.UI.DisplayModeControl displayModeControl;
         private Button followButton;
         private Text followLabel;
         private Button autoButton;
@@ -520,7 +522,10 @@ namespace ProjectArtOfAll.Board
         public void ApplyArknightsStyle()
         {
             Transform panel = transform.Find("Panel");
-            if (panel == null || panel.Find("UnifiedInGameSettings") == null)
+            if (panel == null ||
+                panel.Find("UnifiedInGameSettings") == null ||
+                panel.Find("ResolutionLabel") == null ||
+                panel.Find("DisplayModeLabel") == null)
             {
                 RebuildUnifiedPanel();
             }
@@ -550,6 +555,8 @@ namespace ProjectArtOfAll.Board
 
             resumeButton = null;
             seedText = null;
+            resolutionDropdown = null;
+            displayModeControl = null;
             followButton = null;
             followLabel = null;
             autoButton = null;
@@ -690,7 +697,7 @@ namespace ProjectArtOfAll.Board
                 "VerticalDivider",
                 new Vector2(0f, 1f),
                 new Vector2(0f, 1f),
-                new Vector2(306f, -456f),
+                new Vector2(306f, -502f),
                 new Vector2(307f, -58f),
                 DividerGray);
 
@@ -718,25 +725,45 @@ namespace ProjectArtOfAll.Board
                 new Vector2(832f, -117f),
                 DividerGray);
 
-            followButton = MakeSettingRow(panel, "镜头跟随", 136f, () =>
+            resolutionDropdown = ProjectArtOfAll.UI.ResolutionDropdownControl.Create(
+                panel,
+                font,
+                330f,
+                502f,
+                136f,
+                42f,
+                208f,
+                8f);
+
+            displayModeControl = ProjectArtOfAll.UI.DisplayModeControl.Create(
+                panel,
+                font,
+                330f,
+                502f,
+                186f,
+                42f,
+                208f,
+                8f);
+
+            followButton = MakeSettingRow(panel, "镜头跟随", 236f, () =>
                 ProjectArtOfAll.Flow.GameSettings.CameraFollow = !ProjectArtOfAll.Flow.GameSettings.CameraFollow,
                 out followLabel);
-            autoButton = MakeSettingRow(panel, "性能优化(实验性)", 190f, () =>
+            autoButton = MakeSettingRow(panel, "性能优化(实验性)", 286f, () =>
                 ProjectArtOfAll.Flow.GameSettings.AutoQuality = !ProjectArtOfAll.Flow.GameSettings.AutoQuality,
                 out autoLabel);
-            difficultyButton = MakeSettingRow(panel, "CPU 难度", 244f, () =>
+            difficultyButton = MakeSettingRow(panel, "CPU 难度", 336f, () =>
                 ProjectArtOfAll.Flow.GameSettings.CpuDifficultyLevel =
                     (ProjectArtOfAll.Flow.GameSettings.CpuDifficultyLevel + 1) % 3,
                 out difficultyLabel);
 #if UNITY_EDITOR
-            developerButton = MakeSettingRow(panel, "开发者模式", 298f, () =>
+            developerButton = MakeSettingRow(panel, "开发者模式", 386f, () =>
                 ProjectArtOfAll.Flow.GameSettings.DeveloperMode = !ProjectArtOfAll.Flow.GameSettings.DeveloperMode,
                 out developerLabel,
                 "Button_DeveloperMode");
 #endif
 
             Label(panel, "SettingsFooterHint", "设置会自动保存到 PlayerPrefs，下次启动沿用",
-                330f, 384f, 502f, 40f, 12, FontStyle.Normal, TextAnchor.MiddleLeft).color = MutedSlate;
+                330f, 446f, 502f, 32f, 12, FontStyle.Normal, TextAnchor.MiddleLeft).color = MutedSlate;
 
             // 底部全宽分割线 + 本局种子信息
             BoardHudOverlayFactory.CreateBar(
@@ -744,11 +771,11 @@ namespace ProjectArtOfAll.Board
                 "Divider",
                 new Vector2(0f, 1f),
                 new Vector2(1f, 1f),
-                new Vector2(28f, -468f),
-                new Vector2(-28f, -467f),
+                new Vector2(28f, -514f),
+                new Vector2(-28f, -513f),
                 DividerGray);
 
-            seedText = Label(panel, "Seed", cachedSeedDisplay, 28f, 478f, PanelWidth - 56f, 26f,
+            seedText = Label(panel, "Seed", cachedSeedDisplay, 28f, 524f, PanelWidth - 56f, 26f,
                 12, FontStyle.Normal, TextAnchor.MiddleCenter);
             seedText.color = MutedSlate;
 
@@ -765,7 +792,7 @@ namespace ProjectArtOfAll.Board
         {
             const float rowLeft = 330f;
             const float rowWidth = 502f;
-            const float rowHeight = 44f;
+            const float rowHeight = 42f;
 
             GameObject rowBg = BoardHudOverlayFactory.CreateBar(
                 parent,
@@ -789,7 +816,7 @@ namespace ProjectArtOfAll.Board
                 rowLeft + rowWidth - 140f,
                 y + 5f,
                 132f,
-                34f,
+                32f,
                 TacticalYellow,
                 TacticalYellowHover,
                 InkBlack,
@@ -854,6 +881,16 @@ namespace ProjectArtOfAll.Board
         private void RefreshSettingsControls()
         {
             ProjectArtOfAll.Flow.GameSettings.EnsureLoaded();
+
+            if (resolutionDropdown != null)
+            {
+                resolutionDropdown.Refresh();
+            }
+
+            if (displayModeControl != null)
+            {
+                displayModeControl.Refresh();
+            }
 
             if (followLabel != null)
             {
@@ -978,6 +1015,11 @@ namespace ProjectArtOfAll.Board
 
         public void Hide()
         {
+            if (resolutionDropdown != null)
+            {
+                resolutionDropdown.CloseImmediate();
+            }
+
             gameObject.SetActive(false);
         }
 

@@ -197,7 +197,7 @@ namespace ProjectArtOfAll.Board
             rootRect.sizeDelta = new Vector2(0f, Mathf.Max(0f, height));
         }
 
-        public void SpawnPopup(string text, Color color, bool floatUp)
+        public void SpawnPopup(string text, Color color, bool floatUp, int rowOffset = 0)
         {
             if (!gameObject.activeInHierarchy || string.IsNullOrEmpty(text))
             {
@@ -211,7 +211,8 @@ namespace ProjectArtOfAll.Board
             rect.anchorMin = new Vector2(1f, floatUp ? 1f : 0f);
             rect.anchorMax = new Vector2(1f, floatUp ? 1f : 0f);
             rect.pivot = new Vector2(1f, 0.5f);
-            rect.anchoredPosition = new Vector2(-24f, floatUp ? -36f : 36f);
+            float baseY = (floatUp ? -36f : 36f) + rowOffset * 34f;
+            rect.anchoredPosition = new Vector2(-24f, baseY);
             rect.sizeDelta = new Vector2(180f, 36f);
 
             Text label = go.GetComponent<Text>();

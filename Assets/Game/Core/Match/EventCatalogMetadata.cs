@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using ProjectArtOfAll.Core.Cards;
+using ProjectArtOfAll.Core.Util;
 
 namespace ProjectArtOfAll.Core.Match
 {
@@ -185,6 +186,8 @@ namespace ProjectArtOfAll.Core.Match
                 })
                 .Where(ev => MatchesCategory(ev, categoryFilter))
                 .Where(ev => !limitedCardFilter.HasValue || HasEventLimitedCard(ev) == limitedCardFilter.Value)
+                .OrderBy(ev => ev.Title, PinyinSort.Comparer)
+                .ThenBy(ev => ev.Id, StringComparer.Ordinal)
                 .ToArray();
         }
 

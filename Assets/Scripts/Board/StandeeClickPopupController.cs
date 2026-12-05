@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using ProjectArtOfAll.Core.Match;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -5,15 +6,20 @@ using UnityEngine.EventSystems;
 namespace ProjectArtOfAll.Board
 {
     /// <summary>
-    /// 点击 2P/3P/4P 立牌时，在点击位置以合理缩放显示信息栏：
-    /// 从左侧平滑滑入；再次点击同一立牌则向左滑出收回。
+    /// 点击 2P/3P/4P 立牌时，在角色立牌旁实时锚定显示信息栏：
+    /// 位置与缩放随立牌世界包围盒和镜头缩放动态同步，从立牌侧平滑滑入/收回。
     /// </summary>
     [DisallowMultipleComponent]
+    [DefaultExecutionOrder(50)]
     public sealed class StandeeClickPopupController : MonoBehaviour
     {
-        private const float PopupScale = 0.82f;
-        private const float ClickOffsetX = 84f;
-        private const float SlideOffsetX = 64f;
+        private const float DefaultPopupScale = 0.66f;
+        private const float MinAnchoredScale = 0.18f;
+        private const float MaxAnchoredScale = 1.70f;
+        private const float CardToStandeeHeightRatio = 0.90f;
+        private const float HorizontalGapRatio = 0.14f;
+        private const float TopPaddingRatio = 0.05f;
+        private const float SlideOffsetX = 48f;
         private const float AnimDuration = 0.18f;
         private const float PulseSpeed = 4.5f;
 
@@ -24,11 +30,16 @@ namespace ProjectArtOfAll.Board
         private BoardHudController hudController;
 
         private int activePlayerId = -1;
+        private BoardPlayerToken activeToken;
+        private readonly List<Renderer> standeeRenderers = new List<Renderer>(4);
+        private Renderer panelRenderer;
         private bool isOpen;
         private bool isAnimating;
         private bool animatingIn;
         private float animTime;
         private Vector2 targetPos;
+        private float targetScale = DefaultPopupScale;
+        private bool anchoredOnLeft;
 
         private Renderer focusedBaseRenderer;
         private Color[] originalBaseColors;
@@ -51,8 +62,22 @@ namespace ProjectArtOfAll.Board
             }
 
             HandleStandeeClick();
-            TickAnimation();
             TickBasePulse();
+        }
+
+        private void LateUpdate()
+        {
+            if (!Application.isPlaying)
+            {
+                return;
+            }
+
+            if (isOpen || isAnimating)
+            {
+                UpdateAnchoredPlacement();
+            }
+
+            TickAnimation();
         }
 
         private void OnDisable()
@@ -177,10 +202,11 @@ namespace ProjectArtOfAll.Board
             cardView = TopLeftPlayerCardView.Create(hudRect, font, redHood, astro);
             cardView.gameObject.name = "StandeeClickPopup";
             cardRect = cardView.GetComponent<RectTransform>();
-            cardRect.anchorMin = new Vector2(0.5f, 0.5f);
-            cardRect.anchorMax = new Vector2(0.5f, 0.5f);
+            Vector2 anchor = hudRect.pivot;
+            cardRect.anchorMin = anchor;
+            cardRect.anchorMax = anchor;
             cardRect.pivot = new Vector2(0f, 1f);
-            cardRect.localScale = Vector3.one * PopupScale;
+            cardRect.localScale = Vector3.one * DefaultPopupScale;
             cardRect.SetAsLastSibling();
 
             canvasGroup = cardView.gameObject.AddComponent<CanvasGroup>();
@@ -198,10 +224,247 @@ namespace ProjectArtOfAll.Board
             }
 
             SetFocusedBase(token, player.Id);
+            CacheStandeeRenderers(token);
 
             activePlayerId = player.Id;
+            activeToken = token;
             cardView.Refresh(player);
 
+            if (!TryComputeAnchoredPlacement(out targetPos, out targetScale, out anchoredOnLeft))
+            {
+                FallbackPlacement(screenPos, out targetPos, out targetScale);
+                anchoredOnLeft = false;
+            }
+
+            cardRect.localScale = Vector3.one * targetScale;
+            cardView.gameObject.SetActive(true);
+            cardRect.SetAsLastSibling();
+            cardRect.anchoredPosition = ComputeHiddenPosition(targetPos, targetScale, anchoredOnLeft);
+            canvasGroup.alpha = 0f;
+
+            isOpen = true;
+            isAnimating = true;
+            animatingIn = true;
+            animTime = 0f;
+        }
+
+        private void UpdateAnchoredPlacement()
+        {
+            if (cardRect == null || activeToken == null)
+            {
+                return;
+            }
+
+            if (TryComputeAnchoredPlacement(out Vector2 nextPos, out float nextScale, out bool nextLeft))
+            {
+                targetPos = nextPos;
+                targetScale = nextScale;
+                anchoredOnLeft = nextLeft;
+            }
+
+            cardRect.localScale = Vector3.one * targetScale;
+            if (!isAnimating)
+            {
+                cardRect.anchoredPosition = targetPos;
+            }
+        }
+
+        private void CacheStandeeRenderers(BoardPlayerToken token)
+        {
+            standeeRenderers.Clear();
+            panelRenderer = null;
+            if (token == null)
+            {
+                return;
+            }
+
+            Transform standeeRoot = token.transform.Find("AstronautGirlStandee")
+                ?? token.transform.Find("RedHoodStandee")
+                ?? token.transform;
+
+            Renderer[] renderers = standeeRoot.GetComponentsInChildren<Renderer>(false);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                Renderer r = renderers[i];
+                if (r == null || !r.enabled)
+                {
+                    continue;
+                }
+
+                standeeRenderers.Add(r);
+                if (string.Equals(r.gameObject.name, "Acrylic_Panel", System.StringComparison.OrdinalIgnoreCase))
+                {
+                    panelRenderer = r;
+                }
+            }
+        }
+
+        private bool TryComputeAnchoredPlacement(out Vector2 pos, out float scale, out bool placeLeft)
+        {
+            pos = targetPos;
+            scale = targetScale;
+            placeLeft = anchoredOnLeft;
+
+            if (activeToken == null || hudRect == null || cardRect == null)
+            {
+                return false;
+            }
+
+            Camera worldCam = Camera.main;
+            if (worldCam == null)
+            {
+                return false;
+            }
+
+            if (standeeRenderers.Count == 0)
+            {
+                CacheStandeeRenderers(activeToken);
+                if (standeeRenderers.Count == 0)
+                {
+                    return false;
+                }
+            }
+
+            Camera uiCam = null;
+            Canvas canvas = hudRect.GetComponentInParent<Canvas>();
+            if (canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay)
+            {
+                uiCam = canvas.worldCamera;
+            }
+
+            float minX = float.PositiveInfinity;
+            float maxX = float.NegativeInfinity;
+            float minY = float.PositiveInfinity;
+            float maxY = float.NegativeInfinity;
+            bool anyPoint = false;
+
+            for (int i = 0; i < standeeRenderers.Count; i++)
+            {
+                Renderer r = standeeRenderers[i];
+                if (r == null || !r.enabled)
+                {
+                    continue;
+                }
+
+                if (ProjectBoundsToHud(r.bounds, worldCam, uiCam, out float rMinX, out float rMaxX, out float rMinY, out float rMaxY))
+                {
+                    minX = Mathf.Min(minX, rMinX);
+                    maxX = Mathf.Max(maxX, rMaxX);
+                    minY = Mathf.Min(minY, rMinY);
+                    maxY = Mathf.Max(maxY, rMaxY);
+                    anyPoint = true;
+                }
+            }
+
+            if (!anyPoint)
+            {
+                return false;
+            }
+
+            float panelMinX = minX;
+            float panelMaxX = maxX;
+            if (panelRenderer != null &&
+                panelRenderer.enabled &&
+                ProjectBoundsToHud(panelRenderer.bounds, worldCam, uiCam, out float pMinX, out float pMaxX, out _, out _))
+            {
+                panelMinX = pMinX;
+                panelMaxX = pMaxX;
+            }
+
+            float standeeHeight = Mathf.Max(1f, maxY - minY);
+            float rawScale = (standeeHeight * CardToStandeeHeightRatio) / Mathf.Max(1f, cardRect.sizeDelta.y);
+            scale = Mathf.Clamp(rawScale, MinAnchoredScale, MaxAnchoredScale);
+
+            Vector2 scaledSize = cardRect.sizeDelta * scale;
+            float gap = standeeHeight * HorizontalGapRatio;
+            float rightX = panelMaxX + gap;
+            float leftX = panelMinX - gap - scaledSize.x;
+            float desiredY = maxY + standeeHeight * TopPaddingRatio;
+
+            Rect bounds = hudRect.rect;
+            bool standeeOnScreen =
+                maxX >= bounds.xMin &&
+                minX <= bounds.xMax &&
+                maxY >= bounds.yMin &&
+                minY <= bounds.yMax;
+
+            placeLeft = false;
+            float desiredX = rightX;
+            if (standeeOnScreen && rightX + scaledSize.x > bounds.xMax - 12f && leftX >= bounds.xMin + 12f)
+            {
+                desiredX = leftX;
+                placeLeft = true;
+            }
+
+            if (standeeOnScreen)
+            {
+                float minYBound = bounds.yMin + scaledSize.y + 12f;
+                float maxYBound = bounds.yMax - 12f;
+                if (minYBound <= maxYBound)
+                {
+                    desiredY = Mathf.Clamp(desiredY, minYBound, maxYBound);
+                }
+            }
+
+            pos = new Vector2(desiredX, desiredY);
+            return true;
+        }
+
+        private bool ProjectBoundsToHud(
+            Bounds bounds,
+            Camera worldCam,
+            Camera uiCam,
+            out float minX,
+            out float maxX,
+            out float minY,
+            out float maxY)
+        {
+            minX = float.PositiveInfinity;
+            maxX = float.NegativeInfinity;
+            minY = float.PositiveInfinity;
+            maxY = float.NegativeInfinity;
+            bool anyProjected = false;
+
+            Vector3 bMin = bounds.min;
+            Vector3 bMax = bounds.max;
+            for (int x = 0; x < 2; x++)
+            {
+                for (int y = 0; y < 2; y++)
+                {
+                    for (int z = 0; z < 2; z++)
+                    {
+                        Vector3 worldCorner = new Vector3(
+                            x == 0 ? bMin.x : bMax.x,
+                            y == 0 ? bMin.y : bMax.y,
+                            z == 0 ? bMin.z : bMax.z);
+                        Vector3 screenCorner = worldCam.WorldToScreenPoint(worldCorner);
+                        if (screenCorner.z <= 0f)
+                        {
+                            continue;
+                        }
+
+                        if (RectTransformUtility.ScreenPointToLocalPointInRectangle(
+                            hudRect,
+                            screenCorner,
+                            uiCam,
+                            out Vector2 localCorner))
+                        {
+                            minX = Mathf.Min(minX, localCorner.x);
+                            maxX = Mathf.Max(maxX, localCorner.x);
+                            minY = Mathf.Min(minY, localCorner.y);
+                            maxY = Mathf.Max(maxY, localCorner.y);
+                            anyProjected = true;
+                        }
+                    }
+                }
+            }
+
+            return anyProjected;
+        }
+
+        private void FallbackPlacement(Vector2 screenPos, out Vector2 pos, out float scale)
+        {
+            scale = DefaultPopupScale;
             Camera uiCam = null;
             Canvas canvas = hudRect.GetComponentInParent<Canvas>();
             if (canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay)
@@ -215,32 +478,28 @@ namespace ProjectArtOfAll.Board
                 uiCam,
                 out Vector2 localPoint);
 
-            Vector2 scaledSize = cardRect.sizeDelta * PopupScale;
+            Vector2 scaledSize = cardRect.sizeDelta * scale;
             Rect bounds = hudRect.rect;
             float minX = bounds.xMin + 12f;
             float maxX = bounds.xMax - scaledSize.x - 16f;
             float minY = bounds.yMin + scaledSize.y + 16f;
             float maxY = bounds.yMax - 12f;
 
-            float desiredX = localPoint.x + ClickOffsetX;
+            float desiredX = localPoint.x + 84f;
             if (desiredX > maxX)
             {
-                desiredX = localPoint.x - ClickOffsetX - scaledSize.x;
+                desiredX = localPoint.x - 84f - scaledSize.x;
             }
 
-            targetPos = new Vector2(
+            pos = new Vector2(
                 Mathf.Clamp(desiredX, minX, Mathf.Max(minX, maxX)),
                 Mathf.Clamp(localPoint.y + scaledSize.y * 0.45f, Mathf.Min(minY, maxY), maxY));
+        }
 
-            cardView.gameObject.SetActive(true);
-            cardRect.SetAsLastSibling();
-            cardRect.anchoredPosition = targetPos + new Vector2(-SlideOffsetX, 0f);
-            canvasGroup.alpha = 0f;
-
-            isOpen = true;
-            isAnimating = true;
-            animatingIn = true;
-            animTime = 0f;
+        private static Vector2 ComputeHiddenPosition(Vector2 pos, float scale, bool onLeft)
+        {
+            float dir = onLeft ? 1f : -1f;
+            return pos + new Vector2(dir * SlideOffsetX * scale, 0f);
         }
 
         public void ClosePopup()
@@ -418,7 +677,7 @@ namespace ProjectArtOfAll.Board
             float t = Mathf.Clamp01(animTime / AnimDuration);
             float eased = Mathf.SmoothStep(0f, 1f, t);
 
-            Vector2 hiddenPos = targetPos + new Vector2(-SlideOffsetX, 0f);
+            Vector2 hiddenPos = ComputeHiddenPosition(targetPos, targetScale, anchoredOnLeft);
             if (animatingIn)
             {
                 cardRect.anchoredPosition = Vector2.Lerp(hiddenPos, targetPos, eased);
@@ -437,6 +696,9 @@ namespace ProjectArtOfAll.Board
                 {
                     cardView.gameObject.SetActive(false);
                     activePlayerId = -1;
+                    activeToken = null;
+                    standeeRenderers.Clear();
+                    panelRenderer = null;
                 }
             }
         }

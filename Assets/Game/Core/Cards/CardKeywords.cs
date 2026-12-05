@@ -50,7 +50,7 @@ namespace ProjectArtOfAll.Core.Cards
                 { "摧毁", MutedColor },
                 { "销毁", MutedColor },
                 { "价值", ShieldColor },
-                { "吉祥物", MascotColor },
+                { "藏品", MascotColor },
                 { "载具", DiceColor },
                 { "疾病", DiseaseColor },
                 { "吸血", HealColor },
@@ -83,16 +83,51 @@ namespace ProjectArtOfAll.Core.Cards
 
             StringBuilder builder = new StringBuilder(text.Length + 32);
             int index = 0;
+            int plainModifierIndex = -1;
             while (index < text.Length)
             {
+                if (TryMatchSignedNumberBeforeModifier(text, index, out int numberLen, out int modifierIdx))
+                {
+                    AppendColored(builder, DiceColor, text.Substring(index, numberLen));
+                    plainModifierIndex = modifierIdx;
+                    index += numberLen;
+                    continue;
+                }
+
+                if (TryMatchDiceExpression(text, index, out string diceDisplay, out int diceLen))
+                {
+                    AppendColored(builder, DiceColor, diceDisplay);
+                    index += diceLen;
+                    continue;
+                }
+
                 string matched = MatchAt(text, index);
                 if (matched != null)
                 {
-                    builder.Append("<color=")
-                        .Append(Colors[matched])
-                        .Append("><b>")
-                        .Append(matched)
-                        .Append("</b></color>");
+                    if (string.Equals(matched, "修正", StringComparison.Ordinal))
+                    {
+                        if (index == plainModifierIndex)
+                        {
+                            builder.Append(matched);
+                            index += matched.Length;
+                            continue;
+                        }
+
+                        if (TryMatchSignedNumberAfterModifier(text, index + matched.Length, out int spaceLen, out int afterNumLen))
+                        {
+                            builder.Append(matched);
+                            if (spaceLen > 0)
+                            {
+                                builder.Append(text, index + matched.Length, spaceLen);
+                            }
+
+                            AppendColored(builder, DiceColor, text.Substring(index + matched.Length + spaceLen, afterNumLen));
+                            index += matched.Length + spaceLen + afterNumLen;
+                            continue;
+                        }
+                    }
+
+                    AppendColored(builder, Colors[matched], matched);
                     index += matched.Length;
                     continue;
                 }
@@ -102,6 +137,162 @@ namespace ProjectArtOfAll.Core.Cards
             }
 
             return builder.ToString();
+        }
+
+        private static void AppendColored(StringBuilder builder, string color, string token)
+        {
+            builder.Append("<color=")
+                .Append(color)
+                .Append("><b>")
+                .Append(token)
+                .Append("</b></color>");
+        }
+
+        private static bool TryMatchSignedNumberBeforeModifier(
+            string text,
+            int index,
+            out int numberLength,
+            out int modifierIndex)
+        {
+            numberLength = 0;
+            modifierIndex = -1;
+            if (!TryReadSignedNumber(text, index, out numberLength))
+            {
+                return false;
+            }
+
+            int scan = index + numberLength;
+            int limit = Math.Min(text.Length, scan + 8);
+            while (scan < limit)
+            {
+                if (scan + 2 <= text.Length &&
+                    text[scan] == '修' &&
+                    text[scan + 1] == '正')
+                {
+                    modifierIndex = scan;
+                    return true;
+                }
+
+                char ch = text[scan];
+                if (ch == '，' || ch == '。' || ch == '；' || ch == ',' || ch == '.' || ch == '\n')
+                {
+                    return false;
+                }
+
+                scan++;
+            }
+
+            return false;
+        }
+
+        private static bool TryMatchSignedNumberAfterModifier(
+            string text,
+            int afterModifierIndex,
+            out int spaceLength,
+            out int numberLength)
+        {
+            spaceLength = 0;
+            numberLength = 0;
+            int scan = afterModifierIndex;
+            while (scan < text.Length && text[scan] == ' ')
+            {
+                scan++;
+                spaceLength++;
+            }
+
+            return TryReadSignedNumber(text, scan, out numberLength);
+        }
+
+        private static bool TryReadSignedNumber(string text, int index, out int length)
+        {
+            length = 0;
+            if (index < 0 || index + 1 >= text.Length)
+            {
+                return false;
+            }
+
+            char sign = text[index];
+            if (sign != '+' && sign != '-')
+            {
+                return false;
+            }
+
+            int scan = index + 1;
+            while (scan < text.Length && text[scan] >= '0' && text[scan] <= '9')
+            {
+                scan++;
+            }
+
+            if (scan == index + 1)
+            {
+                return false;
+            }
+
+            length = scan - index;
+            return true;
+        }
+
+        private static bool TryMatchDiceExpression(
+            string text,
+            int index,
+            out string normalizedDisplay,
+            out int length)
+        {
+            normalizedDisplay = null;
+            length = 0;
+            if (index < 0 || index >= text.Length)
+            {
+                return false;
+            }
+
+            if (index > 0)
+            {
+                char prev = text[index - 1];
+                if ((prev >= 'a' && prev <= 'z') ||
+                    (prev >= 'A' && prev <= 'Z') ||
+                    (prev >= '0' && prev <= '9'))
+                {
+                    return false;
+                }
+            }
+
+            int scan = index;
+            char first = text[scan];
+            if (first == 'X' || first == 'x')
+            {
+                scan++;
+            }
+            else if (first >= '0' && first <= '9')
+            {
+                while (scan < text.Length && text[scan] >= '0' && text[scan] <= '9')
+                {
+                    scan++;
+                }
+            }
+
+            if (scan >= text.Length || (text[scan] != 'd' && text[scan] != 'D'))
+            {
+                return false;
+            }
+
+            int dPos = scan;
+            scan++;
+            int faceStart = scan;
+            while (scan < text.Length && text[scan] >= '0' && text[scan] <= '9')
+            {
+                scan++;
+            }
+
+            if (scan == faceStart)
+            {
+                return false;
+            }
+
+            length = scan - index;
+            char[] chars = text.Substring(index, length).ToCharArray();
+            chars[dPos - index] = 'D';
+            normalizedDisplay = new string(chars);
+            return true;
         }
 
         public static string MatchAt(string text, int index)

@@ -137,7 +137,7 @@ namespace ProjectArtOfAll.Core.Combat
         /// <summary>持有碎片数（黑市等按碎片缩放护盾）。</summary>
         public int Shards { get; }
 
-        /// <summary>背包中带有吉祥物词条的牌数量（氪金游戏机开战减冷却）。</summary>
+        /// <summary>背包中带有藏品词条的牌数量（氪金游戏机开战减冷却）。</summary>
         public int BagMascotCount { get; }
 
         /// <summary>战斗栏的占位（按列排序，中间可能有空列）。</summary>

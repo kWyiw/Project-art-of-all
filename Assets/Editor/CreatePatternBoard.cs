@@ -70,7 +70,7 @@ namespace ProjectArtOfAll.Editor
 
             Undo.IncrementCurrentGroup();
             int undoGroup = Undo.GetCurrentGroup();
-            Undo.SetCurrentGroupName("Build MainGame pattern board");
+            Undo.SetCurrentGroupName("Build Map1 pattern board");
 
             if (existing != null)
             {

@@ -30,6 +30,7 @@ namespace ProjectArtOfAll.Board
             public float scrimAlpha = DefaultScrimAlpha;
             public bool overrideFrameColor;
             public Color frameColor = new Color(0.93f, 0.71f, 0.28f, 1f);
+            public string intro;
             public string artNote;
         }
 
@@ -250,6 +251,23 @@ namespace ProjectArtOfAll.Board
             }
 
             return map;
+        }
+
+        public string ResolveIntro(CardDefinition card)
+        {
+            if (card == null)
+            {
+                return string.Empty;
+            }
+
+            if (TryGetEntry(card.BaseId, out CardPresentationEntry entry) &&
+                entry != null &&
+                !string.IsNullOrWhiteSpace(entry.intro))
+            {
+                return entry.intro.Trim();
+            }
+
+            return string.Empty;
         }
     }
 }

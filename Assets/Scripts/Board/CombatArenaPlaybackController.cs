@@ -349,7 +349,7 @@ namespace ProjectArtOfAll.Board
                 RefreshStrip(side);
                 if (healed > 0)
                 {
-                    side.Strip?.SpawnPopup(string.Concat("+", healed.ToString()), HealColor, side.FloatPopupUp);
+                    side.Strip?.SpawnPopup(string.Concat("+", healed.ToString()), HealColor, side.FloatPopupUp, rowOffset: 1);
                 }
 
                 return;

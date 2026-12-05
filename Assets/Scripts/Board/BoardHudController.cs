@@ -121,6 +121,7 @@ namespace ProjectArtOfAll.Board
         private const float DiceHiddenY = -210f;
         private GameObject modalDimOverlay;
         private GameObject quickPauseDimOverlay;
+        private BoardVictoryView victoryView;
         private CanvasGroup warpFadeGroup;
         private Button globalSettingsButton;
         private Button globalPauseButton;
@@ -4460,6 +4461,27 @@ namespace ProjectArtOfAll.Board
             shownEvent = null;
             eventChoiceHandler = null;
             RefreshModalLayering();
+        }
+
+        /// <summary>升到 6 级触发的胜利结算弹窗。</summary>
+        public void ShowVictory(float elapsedSeconds, int roundNumber, Action onReturnToStartMenu)
+        {
+            if (!Application.isPlaying)
+            {
+                return;
+            }
+
+            if (victoryView == null)
+            {
+                victoryView = BoardVictoryView.Create(
+                    (RectTransform)transform,
+                    HudFont ?? BoardHudOverlayFactory.CreateFont());
+            }
+
+            SetDiceInteractable(false);
+            CardTooltipHost.Hide();
+            standeeClickPopup?.ClosePopup();
+            victoryView.Show(elapsedSeconds, roundNumber, onReturnToStartMenu);
         }
 
         /// <summary>选项 -1 表示「走开」。</summary>

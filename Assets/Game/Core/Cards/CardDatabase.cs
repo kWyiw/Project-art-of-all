@@ -590,7 +590,7 @@ namespace ProjectArtOfAll.Core.Cards
                         EffectTarget.Enemy)
                 }));
 
-            // ── 四、吉祥物 / 价值系列 ───────────────────────────────────────
+            // ── 四、藏品 / 价值系列 ───────────────────────────────────────
             Add(
                 all,
                 Card(
@@ -910,7 +910,7 @@ namespace ProjectArtOfAll.Core.Cards
                     },
                     cannotSell: true));
 
-            // ── 七、第三套：载具 / 吉祥物 / 经济扩展 ─────────────────────────
+            // ── 七、第三套：载具 / 藏品 / 经济扩展 ─────────────────────────
             Add(
                 all,
                 Card(

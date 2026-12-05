@@ -48,7 +48,7 @@ namespace ProjectArtOfAll.Core.Cards
                 case CardTag.Resource:
                     return "资源";
                 case CardTag.Mascot:
-                    return "吉祥物";
+                    return "藏品";
                 case CardTag.Disease:
                     return "疾病";
                 case CardTag.Event:
@@ -428,7 +428,7 @@ namespace ProjectArtOfAll.Core.Cards
                 case "mystery_drink":
                     return "事件牌：在商店出售额外获得 6 碎片。";
                 case "biovirus":
-                    return "棋盘层：每次战斗后，将双方背包中一张 1c 牌转化为生化病毒；无法出售。";
+                    return "棋盘层：每次战斗后，将双方背包中一张 1c 牌转化为瘟疫表征；无法出售。";
                 case "mother":
                     return "棋盘层：此牌无法出售。";
                 case "lucky_die":
@@ -454,7 +454,7 @@ namespace ProjectArtOfAll.Core.Cards
                 case "loose_change":
                     return "无额外被动。";
                 case "pay_to_win_arcade":
-                    return "棋盘层：背包中每有一张吉祥物牌，战斗开始时冷却时间 -1 秒。";
+                    return "棋盘层：背包中每有一张藏品牌，战斗开始时冷却时间 -1 秒。";
                 case "savings_fund":
                     return "棋盘层：每次出售卡牌时，此牌价值 +1。";
                 default:

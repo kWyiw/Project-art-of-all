@@ -13983,7 +13983,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 0.58, g: 0.58, b: 0.58, a: 0.92}
+  m_Color: {r: 0, g: 0, b: 0, a: 0.92}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -14003,7 +14003,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 1
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: v0.4
+  m_Text: build-0.0.2-20261205
 --- !u!222 &330771882
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -26840,8 +26840,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   font: {fileID: 1050157081}
-  cardScaleSlider: {fileID: 1194685415}
-  cardScaleValue: {fileID: 915817216}
+  resolutionDropdown: {fileID: 0}
+  displayModeControl: {fileID: 0}
   followButton: {fileID: 1760842578}
   followLabel: {fileID: 843661387}
   autoButton: {fileID: 322814081}
@@ -61762,7 +61762,7 @@ MonoBehaviour:
     m_FontStyle: 1
     m_BestFit: 0
     m_MinSize: 10
-    m_MaxSize: 40
+    m_MaxSize: 64
     m_Alignment: 3
     m_AlignByGeometry: 0
     m_RichText: 1
@@ -81482,7 +81482,7 @@ MonoBehaviour:
     m_FontStyle: 1
     m_BestFit: 0
     m_MinSize: 10
-    m_MaxSize: 40
+    m_MaxSize: 76
     m_Alignment: 3
     m_AlignByGeometry: 0
     m_RichText: 1
@@ -92806,7 +92806,7 @@ MonoBehaviour:
     m_FontStyle: 1
     m_BestFit: 0
     m_MinSize: 10
-    m_MaxSize: 40
+    m_MaxSize: 76
     m_Alignment: 3
     m_AlignByGeometry: 0
     m_RichText: 1
@@ -97049,6 +97049,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e50c9efde9e830a40a0d1c57f87da963, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  root: {fileID: 0}
+  content: {fileID: 0}
+  galleryTitle: {fileID: 0}
+  galleryCount: {fileID: 0}
+  font: {fileID: 0}
 --- !u!1 &2090217270
 GameObject:
   m_ObjectHideFlags: 0

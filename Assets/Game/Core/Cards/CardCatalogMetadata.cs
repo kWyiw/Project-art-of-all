@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using ProjectArtOfAll.Core.Match;
+using ProjectArtOfAll.Core.Util;
 
 namespace ProjectArtOfAll.Core.Cards
 {
@@ -103,25 +104,10 @@ namespace ProjectArtOfAll.Core.Cards
                 .Where(card =>
                     !acquisition.HasValue ||
                     AcquisitionOf(card) == acquisition.Value)
-                .OrderBy(card => card.SlotSize)
-                .ThenBy(card => TypeIndex(card))
-                .ThenBy(card => card.BaseId, StringComparer.Ordinal)
+                .OrderBy(card => card.DisplayName, PinyinSort.Comparer)
                 .ThenBy(card => card.IsUpgraded ? 1 : 0)
+                .ThenBy(card => card.BaseId, StringComparer.Ordinal)
                 .ToArray();
-        }
-
-        private static int TypeIndex(CardDefinition card)
-        {
-            CardTag primary = PrimaryTag(card);
-            for (int index = 0; index < TypeFilterOrder.Length; index++)
-            {
-                if (TypeFilterOrder[index] == primary)
-                {
-                    return index;
-                }
-            }
-
-            return TypeFilterOrder.Length;
         }
     }
 }

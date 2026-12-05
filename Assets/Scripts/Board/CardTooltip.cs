@@ -10,7 +10,7 @@ namespace ProjectArtOfAll.Board
 {
     /// <summary>
     /// 点击卡牌的详情面板（与地块介绍统一的明快白底墨黑框样式，淡入出现）。
-    /// 版式对齐卡牌本体：色块标记 + 中文名 + 尺寸角标 + 英文名/属性 + 细分隔线 +
+    /// 版式对齐卡牌本体：色块标记 + 中文名 + 尺寸角标 + 卡牌简介/属性 + 细分隔线 +
     /// 逐条效果（前面一枚色条）+ 关键词释义，关键词按白底高对比度上色。
     /// 高度按内容自适应，靠近屏幕边缘时自动翻向内侧。
     /// </summary>
@@ -30,7 +30,7 @@ namespace ProjectArtOfAll.Board
         private const float FadeInDuration = 0.16f;
 
         private static readonly Color InkBlack = new Color(0.07f, 0.08f, 0.10f, 1f);
-        private static readonly Color EnglishColor = new Color(0.45f, 0.48f, 0.54f, 1f);
+        private static readonly Color IntroColor = new Color(0.45f, 0.48f, 0.54f, 1f);
         private static readonly Color MetaColor = new Color(0.32f, 0.35f, 0.42f, 1f);
         private static readonly Color BodyColor = new Color(0.24f, 0.27f, 0.32f, 1f);
         private static readonly Color NoteColor = new Color(0.42f, 0.45f, 0.50f, 1f);
@@ -169,11 +169,13 @@ namespace ProjectArtOfAll.Board
                 SwatchSize + SwatchGap, TextAnchor.MiddleLeft, 24f);
             AddBadge(card.SlotSize.ToString() + "c", accentColor);
 
-            string english = CardTooltipText.EnglishName(card.Id);
-            if (!string.IsNullOrEmpty(english))
+            string intro = CardPresentationRuntime.Catalog != null
+                ? CardPresentationRuntime.Catalog.ResolveIntro(card)
+                : string.Empty;
+            if (!string.IsNullOrEmpty(intro))
             {
-                AddText("English", english, 11, EnglishColor, FontStyle.Normal, 2f,
-                    contentWidth - BadgeWidth, 0f, TextAnchor.UpperLeft, 15f);
+                AddText("Intro", intro, 11, IntroColor, FontStyle.Normal, 3f,
+                    contentWidth, 0f, TextAnchor.UpperLeft, 15f);
             }
 
             string meta = string.Concat(
@@ -586,40 +588,6 @@ namespace ProjectArtOfAll.Board
                 .Replace(CardKeywords.MascotColor, "#A66A00")
                 .Replace(CardKeywords.DiseaseColor, "#4F7723");
         }
-
-        /// <summary>`nuclear_water` → `Nuclear Water`。</summary>
-        public static string EnglishName(string id)
-        {
-            if (string.IsNullOrEmpty(id))
-            {
-                return string.Empty;
-            }
-
-            string[] parts = id.Split('_');
-            StringBuilder builder = new StringBuilder(id.Length + parts.Length);
-            for (int index = 0; index < parts.Length; index++)
-            {
-                string part = parts[index];
-                if (part.Length == 0)
-                {
-                    continue;
-                }
-
-                if (builder.Length > 0)
-                {
-                    builder.Append(' ');
-                }
-
-                builder.Append(char.ToUpperInvariant(part[0]));
-                if (part.Length > 1)
-                {
-                    builder.Append(part.Substring(1));
-                }
-            }
-
-            return builder.ToString();
-        }
-
 
         public static List<string> Glossary(CardDefinition card)
         {

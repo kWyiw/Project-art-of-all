@@ -845,8 +845,8 @@ namespace ProjectArtOfAll.Board
 
                 int healed = Mathf.Max(0, restored.ActualAmount);
                 side.Health = Mathf.Min(side.MaxHealth, side.Health + healed);
-                SpawnPopup(side, string.Concat("+", healed.ToString()), HealColor);
-                SpawnMeterPopup(side, string.Concat("+", healed.ToString()), HealColor);
+                SpawnPopup(side, string.Concat("+", healed.ToString()), HealColor, rowOffset: 1);
+                SpawnMeterPopup(side, string.Concat("+", healed.ToString()), HealColor, rowOffset: 1);
                 logLabel.text = string.Concat(
                     SidePrefix(side),
                     " 恢复 ",
@@ -1354,7 +1354,7 @@ namespace ProjectArtOfAll.Board
             return "卡牌";
         }
 
-        private void SpawnPopup(SideRuntime side, string content, Color color)
+        private void SpawnPopup(SideRuntime side, string content, Color color, int rowOffset = 0)
         {
             if (side == null || side.PopupAnchor == null)
             {
@@ -1377,12 +1377,12 @@ namespace ProjectArtOfAll.Board
             popup.rectTransform.pivot = new Vector2(0.5f, 0.5f);
             popup.rectTransform.anchoredPosition = new Vector2(
                 UnityEngine.Random.Range(-90f, 90f),
-                UnityEngine.Random.Range(-10f, 10f));
+                UnityEngine.Random.Range(-10f, 10f) + rowOffset * 38f);
             StartCoroutine(FloatPopup(popup));
         }
 
         /// <summary>血条旁的增减跳字（参考图里生命数字上的 +75 / -48）。</summary>
-        private void SpawnMeterPopup(SideRuntime side, string content, Color color)
+        private void SpawnMeterPopup(SideRuntime side, string content, Color color, int rowOffset = 0)
         {
             if (side == null || side.MeterRow == null)
             {
@@ -1405,7 +1405,7 @@ namespace ProjectArtOfAll.Board
             rect.anchorMin = new Vector2(1f, 0.5f);
             rect.anchorMax = new Vector2(1f, 0.5f);
             rect.pivot = new Vector2(1f, 0.5f);
-            rect.anchoredPosition = new Vector2(-10f, 0f);
+            rect.anchoredPosition = new Vector2(-10f, rowOffset * 32f);
             StartCoroutine(FloatPopup(popup));
         }
 

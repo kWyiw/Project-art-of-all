@@ -14,7 +14,7 @@ namespace ProjectArtOfAll.UI
     public sealed class GameSettingsPanel : MonoBehaviour
     {
         private const float PanelWidth = 580f;
-        private const float PanelHeight = 472f;
+        private const float PanelHeight = 566f;
         private const float HeaderHeight = 40f;
 
         private static readonly Color ScrimColor = new Color(0.03f, 0.04f, 0.06f, 0.72f);
@@ -29,6 +29,8 @@ namespace ProjectArtOfAll.UI
         private static readonly Color TacticalYellowHover = new Color(1f, 0.84f, 0.22f, 1f);
 
         [SerializeField] private Font font;
+        [SerializeField] private ResolutionDropdownControl resolutionDropdown;
+        [SerializeField] private DisplayModeControl displayModeControl;
         [SerializeField] private Button followButton;
         [SerializeField] private Text followLabel;
         [SerializeField] private Button autoButton;
@@ -172,17 +174,37 @@ namespace ProjectArtOfAll.UI
                 new Vector2(-28f, -117f),
                 DividerGray);
 
-            // 开关行（已移除「卡槽大小」，其余 4 项保持不变）
-            followButton = MakeToggle(panelRect, "镜头跟随", 132f, () =>
+            // 开关行与分辨率 / 显示模式
+            resolutionDropdown = ResolutionDropdownControl.Create(
+                panelRect,
+                font,
+                28f,
+                PanelWidth - 56f,
+                130f,
+                42f,
+                208f,
+                8f);
+
+            displayModeControl = DisplayModeControl.Create(
+                panelRect,
+                font,
+                28f,
+                PanelWidth - 56f,
+                180f,
+                42f,
+                208f,
+                8f);
+
+            followButton = MakeToggle(panelRect, "镜头跟随", 230f, () =>
                 GameSettings.CameraFollow = !GameSettings.CameraFollow);
             followLabel = followButton.GetComponentInChildren<Text>();
 
-            autoButton = MakeToggle(panelRect, "性能优化(实验性)", 184f, () =>
+            autoButton = MakeToggle(panelRect, "性能优化(实验性)", 280f, () =>
                 GameSettings.AutoQuality = !GameSettings.AutoQuality);
             autoLabel = autoButton.GetComponentInChildren<Text>();
 
             // CPU 难度：只改 AI 的决策参数，四档人格式权重照旧按座位分配。
-            difficultyButton = MakeToggle(panelRect, "CPU 难度", 236f, () =>
+            difficultyButton = MakeToggle(panelRect, "CPU 难度", 330f, () =>
                 GameSettings.CpuDifficultyLevel = (GameSettings.CpuDifficultyLevel + 1) % 3);
             difficultyLabel = difficultyButton.GetComponentInChildren<Text>();
 
@@ -190,7 +212,7 @@ namespace ProjectArtOfAll.UI
             developerButton = MakeToggle(
                 panelRect,
                 "开发者模式",
-                288f,
+                380f,
                 () => GameSettings.DeveloperMode = !GameSettings.DeveloperMode,
                 "Button_DeveloperMode");
             developerLabel = developerButton.GetComponentInChildren<Text>();
@@ -201,15 +223,15 @@ namespace ProjectArtOfAll.UI
                 "Divider",
                 new Vector2(0f, 1f),
                 new Vector2(1f, 1f),
-                new Vector2(28f, -352f),
-                new Vector2(-28f, -351f),
+                new Vector2(28f, -442f),
+                new Vector2(-28f, -441f),
                 DividerGray);
 
             resetButton = MakeActionButton(
                 panelRect,
                 "恢复默认",
                 28f,
-                368f,
+                458f,
                 238f,
                 46f,
                 SoftPanelGray,
@@ -224,7 +246,7 @@ namespace ProjectArtOfAll.UI
                 panelRect,
                 "返回",
                 PanelWidth - 28f - 238f,
-                368f,
+                458f,
                 238f,
                 46f,
                 InkBlack,
@@ -238,7 +260,7 @@ namespace ProjectArtOfAll.UI
 
             Label(panelRect, "Footer",
                 "设置会保存到 PlayerPrefs，下次启动沿用",
-                28f, 430f, PanelWidth - 56f, 22f,
+                28f, 522f, PanelWidth - 56f, 22f,
                 12, FontStyle.Normal, TextAnchor.MiddleCenter).color = MutedText;
 
             RefreshControls();
@@ -261,6 +283,8 @@ namespace ProjectArtOfAll.UI
                 }
             }
 
+            resolutionDropdown = null;
+            displayModeControl = null;
             followButton = null;
             followLabel = null;
             autoButton = null;
@@ -280,9 +304,22 @@ namespace ProjectArtOfAll.UI
             Transform panel = transform.Find("Panel");
             if (panel == null ||
                 panel.Find("HeaderBar") == null ||
-                panel.Find("CardScaleLabel") != null)
+                panel.Find("CardScaleLabel") != null ||
+                panel.Find("ResolutionLabel") == null ||
+                panel.Find("DisplayModeLabel") == null)
             {
                 RebuildHierarchyForMap2Style();
+                panel = transform.Find("Panel");
+            }
+
+            if (resolutionDropdown == null && panel != null)
+            {
+                resolutionDropdown = panel.GetComponentInChildren<ResolutionDropdownControl>(true);
+            }
+
+            if (displayModeControl == null && panel != null)
+            {
+                displayModeControl = panel.GetComponentInChildren<DisplayModeControl>(true);
             }
 
             EnsureDeveloperToggle();
@@ -361,7 +398,7 @@ namespace ProjectArtOfAll.UI
                 developerButton = MakeToggle(
                     panel,
                     "开发者模式",
-                    288f,
+                    380f,
                     () => GameSettings.DeveloperMode = !GameSettings.DeveloperMode,
                     "Button_DeveloperMode");
                 developerLabel = developerButton.GetComponentInChildren<Text>();
@@ -400,6 +437,16 @@ namespace ProjectArtOfAll.UI
         public void RefreshControls()
         {
             GameSettings.EnsureLoaded();
+
+            if (resolutionDropdown != null)
+            {
+                resolutionDropdown.Refresh();
+            }
+
+            if (displayModeControl != null)
+            {
+                displayModeControl.Refresh();
+            }
 
             if (followLabel != null)
             {
@@ -459,6 +506,11 @@ namespace ProjectArtOfAll.UI
 
         public void Hide()
         {
+            if (resolutionDropdown != null)
+            {
+                resolutionDropdown.CloseImmediate();
+            }
+
             gameObject.SetActive(false);
         }
 

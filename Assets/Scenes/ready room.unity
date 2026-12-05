@@ -571,7 +571,7 @@ MonoBehaviour:
   frameWidth: 3
   frameHeight: 2
   crossingDepth: 0.5
-  targetScene: MainGame
+  targetScene: 
 --- !u!1 &679239656
 GameObject:
   m_ObjectHideFlags: 0
@@ -729,7 +729,7 @@ MonoBehaviour:
   frameWidth: 3
   frameHeight: 2
   crossingDepth: 0.5
-  targetScene: MainGame
+  targetScene: 
 --- !u!1 &779777797
 GameObject:
   m_ObjectHideFlags: 0
@@ -1296,7 +1296,7 @@ MonoBehaviour:
   frameWidth: 3
   frameHeight: 2
   crossingDepth: 0.5
-  targetScene: MainGame
+  targetScene: 
 --- !u!1 &1218960002
 GameObject:
   m_ObjectHideFlags: 0
@@ -1559,7 +1559,7 @@ MonoBehaviour:
   frameWidth: 3
   frameHeight: 2
   crossingDepth: 0.5
-  targetScene: MainGame
+  targetScene: 
 --- !u!1 &1491481187
 GameObject:
   m_ObjectHideFlags: 0
