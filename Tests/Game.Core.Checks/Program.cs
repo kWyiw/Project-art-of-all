@@ -47,6 +47,7 @@ namespace ProjectArtOfAll.Core.Checks
                 CheckWarpTeleport();
                 CheckTeleportArrivalDirection();
                 CheckCardBandCommands();
+                CheckSellPaysCurrentValue();
                 CheckCardFusion();
                 CheckDeveloperGrantCard();
                 CheckBagCapacity();
@@ -1512,6 +1513,55 @@ namespace ProjectArtOfAll.Core.Checks
         /// <summary>
         /// 融合升级（CJ-5.11）：手里已有同名牌时，再获得一张不再占新格子，而是把那张牌升级。
         /// </summary>
+        /// <summary>
+        /// 出售必须按卡牌实例的当前价值结算，而不是按定义的基础价值或固定尺寸价。
+        /// 神秘饮料是规则指定的唯一出售额外加价牌。
+        /// </summary>
+        private static void CheckSellPaysCurrentValue()
+        {
+            CardDatabase catalog = CardDatabase.Instance;
+            int checkedCards = 0;
+            ulong seed = 30000UL;
+            foreach (CardDefinition definition in catalog.AllDefinitions)
+            {
+                if (definition.CannotSell)
+                {
+                    continue;
+                }
+
+                MatchController controller = new MatchController(CreateM3Graph(), seed++);
+                MatchPlayerState player = controller.State.Players[0];
+                player.Shards = 0;
+                CardInstance card = new CardInstance(
+                    90000 + checkedCards,
+                    definition);
+                card.ModifyValue(5);
+                Assert(
+                    player.TryAddCard(card, equipIfPossible: true),
+                    definition.DisplayName + " must fit for the sell-value probe.");
+
+                int expected = card.Value;
+                if (string.Equals(
+                        definition.BaseId,
+                        MatchEventCatalog.MysteryDrinkCardId,
+                        StringComparison.Ordinal))
+                {
+                    expected += 6;
+                }
+
+                controller.Submit(new SellCardCommand(player.Id, card.Uid));
+                Assert(
+                    player.Shards == expected,
+                    definition.DisplayName + " must sell for " +
+                    expected.ToString() + "g, got " +
+                    player.Shards.ToString() + "g.");
+                checkedCards++;
+            }
+
+            Console.WriteLine(
+                "[sell-value] checked=" + checkedCards.ToString());
+        }
+
         private static void CheckCardFusion()
         {
             MapGraph graph = CreateTestGraph();

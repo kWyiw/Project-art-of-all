@@ -4329,9 +4329,17 @@ namespace ProjectArtOfAll.Board
             TopLeftPlayerCardView topLeftCard = GetComponentInChildren<TopLeftPlayerCardView>(true);
             if (topLeftCard != null)
             {
-                topLeftCard.Refresh(combatCornerActive && combatLeftPlayer != null
+                MatchPlayerState localPlayer =
+                    boardGameplay != null ? boardGameplay.HumanPlayer : null;
+                if (localPlayer != null)
+                {
+                    humanPlayerId = localPlayer.Id;
+                }
+
+                MatchPlayerState shownPlayer = combatCornerActive && combatLeftPlayer != null
                     ? combatLeftPlayer
-                    : state.CurrentPlayer);
+                    : localPlayer ?? state.CurrentPlayer;
+                topLeftCard.Refresh(shownPlayer);
             }
             standeeClickPopup?.RefreshIfOpen(state);
 

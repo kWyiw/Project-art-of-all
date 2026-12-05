@@ -50,6 +50,10 @@ namespace ProjectArtOfAll.Board
         private bool devEditingWins;
         private bool devHitAreasInitialized;
 
+        public int DisplayedPlayerId => displayedPlayerId;
+        public int DisplayedShards => displayedShards;
+        public int DisplayedWins => displayedWins;
+
         private void Awake()
         {
             EnsureDevHitAreas();
