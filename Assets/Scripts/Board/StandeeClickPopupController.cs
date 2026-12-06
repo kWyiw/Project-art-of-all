@@ -42,6 +42,8 @@ namespace ProjectArtOfAll.Board
         private bool anchoredOnLeft;
 
         private Renderer focusedBaseRenderer;
+        private Material[] originalSharedMaterials;
+        private Material[] focusedMaterials;
         private Color[] originalBaseColors;
         private Color[] originalBaseEmissions;
         private bool[] originalEmissionEnabled;
@@ -81,6 +83,11 @@ namespace ProjectArtOfAll.Board
         }
 
         private void OnDisable()
+        {
+            ClearFocusedBase();
+        }
+
+        private void OnDestroy()
         {
             ClearFocusedBase();
         }
@@ -530,13 +537,16 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
+            originalSharedMaterials = baseRenderer.sharedMaterials;
             Material[] mats = baseRenderer.materials;
             if (mats == null || mats.Length == 0)
             {
+                originalSharedMaterials = null;
                 return;
             }
 
             focusedBaseRenderer = baseRenderer;
+            focusedMaterials = mats;
             pulseElapsed = 0f;
             originalBaseColors = new Color[mats.Length];
             originalBaseEmissions = new Color[mats.Length];
@@ -576,10 +586,12 @@ namespace ProjectArtOfAll.Board
         {
             if (focusedBaseRenderer == null)
             {
+                focusedMaterials = null;
+                originalSharedMaterials = null;
                 return;
             }
 
-            Material[] mats = focusedBaseRenderer.materials;
+            Material[] mats = focusedMaterials;
             if (mats != null && originalBaseColors != null)
             {
                 int count = Mathf.Min(mats.Length, originalBaseColors.Length);
@@ -608,7 +620,28 @@ namespace ProjectArtOfAll.Board
                 }
             }
 
+            if (originalSharedMaterials != null)
+            {
+                focusedBaseRenderer.sharedMaterials = originalSharedMaterials;
+            }
+
+            if (mats != null)
+            {
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    Material mat = mats[i];
+                    if (mat != null &&
+                        (originalSharedMaterials == null ||
+                         System.Array.IndexOf(originalSharedMaterials, mat) < 0))
+                    {
+                        Destroy(mat);
+                    }
+                }
+            }
+
             focusedBaseRenderer = null;
+            focusedMaterials = null;
+            originalSharedMaterials = null;
             originalBaseColors = null;
             originalBaseEmissions = null;
             originalEmissionEnabled = null;
@@ -621,7 +654,7 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
-            Material[] mats = focusedBaseRenderer.materials;
+            Material[] mats = focusedMaterials;
             if (mats == null || originalBaseColors == null)
             {
                 return;

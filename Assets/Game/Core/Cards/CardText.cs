@@ -1,7 +1,15 @@
+using System;
 using System.Collections.Generic;
 
 namespace ProjectArtOfAll.Core.Cards
 {
+    public enum EffectActivationScope
+    {
+        None = 0,
+        EquippedOnly = 1,
+        Always = 2
+    }
+
     /// <summary>
     /// Card face text. Kept in the pure kernel so the HUD, the headless simulator and the
     /// tests all describe a card the same way (and so "卡面文案" can be asserted in checks).
@@ -509,6 +517,188 @@ namespace ProjectArtOfAll.Core.Cards
             }
 
             return string.Join("，", parts);
+        }
+
+        public static EffectActivationScope LineActivationScope(CardDefinition card, string line)
+        {
+            if (card == null || string.IsNullOrWhiteSpace(line))
+            {
+                return EffectActivationScope.None;
+            }
+
+            string trimmed = line.Trim();
+            if (string.Equals(card.BaseId, "loose_change", StringComparison.Ordinal) ||
+                string.Equals(trimmed, "无法出售。", StringComparison.Ordinal) ||
+                string.Equals(trimmed, "无法出售", StringComparison.Ordinal) ||
+                IsActiveOnlyLine(card, trimmed))
+            {
+                return EffectActivationScope.None;
+            }
+
+            if (IsBoardRuleLine(trimmed))
+            {
+                return EffectActivationScope.Always;
+            }
+
+            if (card.Scope == CardScope.BattleOnly)
+            {
+                return EffectActivationScope.EquippedOnly;
+            }
+
+            bool hasCombatEffect =
+                (card.ActiveEffects != null && card.ActiveEffects.Count > 0) ||
+                (card.Auras != null && card.Auras.Count > 0) ||
+                HasCombatPassive(card.Passives);
+            return hasCombatEffect
+                ? EffectActivationScope.EquippedOnly
+                : EffectActivationScope.Always;
+        }
+
+        public static string ActivationLabel(EffectActivationScope scope)
+        {
+            switch (scope)
+            {
+                case EffectActivationScope.Always:
+                    return "随时生效";
+                case EffectActivationScope.EquippedOnly:
+                    return "装配时生效";
+                default:
+                    return string.Empty;
+            }
+        }
+
+        public static string ActivationSuffix(CardDefinition card, string line, bool bold = true)
+        {
+            string label = ActivationLabel(LineActivationScope(card, line));
+            if (string.IsNullOrEmpty(label))
+            {
+                return string.Empty;
+            }
+
+            return bold
+                ? string.Concat("  <b>", label, "</b>")
+                : string.Concat("  ", label);
+        }
+
+        public static string AppendActivationHint(CardDefinition card, string line, bool bold = true)
+        {
+            if (string.IsNullOrEmpty(line))
+            {
+                return string.Empty;
+            }
+
+            return string.Concat(line, ActivationSuffix(card, line, bold));
+        }
+
+        public static string DescriptionWithActivation(CardDefinition card, bool bold = true)
+        {
+            IReadOnlyList<string> designLines = CardDesignText.Lines(card);
+            if (designLines.Count > 0)
+            {
+                List<string> formatted = new List<string>(designLines.Count);
+                for (int index = 0; index < designLines.Count; index++)
+                {
+                    formatted.Add(AppendActivationHint(card, designLines[index], bold));
+                }
+
+                return string.Join(" ", formatted);
+            }
+
+            if (card == null)
+            {
+                return string.Empty;
+            }
+
+            List<string> parts = new List<string>();
+            foreach (CardEffect effect in card.ActiveEffects)
+            {
+                parts.Add(Effect(effect));
+            }
+
+            foreach (AuraDefinition aura in card.Auras)
+            {
+                parts.Add(AppendActivationHint(card, string.Concat("光环：", Aura(aura)), bold));
+            }
+
+            foreach (PassiveDefinition passive in card.Passives)
+            {
+                if (passive.Trigger == PassiveTrigger.CardSold)
+                {
+                    continue;
+                }
+
+                parts.Add(AppendActivationHint(card, string.Concat("被动：", Passive(passive)), bold));
+            }
+
+            string note = BoardNote(card);
+            if (note.Length > 0)
+            {
+                parts.Add(AppendActivationHint(card, note, bold));
+            }
+
+            return string.Join("，", parts);
+        }
+
+        private static bool IsActiveOnlyLine(CardDefinition card, string line)
+        {
+            if (line.StartsWith("主动：", StringComparison.Ordinal) ||
+                line.StartsWith("主动:", StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            // 铜锣烧第一行无「主动：」前缀但属于冷却触发的主动治疗效果。
+            if (card != null &&
+                string.Equals(card.BaseId, "dorayaki", StringComparison.Ordinal) &&
+                line.StartsWith("恢复", StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            return false;
+        }
+
+        private static bool HasCombatPassive(IReadOnlyList<PassiveDefinition> passives)
+        {
+            if (passives == null)
+            {
+                return false;
+            }
+
+            for (int index = 0; index < passives.Count; index++)
+            {
+                if (passives[index] != null && passives[index].Trigger != PassiveTrigger.CardSold)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool IsBoardRuleLine(string line)
+        {
+            bool hasSellTrigger =
+                line.Contains("出售时") ||
+                line.Contains("被出售") ||
+                line.Contains("出售废料") ||
+                line.Contains("出售卡牌") ||
+                line.Contains("卖掉") ||
+                line.Contains("商店出售");
+            return hasSellTrigger ||
+                   line.Contains("移动骰") ||
+                   line.Contains("战斗外") ||
+                   line.Contains("商店") ||
+                   line.Contains("每回合") ||
+                   line.Contains("回合开始") ||
+                   line.Contains("回合结束") ||
+                   line.Contains("每经过1回合") ||
+                   line.Contains("每轮结束") ||
+                   line.Contains("奖励地块") ||
+                   line.Contains("每次战斗后") ||
+                   line.Contains("摧毁你背包") ||
+                   line.Contains("价值+") ||
+                   line.Contains("价值根据");
         }
     }
 }

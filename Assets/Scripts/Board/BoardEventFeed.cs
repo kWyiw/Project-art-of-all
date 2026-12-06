@@ -297,7 +297,7 @@ namespace ProjectArtOfAll.Board
                     match.State.MonsterPhase == MonsterPhase.Late
                         ? "首领 "
                         : string.Empty,
-                    result.Battle.Right.DisplayName)
+                    string.IsNullOrEmpty(result.RightDisplayName) ? "怪物" : result.RightDisplayName)
                 : "玩家 " + (combat.DefenderId + 1);
             string who = "玩家 " + (combat.AttackerId + 1) + " 对 " + defender;
             if (result.IsDraw)

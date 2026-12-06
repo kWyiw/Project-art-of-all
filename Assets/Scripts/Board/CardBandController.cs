@@ -76,6 +76,17 @@ namespace ProjectArtOfAll.Board
         private bool isAnimatingDrawer;
         private Vector3 dragPointerOffset;
         private RectTransform slotDropHighlight;
+        private RectTransform sourceSwapHighlight;
+
+        private struct SlotSignature
+        {
+            public int Uid;
+            public int Column;
+            public string DefinitionId;
+            public int Value;
+            public int PermanentDiceModifier;
+            public int PermanentHealingModifier;
+        }
 
         private bool isCombatMode;
         private bool isPrepAdjustmentLocked;
@@ -88,11 +99,29 @@ namespace ProjectArtOfAll.Board
         private int combatOwnerRegeneration;
         private bool sellZonesDetached;
 
+        private bool hasRenderSignature;
+        private bool dragDetachedWidget;
+        private bool renderedPlayerNull;
+        private int renderedPlayerId;
+        private int renderedLevel;
+        private int renderedWins;
+        private int renderedBattleWidth;
+        private int renderedBagWidth;
+        private int renderedScaleMilli;
+        private int renderedBagRowWidthMilli;
+        private int renderedBattleRowWidthMilli;
+        private int presentationRevision;
+        private int renderedPresentationRevision;
+        private readonly List<SlotSignature> renderedBagSlots = new List<SlotSignature>(10);
+        private readonly List<SlotSignature> renderedBattleSlots = new List<SlotSignature>(10);
+
         public bool IsCombatLocked => isCombatMode || combatRevealT > 0.001f;
         public bool IsCardAdjustmentLocked => IsCombatLocked || isPrepAdjustmentLocked;
 
         internal void RefreshFromPresentationChange()
         {
+            presentationRevision++;
+            hasRenderSignature = false;
             if (root != null && !isCombatMode && lastPlayer != null && dragging == null)
             {
                 Refresh(lastPlayer);
@@ -527,13 +556,21 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
+            if (IsSameRenderedState(player))
+            {
+                pendingRefreshDuringDrag = false;
+                return;
+            }
+
             pendingRefreshDuringDrag = false;
+            dragDetachedWidget = false;
             ClearWidgets(bagWidgets);
             ClearWidgets(battleWidgets);
             selfCombatCards.Clear();
             if (player == null)
             {
                 battleCapacityLabel.text = "—";
+                RecordRenderedState(null);
                 return;
             }
 
@@ -546,6 +583,132 @@ namespace ProjectArtOfAll.Board
             battleSlots = player.BattleSlots.ToList();
             RenderRow(bagRow, bagCells, bagWidgets, bagSlots, false, LoadoutRules.BagCapacity);
             RenderRow(battleRow, battleCells, battleWidgets, battleSlots, true, capacity);
+            RecordRenderedState(player);
+        }
+
+        private bool IsSameRenderedState(MatchPlayerState player)
+        {
+            if (dragDetachedWidget || !hasRenderSignature || renderedPresentationRevision != presentationRevision)
+            {
+                return false;
+            }
+
+            if (renderedScaleMilli != Mathf.RoundToInt(scale * 1000f) ||
+                renderedBagRowWidthMilli != ResolveRowWidthMilli(bagRow) ||
+                renderedBattleRowWidthMilli != ResolveRowWidthMilli(battleRow))
+            {
+                return false;
+            }
+
+            if (player == null)
+            {
+                return renderedPlayerNull;
+            }
+
+            if (renderedPlayerNull ||
+                player.Id != renderedPlayerId ||
+                player.Level != renderedLevel ||
+                player.Wins != renderedWins ||
+                player.BattleCardWidth != renderedBattleWidth ||
+                player.BagCardWidth != renderedBagWidth)
+            {
+                return false;
+            }
+
+            return SlotsMatchSignature(player.BagSlots, renderedBagSlots) &&
+                   SlotsMatchSignature(player.BattleSlots, renderedBattleSlots);
+        }
+
+        private void RecordRenderedState(MatchPlayerState player)
+        {
+            hasRenderSignature = true;
+            renderedPresentationRevision = presentationRevision;
+            renderedScaleMilli = Mathf.RoundToInt(scale * 1000f);
+            renderedBagRowWidthMilli = ResolveRowWidthMilli(bagRow);
+            renderedBattleRowWidthMilli = ResolveRowWidthMilli(battleRow);
+
+            if (player == null)
+            {
+                renderedPlayerNull = true;
+                renderedBagSlots.Clear();
+                renderedBattleSlots.Clear();
+                return;
+            }
+
+            renderedPlayerNull = false;
+            renderedPlayerId = player.Id;
+            renderedLevel = player.Level;
+            renderedWins = player.Wins;
+            renderedBattleWidth = player.BattleCardWidth;
+            renderedBagWidth = player.BagCardWidth;
+            CopySlotSignatures(player.BagSlots, renderedBagSlots);
+            CopySlotSignatures(player.BattleSlots, renderedBattleSlots);
+        }
+
+        private int ResolveRowWidthMilli(RectTransform row)
+        {
+            float rowWidth = row != null && row.rect.width >= 1f
+                ? row.rect.width
+                : root != null ? root.rect.width : 0f;
+            return Mathf.RoundToInt(rowWidth * 1000f);
+        }
+
+        private static bool SlotsMatchSignature(
+            IReadOnlyList<CardSlot> slots,
+            List<SlotSignature> cached)
+        {
+            int count = slots != null ? slots.Count : 0;
+            if (count != cached.Count)
+            {
+                return false;
+            }
+
+            for (int index = 0; index < count; index++)
+            {
+                CardSlot slot = slots[index];
+                SlotSignature prev = cached[index];
+                int uid = slot.Card != null ? slot.Card.Uid : -1;
+                string defId = slot.Card != null ? slot.Card.Definition.Id : string.Empty;
+                int value = slot.Card != null ? slot.Card.Value : 0;
+                int diceMod = slot.Card != null ? slot.Card.PermanentDiceModifier : 0;
+                int healMod = slot.Card != null ? slot.Card.PermanentHealingModifier : 0;
+                if (prev.Uid != uid ||
+                    prev.Column != slot.Column ||
+                    prev.Value != value ||
+                    prev.PermanentDiceModifier != diceMod ||
+                    prev.PermanentHealingModifier != healMod ||
+                    !string.Equals(prev.DefinitionId, defId, System.StringComparison.Ordinal))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private static void CopySlotSignatures(
+            IReadOnlyList<CardSlot> slots,
+            List<SlotSignature> destination)
+        {
+            destination.Clear();
+            if (slots == null)
+            {
+                return;
+            }
+
+            for (int index = 0; index < slots.Count; index++)
+            {
+                CardSlot slot = slots[index];
+                destination.Add(new SlotSignature
+                {
+                    Uid = slot.Card != null ? slot.Card.Uid : -1,
+                    Column = slot.Column,
+                    DefinitionId = slot.Card != null ? slot.Card.Definition.Id : string.Empty,
+                    Value = slot.Card != null ? slot.Card.Value : 0,
+                    PermanentDiceModifier = slot.Card != null ? slot.Card.PermanentDiceModifier : 0,
+                    PermanentHealingModifier = slot.Card != null ? slot.Card.PermanentHealingModifier : 0
+                });
+            }
         }
 
         private void RenderRow(
@@ -879,6 +1042,8 @@ namespace ProjectArtOfAll.Board
             }
 
             HideTooltip();
+            dragDetachedWidget = true;
+            hasRenderSignature = false;
             dragging = handler.Card;
             draggingHandler = handler;
             RectTransform rect = (RectTransform)handler.transform;
@@ -928,51 +1093,41 @@ namespace ProjectArtOfAll.Board
             }
 
             bool sellable = dragging == null || !dragging.Definition.CannotSell;
-            bool overRight = ContainsPadded(sellZone, eventData, 18f);
-            bool overLeft = sellZoneLeft != null && ContainsPadded(sellZoneLeft, eventData, 18f);
+            bool overSlotRow = Contains(battleRow, eventData) || Contains(bagRow, eventData);
+            bool overRight = !overSlotRow && ContainsPadded(sellZone, eventData, 18f);
+            bool overLeft = !overSlotRow && sellZoneLeft != null && ContainsPadded(sellZoneLeft, eventData, 18f);
             UpdateSellZoneVisual(sellImage, sellLabel, overRight, sellable);
             UpdateSellZoneVisual(sellImageLeft, sellLabelLeft, overLeft, sellable);
             UpdateSlotDropHighlight(handler, eventData, overRight || overLeft);
         }
+
+        private struct DropResolution
+        {
+            public bool Valid;
+            public RectTransform Row;
+            public bool InBattle;
+            public int Column;
+            public bool IsSwap;
+            public int SpanSlots;
+            public RectTransform SourceRow;
+            public bool SourceInBattle;
+            public int SourceColumn;
+            public int SourceSpanSlots;
+        }
+
+        private readonly List<CardSlot> scratchSwapSlots = new List<CardSlot>(4);
+        private readonly List<CardSlot> resolvedSwapSlots = new List<CardSlot>(4);
+        private int swapPrimaryCardUid;
 
         private void UpdateSlotDropHighlight(
             CardBandDragHandler handler,
             PointerEventData eventData,
             bool overSell)
         {
-            if (overSell || dragging == null)
-            {
-                HideSlotDropHighlight();
-                return;
-            }
-
-            RectTransform targetRow = null;
-            List<CardSlot> targetSlots = null;
-            int targetCapacity = 0;
-            bool inBattle = false;
-
-            if (Contains(battleRow, eventData))
-            {
-                targetRow = battleRow;
-                targetSlots = battleSlots;
-                targetCapacity = battleCellCount;
-                inBattle = true;
-            }
-            else if (Contains(bagRow, eventData))
-            {
-                targetRow = bagRow;
-                targetSlots = bagSlots;
-                targetCapacity = LoadoutRules.BagCapacity;
-            }
-
-            if (targetRow == null || targetSlots == null)
-            {
-                HideSlotDropHighlight();
-                return;
-            }
-
-            int column = ColumnAt(targetRow, (RectTransform)handler.transform, eventData, targetSlots, dragging, targetCapacity);
-            if (column < 0)
+            DropResolution drop = overSell || handler == null || dragging == null
+                ? default
+                : ResolveDrop(dragging, handler.InBattle, (RectTransform)handler.transform, eventData);
+            if (!drop.Valid || drop.Row == null)
             {
                 HideSlotDropHighlight();
                 return;
@@ -987,25 +1142,82 @@ namespace ProjectArtOfAll.Board
                 hlImg.raycastTarget = false;
             }
 
-            slotDropHighlight.SetParent(targetRow, false);
+            bool isSwap = drop.IsSwap;
+            Image highlightImage = slotDropHighlight.GetComponent<Image>();
+            if (highlightImage != null)
+            {
+                highlightImage.color = isSwap
+                    ? new Color(0.97f, 0.78f, 0.06f, 0.28f)
+                    : new Color(0.08f, 0.10f, 0.14f, 0.16f);
+            }
+
+            int spanSlots = System.Math.Max(1, drop.SpanSlots);
+            float highlightWidth = SlotWidth * spanSlots + SlotGap * (spanSlots - 1);
+
+            slotDropHighlight.SetParent(drop.Row, false);
             slotDropHighlight.anchorMin = new Vector2(0f, 1f);
             slotDropHighlight.anchorMax = new Vector2(0f, 1f);
             slotDropHighlight.pivot = new Vector2(0f, 1f);
-            slotDropHighlight.anchoredPosition = new Vector2(ColumnX(column, inBattle), 0f);
-            slotDropHighlight.sizeDelta = new Vector2(WidthOf(dragging), targetRow.rect.height);
+            slotDropHighlight.anchoredPosition = new Vector2(ColumnX(drop.Column, drop.InBattle), 0f);
+            slotDropHighlight.sizeDelta = new Vector2(highlightWidth, drop.Row.rect.height);
 
-            // 放在槽道底板之上、卡牌控件之下
-            Transform track = targetRow.Find("SlotTrack");
-            if (track != null)
+            if (isSwap)
             {
-                slotDropHighlight.SetSiblingIndex(track.GetSiblingIndex() + 1);
+                // 互换提示需要浮在目标卡牌表面上方，否则会被目标卡底板挡住
+                slotDropHighlight.SetAsLastSibling();
             }
             else
             {
-                slotDropHighlight.SetAsFirstSibling();
+                // 空位放置放在槽道底板之上、卡牌控件之下
+                Transform track = drop.Row.Find("SlotTrack");
+                if (track != null)
+                {
+                    slotDropHighlight.SetSiblingIndex(track.GetSiblingIndex() + 1);
+                }
+                else
+                {
+                    slotDropHighlight.SetAsFirstSibling();
+                }
             }
 
             slotDropHighlight.gameObject.SetActive(true);
+            UpdateSourceSwapHighlight(drop, isSwap);
+        }
+
+        private void UpdateSourceSwapHighlight(DropResolution drop, bool isSwap)
+        {
+            if (!isSwap || drop.SourceRow == null || drop.SourceSpanSlots <= 0)
+            {
+                HideSourceSwapHighlight();
+                return;
+            }
+
+            if (sourceSwapHighlight == null)
+            {
+                GameObject srcHlObj = new GameObject("SourceSwapHighlight", typeof(RectTransform), typeof(Image));
+                sourceSwapHighlight = srcHlObj.GetComponent<RectTransform>();
+                Image srcImg = srcHlObj.GetComponent<Image>();
+                srcImg.color = new Color(0.97f, 0.78f, 0.06f, 0.22f);
+                srcImg.raycastTarget = false;
+            }
+
+            float srcWidth = SlotWidth * drop.SourceSpanSlots + SlotGap * (drop.SourceSpanSlots - 1);
+            sourceSwapHighlight.SetParent(drop.SourceRow, false);
+            sourceSwapHighlight.anchorMin = new Vector2(0f, 1f);
+            sourceSwapHighlight.anchorMax = new Vector2(0f, 1f);
+            sourceSwapHighlight.pivot = new Vector2(0f, 1f);
+            sourceSwapHighlight.anchoredPosition = new Vector2(ColumnX(drop.SourceColumn, drop.SourceInBattle), 0f);
+            sourceSwapHighlight.sizeDelta = new Vector2(srcWidth, drop.SourceRow.rect.height);
+            sourceSwapHighlight.SetAsLastSibling();
+            sourceSwapHighlight.gameObject.SetActive(true);
+        }
+
+        private void HideSourceSwapHighlight()
+        {
+            if (sourceSwapHighlight != null)
+            {
+                sourceSwapHighlight.gameObject.SetActive(false);
+            }
         }
 
         private void HideSlotDropHighlight()
@@ -1014,6 +1226,8 @@ namespace ProjectArtOfAll.Board
             {
                 slotDropHighlight.gameObject.SetActive(false);
             }
+
+            HideSourceSwapHighlight();
         }
 
         private void UpdateSellZoneVisual(Image img, Text label, bool over, bool sellable)
@@ -1073,7 +1287,7 @@ namespace ProjectArtOfAll.Board
 
             if (card == null)
             {
-                if (pendingRefreshDuringDrag)
+                if ((pendingRefreshDuringDrag || dragDetachedWidget) && lastPlayer != null)
                 {
                     Refresh(lastPlayer);
                 }
@@ -1081,8 +1295,11 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
-            if (ContainsPadded(sellZone, eventData, 18f) ||
-                (sellZoneLeft != null && ContainsPadded(sellZoneLeft, eventData, 18f)))
+            bool overBattle = Contains(battleRow, eventData);
+            bool overBag = !overBattle && Contains(bagRow, eventData);
+            if (!overBattle && !overBag &&
+                (ContainsPadded(sellZone, eventData, 18f) ||
+                 (sellZoneLeft != null && ContainsPadded(sellZoneLeft, eventData, 18f))))
             {
                 if (card.Definition.CannotSell)
                 {
@@ -1094,33 +1311,511 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
-            if (Contains(battleRow, eventData))
+            if (overBattle || overBag)
             {
-                int column = ColumnAt(battleRow, (RectTransform)handler.transform, eventData, battleSlots, card, battleCellCount);
-                if (column < 0)
+                DropResolution drop = ResolveDrop(card, handler.InBattle, (RectTransform)handler.transform, eventData);
+                if (!drop.Valid)
                 {
                     gameplay.RefreshCardBand();
                     return;
                 }
 
-                gameplay.SubmitCardMove(card.Uid, true, column);
-                return;
-            }
-
-            if (Contains(bagRow, eventData))
-            {
-                int column = ColumnAt(bagRow, (RectTransform)handler.transform, eventData, bagSlots, card, LoadoutRules.BagCapacity);
-                if (column < 0)
+                if (drop.IsSwap && resolvedSwapSlots.Count > 0 && swapPrimaryCardUid > 0)
                 {
-                    gameplay.RefreshCardBand();
+                    int[] targetUids = new int[resolvedSwapSlots.Count];
+                    for (int index = 0; index < resolvedSwapSlots.Count; index++)
+                    {
+                        targetUids[index] = resolvedSwapSlots[index].Card.Uid;
+                    }
+
+                    gameplay.SubmitCardSwap(swapPrimaryCardUid, targetUids);
                     return;
                 }
 
-                gameplay.SubmitCardMove(card.Uid, false, column);
+                gameplay.SubmitCardMove(card.Uid, drop.InBattle, drop.Column);
                 return;
             }
 
             gameplay.RefreshCardBand();
+        }
+
+        private DropResolution ResolveDrop(
+            CardInstance card,
+            bool sourceInBattle,
+            RectTransform cardRect,
+            PointerEventData eventData)
+        {
+            resolvedSwapSlots.Clear();
+            swapPrimaryCardUid = 0;
+            if (card == null || eventData == null)
+            {
+                return default;
+            }
+
+            RectTransform targetRow = null;
+            List<CardSlot> targetSlots = null;
+            int targetCapacity = 0;
+            bool inBattle = false;
+
+            if (Contains(battleRow, eventData))
+            {
+                targetRow = battleRow;
+                targetSlots = battleSlots;
+                targetCapacity = battleCellCount;
+                inBattle = true;
+            }
+            else if (Contains(bagRow, eventData))
+            {
+                targetRow = bagRow;
+                targetSlots = bagSlots;
+                targetCapacity = LoadoutRules.BagCapacity;
+            }
+
+            if (targetRow == null || targetSlots == null)
+            {
+                return default;
+            }
+
+            int size = System.Math.Max(1, card.Definition.SlotSize);
+            float cardStartFloat = VisualCardStartFloat(targetRow, cardRect, eventData, targetSlots, size, targetCapacity);
+            float cardCenterColFloat = cardStartFloat + size * 0.5f;
+            int wanted = Mathf.RoundToInt(cardStartFloat);
+            int pointerColumn = PointerColumnAt(targetRow, eventData, targetCapacity);
+            int freeColumn = CardSlotRules.NearestFreeColumn(
+                targetSlots,
+                size,
+                targetCapacity,
+                wanted,
+                card.Uid);
+            int usedWidth = SumSlotWidth(targetSlots, card.Uid);
+            bool canFitNormally = usedWidth + size <= targetCapacity && freeColumn >= 0;
+
+            List<CardSlot> sourceSlots = sourceInBattle ? battleSlots : bagSlots;
+            RectTransform sourceRow = sourceInBattle ? battleRow : bagRow;
+            int sourceCapacity = sourceInBattle ? battleCellCount : LoadoutRules.BagCapacity;
+            bool hasSelfSlot = TryFindCardSlot(sourceSlots, card.Uid, out CardSlot selfSlot);
+
+            bool hasSwapSpan = FindEqualWidthSwapSpan(
+                targetSlots,
+                targetCapacity,
+                card,
+                cardStartFloat,
+                pointerColumn,
+                out int swapSpanStart);
+            bool targetRowFullForSize =
+                CardSlotRules.FindFreeColumn(targetSlots, size, targetCapacity) < 0;
+            bool sameRowHoveredSwap =
+                sourceInBattle == inBattle &&
+                hasSwapSpan &&
+                (targetRowFullForSize ||
+                 (hasSelfSlot &&
+                  swapSpanStart != selfSlot.Column &&
+                  (freeColumn == selfSlot.Column || wanted == swapSpanStart)));
+
+            if ((!canFitNormally || sameRowHoveredSwap) && hasSwapSpan)
+            {
+                swapPrimaryCardUid = card.Uid;
+                return new DropResolution
+                {
+                    Valid = true,
+                    Row = targetRow,
+                    InBattle = inBattle,
+                    Column = swapSpanStart,
+                    IsSwap = true,
+                    SpanSlots = size
+                };
+            }
+
+            if (!canFitNormally || (sourceInBattle == inBattle && targetRowFullForSize))
+            {
+                if (FindReverseGroupSwapSpan(
+                        sourceSlots,
+                        sourceCapacity,
+                        targetSlots,
+                        targetCapacity,
+                        card,
+                        cardCenterColFloat,
+                        pointerColumn,
+                        out int reversePrimaryUid,
+                        out int reverseColumn,
+                        out int reverseSpan,
+                        out int sourceGroupStart))
+                {
+                    swapPrimaryCardUid = reversePrimaryUid;
+                    return new DropResolution
+                    {
+                        Valid = true,
+                        Row = targetRow,
+                        InBattle = inBattle,
+                        Column = reverseColumn,
+                        IsSwap = true,
+                        SpanSlots = reverseSpan,
+                        SourceRow = sourceRow,
+                        SourceInBattle = sourceInBattle,
+                        SourceColumn = sourceGroupStart,
+                        SourceSpanSlots = reverseSpan
+                    };
+                }
+            }
+
+            resolvedSwapSlots.Clear();
+            swapPrimaryCardUid = 0;
+            if (!canFitNormally)
+            {
+                return default;
+            }
+
+            return new DropResolution
+            {
+                Valid = true,
+                Row = targetRow,
+                InBattle = inBattle,
+                Column = freeColumn,
+                IsSwap = false,
+                SpanSlots = size
+            };
+        }
+
+        private float VisualCardStartFloat(
+            RectTransform row,
+            RectTransform cardRect,
+            PointerEventData eventData,
+            IReadOnlyList<CardSlot> slots,
+            int size,
+            int capacity)
+        {
+            float pitch = Mathf.Max(1f, SlotWidth + SlotGap);
+            float startX = row == battleRow ? BattleRowStartOffset() : 0f;
+            float unscaledWidth = SlotWidth * size + SlotGap * (size - 1);
+
+            if (cardRect != null && row != null)
+            {
+                Vector3 localCenter = new Vector3(
+                    cardRect.rect.width * 0.5f,
+                    -cardRect.rect.height * 0.5f,
+                    0f);
+                Vector3 worldCenter = cardRect.TransformPoint(localCenter);
+                float visualCenterX = row.InverseTransformPoint(worldCenter).x;
+                return (visualCenterX - startX - unscaledWidth * 0.5f) / pitch;
+            }
+
+            if (row != null && eventData != null &&
+                RectTransformUtility.ScreenPointToLocalPointInRectangle(
+                    row,
+                    eventData.position,
+                    CameraFor(),
+                    out Vector2 local))
+            {
+                return (local.x - startX - unscaledWidth * 0.5f) / pitch;
+            }
+
+            int fallback = CardSlotRules.FindFreeColumn(slots, size, capacity);
+            return fallback >= 0 ? fallback : 0f;
+        }
+
+        private int PointerColumnAt(
+            RectTransform row,
+            PointerEventData eventData,
+            int capacity)
+        {
+            if (row == null || eventData == null ||
+                !RectTransformUtility.ScreenPointToLocalPointInRectangle(
+                    row,
+                    eventData.position,
+                    CameraFor(),
+                    out Vector2 local))
+            {
+                return -1;
+            }
+
+            float pitch = SlotWidth + SlotGap;
+            float startX = row == battleRow ? BattleRowStartOffset() : 0f;
+            int col = Mathf.FloorToInt((local.x - startX) / Mathf.Max(1f, pitch));
+            return col >= 0 && col < capacity ? col : -1;
+        }
+
+        private static int SumSlotWidth(IReadOnlyList<CardSlot> slots, int ignoreUid)
+        {
+            if (slots == null)
+            {
+                return 0;
+            }
+
+            int width = 0;
+            for (int index = 0; index < slots.Count; index++)
+            {
+                CardSlot slot = slots[index];
+                if (slot.Card == null || slot.Card.Uid == ignoreUid)
+                {
+                    continue;
+                }
+
+                width += System.Math.Max(1, slot.Card.Definition.SlotSize);
+            }
+
+            return width;
+        }
+
+        private bool FindEqualWidthSwapSpan(
+            IReadOnlyList<CardSlot> slots,
+            int capacity,
+            CardInstance card,
+            float cardStartFloat,
+            int pointerColumn,
+            out int spanStartColumn)
+        {
+            resolvedSwapSlots.Clear();
+            spanStartColumn = -1;
+            if (slots == null || card == null)
+            {
+                return false;
+            }
+
+            int size = System.Math.Max(1, card.Definition.SlotSize);
+            int maxStart = capacity - size;
+            if (maxStart < 0)
+            {
+                return false;
+            }
+
+            float cardLeft = cardStartFloat;
+            float cardRight = cardStartFloat + size;
+            float cardCenter = cardStartFloat + size * 0.5f;
+
+            int bestStart = -1;
+            float bestCenterDelta = float.MaxValue;
+            float bestOverlap = -1f;
+            float bestPointerDelta = float.MaxValue;
+
+            for (int start = 0; start <= maxStart; start++)
+            {
+                float overlap = Mathf.Min(cardRight, start + size) - Mathf.Max(cardLeft, start);
+                bool containsPointer = pointerColumn >= start && pointerColumn < start + size;
+                if (overlap <= 0.05f && !containsPointer)
+                {
+                    continue;
+                }
+
+                if (!TryCollectExactSpan(slots, card.Uid, start, size, scratchSwapSlots))
+                {
+                    continue;
+                }
+
+                float centerDelta = Mathf.Abs(cardCenter - (start + size * 0.5f));
+                float pointerDelta = pointerColumn >= 0
+                    ? Mathf.Abs((start + (size - 1) * 0.5f) - pointerColumn)
+                    : 0f;
+                if (centerDelta < bestCenterDelta - 0.001f ||
+                    (Mathf.Abs(centerDelta - bestCenterDelta) <= 0.001f &&
+                     (overlap > bestOverlap + 0.001f ||
+                      (Mathf.Abs(overlap - bestOverlap) <= 0.001f && pointerDelta < bestPointerDelta))))
+                {
+                    bestCenterDelta = centerDelta;
+                    bestOverlap = overlap;
+                    bestPointerDelta = pointerDelta;
+                    bestStart = start;
+                    resolvedSwapSlots.Clear();
+                    for (int idx = 0; idx < scratchSwapSlots.Count; idx++)
+                    {
+                        resolvedSwapSlots.Add(scratchSwapSlots[idx]);
+                    }
+                }
+            }
+
+            if (bestStart >= 0)
+            {
+                spanStartColumn = bestStart;
+                return true;
+            }
+
+            return false;
+        }
+
+        private static bool TryCollectExactSpan(
+            IReadOnlyList<CardSlot> slots,
+            int draggedUid,
+            int startColumn,
+            int size,
+            List<CardSlot> output)
+        {
+            output.Clear();
+            int right = startColumn + size - 1;
+            int totalWidth = 0;
+
+            for (int index = 0; index < slots.Count; index++)
+            {
+                CardSlot slot = slots[index];
+                if (slot.Card == null)
+                {
+                    continue;
+                }
+
+                if (slot.Column <= right && slot.RightColumn >= startColumn)
+                {
+                    if (slot.Card.Uid == draggedUid ||
+                        slot.Column < startColumn ||
+                        slot.RightColumn > right)
+                    {
+                        output.Clear();
+                        return false;
+                    }
+
+                    totalWidth += System.Math.Max(1, slot.Card.Definition.SlotSize);
+                    output.Add(slot);
+                }
+            }
+
+            if (output.Count == 0 || totalWidth != size)
+            {
+                output.Clear();
+                return false;
+            }
+
+            return true;
+        }
+
+        private bool FindReverseGroupSwapSpan(
+            IReadOnlyList<CardSlot> sourceSlots,
+            int sourceCapacity,
+            IReadOnlyList<CardSlot> targetSlots,
+            int targetCapacity,
+            CardInstance draggedCard,
+            float cardCenterColFloat,
+            int pointerColumn,
+            out int primaryCardUid,
+            out int targetColumn,
+            out int targetSpan,
+            out int sourceGroupStart)
+        {
+            resolvedSwapSlots.Clear();
+            primaryCardUid = 0;
+            targetColumn = -1;
+            targetSpan = 0;
+            sourceGroupStart = -1;
+
+            if (!TryFindCardSlot(sourceSlots, draggedCard.Uid, out CardSlot sourceSlot) ||
+                targetSlots == null ||
+                targetCapacity <= 0)
+            {
+                return false;
+            }
+
+            int draggedSize = System.Math.Max(1, draggedCard.Definition.SlotSize);
+            int centerProbe = Mathf.FloorToInt(cardCenterColFloat);
+            CardSlot targetSlot = default;
+            bool foundTarget =
+                centerProbe >= 0 &&
+                centerProbe < targetCapacity &&
+                TryFindSlotAtColumn(targetSlots, centerProbe, out targetSlot) &&
+                targetSlot.Card != null &&
+                targetSlot.Card.Uid != draggedCard.Uid &&
+                targetSlot.Card.Definition.SlotSize > draggedSize;
+
+            if (!foundTarget &&
+                pointerColumn >= 0 &&
+                pointerColumn < targetCapacity &&
+                TryFindSlotAtColumn(targetSlots, pointerColumn, out targetSlot) &&
+                targetSlot.Card != null &&
+                targetSlot.Card.Uid != draggedCard.Uid &&
+                targetSlot.Card.Definition.SlotSize > draggedSize)
+            {
+                foundTarget = true;
+            }
+
+            if (!foundTarget)
+            {
+                return false;
+            }
+
+            int neededWidth = System.Math.Max(1, targetSlot.Card.Definition.SlotSize);
+            int minStart = Mathf.Max(0, sourceSlot.RightColumn - neededWidth + 1);
+            int maxStart = Mathf.Min(sourceSlot.Column, sourceCapacity - neededWidth);
+            if (minStart > maxStart)
+            {
+                return false;
+            }
+
+            bool sameRow = ReferenceEquals(sourceSlots, targetSlots);
+            int excludeUid = sameRow ? targetSlot.Card.Uid : -1;
+
+            // 从被拖卡牌本身向右展开优先（其次向左补足），保证悬停目标牌时选中的源牌组稳定不闪烁。
+            int bestStart = -1;
+            int bestShift = int.MaxValue;
+            for (int start = minStart; start <= maxStart; start++)
+            {
+                if (!TryCollectExactSpan(sourceSlots, excludeUid, start, neededWidth, scratchSwapSlots))
+                {
+                    continue;
+                }
+
+                int shift = Mathf.Abs(start - sourceSlot.Column);
+                if (shift < bestShift ||
+                    (shift == bestShift && start == sourceSlot.Column))
+                {
+                    bestShift = shift;
+                    bestStart = start;
+                    resolvedSwapSlots.Clear();
+                    for (int idx = 0; idx < scratchSwapSlots.Count; idx++)
+                    {
+                        resolvedSwapSlots.Add(scratchSwapSlots[idx]);
+                    }
+                }
+            }
+
+            if (bestStart < 0 || resolvedSwapSlots.Count == 0)
+            {
+                return false;
+            }
+
+            primaryCardUid = targetSlot.Card.Uid;
+            targetColumn = targetSlot.Column;
+            targetSpan = neededWidth;
+            sourceGroupStart = bestStart;
+            return true;
+        }
+
+        private static bool TryFindCardSlot(
+            IReadOnlyList<CardSlot> slots,
+            int cardUid,
+            out CardSlot foundSlot)
+        {
+            if (slots != null)
+            {
+                for (int index = 0; index < slots.Count; index++)
+                {
+                    CardSlot slot = slots[index];
+                    if (slot.Card != null && slot.Card.Uid == cardUid)
+                    {
+                        foundSlot = slot;
+                        return true;
+                    }
+                }
+            }
+
+            foundSlot = default;
+            return false;
+        }
+
+        private static bool TryFindSlotAtColumn(
+            IReadOnlyList<CardSlot> slots,
+            int column,
+            out CardSlot foundSlot)
+        {
+            if (slots != null && column >= 0)
+            {
+                for (int index = 0; index < slots.Count; index++)
+                {
+                    CardSlot slot = slots[index];
+                    if (slot.Card != null && slot.Column <= column && slot.RightColumn >= column)
+                    {
+                        foundSlot = slot;
+                        return true;
+                    }
+                }
+            }
+
+            foundSlot = default;
+            return false;
         }
 
         public void ToggleTooltip(CardBandDragHandler handler, Vector2 screenPosition)
@@ -1158,81 +1853,26 @@ namespace ProjectArtOfAll.Board
             PointerEventData eventData,
             float padding)
         {
-            Vector3[] corners = new Vector3[4];
-            rect.GetWorldCorners(corners);
-            Vector2 min;
-            Vector2 max;
-            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(
-                    rect,
-                    corners[0],
-                    CameraFor(),
-                    out min) ||
-                !RectTransformUtility.ScreenPointToLocalPointInRectangle(
-                    rect,
-                    corners[2],
-                    CameraFor(),
-                    out max))
-            {
-                return Contains(rect, eventData);
-            }
-
-            Vector2 local;
-            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(
-                    rect,
-                    eventData.position,
-                    CameraFor(),
-                    out local))
+            if (rect == null || eventData == null)
             {
                 return false;
             }
 
-            float pad = padding / Mathf.Max(0.0001f, scale);
-            return local.x >= min.x - pad &&
-                local.x <= max.x + pad &&
-                local.y >= min.y - pad &&
-                local.y <= max.y + pad;
-        }
-
-        /// <summary>
-        /// 鼠标落点换算成目标列：先按格距四舍五入到最近的格子，
-        /// 再在这一行里找最近的、放得下的空位（整块放不下就挪到旁边），
-        /// 于是留空、插空、贴边都能拖出来（R-CARD-011）。
-        /// </summary>
-        private int ColumnAt(
-            RectTransform row,
-            RectTransform cardRect,
-            PointerEventData eventData,
-            System.Collections.Generic.IReadOnlyList<CardSlot> slots,
-            CardInstance card,
-            int capacity)
-        {
-            float localX;
-            if (cardRect != null)
-            {
-                localX = row.InverseTransformPoint(cardRect.position).x;
-            }
-            else if (RectTransformUtility.ScreenPointToLocalPointInRectangle(
-                    row,
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(
+                    rect,
                     eventData.position,
                     CameraFor(),
                     out Vector2 local))
             {
-                localX = local.x;
-            }
-            else
-            {
-                return CardSlotRules.FindFreeColumn(slots, card.Definition.SlotSize, capacity);
+                return false;
             }
 
-            float pitch = SlotWidth + SlotGap;
-            float startX = row == battleRow ? BattleRowStartOffset() : 0f;
-            int wanted = Mathf.RoundToInt((localX - startX) / Mathf.Max(1f, pitch));
-            return CardSlotRules.NearestFreeColumn(
-                slots,
-                card.Definition.SlotSize,
-                capacity,
-                wanted,
-                card.Uid);
+            Rect bounds = rect.rect;
+            float pad = padding / Mathf.Max(0.0001f, scale);
+            return local.x >= bounds.xMin - pad &&
+                local.x <= bounds.xMax + pad &&
+                local.y >= bounds.yMin - pad &&
+                local.y <= bounds.yMax + pad;
         }
 
         private Camera CameraFor()
@@ -1285,6 +1925,7 @@ namespace ProjectArtOfAll.Board
             }
 
             isCombatMode = true;
+            hasRenderSignature = false;
             combatOverrideSlots = combatSlots;
             combatOverrideLevel = Mathf.Max(1, level);
             combatOverrideWins = Mathf.Max(0, ownerWins);

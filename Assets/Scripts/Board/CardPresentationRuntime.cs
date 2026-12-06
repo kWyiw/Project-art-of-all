@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Text;
 using ProjectArtOfAll.Core.Cards;
 using UnityEngine;
 
@@ -55,10 +57,38 @@ namespace ProjectArtOfAll.Board
                 CardDatabase.Instance.ResetDisplayNames();
             }
 
+            PrewarmCardNames();
+
             if (notify)
             {
                 NotifyChanged();
             }
+        }
+
+        private static void PrewarmCardNames()
+        {
+            if (!Application.isPlaying)
+            {
+                return;
+            }
+
+            IReadOnlyList<CardDefinition> all = CardDatabase.Instance.AllDefinitions;
+            if (all == null || all.Count == 0)
+            {
+                return;
+            }
+
+            StringBuilder sb = new StringBuilder(all.Count * 6);
+            for (int index = 0; index < all.Count; index++)
+            {
+                CardDefinition def = all[index];
+                if (def != null && !string.IsNullOrEmpty(def.DisplayName))
+                {
+                    sb.Append(def.DisplayName);
+                }
+            }
+
+            ProjectArtOfAll.UI.DynamicFontGuard.PrewarmUiText(sb.ToString());
         }
 
         public static void NotifyChanged()

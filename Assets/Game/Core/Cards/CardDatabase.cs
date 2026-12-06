@@ -550,7 +550,7 @@ namespace ProjectArtOfAll.Core.Cards
                 new Upgrade(cooldownSeconds: 5));
 
             // ── 三、特殊（2 张） ──────────────────────────────────────────────
-            // 自噬之蛇：右侧相邻牌所有数值 +100 修正（升级后左右都吃）。
+            // 自噬之蛇：右侧相邻牌所有数值 +20 修正（升级后左右都吃）。
             Add(
                 all,
                 Card(
@@ -560,14 +560,14 @@ namespace ProjectArtOfAll.Core.Cards
                         new AuraDefinition(
                             AuraTarget.AdjacentRight,
                             AuraStat.ValueBonus,
-                            100)
+                            20)
                     }),
                 new Upgrade(auras: new[]
                 {
                     new AuraDefinition(
                         AuraTarget.AllAdjacent,
                         AuraStat.ValueBonus,
-                        100)
+                        20)
                 }));
 
             // 黄金战车：Xd6 / Xd10 伤害，X 为当前价值；每次出售卡牌使它的价值 +1（棋盘层）。
@@ -862,7 +862,7 @@ namespace ProjectArtOfAll.Core.Cards
                 all,
                 Card(
                     "murder_weapon", "凶器", 1, 9,
-                    CardTag.Weapon | CardTag.Event, 1, both,
+                    CardTag.Weapon | CardTag.Event, 1, battle,
                     effects: new[] { Damage(3, 20) },
                     auras: new[]
                     {
@@ -891,7 +891,7 @@ namespace ProjectArtOfAll.Core.Cards
             all.Add(
                 Card(
                     "mother", "母体", 2, 0,
-                    CardTag.Companion | CardTag.Disease | CardTag.Event, 2, both,
+                    CardTag.Companion | CardTag.Disease | CardTag.Event, 2, battle,
                     auras: new[]
                     {
                         new AuraDefinition(

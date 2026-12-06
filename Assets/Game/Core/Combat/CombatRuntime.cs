@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using ProjectArtOfAll.Core.Cards;
 
 namespace ProjectArtOfAll.Core.Combat
@@ -21,9 +20,15 @@ namespace ProjectArtOfAll.Core.Combat
             PoisonBonus = snapshot.Bonus.PoisonBonus;
             BurnBonus = snapshot.Bonus.BurnBonus;
             RegenerationBonus = snapshot.Bonus.RegenerationBonus;
-            Cards = snapshot.BattleSlots
-                .Select(slot => new CombatCardRuntime(slot.Card, slot.Column))
-                .ToList();
+            ShieldBonus = 0;
+            Cards = new List<CombatCardRuntime>(snapshot.BattleSlots.Count);
+            for (int index = 0; index < snapshot.BattleSlots.Count; index++)
+            {
+                CardSlot slot = snapshot.BattleSlots[index];
+                Cards.Add(new CombatCardRuntime(slot.Card, slot.Column));
+            }
+
+            Cards.Sort((leftCard, rightCard) => leftCard.Column.CompareTo(rightCard.Column));
         }
 
         public CombatantSnapshot Snapshot { get; }
@@ -95,10 +100,17 @@ namespace ProjectArtOfAll.Core.Combat
 
         public IReadOnlyList<CombatCardRuntime> ActiveCards()
         {
-            return Cards
-                .Where(card => !card.IsDestroyed)
-                .OrderBy(card => card.Column)
-                .ToList();
+            List<CombatCardRuntime> active = new List<CombatCardRuntime>(Cards.Count);
+            for (int index = 0; index < Cards.Count; index++)
+            {
+                CombatCardRuntime card = Cards[index];
+                if (!card.IsDestroyed)
+                {
+                    active.Add(card);
+                }
+            }
+
+            return active;
         }
     }
 

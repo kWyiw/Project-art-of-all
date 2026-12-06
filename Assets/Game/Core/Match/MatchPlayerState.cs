@@ -277,6 +277,14 @@ namespace ProjectArtOfAll.Core.Match
                 : cards.TryMoveToBag(cardUid, column);
         }
 
+        internal bool TrySwapCards(int cardUid, IReadOnlyList<int> targetCardUids)
+        {
+            int battleCapacity = Level >= 6
+                ? LoadoutRules.BagCapacity
+                : LoadoutRules.GetBattleCapacity(Level);
+            return cards.TrySwapWithCards(cardUid, targetCardUids, battleCapacity);
+        }
+
         internal void ShiftBattleColumnsOnLevelUp(int previousLevel)
         {
             if (previousLevel < 1 || previousLevel >= 5 || Level <= previousLevel)

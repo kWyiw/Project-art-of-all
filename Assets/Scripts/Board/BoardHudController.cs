@@ -113,8 +113,10 @@ namespace ProjectArtOfAll.Board
         private TopRightEnemyCardView topRightEnemyCard;
         private TopEnemyCardBandView topEnemyCardBand;
         private CombatArenaPlaybackController combatArenaPlayback;
+        private TopLeftPlayerCardView topLeftPlayerCardView;
         private MatchPlayerState combatLeftPlayer;
         private bool combatCornerActive;
+        public bool IsCombatCornerActive => combatCornerActive;
         private float combatCornerSlideT;
         private const float CombatCornerSlideDuration = 0.28f;
         private const float TopRightHiddenY = 100f;
@@ -253,18 +255,22 @@ namespace ProjectArtOfAll.Board
 
         private void EnsureRoundBanner()
         {
-            if (roundBanner != null)
-            {
-                return;
-            }
-
-            RectTransform parent = ResolveOverlayParent();
-            roundBanner = FindOverlayComponent<BoardRoundBanner>(parent, "BoardRoundBanner");
             if (roundBanner == null)
             {
-                roundBanner = BoardRoundBanner.Create(
-                    parent,
-                    HudFont ?? BoardHudOverlayFactory.CreateFont());
+                RectTransform parent = ResolveOverlayParent();
+                roundBanner = FindOverlayComponent<BoardRoundBanner>(parent, "BoardRoundBanner");
+                if (roundBanner == null)
+                {
+                    roundBanner = BoardRoundBanner.Create(
+                        parent,
+                        HudFont ?? BoardHudOverlayFactory.CreateFont());
+                }
+            }
+
+            // 回合/阶段提示已迁移到棋盘中央黑色圆柱上表面，运行时隐藏旧顶部横幅并保留序列化引用以兼容烘焙校验。
+            if (Application.isPlaying && roundBanner != null && roundBanner.gameObject.activeSelf)
+            {
+                roundBanner.gameObject.SetActive(false);
             }
         }
 
@@ -1194,7 +1200,7 @@ namespace ProjectArtOfAll.Board
                     out Text detail);
                 name.text = card.Definition.DisplayName;
                 meta.text = CardText.Meta(card.Definition);
-                detail.text = CardText.Description(card.Definition);
+                detail.text = CardText.DescriptionWithActivation(card.Definition);
                 top += 68f;
             }
 
@@ -2826,8 +2832,7 @@ namespace ProjectArtOfAll.Board
 
             if (leftPlayer != null)
             {
-                TopLeftPlayerCardView topLeftCard = GetComponentInChildren<TopLeftPlayerCardView>(true);
-                topLeftCard?.Refresh(leftPlayer);
+                ResolveTopLeftPlayerCard()?.Refresh(leftPlayer);
             }
 
             if (topRightEnemyCard != null)
@@ -2887,8 +2892,7 @@ namespace ProjectArtOfAll.Board
 
             if (cachedState != null)
             {
-                TopLeftPlayerCardView topLeftCard = GetComponentInChildren<TopLeftPlayerCardView>(true);
-                topLeftCard?.Refresh(cachedState.CurrentPlayer);
+                ResolveTopLeftPlayerCard()?.Refresh(cachedState.CurrentPlayer);
             }
 
             RestoreNormalHudLayering();
@@ -4289,13 +4293,14 @@ namespace ProjectArtOfAll.Board
                 tileTooltip.Bind(boardGameplay);
             }
 
-            if (roundBanner != null && state.RoundNumber != bannerRound)
+            if (roundBanner != null && Application.isPlaying && roundBanner.gameObject.activeSelf)
+            {
+                roundBanner.gameObject.SetActive(false);
+            }
+
+            if (state.RoundNumber != bannerRound)
             {
                 bannerRound = state.RoundNumber;
-                roundBanner.Show(
-                    state.RoundNumber,
-                    "每 " + MatchController.GlobalGrantInterval + " 轮：全员 +" +
-                    MatchController.GlobalShardGrant + " 碎片");
             }
         }
 
@@ -4326,7 +4331,7 @@ namespace ProjectArtOfAll.Board
                 humanPlayerId = boardGameplay.HumanPlayer.Id;
             }
 
-            TopLeftPlayerCardView topLeftCard = GetComponentInChildren<TopLeftPlayerCardView>(true);
+            TopLeftPlayerCardView topLeftCard = ResolveTopLeftPlayerCard();
             if (topLeftCard != null)
             {
                 MatchPlayerState localPlayer =
@@ -4352,6 +4357,45 @@ namespace ProjectArtOfAll.Board
                     dossier.Show(shown);
                 }
             }
+        }
+
+        private TopLeftPlayerCardView ResolveTopLeftPlayerCard()
+        {
+            if (topLeftPlayerCardView != null &&
+                !string.Equals(
+                    topLeftPlayerCardView.gameObject.name,
+                    "StandeeClickPopup",
+                    StringComparison.Ordinal))
+            {
+                return topLeftPlayerCardView;
+            }
+
+            Transform named = transform.Find("TopLeftPlayerCard");
+            if (named != null)
+            {
+                topLeftPlayerCardView = named.GetComponent<TopLeftPlayerCardView>();
+                if (topLeftPlayerCardView != null)
+                {
+                    return topLeftPlayerCardView;
+                }
+            }
+
+            TopLeftPlayerCardView[] views = GetComponentsInChildren<TopLeftPlayerCardView>(true);
+            for (int index = 0; index < views.Length; index++)
+            {
+                TopLeftPlayerCardView view = views[index];
+                if (view != null &&
+                    !string.Equals(
+                        view.gameObject.name,
+                        "StandeeClickPopup",
+                        StringComparison.Ordinal))
+                {
+                    topLeftPlayerCardView = view;
+                    return view;
+                }
+            }
+
+            return null;
         }
 
         private int dossierPlayerId = -1;
@@ -4424,7 +4468,7 @@ namespace ProjectArtOfAll.Board
                 rewardView.Metas[index].color = fits
                     ? new Color(0.42f, 0.46f, 0.52f, 1f)
                     : new Color(0.84f, 0.22f, 0.20f, 1f);
-                rewardView.Details[index].text = CardText.Description(definition);
+                rewardView.Details[index].text = CardText.DescriptionWithActivation(definition);
                 rewardView.Buttons[index].interactable = fits;
                 UnityEngine.UI.Text take = rewardView.Buttons[index].transform.Find("Take")?.GetComponent<UnityEngine.UI.Text>();
                 if (take != null)
@@ -4718,7 +4762,7 @@ namespace ProjectArtOfAll.Board
                 bool purchasable = offer.IsAvailable && fits && canPay;
 
                 shopView.Names[index].text = definition.DisplayName;
-                shopView.Details[index].text = CardText.Description(definition);
+                shopView.Details[index].text = CardText.DescriptionWithActivation(definition);
 
                 string meta = CardText.Meta(definition);
                 if (offer.IsAvailable && !fits)

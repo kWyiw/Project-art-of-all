@@ -345,9 +345,9 @@ namespace ProjectArtOfAll.Core.Checks
                 "Crowbar must quote the design text verbatim.");
 
             CardDefinition snake = CardDatabase.Instance.Get("ouroboros");
-            Assert(CardText.Description(snake).Contains("100") &&
+            Assert(CardText.Description(snake).Contains("20") &&
                    CardText.Description(snake).Contains("数值"),
-                "自噬之蛇 must read as a +100 value aura.");
+                "自噬之蛇 must read as a +20 value aura.");
 
             CardDefinition fire = CardDatabase.Instance.Get("campfire");
             Assert(CardText.Description(fire).Contains("多重释放"),
@@ -417,11 +417,11 @@ namespace ProjectArtOfAll.Core.Checks
             Assert(LoadoutPreview.DiceModifier(apart, 1) == 2,
                 "相邻的消防斧必须吃到 +2。");
 
-            // 自噬之蛇：右侧相邻牌的结算数值 +100。
+            // 自噬之蛇：右侧相邻牌的结算数值 +20。
             CardInstance snake = new CardInstance(4, CardDatabase.Instance.Get("ouroboros"));
             CardInstance[] snakePair = { snake, crowbar };
-            Assert(LoadoutPreview.ValueBonus(snakePair, 1) == 100,
-                "自噬之蛇右侧的牌必须拿到 +100 数值。");
+            Assert(LoadoutPreview.ValueBonus(snakePair, 1) == 20,
+                "自噬之蛇右侧的牌必须拿到 +20 数值。");
             Assert(LoadoutPreview.ValueBonus(new[] { crowbar, snake }, 0) == 0,
                 "自噬之蛇只影响它右侧的那张牌。");
             Assert(LoadoutPreview.Describe(snakePair, 1) != null,
@@ -609,12 +609,49 @@ namespace ProjectArtOfAll.Core.Checks
 
             foreach (string id in new[]
                      {
-                         "whetstone", "duct_tape", "special_rubber", "ouroboros"
+                         "whetstone", "duct_tape", "special_rubber", "ouroboros",
+                         "shredder", "pay_to_win_arcade", "murder_weapon", "mother"
                      })
             {
                 Assert(catalog.Get(id).Scope == CardScope.BattleOnly,
                     string.Concat(id, " has only combat effects and must be BattleOnly."));
             }
+
+            // 局内与局外被动标签分类（装配时生效 vs 随时生效；主动效果不附带提示）校验。
+            CardDefinition crowbarCard = catalog.Get("crowbar");
+            Assert(CardText.LineActivationScope(crowbarCard, CardDesignText.Lines(crowbarCard)[0]) == EffectActivationScope.None &&
+                   !CardText.DescriptionWithActivation(crowbarCard).Contains("生效"),
+                "Active-only lines must not append an activation condition.");
+
+            CardDefinition shredderCard = catalog.Get("shredder");
+            IReadOnlyList<string> shredderLines = CardDesignText.Lines(shredderCard);
+            Assert(shredderLines.Count == 2 &&
+                   CardText.LineActivationScope(shredderCard, shredderLines[0]) == EffectActivationScope.None &&
+                   CardText.LineActivationScope(shredderCard, shredderLines[1]) == EffectActivationScope.EquippedOnly,
+                "Shredder active line must have no condition and its combat-start passive must read as 装配时生效.");
+
+            CardDefinition luckyDieCard = catalog.Get("lucky_die");
+            IReadOnlyList<string> luckyDieLines = CardDesignText.Lines(luckyDieCard);
+            Assert(luckyDieLines.Count == 1 &&
+                   CardText.LineActivationScope(luckyDieCard, luckyDieLines[0]) == EffectActivationScope.Always,
+                "Lucky die out-of-combat passive must read as 随时生效.");
+
+            CardDefinition savingsCard = catalog.Get("savings_fund");
+            IReadOnlyList<string> savingsLines = CardDesignText.Lines(savingsCard);
+            Assert(savingsLines.Count == 2 &&
+                   CardText.LineActivationScope(savingsCard, savingsLines[0]) == EffectActivationScope.EquippedOnly &&
+                   CardText.LineActivationScope(savingsCard, savingsLines[1]) == EffectActivationScope.Always,
+                "Savings fund must mark its BattleStart passive as 装配时生效 and its sell growth as 随时生效.");
+
+            CardDefinition recyclerCard = catalog.Get("recycler");
+            IReadOnlyList<string> recyclerLines = CardDesignText.Lines(recyclerCard);
+            Assert(recyclerLines.Count == 2 &&
+                   CardText.LineActivationScope(recyclerCard, recyclerLines[0]) == EffectActivationScope.EquippedOnly &&
+                   CardText.LineActivationScope(recyclerCard, recyclerLines[1]) == EffectActivationScope.Always,
+                "Recycler must mark its combat aura as 装配时生效 and its shard bonus as 随时生效.");
+
+            Assert(CardText.DescriptionWithActivation(luckyDieCard).Contains("<b>随时生效</b>"),
+                "DescriptionWithActivation must append bold 随时生效 tag.");
 
             Assert(
                 catalog.Get("mystery_drink").Scope == CardScope.BagAndBattle,
@@ -1713,6 +1750,154 @@ namespace ProjectArtOfAll.Core.Checks
             Assert(
                 fragmented.BagWidth == 7,
                 "Repacking must preserve every card and the new card's width.");
+
+            // 双方都装满（手牌/战斗栏 4/4c + 背包 10/10c）时，同宽牌必须可以跨区或同排互换，不同宽牌必须拒绝。
+            MapGraph swapGraph = MapGraph.Create(
+                new[]
+                {
+                    new MapNode(0, TileType.Home, 0, 1),
+                    new MapNode(1, TileType.Neutral, -1, 2),
+                    new MapNode(2, TileType.Home, 1, 3),
+                    new MapNode(3, TileType.Neutral, -1, 4),
+                    new MapNode(4, TileType.Home, 2, 5),
+                    new MapNode(5, TileType.Neutral, -1, 6),
+                    new MapNode(6, TileType.Home, 3, 7),
+                    new MapNode(7, TileType.Neutral, -1, 0)
+                },
+                playerCount: 4);
+            MatchController swapMatch = new MatchController(swapGraph, 777UL);
+            MatchPlayerState swapActor = swapMatch.State.CurrentPlayer;
+            CardInstance b1 = new CardInstance(9101, CardDatabase.Instance.Get("crowbar"));       // 1c
+            CardInstance b2 = new CardInstance(9102, CardDatabase.Instance.Get("nuclear_water")); // 1c
+            CardInstance b3 = new CardInstance(9103, CardDatabase.Instance.Get("car_door"));      // 2c
+            Assert(swapActor.TryAddCard(b1, equipIfPossible: true), "Add 1c battle card 1.");
+            Assert(swapActor.TryAddCard(b2, equipIfPossible: true), "Add 1c battle card 2.");
+            Assert(swapActor.TryAddCard(b3, equipIfPossible: true), "Add 2c battle card.");
+            for (int idx = 0; idx < 4; idx++)
+            {
+                Assert(swapActor.TryAddCard(
+                    new CardInstance(9200 + idx, CardDatabase.Instance.Get("car_door")),
+                    equipIfPossible: false), "Fill bag with 2c cards.");
+            }
+            CardInstance bagOne = new CardInstance(9204, CardDatabase.Instance.Get("crowbar"));
+            CardInstance bagOneB = new CardInstance(9205, CardDatabase.Instance.Get("nuclear_water"));
+            Assert(swapActor.TryAddCard(bagOne, equipIfPossible: false), "Fill bag 9c.");
+            Assert(swapActor.TryAddCard(bagOneB, equipIfPossible: false), "Fill bag 10c.");
+            Assert(swapActor.BattleCardWidth == 4 && swapActor.BagCardWidth == 10,
+                "Both battle and bag rows must be completely full before swap checks.");
+
+            CardInstance bagTwo = swapActor.BagCards.First(c => c.Uid == 9200);
+            int b3Col = swapActor.ColumnOf(b3.Uid);
+            int bagTwoCol = swapActor.ColumnOf(bagTwo.Uid);
+            swapMatch.Submit(new SwapCardsCommand(swapActor.Id, bagTwo.Uid, b3.Uid));
+            Assert(swapActor.IsEquipped(bagTwo) && !swapActor.IsEquipped(b3),
+                "Swapping equal-width 2c cards when both rows are full must move bagTwo into battle and b3 into bag.");
+            Assert(swapActor.ColumnOf(bagTwo.Uid) == b3Col && swapActor.ColumnOf(b3.Uid) == bagTwoCol,
+                "Cross-row swap must preserve exact target columns.");
+            Assert(swapActor.BattleCardWidth == 4 && swapActor.BagCardWidth == 10,
+                "Cross-row swap must preserve row widths.");
+
+            int b1Col = swapActor.ColumnOf(b1.Uid);
+            int b2Col = swapActor.ColumnOf(b2.Uid);
+            swapMatch.Submit(new SwapCardsCommand(swapActor.Id, b1.Uid, b2.Uid));
+            Assert(swapActor.ColumnOf(b1.Uid) == b2Col && swapActor.ColumnOf(b2.Uid) == b1Col,
+                "Same-row equal-width swap in a full battle row must exchange columns.");
+
+            bool mismatchRejected = false;
+            try
+            {
+                swapMatch.Submit(new SwapCardsCommand(swapActor.Id, b1.Uid, bagTwo.Uid));
+            }
+            catch (InvalidOperationException)
+            {
+                mismatchRejected = true;
+            }
+            Assert(mismatchRejected, "Swapping cards of different widths (1c vs 2c) must be rejected.");
+
+            // 多张相邻卡牌同总宽互换：2c ↔ 1c+1c（跨栏）、3c ↔ 1c+1c+1c、3c ↔ 1c+2c，以及非相邻带空格的 1c+1c 必须拒绝。
+            int twoCol = swapActor.ColumnOf(bagTwo.Uid);
+            int bagOneCol = swapActor.ColumnOf(bagOne.Uid);
+            int bagOneBCol = swapActor.ColumnOf(bagOneB.Uid);
+            swapMatch.Submit(new SwapCardsCommand(swapActor.Id, bagTwo.Uid, new[] { bagOne.Uid, bagOneB.Uid }));
+            Assert(!swapActor.IsEquipped(bagTwo) && swapActor.IsEquipped(bagOne) && swapActor.IsEquipped(bagOneB),
+                "2c card in battle must swap with two adjacent 1c cards in bag.");
+            Assert(swapActor.ColumnOf(bagTwo.Uid) == System.Math.Min(bagOneCol, bagOneBCol) &&
+                   swapActor.ColumnOf(bagOne.Uid) == twoCol &&
+                   swapActor.ColumnOf(bagOneB.Uid) == twoCol + 1,
+                "Swapping 2c with two adjacent 1c cards must preserve relative offsets.");
+            Assert(swapActor.BattleCardWidth == 4 && swapActor.BagCardWidth == 10,
+                "Group swap 2c <-> 1c+1c must preserve row capacities.");
+
+            MatchController threeSwapMatch = new MatchController(swapGraph, 778UL);
+            MatchPlayerState threeActor = threeSwapMatch.State.CurrentPlayer;
+            threeActor.Level = 4;
+            Assert(threeActor.Level >= 4, "Level 4 unlocks 10c battle capacity for 3c swap tests.");
+
+            CardInstance t3 = new CardInstance(9301, CardDatabase.Instance.Get("rusted_blade")); // 3c
+            CardInstance t3b = new CardInstance(9302, CardDatabase.Instance.Get("chainsaw"));    // 3c
+            CardInstance t2 = new CardInstance(9303, CardDatabase.Instance.Get("car_door"));     // 2c
+            CardInstance t2b = new CardInstance(9304, CardDatabase.Instance.Get("generator"));   // 2c
+            Assert(threeActor.TryAddCard(t3, equipIfPossible: true), "Equip 3c rusted_blade.");
+            Assert(threeActor.TryAddCard(t3b, equipIfPossible: true), "Equip 3c chainsaw.");
+            Assert(threeActor.TryAddCard(t2, equipIfPossible: true), "Equip 2c car_door.");
+            Assert(threeActor.TryAddCard(t2b, equipIfPossible: true), "Equip 2c generator.");
+
+            CardInstance o1 = new CardInstance(9401, CardDatabase.Instance.Get("crowbar"));       // 1c
+            CardInstance o2 = new CardInstance(9402, CardDatabase.Instance.Get("nuclear_water")); // 1c
+            CardInstance o3 = new CardInstance(9403, CardDatabase.Instance.Get("mineral_water")); // 1c
+            CardInstance o1b = new CardInstance(9404, CardDatabase.Instance.Get("hardtack"));     // 1c
+            CardInstance o2b = new CardInstance(9405, CardDatabase.Instance.Get("car_door"));     // 2c
+            CardInstance fill1 = new CardInstance(9406, CardDatabase.Instance.Get("chainsaw"));   // 3c
+            CardInstance fill2 = new CardInstance(9407, CardDatabase.Instance.Get("concrete_block")); // 1c
+            Assert(threeActor.TryAddCard(o1, equipIfPossible: false), "Add 1c o1.");
+            Assert(threeActor.TryAddCard(o2, equipIfPossible: false), "Add 1c o2.");
+            Assert(threeActor.TryAddCard(o3, equipIfPossible: false), "Add 1c o3.");
+            Assert(threeActor.TryAddCard(o1b, equipIfPossible: false), "Add 1c o1b.");
+            Assert(threeActor.TryAddCard(o2b, equipIfPossible: false), "Add 2c o2b.");
+            Assert(threeActor.TryAddCard(fill1, equipIfPossible: false), "Add 3c fill1.");
+            Assert(threeActor.TryAddCard(fill2, equipIfPossible: false), "Add 1c fill2.");
+            Assert(threeActor.BattleCardWidth == 10 && threeActor.BagCardWidth == 10,
+                "Level-4 10c battle and 10c bag must both be completely full.");
+
+            int t3Col = threeActor.ColumnOf(t3.Uid);
+            threeSwapMatch.Submit(new SwapCardsCommand(threeActor.Id, t3.Uid, new[] { o1.Uid, o2.Uid, o3.Uid }));
+            Assert(!threeActor.IsEquipped(t3) && threeActor.IsEquipped(o1) && threeActor.IsEquipped(o2) && threeActor.IsEquipped(o3),
+                "3c card must swap with three adjacent 1c cards when both rows are full.");
+            Assert(threeActor.ColumnOf(t3.Uid) == 0 &&
+                   threeActor.ColumnOf(o1.Uid) == t3Col &&
+                   threeActor.ColumnOf(o2.Uid) == t3Col + 1 &&
+                   threeActor.ColumnOf(o3.Uid) == t3Col + 2,
+                "Swapping 3c with 1c+1c+1c must keep contiguous column layout.");
+
+            int t3bCol = threeActor.ColumnOf(t3b.Uid);
+            threeSwapMatch.Submit(new SwapCardsCommand(threeActor.Id, t3b.Uid, new[] { o1b.Uid, o2b.Uid }));
+            Assert(!threeActor.IsEquipped(t3b) && threeActor.IsEquipped(o1b) && threeActor.IsEquipped(o2b),
+                "3c card must swap with 1c + 2c when both rows are full.");
+            Assert(threeActor.ColumnOf(t3b.Uid) == 3 &&
+                   threeActor.ColumnOf(o1b.Uid) == t3bCol &&
+                   threeActor.ColumnOf(o2b.Uid) == t3bCol + 1,
+                "Swapping 3c with 1c+2c must preserve exact offsets.");
+            Assert(threeActor.BattleCardWidth == 10 && threeActor.BagCardWidth == 10,
+                "Multi-card 3c swaps must keep both rows at 10/10c.");
+
+            // 反向同宽组换位：1c+2c（战斗栏 [o1b, o2b]）↔ 3c（背包 t3b），再互换还原。
+            threeSwapMatch.Submit(new SwapCardsCommand(threeActor.Id, t3b.Uid, new[] { o1b.Uid, o2b.Uid }));
+            Assert(threeActor.IsEquipped(t3b) && !threeActor.IsEquipped(o1b) && !threeActor.IsEquipped(o2b),
+                "Reverse group swap (1c+2c in battle <-> 3c in bag) must succeed cleanly.");
+
+            // 非相邻的两张 1c（中间隔着空列）不能与 2c 互换。
+            threeActor.TrySellCard(o2.Uid, out _);
+            bool nonAdjacentRejected = false;
+            try
+            {
+                threeSwapMatch.Submit(new SwapCardsCommand(threeActor.Id, t2.Uid, new[] { o1.Uid, o3.Uid }));
+            }
+            catch (InvalidOperationException)
+            {
+                nonAdjacentRejected = true;
+            }
+            Assert(nonAdjacentRejected, "Non-adjacent 1c cards with a gap between them must not swap with a 2c card.");
+
             Console.WriteLine(
                 $"[bagspace] bag={collection.BagWidth} battle={collection.BattleWidth}");
         }
@@ -2296,6 +2481,13 @@ namespace ProjectArtOfAll.Core.Checks
             if (monster != null)
             {
                 AssertReplayMatchesResult(monster, "monster");
+                string expectedRightName = monster.Battle?.Right?.DisplayName;
+                monster.ReleasePlaybackData();
+                Assert(
+                    monster.Battle == null &&
+                    monster.Timeline.Count == 0 &&
+                    monster.RightDisplayName == expectedRightName,
+                    "ReleasePlaybackData must clear Battle and Timeline while preserving RightDisplayName.");
             }
 
             // 带治疗的对局必须能对上：回放层曾经漏掉 HealthRestoredEvent，
@@ -2467,8 +2659,8 @@ namespace ProjectArtOfAll.Core.Checks
                         !gameEvent.IgnoresShield)
                     .ToList();
             Assert(
-                forced.Count > 0 && forced.All(hit => hit.Amount > 100 && hit.Amount <= 106),
-                "Ouroboros must add +100 to every number the right neighbour resolves.");
+                forced.Count > 0 && forced.All(hit => hit.Amount > 20 && hit.Amount <= 26),
+                "Ouroboros must add +20 to every number the right neighbour resolves.");
 
             CombatSimulation taped = new CombatSimulation(
                 CombatOf(new[] { "duct_tape", "crowbar" }, new[] { "car_door" }),

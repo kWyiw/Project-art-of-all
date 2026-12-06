@@ -255,6 +255,118 @@ namespace ProjectArtOfAll.Core.Match
             return TryMoveBetween(battleSlots, bagSlots, card, target);
         }
 
+        /// <summary>两张或同总宽的连续相邻卡牌组互换位置（如 3c ↔ 1c+1c+1c / 1c+2c）。</summary>
+        public bool TrySwapCards(int firstCardUid, int secondCardUid, int battleCapacity)
+        {
+            return TrySwapWithCards(firstCardUid, new[] { secondCardUid }, battleCapacity);
+        }
+
+        /// <summary>
+        /// 将 <paramref name="cardUid"/> 与目标行内一段连续相邻且总宽度相等的卡牌组互换位置，
+        /// 保证两排总宽度与各自列排布严格保持合法（支持跨排及同排满容重排）。
+        /// </summary>
+        public bool TrySwapWithCards(
+            int cardUid,
+            IReadOnlyList<int> targetCardUids,
+            int battleCapacity)
+        {
+            if (targetCardUids == null || targetCardUids.Count == 0)
+            {
+                return false;
+            }
+
+            if (!TryLocateSlot(cardUid, out List<CardSlot> sourceList, out int sourceIndex))
+            {
+                return false;
+            }
+
+            CardSlot sourceSlot = sourceList[sourceIndex];
+            if (sourceSlot.Card == null)
+            {
+                return false;
+            }
+
+            int neededSize = sourceSlot.Card.Definition.SlotSize;
+            List<CardSlot> targetList = null;
+            List<CardSlot> resolvedTargets = new List<CardSlot>(targetCardUids.Count);
+            HashSet<int> seenTargetUids = new HashSet<int>();
+            int totalTargetWidth = 0;
+
+            for (int index = 0; index < targetCardUids.Count; index++)
+            {
+                int targetUid = targetCardUids[index];
+                if (targetUid == cardUid || !seenTargetUids.Add(targetUid))
+                {
+                    return false;
+                }
+
+                if (!TryLocateSlot(targetUid, out List<CardSlot> foundList, out int foundIndex))
+                {
+                    return false;
+                }
+
+                CardSlot foundSlot = foundList[foundIndex];
+                if (foundSlot.Card == null)
+                {
+                    return false;
+                }
+
+                if (targetList == null)
+                {
+                    targetList = foundList;
+                }
+                else if (!ReferenceEquals(targetList, foundList))
+                {
+                    return false;
+                }
+
+                totalTargetWidth += foundSlot.Card.Definition.SlotSize;
+                resolvedTargets.Add(foundSlot);
+            }
+
+            if (targetList == null || totalTargetWidth != neededSize)
+            {
+                return false;
+            }
+
+            resolvedTargets.Sort((leftSlot, rightSlot) => leftSlot.Column.CompareTo(rightSlot.Column));
+            int minTargetColumn = resolvedTargets[0].Column;
+            int maxTargetRight = resolvedTargets[resolvedTargets.Count - 1].RightColumn;
+            if (maxTargetRight - minTargetColumn + 1 != neededSize)
+            {
+                // 目标卡牌之间存在空格，不构成连续相邻的同宽区域
+                return false;
+            }
+
+            int sourceCapacity = ReferenceEquals(sourceList, battleSlots)
+                ? battleCapacity
+                : LoadoutRules.BagCapacity;
+            int targetCapacity = ReferenceEquals(targetList, battleSlots)
+                ? battleCapacity
+                : LoadoutRules.BagCapacity;
+            if (sourceSlot.Column < 0 || sourceSlot.Column + neededSize > sourceCapacity ||
+                minTargetColumn < 0 || minTargetColumn + neededSize > targetCapacity)
+            {
+                return false;
+            }
+
+            Remove(sourceList, cardUid);
+            for (int index = 0; index < resolvedTargets.Count; index++)
+            {
+                Remove(targetList, resolvedTargets[index].Card.Uid);
+            }
+
+            targetList.Add(new CardSlot(minTargetColumn, sourceSlot.Card));
+            for (int index = 0; index < resolvedTargets.Count; index++)
+            {
+                CardSlot targetSlot = resolvedTargets[index];
+                int offset = targetSlot.Column - minTargetColumn;
+                sourceList.Add(new CardSlot(sourceSlot.Column + offset, targetSlot.Card));
+            }
+
+            return true;
+        }
+
         internal void ShiftBattleColumns(int delta)
         {
             if (delta <= 0 || battleSlots.Count == 0)
@@ -493,6 +605,33 @@ namespace ProjectArtOfAll.Core.Match
         private static void Remove(List<CardSlot> slots, int cardUid)
         {
             slots.RemoveAll(slot => slot.Card != null && slot.Card.Uid == cardUid);
+        }
+
+        private bool TryLocateSlot(int cardUid, out List<CardSlot> ownerList, out int slotIndex)
+        {
+            for (int index = 0; index < bagSlots.Count; index++)
+            {
+                if (bagSlots[index].Card != null && bagSlots[index].Card.Uid == cardUid)
+                {
+                    ownerList = bagSlots;
+                    slotIndex = index;
+                    return true;
+                }
+            }
+
+            for (int index = 0; index < battleSlots.Count; index++)
+            {
+                if (battleSlots[index].Card != null && battleSlots[index].Card.Uid == cardUid)
+                {
+                    ownerList = battleSlots;
+                    slotIndex = index;
+                    return true;
+                }
+            }
+
+            ownerList = null;
+            slotIndex = -1;
+            return false;
         }
 
         private static CardSlot? Find(List<CardSlot> slots, int cardUid)

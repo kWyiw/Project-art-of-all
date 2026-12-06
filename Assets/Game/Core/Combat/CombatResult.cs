@@ -28,6 +28,8 @@ namespace ProjectArtOfAll.Core.Combat
             RightShardsGained = rightShardsGained;
         }
 
+        private string releasedRightDisplayName;
+
         public int WinnerPlayerId { get; }
         public CombatEndReason Reason { get; }
         public int EndTick { get; }
@@ -46,5 +48,26 @@ namespace ProjectArtOfAll.Core.Combat
 
         public int EndSecond => EndTick / 60;
         public bool IsDraw => WinnerPlayerId < 0;
+        public string RightDisplayName =>
+            Battle != null && Battle.Right != null
+                ? Battle.Right.DisplayName
+                : releasedRightDisplayName;
+
+        /// <summary>
+        /// 释放战斗回放用的大型时间轴与战前快照引用，仅保留轻量结果摘要字段，
+        /// 避免长对局中数百场战斗的回放数据长期驻留托管堆。
+        /// </summary>
+        public void ReleasePlaybackData()
+        {
+            if (Battle != null &&
+                Battle.Right != null &&
+                string.IsNullOrEmpty(releasedRightDisplayName))
+            {
+                releasedRightDisplayName = Battle.Right.DisplayName;
+            }
+
+            Battle = null;
+            Timeline = Array.Empty<GameEvent>();
+        }
     }
 }

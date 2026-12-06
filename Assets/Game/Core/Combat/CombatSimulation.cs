@@ -254,8 +254,15 @@ namespace ProjectArtOfAll.Core.Combat
             passiveDepth++;
             try
             {
-                foreach (CombatCardRuntime card in owner.ActiveCards())
+                List<CombatCardRuntime> ownerCards = owner.Cards;
+                for (int cardIndex = 0; cardIndex < ownerCards.Count; cardIndex++)
                 {
+                    CombatCardRuntime card = ownerCards[cardIndex];
+                    if (card.IsDestroyed)
+                    {
+                        continue;
+                    }
+
                     for (int passiveIndex = 0;
                          passiveIndex < card.Definition.Passives.Count;
                          passiveIndex++)
@@ -338,12 +345,11 @@ namespace ProjectArtOfAll.Core.Combat
             CombatantRuntime source,
             CombatantRuntime enemy)
         {
-            foreach (CombatCardRuntime card in source.Cards
-                         .Where(card => !card.IsDestroyed)
-                         .OrderBy(card => card.Column)
-                         .ToArray())
+            List<CombatCardRuntime> cards = source.Cards;
+            for (int index = 0; index < cards.Count; index++)
             {
-                if (!card.Cooldown.IsReady || !card.Definition.IsActive)
+                CombatCardRuntime card = cards[index];
+                if (card.IsDestroyed || !card.Cooldown.IsReady || !card.Definition.IsActive)
                 {
                     continue;
                 }

@@ -1,4 +1,3 @@
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -16,6 +15,24 @@ namespace ProjectArtOfAll.Board
         private const float BarRightMargin = 188f; // 右侧留给 HP / MaxHP 数字
         private const float BarHeight = 20f;
         private const float ShieldHeight = 5f;
+        private const float PopupDuration = 0.72f;
+        private const int MaxActivePopups = 12;
+        private const int MaxPooledPopups = 16;
+
+        private sealed class PopupItem
+        {
+            public GameObject GameObject;
+            public RectTransform Rect;
+            public Text Label;
+            public Transform Host;
+            public Vector2 StartPos;
+            public float DeltaY;
+            public Color BaseColor;
+            public float Elapsed;
+        }
+
+        private readonly List<PopupItem> activePopups = new List<PopupItem>(MaxActivePopups);
+        private readonly Stack<PopupItem> popupPool = new Stack<PopupItem>(MaxPooledPopups);
 
         private static readonly Color PlateBg = new Color(0.08f, 0.09f, 0.11f, 0.96f);
         private static readonly Color TrackBg = new Color(0.18f, 0.10f, 0.11f, 1f);
@@ -197,6 +214,72 @@ namespace ProjectArtOfAll.Board
             rootRect.sizeDelta = new Vector2(0f, Mathf.Max(0f, height));
         }
 
+        public void ClearPopups()
+        {
+            for (int index = activePopups.Count - 1; index >= 0; index--)
+            {
+                RecyclePopupAt(index);
+            }
+        }
+
+        private void OnDisable()
+        {
+            ClearPopups();
+        }
+
+        private void OnDestroy()
+        {
+            for (int index = 0; index < activePopups.Count; index++)
+            {
+                if (activePopups[index].GameObject != null)
+                {
+                    Destroy(activePopups[index].GameObject);
+                }
+            }
+
+            activePopups.Clear();
+            while (popupPool.Count > 0)
+            {
+                PopupItem pooled = popupPool.Pop();
+                if (pooled.GameObject != null)
+                {
+                    Destroy(pooled.GameObject);
+                }
+            }
+        }
+
+        private void Update()
+        {
+            if (activePopups.Count == 0)
+            {
+                return;
+            }
+
+            float dt = Time.unscaledDeltaTime;
+            for (int index = activePopups.Count - 1; index >= 0; index--)
+            {
+                PopupItem item = activePopups[index];
+                if (item.GameObject == null || item.Rect == null || item.Label == null)
+                {
+                    activePopups.RemoveAt(index);
+                    continue;
+                }
+
+                item.Elapsed += dt;
+                if (item.Elapsed >= PopupDuration)
+                {
+                    RecyclePopupAt(index);
+                    continue;
+                }
+
+                float t = Mathf.Clamp01(item.Elapsed / PopupDuration);
+                item.Rect.anchoredPosition = item.StartPos + new Vector2(0f, item.DeltaY * t);
+                Color color = item.BaseColor;
+                color.a = item.BaseColor.a * (1f - t * t);
+                item.Label.color = color;
+            }
+        }
+
         public void SpawnPopup(string text, Color color, bool floatUp, int rowOffset = 0)
         {
             if (!gameObject.activeInHierarchy || string.IsNullOrEmpty(text))
@@ -204,18 +287,23 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
+            if (activePopups.Count >= MaxActivePopups)
+            {
+                RecyclePopupAt(0);
+            }
+
             Transform host = transform.parent != null ? transform.parent : transform;
-            GameObject go = new GameObject("CombatDeltaPopup", typeof(RectTransform), typeof(Text));
-            go.transform.SetParent(host, false);
-            RectTransform rect = go.GetComponent<RectTransform>();
+            PopupItem item = AcquirePopup(host);
+            RectTransform rect = item.Rect;
             rect.anchorMin = new Vector2(1f, floatUp ? 1f : 0f);
             rect.anchorMax = new Vector2(1f, floatUp ? 1f : 0f);
             rect.pivot = new Vector2(1f, 0.5f);
             float baseY = (floatUp ? -36f : 36f) + rowOffset * 34f;
-            rect.anchoredPosition = new Vector2(-24f, baseY);
+            Vector2 startPos = new Vector2(-24f, baseY);
+            rect.anchoredPosition = startPos;
             rect.sizeDelta = new Vector2(180f, 36f);
 
-            Text label = go.GetComponent<Text>();
+            Text label = item.Label;
             label.font = font != null ? font : BoardHudOverlayFactory.CreateFont();
             label.text = text;
             label.fontSize = 24;
@@ -224,42 +312,66 @@ namespace ProjectArtOfAll.Board
             label.alignment = TextAnchor.MiddleRight;
             label.raycastTarget = false;
 
+            item.StartPos = startPos;
+            item.DeltaY = floatUp ? 36f : -36f;
+            item.BaseColor = color;
+            item.Elapsed = 0f;
+            item.GameObject.transform.SetAsLastSibling();
+            item.GameObject.SetActive(true);
+            activePopups.Add(item);
+        }
+
+        private PopupItem AcquirePopup(Transform host)
+        {
+            while (popupPool.Count > 0)
+            {
+                PopupItem pooled = popupPool.Pop();
+                if (pooled.GameObject == null || pooled.Rect == null || pooled.Label == null)
+                {
+                    continue;
+                }
+
+                if (pooled.Host != host)
+                {
+                    pooled.GameObject.transform.SetParent(host, false);
+                    pooled.Host = host;
+                }
+
+                return pooled;
+            }
+
+            GameObject go = new GameObject("CombatDeltaPopup", typeof(RectTransform), typeof(Text));
+            go.transform.SetParent(host, false);
             Outline outline = go.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
-            outline.effectColor = MutedInk * 0.1f;
             outline.effectColor = new Color(0f, 0f, 0f, 0.85f);
             outline.effectDistance = new Vector2(1.5f, -1.5f);
 
-            StartCoroutine(AnimatePopup(rect, label, floatUp ? 36f : -36f));
+            return new PopupItem
+            {
+                GameObject = go,
+                Rect = go.GetComponent<RectTransform>(),
+                Label = go.GetComponent<Text>(),
+                Host = host
+            };
         }
 
-        private static IEnumerator AnimatePopup(RectTransform rect, Text label, float deltaY)
+        private void RecyclePopupAt(int activeIndex)
         {
-            Vector2 start = rect.anchoredPosition;
-            Color color = label.color;
-            const float duration = 0.72f;
-            float elapsed = 0f;
-            while (elapsed < duration)
+            PopupItem item = activePopups[activeIndex];
+            activePopups.RemoveAt(activeIndex);
+            if (item.GameObject == null)
             {
-                elapsed += Time.unscaledDeltaTime;
-                float t = Mathf.Clamp01(elapsed / duration);
-                if (rect != null)
-                {
-                    rect.anchoredPosition = start + new Vector2(0f, deltaY * t);
-                }
-
-                if (label != null)
-                {
-                    color.a = 1f - t * t;
-                    label.color = color;
-                }
-
-                yield return null;
+                return;
             }
 
-            if (rect != null)
+            if (popupPool.Count >= MaxPooledPopups)
             {
-                Destroy(rect.gameObject);
+                Destroy(item.GameObject);
+                return;
             }
+
+            item.GameObject.SetActive(false);
+            popupPool.Push(item);
         }
     }
 

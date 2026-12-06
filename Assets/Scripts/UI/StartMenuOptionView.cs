@@ -6,7 +6,7 @@ using UnityEngine.UI;
 namespace ProjectArtOfAll.UI
 {
     /// <summary>
-    /// 主菜单单个选项：入场、悬停文字渐变、蓝色竖条、矩形灰底和悬停音效。
+    /// 主菜单单个选项：入场、悬停文字渐变染色和悬停音效。
     /// 菜单列只需按数据列表创建它，后续新增选项会自动复用全部行为。
     /// </summary>
     [DisallowMultipleComponent]
@@ -50,8 +50,6 @@ namespace ProjectArtOfAll.UI
         private bool introPlayed;
         private TrapezoidGraphic hoverTrapezoid;
         private StartMenuWipeGraphic goldWipe;
-        private Coroutine lineRoutine;
-        private Coroutine backgroundRoutine;
         private Coroutine textRoutine;
         private LeftMenuColumn menu;
 
@@ -131,6 +129,7 @@ namespace ProjectArtOfAll.UI
 
         public void SetHoverProgress(float value)
         {
+            ResolveReferences();
             StopHoverRoutines();
             hovered = value > 0.001f;
             float t = Mathf.Clamp01(value);
@@ -142,36 +141,7 @@ namespace ProjectArtOfAll.UI
                     Color.Lerp(Color.white, HoverTop, t));
             }
 
-            if (goldLineGroup != null)
-            {
-                goldLineGroup.alpha = 1f;
-            }
-
-            if (goldLine != null)
-            {
-                goldLine.localScale = Vector3.one;
-                goldLine.anchoredPosition = new Vector2(0f, -effectHeight * 0.5f);
-            }
-
-            if (goldWipe != null)
-            {
-                goldWipe.SetWipe(0f, t);
-            }
-
-            if (hoverBackgroundGroup != null)
-            {
-                hoverBackgroundGroup.alpha = 1f;
-            }
-
-            if (hoverBackground != null)
-            {
-                hoverBackground.anchoredPosition = new Vector2(hoverBaseX, 0f);
-            }
-
-            if (hoverTrapezoid != null)
-            {
-                hoverTrapezoid.SetHorizontalWipe(0f, t);
-            }
+            HideDecorations();
         }
 
         public void OnPointerEnter(PointerEventData eventData)
@@ -275,15 +245,14 @@ namespace ProjectArtOfAll.UI
                 textEffect.SetFillColors(Color.white, Color.white);
             }
 
+            HideDecorations();
+        }
+
+        private void HideDecorations()
+        {
             if (goldLineGroup != null)
             {
-                goldLineGroup.alpha = 1f;
-            }
-
-            if (goldLine != null)
-            {
-                goldLine.localScale = Vector3.one;
-                goldLine.anchoredPosition = new Vector2(0f, -effectHeight * 0.5f);
+                goldLineGroup.alpha = 0f;
             }
 
             if (goldWipe != null)
@@ -291,38 +260,32 @@ namespace ProjectArtOfAll.UI
                 goldWipe.SetWipe(0f, 0f);
             }
 
-            if (hoverBackgroundGroup != null)
+            if (goldLine != null && goldLine.gameObject.activeSelf)
             {
-                hoverBackgroundGroup.alpha = 1f;
+                goldLine.gameObject.SetActive(false);
             }
 
-            if (hoverBackground != null)
+            if (hoverBackgroundGroup != null)
             {
-                hoverBackground.anchoredPosition = new Vector2(hoverBaseX, 0f);
+                hoverBackgroundGroup.alpha = 0f;
             }
 
             if (hoverTrapezoid != null)
             {
                 hoverTrapezoid.SetHorizontalWipe(0f, 0f);
             }
+
+            if (hoverBackground != null && hoverBackground.gameObject.activeSelf)
+            {
+                hoverBackground.gameObject.SetActive(false);
+            }
         }
 
         private void StartHover(bool entering)
         {
             StopHoverRoutines();
-            if (entering && hoverBackgroundGroup != null)
-            {
-                hoverBackgroundGroup.alpha = 1f;
-            }
-
-            if (entering && goldLineGroup != null)
-            {
-                goldLineGroup.alpha = 1f;
-            }
-
+            HideDecorations();
             textRoutine = StartCoroutine(TextRoutine(entering));
-            lineRoutine = StartCoroutine(LineRoutine(entering));
-            backgroundRoutine = StartCoroutine(BackgroundRoutine(entering));
         }
 
         private void StopHoverRoutines()
@@ -332,25 +295,11 @@ namespace ProjectArtOfAll.UI
                 StopCoroutine(textRoutine);
                 textRoutine = null;
             }
-
-            if (lineRoutine != null)
-            {
-                StopCoroutine(lineRoutine);
-                lineRoutine = null;
-            }
-
-            if (backgroundRoutine != null)
-            {
-                StopCoroutine(backgroundRoutine);
-                backgroundRoutine = null;
-            }
         }
 
         private void StopIntro()
         {
             StopAllCoroutines();
-            lineRoutine = null;
-            backgroundRoutine = null;
             textRoutine = null;
         }
 
@@ -409,86 +358,6 @@ namespace ProjectArtOfAll.UI
 
             textEffect.SetFillColors(endBottom, endTop);
             textRoutine = null;
-        }
-
-        private IEnumerator LineRoutine(bool entering)
-        {
-            if (goldWipe == null)
-            {
-                lineRoutine = null;
-                yield break;
-            }
-
-            float duration = entering ? HoverInDuration : HoverOutDuration;
-            float elapsed = 0f;
-
-            while (elapsed < duration)
-            {
-                elapsed += Time.unscaledDeltaTime;
-                float t = Mathf.Clamp01(elapsed / duration);
-                float eased = 1f - Mathf.Pow(1f - t, 3f);
-                if (entering)
-                {
-                    goldWipe.SetWipe(0f, eased);
-                }
-                else
-                {
-                    goldWipe.SetWipe(eased, 1f);
-                }
-
-                yield return null;
-            }
-
-            if (entering)
-            {
-                goldWipe.SetWipe(0f, 1f);
-            }
-            else
-            {
-                goldWipe.SetWipe(0f, 0f);
-            }
-
-            lineRoutine = null;
-        }
-
-        private IEnumerator BackgroundRoutine(bool entering)
-        {
-            if (hoverTrapezoid == null)
-            {
-                backgroundRoutine = null;
-                yield break;
-            }
-
-            float duration = entering ? HoverInDuration : HoverOutDuration;
-            float elapsed = 0f;
-
-            while (elapsed < duration)
-            {
-                elapsed += Time.unscaledDeltaTime;
-                float t = Mathf.Clamp01(elapsed / duration);
-                float eased = 1f - Mathf.Pow(1f - t, 3f);
-                if (entering)
-                {
-                    hoverTrapezoid.SetHorizontalWipe(0f, eased);
-                }
-                else
-                {
-                    hoverTrapezoid.SetHorizontalWipe(eased, 1f);
-                }
-
-                yield return null;
-            }
-
-            if (entering)
-            {
-                hoverTrapezoid.SetHorizontalWipe(0f, 1f);
-            }
-            else
-            {
-                hoverTrapezoid.SetHorizontalWipe(0f, 0f);
-            }
-
-            backgroundRoutine = null;
         }
     }
 }

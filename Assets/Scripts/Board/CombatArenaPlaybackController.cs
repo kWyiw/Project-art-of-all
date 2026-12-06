@@ -95,6 +95,8 @@ namespace ProjectArtOfAll.Board
             // 1. 倒计时结束：展开我方把手（露出血条、收拢撕毁块）与敌方把手（下方露出血条）
             cardBand.EnterCombatMode(selfSnap.MaxHealth, selfSnap.Level, selfSnap.BattleSlots, selfSnap.Wins);
             enemyBand.EnterCombatPhase(foeSnap.MaxHealth, foeSnap.Level, foeSnap.BattleSlots, isPvp, null, foeSnap.Wins);
+            cardBand.CombatHealthBar?.ClearPopups();
+            enemyBand.HealthBar?.ClearPopups();
 
             selfSide = new SideState
             {
@@ -141,9 +143,22 @@ namespace ProjectArtOfAll.Board
                 runningRoutine = null;
             }
 
+            selfSide?.Strip?.ClearPopups();
+            foeSide?.Strip?.ClearPopups();
             cardBand?.ForceExitCombatImmediate();
             enemyBand?.HideImmediate();
             introOverlay?.HideImmediate();
+            timeline.Clear();
+            appliedResult = null;
+        }
+
+        private void OnDisable()
+        {
+            selfSide?.Strip?.ClearPopups();
+            foeSide?.Strip?.ClearPopups();
+            timeline.Clear();
+            appliedResult = null;
+            runningRoutine = null;
         }
 
         private IEnumerator RunRoutine(bool selfIsLeftInBattle)
@@ -178,10 +193,14 @@ namespace ProjectArtOfAll.Board
 
                 if (clock >= duration || skipped)
                 {
+                    bool allowPopups = !skipped;
                     clock = duration;
                     while (cursor < timeline.Count)
                     {
-                        ApplyEvent(timeline[cursor++], Mathf.FloorToInt(duration * TicksPerSecond));
+                        ApplyEvent(
+                            timeline[cursor++],
+                            Mathf.FloorToInt(duration * TicksPerSecond),
+                            allowPopups);
                     }
 
                     break;
@@ -221,6 +240,8 @@ namespace ProjectArtOfAll.Board
             introOverlay?.HideImmediate();
 
             runningRoutine = null;
+            timeline.Clear();
+            appliedResult = null;
             Action callback = onFinished;
             onFinished = null;
             callback?.Invoke();
@@ -261,7 +282,7 @@ namespace ProjectArtOfAll.Board
             }
         }
 
-        private void ApplyEvent(GameEvent gameEvent, int currentTick)
+        private void ApplyEvent(GameEvent gameEvent, int currentTick, bool spawnPopups = true)
         {
             if (gameEvent is CardCastEvent cast)
             {
@@ -332,7 +353,11 @@ namespace ProjectArtOfAll.Board
                 int hpLoss = Mathf.Max(0, damage.Amount - damage.ShieldAbsorbed);
                 target.Health = Mathf.Max(0, target.Health - hpLoss);
                 RefreshStrip(target);
-                target.Strip?.SpawnPopup(string.Concat("-", damage.Amount.ToString()), DamageColor, target.FloatPopupUp);
+                if (spawnPopups)
+                {
+                    target.Strip?.SpawnPopup(string.Concat("-", damage.Amount.ToString()), DamageColor, target.FloatPopupUp);
+                }
+
                 return;
             }
 
@@ -347,7 +372,7 @@ namespace ProjectArtOfAll.Board
                 int healed = Mathf.Max(0, restored.ActualAmount);
                 side.Health = Mathf.Min(side.MaxHealth, side.Health + healed);
                 RefreshStrip(side);
-                if (healed > 0)
+                if (spawnPopups && healed > 0)
                 {
                     side.Strip?.SpawnPopup(string.Concat("+", healed.ToString()), HealColor, side.FloatPopupUp, rowOffset: 1);
                 }
@@ -365,7 +390,7 @@ namespace ProjectArtOfAll.Board
 
                 side.Shield += shieldGain.Amount;
                 RefreshStrip(side);
-                if (shieldGain.Amount > 0)
+                if (spawnPopups && shieldGain.Amount > 0)
                 {
                     side.Strip?.SpawnPopup(string.Concat("+", shieldGain.Amount.ToString(), " 盾"), ShieldColor, side.FloatPopupUp);
                 }

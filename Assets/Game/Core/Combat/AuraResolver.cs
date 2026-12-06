@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using ProjectArtOfAll.Core.Cards;
 
 namespace ProjectArtOfAll.Core.Combat
@@ -86,19 +85,30 @@ namespace ProjectArtOfAll.Core.Combat
                 return 0;
             }
 
-            List<CombatCardRuntime> activeCards = side.Cards
-                .Where(card => !card.IsDestroyed)
-                .OrderBy(card => card.Column)
-                .ToList();
+            List<CombatCardRuntime> activeCards = side.Cards;
+            bool hasTarget = false;
+            for (int index = 0; index < activeCards.Count; index++)
+            {
+                if (ReferenceEquals(activeCards[index], target))
+                {
+                    hasTarget = true;
+                    break;
+                }
+            }
 
-            if (!activeCards.Contains(target))
+            if (!hasTarget)
             {
                 return 0;
             }
 
             int total = 0;
-            foreach (CombatCardRuntime source in activeCards)
+            for (int sourceIndex = 0; sourceIndex < activeCards.Count; sourceIndex++)
             {
+                CombatCardRuntime source = activeCards[sourceIndex];
+                if (source.IsDestroyed)
+                {
+                    continue;
+                }
                 foreach (AuraDefinition aura in source.Definition.Auras)
                 {
                     if (aura.Stat != stat ||
@@ -187,9 +197,10 @@ namespace ProjectArtOfAll.Core.Combat
             IReadOnlyList<CombatCardRuntime> activeCards)
         {
             int count = 0;
-            foreach (CombatCardRuntime candidate in activeCards)
+            for (int index = 0; index < activeCards.Count; index++)
             {
-                if (!candidate.IsAdjacentTo(source))
+                CombatCardRuntime candidate = activeCards[index];
+                if (candidate.IsDestroyed || !candidate.IsAdjacentTo(source))
                 {
                     continue;
                 }
@@ -210,9 +221,10 @@ namespace ProjectArtOfAll.Core.Combat
             IReadOnlyList<CombatCardRuntime> activeCards)
         {
             int count = 0;
-            foreach (CombatCardRuntime candidate in activeCards)
+            for (int index = 0; index < activeCards.Count; index++)
             {
-                if (ReferenceEquals(candidate, source))
+                CombatCardRuntime candidate = activeCards[index];
+                if (candidate.IsDestroyed || ReferenceEquals(candidate, source))
                 {
                     continue;
                 }
@@ -238,9 +250,10 @@ namespace ProjectArtOfAll.Core.Combat
             }
 
             int total = Math.Max(0, target.Instance.Value);
-            foreach (CombatCardRuntime candidate in activeCards)
+            for (int index = 0; index < activeCards.Count; index++)
             {
-                if (candidate.IsAdjacentTo(target))
+                CombatCardRuntime candidate = activeCards[index];
+                if (!candidate.IsDestroyed && candidate.IsAdjacentTo(target))
                 {
                     total += Math.Max(0, candidate.Instance.Value);
                 }

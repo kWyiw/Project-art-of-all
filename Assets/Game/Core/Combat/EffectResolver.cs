@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using ProjectArtOfAll.Core.Cards;
 using ProjectArtOfAll.Core.Events;
 using ProjectArtOfAll.Core.Rng;
@@ -15,6 +14,8 @@ namespace ProjectArtOfAll.Core.Combat
     internal sealed class EffectResolver
     {
         private readonly AuraResolver auraResolver;
+        private readonly Stack<List<CombatCardRuntime>> candidateListPool =
+            new Stack<List<CombatCardRuntime>>();
 
         public EffectResolver(AuraResolver auraResolver)
         {
@@ -204,33 +205,49 @@ namespace ProjectArtOfAll.Core.Combat
             int count = Math.Max(1, (int)effect.Amount.Constant);
             int duration = Math.Max(0, effect.DurationTicks);
 
-            List<CombatCardRuntime> candidates = enemy.ActiveCards().ToList();
-            for (int index = 0; index < count; index++)
+            List<CombatCardRuntime> candidates = RentCandidateList(enemy.Cards.Count);
+            try
             {
-                CombatCardRuntime target = PickRandomAndRemove(
-                    candidates,
-                    simulation.Rng);
-                if (target == null)
+                for (int i = 0; i < enemy.Cards.Count; i++)
                 {
-                    return;
+                    CombatCardRuntime candidate = enemy.Cards[i];
+                    if (!candidate.IsDestroyed)
+                    {
+                        candidates.Add(candidate);
+                    }
                 }
 
-                target.Cooldown.ApplySlow(duration);
-                simulation.Publish(new SlowAppliedEvent(
-                    enemy.PlayerId,
-                    target.Instance.Uid,
-                    duration,
-                    card?.Instance.Uid ?? -1));
-                simulation.TriggerPassives(
-                    owner,
-                    card,
-                    PassiveTrigger.SlowApplied,
-                    CardTag.None);
-
-                if (fromPassive)
+                for (int index = 0; index < count; index++)
                 {
-                    continue;
+                    CombatCardRuntime target = PickRandomAndRemove(
+                        candidates,
+                        simulation.Rng);
+                    if (target == null)
+                    {
+                        return;
+                    }
+
+                    target.Cooldown.ApplySlow(duration);
+                    simulation.Publish(new SlowAppliedEvent(
+                        enemy.PlayerId,
+                        target.Instance.Uid,
+                        duration,
+                        card?.Instance.Uid ?? -1));
+                    simulation.TriggerPassives(
+                        owner,
+                        card,
+                        PassiveTrigger.SlowApplied,
+                        CardTag.None);
+
+                    if (fromPassive)
+                    {
+                        continue;
+                    }
                 }
+            }
+            finally
+            {
+                ReturnCandidateList(candidates);
             }
         }
 
@@ -263,33 +280,46 @@ namespace ProjectArtOfAll.Core.Combat
                 return;
             }
 
-            List<CombatCardRuntime> candidates = owner.ActiveCards()
-                .Where(target =>
-                    effect.RequiredTag == CardTag.None ||
-                    target.Definition.HasTag(effect.RequiredTag))
-                .ToList();
-
-            for (int index = 0; index < count; index++)
+            List<CombatCardRuntime> candidates = RentCandidateList(owner.Cards.Count);
+            try
             {
-                CombatCardRuntime target = PickRandomAndRemove(
-                    candidates,
-                    simulation.Rng);
-                if (target == null)
+                for (int i = 0; i < owner.Cards.Count; i++)
                 {
-                    return;
+                    CombatCardRuntime target = owner.Cards[i];
+                    if (!target.IsDestroyed &&
+                        (effect.RequiredTag == CardTag.None ||
+                         target.Definition.HasTag(effect.RequiredTag)))
+                    {
+                        candidates.Add(target);
+                    }
                 }
 
-                target.Cooldown.ApplyHaste(duration);
-                simulation.Publish(new HasteAppliedEvent(
-                    owner.PlayerId,
-                    target.Instance.Uid,
-                    duration));
-                simulation.TriggerPassives(
-                    owner,
-                    card,
-                    PassiveTrigger.HasteApplied,
-                    CardTag.None,
-                    target);
+                for (int index = 0; index < count; index++)
+                {
+                    CombatCardRuntime target = PickRandomAndRemove(
+                        candidates,
+                        simulation.Rng);
+                    if (target == null)
+                    {
+                        return;
+                    }
+
+                    target.Cooldown.ApplyHaste(duration);
+                    simulation.Publish(new HasteAppliedEvent(
+                        owner.PlayerId,
+                        target.Instance.Uid,
+                        duration));
+                    simulation.TriggerPassives(
+                        owner,
+                        card,
+                        PassiveTrigger.HasteApplied,
+                        CardTag.None,
+                        target);
+                }
+            }
+            finally
+            {
+                ReturnCandidateList(candidates);
             }
         }
 
@@ -312,18 +342,25 @@ namespace ProjectArtOfAll.Core.Combat
                     break;
 
                 case EffectTarget.Self:
-                    foreach (CombatCardRuntime own in owner.ActiveCards())
+                    for (int index = 0; index < owner.Cards.Count; index++)
                     {
-                        ChargeCard(simulation, owner, own, ticks, card);
+                        CombatCardRuntime own = owner.Cards[index];
+                        if (!own.IsDestroyed)
+                        {
+                            ChargeCard(simulation, owner, own, ticks, card);
+                        }
                     }
 
                     break;
 
                 case EffectTarget.AdjacentOwnCards:
-                    foreach (CombatCardRuntime neighbour in Neighbours(owner, card))
+                    for (int index = 0; index < owner.Cards.Count; index++)
                     {
-                        if (effect.RequiredTag == CardTag.None ||
-                            neighbour.Definition.HasTag(effect.RequiredTag))
+                        CombatCardRuntime neighbour = owner.Cards[index];
+                        if (!neighbour.IsDestroyed &&
+                            neighbour.IsAdjacentTo(card) &&
+                            (effect.RequiredTag == CardTag.None ||
+                             neighbour.Definition.HasTag(effect.RequiredTag)))
                         {
                             ChargeCard(simulation, owner, neighbour, ticks, card);
                         }
@@ -406,21 +443,22 @@ namespace ProjectArtOfAll.Core.Combat
             card.BattleDiceBonus += RollFlat(effect);
         }
 
-        private static IReadOnlyList<CombatCardRuntime> Neighbours(
-            CombatantRuntime owner,
-            CombatCardRuntime card)
+        private List<CombatCardRuntime> RentCandidateList(int capacity)
         {
-            IReadOnlyList<CombatCardRuntime> active = owner.ActiveCards();
-            List<CombatCardRuntime> result = new List<CombatCardRuntime>(2);
-            foreach (CombatCardRuntime candidate in active)
+            if (candidateListPool.Count > 0)
             {
-                if (candidate.IsAdjacentTo(card))
-                {
-                    result.Add(candidate);
-                }
+                List<CombatCardRuntime> pooled = candidateListPool.Pop();
+                pooled.Clear();
+                return pooled;
             }
 
-            return result;
+            return new List<CombatCardRuntime>(capacity);
+        }
+
+        private void ReturnCandidateList(List<CombatCardRuntime> list)
+        {
+            list.Clear();
+            candidateListPool.Push(list);
         }
 
         private int Roll(

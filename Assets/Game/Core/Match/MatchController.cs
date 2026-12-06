@@ -150,6 +150,9 @@ namespace ProjectArtOfAll.Core.Match
                 case MoveCardCommand move:
                     HandleMoveCard(move);
                     break;
+                case SwapCardsCommand swap:
+                    HandleSwapCards(swap);
+                    break;
                 case EquipCardCommand equip:
                     HandleEquip(equip);
                     break;
@@ -674,6 +677,74 @@ namespace ProjectArtOfAll.Core.Match
                     card.Definition.Id,
                     command.ToBattle,
                     actor.ColumnOf(card.Uid)));
+        }
+
+        private void HandleSwapCards(SwapCardsCommand command)
+        {
+            MatchPlayerState actor = ResolveFreeActionPlayer(command.PlayerId);
+            CardInstance dragged = actor.FindCard(command.CardUid);
+            if (dragged == null)
+            {
+                throw new InvalidOperationException(
+                    $"Player {command.PlayerId} does not own card {command.CardUid}.");
+            }
+
+            if (command.TargetCardUids == null || command.TargetCardUids.Count == 0)
+            {
+                throw new InvalidOperationException("Swap requires at least one target card.");
+            }
+
+            List<CardInstance> targets = new List<CardInstance>(command.TargetCardUids.Count);
+            int targetWidth = 0;
+            for (int index = 0; index < command.TargetCardUids.Count; index++)
+            {
+                int targetUid = command.TargetCardUids[index];
+                if (targetUid == dragged.Uid)
+                {
+                    throw new InvalidOperationException("Cannot swap a card with itself.");
+                }
+
+                CardInstance target = actor.FindCard(targetUid);
+                if (target == null)
+                {
+                    throw new InvalidOperationException(
+                        $"Player {command.PlayerId} does not own target card {targetUid}.");
+                }
+
+                targetWidth += target.Definition.SlotSize;
+                targets.Add(target);
+            }
+
+            if (dragged.Definition.SlotSize != targetWidth)
+            {
+                throw new InvalidOperationException(
+                    "Only adjacent cards whose combined width matches the dragged card can swap slots.");
+            }
+
+            if (!actor.TrySwapCards(dragged.Uid, command.TargetCardUids))
+            {
+                throw new InvalidOperationException(
+                    "The cards do not form a contiguous equal-width swap target.");
+            }
+
+            Publish(
+                new CardMovedEvent(
+                    actor.Id,
+                    dragged.Uid,
+                    dragged.Definition.Id,
+                    actor.IsEquipped(dragged),
+                    actor.ColumnOf(dragged.Uid)));
+            for (int index = 0; index < targets.Count; index++)
+            {
+                CardInstance target = targets[index];
+                Publish(
+                    new CardMovedEvent(
+                        actor.Id,
+                        target.Uid,
+                        target.Definition.Id,
+                        actor.IsEquipped(target),
+                        actor.ColumnOf(target.Uid)));
+            }
         }
 
         private void HandleEquip(EquipCardCommand command)

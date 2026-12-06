@@ -16,14 +16,19 @@ namespace ProjectArtOfAll.Core.Events
         private readonly Dictionary<Type, List<Subscription>> subscriptions =
             new Dictionary<Type, List<Subscription>>();
         private readonly List<GameEvent> history = new List<GameEvent>();
+        private readonly IReadOnlyList<GameEvent> readonlyHistory;
         private long currentTick = -1L;
         private int nextSequence;
         private long nextSubscriptionId;
         private int dispatchDepth;
 
+        public GameEventBus()
+        {
+            readonlyHistory = new ReadOnlyCollection<GameEvent>(history);
+        }
+
         public long CurrentTick => currentTick;
-        public IReadOnlyList<GameEvent> History =>
-            new ReadOnlyCollection<GameEvent>(history);
+        public IReadOnlyList<GameEvent> History => readonlyHistory;
 
         public TEvent Publish<TEvent>(long tick, TEvent gameEvent)
             where TEvent : GameEvent

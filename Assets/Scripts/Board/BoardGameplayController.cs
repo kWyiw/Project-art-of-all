@@ -91,6 +91,7 @@ namespace ProjectArtOfAll.Board
         [SerializeField, Min(1f)] private float boardRiseDepth = 15f;
         [FormerlySerializedAs("map2CenterDiscDropHeight")]
         [SerializeField, Min(1f)] private float centerDiscDropHeight = 34f;
+        private const float CenterDiscStartViewportY = 0.75f;
         [FormerlySerializedAs("map2PauseBeforeStandees")]
         [SerializeField, Min(0f)] private float pauseBeforeStandees = 0.06f;
         [FormerlySerializedAs("map2StandeeDropDuration")]
@@ -140,6 +141,7 @@ namespace ProjectArtOfAll.Board
         private MapGraph graph;
         private MatchController match;
         private BoardForkHighlight forkHighlight;
+        private BoardCenterIndicator centerIndicator;
         private readonly List<BoardTileView> forkTargetTiles =
             new List<BoardTileView>();
         private readonly List<Color> forkTargetColors = new List<Color>();
@@ -234,11 +236,13 @@ namespace ProjectArtOfAll.Board
                 : match.State.CurrentPlayer.Id;
             BindHud();
             SynchronizeTokensFromCore(true);
+            InitializeCenterIndicator();
             if (TryStartOpeningAnimation(selectedMap))
             {
                 return;
             }
 
+            centerIndicator?.Reveal(match.State.RoundNumber, match.State.MonsterPhase);
             ActivateCurrentPlayer();
             UpdateHudStatus();
             hud?.ShowOpeningHints();
@@ -274,6 +278,31 @@ namespace ProjectArtOfAll.Board
             return null;
         }
 
+        private void InitializeCenterIndicator()
+        {
+            Transform centerDisc = transform.Find(BoardCenterDisc.ObjectName);
+            if (centerDisc == null)
+            {
+                return;
+            }
+
+            ResolveCenterDiscRestLocalPosition(centerDisc, out Vector3 discTopWorld);
+            Renderer discRenderer = centerDisc.GetComponent<Renderer>();
+            float discRadius = discRenderer != null
+                ? Mathf.Max(
+                    BoardCenterDisc.MinimumRadius,
+                    Mathf.Min(discRenderer.bounds.extents.x, discRenderer.bounds.extents.z))
+                : Mathf.Max(
+                    BoardCenterDisc.MinimumRadius,
+                    Mathf.Abs(centerDisc.lossyScale.x) * 0.5f);
+
+            centerIndicator = BoardCenterIndicator.Create(
+                transform,
+                discTopWorld,
+                discRadius,
+                Camera.main);
+        }
+
         private bool TryStartOpeningAnimation(BoardMapInfo selectedMap)
         {
             if (!enableOpeningAnimation || selectedMap == null || !selectedMap.PlayOpeningAnimation)
@@ -295,9 +324,19 @@ namespace ProjectArtOfAll.Board
             Vector3 outerBorderRest = outerBorder != null
                 ? outerBorder.localPosition
                 : Vector3.zero;
-            Vector3 centerDiscRest = centerDisc != null
-                ? centerDisc.localPosition
-                : Vector3.zero;
+            Vector3 centerDiscRest = Vector3.zero;
+            Vector3 centerDiscDropOffset = Vector3.up * centerDiscDropHeight;
+            if (centerDisc != null)
+            {
+                centerDiscRest = ResolveCenterDiscRestLocalPosition(
+                    centerDisc,
+                    out Vector3 discTopWorld);
+                float dropHeight = ResolveCenterDiscDropHeight(discTopWorld);
+                centerDiscDropOffset = centerDisc.parent != null
+                    ? centerDisc.parent.InverseTransformVector(Vector3.up * dropHeight)
+                    : Vector3.up * dropHeight;
+                centerDisc.localPosition = centerDiscRest + centerDiscDropOffset;
+            }
 
             if (outerBorder != null)
             {
@@ -307,11 +346,6 @@ namespace ProjectArtOfAll.Board
             if (boardRoot != null)
             {
                 boardRoot.localPosition = boardRootRest + Vector3.down * boardRiseDepth;
-            }
-
-            if (centerDisc != null)
-            {
-                centerDisc.localPosition = centerDiscRest + Vector3.up * centerDiscDropHeight;
             }
 
             List<StandeeIntroTarget> standees = new List<StandeeIntroTarget>(tokensByPlayer.Count);
@@ -355,8 +389,115 @@ namespace ProjectArtOfAll.Board
                 boardRootRest,
                 centerDisc,
                 centerDiscRest,
+                centerDiscDropOffset,
                 standees));
             return true;
+        }
+
+        private Vector3 ResolveCenterDiscRestLocalPosition(
+            Transform centerDisc,
+            out Vector3 discTopWorld)
+        {
+            Vector3 restLocal = centerDisc.localPosition;
+            Vector3 restWorld = centerDisc.position;
+            Renderer discRenderer = centerDisc.GetComponent<Renderer>();
+            float currentTopY = discRenderer != null
+                ? discRenderer.bounds.max.y
+                : restWorld.y + Mathf.Abs(centerDisc.lossyScale.y);
+            Vector3 centerXZ = discRenderer != null
+                ? discRenderer.bounds.center
+                : restWorld;
+
+            if (TryGetBoardTopY(out float boardTopY))
+            {
+                float deltaY = boardTopY - currentTopY;
+                if (Mathf.Abs(deltaY) > 0.0001f)
+                {
+                    Vector3 alignedWorld = restWorld + Vector3.up * deltaY;
+                    restLocal = centerDisc.parent != null
+                        ? centerDisc.parent.InverseTransformPoint(alignedWorld)
+                        : alignedWorld;
+                }
+
+                discTopWorld = new Vector3(centerXZ.x, boardTopY, centerXZ.z);
+                return restLocal;
+            }
+
+            discTopWorld = new Vector3(centerXZ.x, currentTopY, centerXZ.z);
+            return restLocal;
+        }
+
+        private bool TryGetBoardTopY(out float boardTopY)
+        {
+            boardTopY = 0f;
+            bool found = false;
+            foreach (BoardTileView tile in tilesByNode.Values)
+            {
+                if (tile == null)
+                {
+                    continue;
+                }
+
+                Renderer tileRenderer = tile.GetComponent<Renderer>();
+                float topY = tileRenderer != null
+                    ? tileRenderer.bounds.max.y
+                    : tile.transform.position.y + Mathf.Abs(tile.transform.lossyScale.y) * 0.5f;
+                if (!found || topY > boardTopY)
+                {
+                    boardTopY = topY;
+                    found = true;
+                }
+            }
+
+            return found;
+        }
+
+        private float ResolveCenterDiscDropHeight(Vector3 discTopWorld)
+        {
+            Camera cam = Camera.main;
+            if (cam == null)
+            {
+                return centerDiscDropHeight;
+            }
+
+            float restViewportY = cam.WorldToViewportPoint(discTopWorld).y;
+            float deltaViewportY = CenterDiscStartViewportY - restViewportY;
+            if (deltaViewportY <= 0f)
+            {
+                return 0f;
+            }
+
+            if (cam.orthographic)
+            {
+                float upProjection = Vector3.Dot(Vector3.up, cam.transform.up);
+                if (upProjection > 0.001f)
+                {
+                    return (deltaViewportY * (cam.orthographicSize * 2f)) / upProjection;
+                }
+            }
+
+            float low = 0f;
+            float high = Mathf.Max(1f, centerDiscDropHeight * 4f);
+            while (cam.WorldToViewportPoint(discTopWorld + Vector3.up * high).y < CenterDiscStartViewportY &&
+                   high < 1000f)
+            {
+                high *= 2f;
+            }
+
+            for (int iteration = 0; iteration < 24; iteration++)
+            {
+                float mid = (low + high) * 0.5f;
+                if (cam.WorldToViewportPoint(discTopWorld + Vector3.up * mid).y < CenterDiscStartViewportY)
+                {
+                    low = mid;
+                }
+                else
+                {
+                    high = mid;
+                }
+            }
+
+            return (low + high) * 0.5f;
         }
 
         private IEnumerator PlayOpeningSequence(
@@ -366,6 +507,7 @@ namespace ProjectArtOfAll.Board
             Vector3 boardRootRest,
             Transform centerDisc,
             Vector3 centerDiscRest,
+            Vector3 centerDiscDropOffset,
             List<StandeeIntroTarget> standees)
         {
             yield return null;
@@ -382,7 +524,6 @@ namespace ProjectArtOfAll.Board
                 float progress = Mathf.Clamp01(riseElapsed / riseDuration);
                 float eased = EaseOutCubic(progress);
                 float boardOffsetY = Mathf.Lerp(-boardRiseDepth, 0f, eased);
-                float discOffsetY = Mathf.Lerp(centerDiscDropHeight, 0f, eased);
 
                 if (outerBorder != null)
                 {
@@ -396,7 +537,10 @@ namespace ProjectArtOfAll.Board
 
                 if (centerDisc != null)
                 {
-                    centerDisc.localPosition = centerDiscRest + Vector3.up * discOffsetY;
+                    centerDisc.localPosition = Vector3.Lerp(
+                        centerDiscRest + centerDiscDropOffset,
+                        centerDiscRest,
+                        eased);
                 }
 
                 yield return null;
@@ -415,6 +559,11 @@ namespace ProjectArtOfAll.Board
             if (centerDisc != null)
             {
                 centerDisc.localPosition = centerDiscRest;
+            }
+
+            if (centerIndicator != null && match != null)
+            {
+                centerIndicator.Reveal(match.State.RoundNumber, match.State.MonsterPhase);
             }
 
             if (pauseBeforeStandees > 0f)
@@ -684,6 +833,35 @@ namespace ProjectArtOfAll.Board
             catch (System.InvalidOperationException error)
             {
                 hud?.SetMatchStatus(string.Concat("卡牌放不下：", error.Message));
+                hud?.RefreshCardBand(HumanPlayer);
+                return;
+            }
+
+            UpdateHudStatus();
+        }
+
+        /// <summary>两张或同总宽的相邻卡牌组互换位置（跨栏位或同栏位满容重排）。</summary>
+        public void SubmitCardSwap(int cardUid, System.Collections.Generic.IReadOnlyList<int> targetCardUids)
+        {
+            if (match == null || match.IsFinished)
+            {
+                return;
+            }
+
+            if (hud != null && hud.IsCardAdjustmentLocked)
+            {
+                hud.RefreshCardBand(HumanPlayer);
+                return;
+            }
+
+            try
+            {
+                match.Submit(new SwapCardsCommand(humanPlayerId, cardUid, targetCardUids));
+            }
+            catch (System.InvalidOperationException error)
+            {
+                hud?.SetMatchStatus(string.Concat("无法替换：", error.Message));
+                hud?.RefreshCardBand(HumanPlayer);
                 return;
             }
 
@@ -1316,6 +1494,7 @@ namespace ProjectArtOfAll.Board
                 hud?.RefreshCardBand(HumanPlayer);
                 UpdateHudStatus();
                 ReportCombat(combat, movingPlayer, shardDelta, winDelta);
+                combat.Result?.ReleasePlaybackData();
                 while (hud != null && hud.IsCombatResultVisible)
                 {
                     yield return null;
@@ -2329,6 +2508,8 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
+            centerIndicator?.SetState(match.State.RoundNumber, match.State.MonsterPhase);
+
             MatchPlayerState actor = match.State.CurrentPlayer;
             if (humanSeat < 0)
             {
@@ -2352,6 +2533,11 @@ namespace ProjectArtOfAll.Board
                 !awaitingShop &&
                 IsHumanSeat(actor) &&
                 match.State.Phase == MatchPhase.AwaitRoll;
+            if (canRoll && !isMoving && hud != null && hud.IsCombatCornerActive)
+            {
+                hud.ExitCombatCornerMode();
+            }
+
             if (canRoll && lastDicePromptTurn != match.State.TurnNumber)
             {
                 lastDicePromptTurn = match.State.TurnNumber;
@@ -2476,6 +2662,7 @@ namespace ProjectArtOfAll.Board
             if (lastMonsterPhase != match.State.MonsterPhase)
             {
                 RefreshMonsterPresentation();
+                centerIndicator?.SetState(match.State.RoundNumber, match.State.MonsterPhase);
                 hud?.RefreshFieldInfo(match.State, mapDisplayName);
                 hud?.RefreshPlayerPanels(match.State);
                 hud?.PumpEvents(match);
@@ -2737,6 +2924,7 @@ namespace ProjectArtOfAll.Board
             }
 
             RefreshMonsterPresentation();
+            centerIndicator?.SetState(match.State.RoundNumber, match.State.MonsterPhase);
             if (hud == null)
             {
                 return;

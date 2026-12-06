@@ -190,16 +190,26 @@ namespace ProjectArtOfAll.Board
             if (designLines.Count > 0)
             {
                 // 设计稿原文逐行照抄：不缩写、不改口径（斜杠前的数值是基础版、斜杠后是升级版）。
-                bodyRows.AddRange(designLines);
+                foreach (string line in designLines)
+                {
+                    if (!string.IsNullOrEmpty(line))
+                    {
+                        bodyRows.Add(line);
+                    }
+                }
             }
             else
             {
-                // 事件专属牌等没有设计稿原文的牌：按效果数据拼出正文。
+                // 事件专属牌等没有设计稿原文的牌：按效果数据拼出正文（仅被动/光环行附带生效条件）。
                 if (card.ActiveEffects != null)
                 {
                     foreach (CardEffect effect in card.ActiveEffects)
                     {
-                        bodyRows.Add(CardText.Effect(effect));
+                        string text = CardText.Effect(effect);
+                        if (!string.IsNullOrEmpty(text))
+                        {
+                            bodyRows.Add(string.Concat("主动 · ", text));
+                        }
                     }
                 }
 
@@ -234,7 +244,14 @@ namespace ProjectArtOfAll.Board
             {
                 foreach (string row in bodyRows)
                 {
-                    AddBulletRow(CardTooltipText.Colorize(row), accentColor);
+                    string colored = CardTooltipText.Colorize(row);
+                    bool skipFallbackActive =
+                        designLines.Count == 0 &&
+                        row.StartsWith("主动 · ", System.StringComparison.Ordinal);
+                    string hint = skipFallbackActive
+                        ? string.Empty
+                        : CardText.ActivationSuffix(card, row, bold: true);
+                    AddBulletRow(string.Concat(colored, hint), accentColor);
                 }
             }
             else

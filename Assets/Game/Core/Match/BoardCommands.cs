@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using ProjectArtOfAll.Core.Commands;
 
 namespace ProjectArtOfAll.Core.Match
@@ -113,6 +116,34 @@ namespace ProjectArtOfAll.Core.Match
 
         /// <summary>目标栏位里最左一列的列号（0 起）。</summary>
         public int Column { get; }
+    }
+
+    public sealed class SwapCardsCommand : IMatchCommand
+    {
+        public SwapCardsCommand(int playerId, int firstCardUid, int secondCardUid)
+            : this(playerId, firstCardUid, new[] { secondCardUid })
+        {
+        }
+
+        public SwapCardsCommand(
+            int playerId,
+            int cardUid,
+            IReadOnlyList<int> targetCardUids)
+        {
+            PlayerId = playerId;
+            CardUid = cardUid;
+            FirstCardUid = cardUid;
+            TargetCardUids = targetCardUids == null
+                ? Array.Empty<int>()
+                : targetCardUids.ToArray();
+            SecondCardUid = TargetCardUids.Count > 0 ? TargetCardUids[0] : -1;
+        }
+
+        public int PlayerId { get; }
+        public int CardUid { get; }
+        public IReadOnlyList<int> TargetCardUids { get; }
+        public int FirstCardUid { get; }
+        public int SecondCardUid { get; }
     }
 
     public sealed class EquipCardCommand : IMatchCommand
