@@ -329,8 +329,12 @@ namespace ProjectArtOfAll.Core.Match
                 OwnedWidth = self.OwnedCardWidth,
                 BagWidth = self.BagCardWidth,
                 BagCapacity = LoadoutRules.BagCapacity,
-                ShardThreshold = NormaRules.GetThreshold(self.Level, NormaType.Shard),
-                WinThreshold = NormaRules.GetThreshold(self.Level, NormaType.Wins),
+                ShardThreshold = self.Level >= 6
+                    ? 0
+                    : NormaRules.GetThreshold(self.Level, NormaType.Shard),
+                WinThreshold = self.Level >= 6
+                    ? 0
+                    : NormaRules.GetThreshold(self.Level, NormaType.Wins),
                 MonsterPhase = state.MonsterPhase
             };
 

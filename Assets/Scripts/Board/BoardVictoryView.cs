@@ -31,6 +31,7 @@ namespace ProjectArtOfAll.Board
         private RectTransform contentGroupRect;
         private CanvasGroup contentGroup;
         private Text statsText;
+        private Text messageText;
         private Button backButton;
         private Action backHandler;
 
@@ -284,6 +285,7 @@ namespace ProjectArtOfAll.Board
             view.contentGroupRect = contentRect;
             view.contentGroup = cGroup;
             view.statsText = statsLabel;
+            view.messageText = messageText;
             view.backButton = btn;
             view.contentBaseY = contentRect.anchoredPosition.y;
 
@@ -292,12 +294,23 @@ namespace ProjectArtOfAll.Board
             return view;
         }
 
-        public void Show(float elapsedSeconds, int roundNumber, Action onReturnToMenu)
+        public void Show(
+            float elapsedSeconds,
+            int roundNumber,
+            Action onReturnToMenu,
+            int? endgameDamageDealt = null)
         {
             backHandler = onReturnToMenu;
             if (statsText != null)
             {
                 statsText.text = $"游戏耗时 {FormatDuration(elapsedSeconds)}    回合数 {Mathf.Max(1, roundNumber)}";
+            }
+
+            if (messageText != null)
+            {
+                messageText.text = endgameDamageDealt.HasValue
+                    ? string.Concat("对???造成", Mathf.Max(0, endgameDamageDealt.Value).ToString(), "点伤害")
+                    : "您完成了对局，请自由探索更多游戏内容吧！";
             }
 
             gameObject.SetActive(true);

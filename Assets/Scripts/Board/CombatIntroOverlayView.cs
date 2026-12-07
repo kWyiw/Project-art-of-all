@@ -86,6 +86,7 @@ namespace ProjectArtOfAll.Board
         private Text countdownSecondsText;
         private Text countdownColonText;
         private Text countdownMillisText;
+        private Text countdownInfinityText;
         private RectTransform countdownProgressFill;
         private Text countdownHintText;
         private Button countdownSkipButton;
@@ -111,6 +112,7 @@ namespace ProjectArtOfAll.Board
         private int pendingRightPlayerId = -1;
         private string pendingRightLabel = string.Empty;
         private bool pendingRightIsBoss;
+        private bool pendingRightIsUnknown;
 
         private Action onPromptAccepted;
         private Action onPromptIgnored;
@@ -120,7 +122,9 @@ namespace ProjectArtOfAll.Board
         public bool IsOpen => state != IntroState.Hidden && gameObject.activeSelf;
         public bool IsCardAdjustmentLocked =>
             state == IntroState.CombatActive ||
-            (state == IntroState.Countdown && countdownRemaining <= CardAdjustmentLockSeconds);
+            (!pendingRightIsUnknown &&
+             state == IntroState.Countdown &&
+             countdownRemaining <= CardAdjustmentLockSeconds);
 
         public static CombatIntroOverlayView Create(Transform parent, Font font)
         {
@@ -281,7 +285,8 @@ namespace ProjectArtOfAll.Board
             int rightPlayerId,
             string opponentDisplayName,
             bool isBoss,
-            Action onCompleted)
+            Action onCompleted,
+            bool isUnknownEnemy = false)
         {
             pendingLeftPlayerId = leftPlayerId;
             pendingRightPlayerId = rightPlayerId;
@@ -289,6 +294,7 @@ namespace ProjectArtOfAll.Board
                 ? (rightPlayerId >= 0 ? $"玩家 {rightPlayerId + 1}" : "野怪")
                 : opponentDisplayName;
             pendingRightIsBoss = isBoss;
+            pendingRightIsUnknown = isUnknownEnemy;
 
             onPromptAccepted = null;
             onPromptIgnored = null;
@@ -332,7 +338,7 @@ namespace ProjectArtOfAll.Board
             }
         }
 
-        public void ShowCombatStrip(Action onSpeedToggle, Action onSkip)
+        public void ShowCombatStrip(Action onSpeedToggle, Action onSkip, bool countdownMode = false)
         {
             state = IntroState.CombatActive;
             onCombatSpeedToggle = onSpeedToggle;
@@ -354,18 +360,31 @@ namespace ProjectArtOfAll.Board
             }
         }
 
-        public void UpdateCombatStrip(float elapsedSeconds, float totalSeconds, float speed)
+        public void UpdateCombatStrip(
+            float elapsedSeconds,
+            float totalSeconds,
+            float speed,
+            bool countdownMode = false)
         {
             if (combatClockText != null)
             {
-                bool isOvertime = elapsedSeconds >= CombatDisplayMaxSeconds;
-                float shownElapsed = Mathf.Min(elapsedSeconds, CombatDisplayMaxSeconds);
-                combatClockText.text = string.Concat(
-                    shownElapsed.ToString("0.0"),
-                    "s / ",
-                    CombatDisplayMaxSeconds.ToString("0.0"),
-                    "s");
-                combatClockText.color = isOvertime ? CombatCrimson : InkBlack;
+                if (countdownMode)
+                {
+                    float remaining = Mathf.Max(0f, CombatDisplayMaxSeconds - elapsedSeconds);
+                    combatClockText.text = string.Concat("剩余 ", remaining.ToString("0.0"), "s");
+                    combatClockText.color = remaining <= 3f ? CombatCrimson : InkBlack;
+                }
+                else
+                {
+                    bool isOvertime = elapsedSeconds >= CombatDisplayMaxSeconds;
+                    float shownElapsed = Mathf.Min(elapsedSeconds, CombatDisplayMaxSeconds);
+                    combatClockText.text = string.Concat(
+                        shownElapsed.ToString("0.0"),
+                        "s / ",
+                        CombatDisplayMaxSeconds.ToString("0.0"),
+                        "s");
+                    combatClockText.color = isOvertime ? CombatCrimson : InkBlack;
+                }
             }
 
             if (combatSpeedText != null)
@@ -453,7 +472,7 @@ namespace ProjectArtOfAll.Board
             {
                 headerModeText.text = pendingRightPlayerId >= 0
                     ? "VS PLAYER"
-                    : (pendingRightIsBoss ? "BOSS" : "ENEMY");
+                    : (pendingRightIsUnknown ? "???" : (pendingRightIsBoss ? "BOSS" : "ENEMY"));
                 headerModeText.color = CombatCrimson;
             }
 
@@ -464,7 +483,9 @@ namespace ProjectArtOfAll.Board
 
             if (countdownHintText != null)
             {
-                countdownHintText.text = "可调整卡牌 · 最后 2 秒锁定";
+                countdownHintText.text = pendingRightIsUnknown
+                    ? "无限准备时间 · 点击 Skip 开始战斗"
+                    : "可调整卡牌 · 最后 2 秒锁定";
                 countdownHintText.color = MutedSlate;
             }
 
@@ -570,6 +591,11 @@ namespace ProjectArtOfAll.Board
 
         private void TickCountdown(float dt)
         {
+            if (pendingRightIsUnknown)
+            {
+                return;
+            }
+
             if (!countdownReachedZero)
             {
                 countdownRemaining = Mathf.Max(0f, countdownRemaining - dt);
@@ -630,6 +656,69 @@ namespace ProjectArtOfAll.Board
 
         private void ApplyCountdownVisual(float remainingSeconds)
         {
+            if (pendingRightIsUnknown)
+            {
+                if (countdownSecondsText != null)
+                {
+                    countdownSecondsText.gameObject.SetActive(false);
+                }
+
+                if (countdownColonText != null)
+                {
+                    countdownColonText.gameObject.SetActive(false);
+                }
+
+                if (countdownMillisText != null)
+                {
+                    countdownMillisText.gameObject.SetActive(false);
+                }
+
+                if (countdownInfinityText != null)
+                {
+                    countdownInfinityText.gameObject.SetActive(true);
+                    countdownInfinityText.text = "∞";
+                    countdownInfinityText.color = InkBlack;
+                }
+
+                if (countdownProgressFill != null)
+                {
+                    countdownProgressFill.anchorMax = Vector2.one;
+                    Image fillImg = countdownProgressFill.GetComponent<Image>();
+                    if (fillImg != null)
+                    {
+                        fillImg.color = TacticalYellow;
+                    }
+                }
+
+                if (countdownHintText != null)
+                {
+                    countdownHintText.text = "无限准备时间 · 点击 Skip 开始战斗";
+                    countdownHintText.color = MutedSlate;
+                }
+
+                return;
+            }
+
+            if (countdownSecondsText != null)
+            {
+                countdownSecondsText.gameObject.SetActive(true);
+            }
+
+            if (countdownColonText != null)
+            {
+                countdownColonText.gameObject.SetActive(true);
+            }
+
+            if (countdownMillisText != null)
+            {
+                countdownMillisText.gameObject.SetActive(true);
+            }
+
+            if (countdownInfinityText != null)
+            {
+                countdownInfinityText.gameObject.SetActive(false);
+            }
+
             int maxCentis = Mathf.RoundToInt(CountdownDuration * 100f);
             int totalCentis = Mathf.Clamp(Mathf.CeilToInt(remainingSeconds * 100f), 0, maxCentis);
             int sec = totalCentis / 100;
@@ -1063,6 +1152,11 @@ namespace ProjectArtOfAll.Board
             countdownMillisText = CreateClockPart(
                 clockRect, "Millis", "00", numFont, 84,
                 new Vector2(92f, 0f), new Vector2(140f, 100f), TextAnchor.MiddleLeft);
+
+            countdownInfinityText = CreateClockPart(
+                clockRect, "Infinity", "∞", font != null ? font : numFont, 102,
+                Vector2.zero, new Vector2(220f, 104f), TextAnchor.MiddleCenter);
+            countdownInfinityText.gameObject.SetActive(false);
 
             // 进度条
             GameObject trackObj = BoardHudOverlayFactory.CreateBar(

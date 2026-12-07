@@ -27,7 +27,9 @@ namespace ProjectArtOfAll.Core.Combat
         private readonly GameEventBus eventBus = new GameEventBus();
         private readonly AuraResolver auraResolver = new AuraResolver();
         private readonly EffectResolver effectResolver;
+        private readonly bool isEndgameAnomaly;
         private int passiveDepth;
+        private int rightDamageTaken;
 
         public CombatSimulation(BattleSnapshot snapshot, ulong seed)
         {
@@ -39,6 +41,7 @@ namespace ProjectArtOfAll.Core.Combat
             battleSnapshot = snapshot;
             left = new CombatantRuntime(snapshot.Left);
             right = new CombatantRuntime(snapshot.Right);
+            isEndgameAnomaly = snapshot.Right != null && snapshot.Right.IsUnknownHealth;
             Rng = new Pcg32(seed, 0x434F4D424154UL);
             effectResolver = new EffectResolver(auraResolver);
 
@@ -89,6 +92,12 @@ namespace ProjectArtOfAll.Core.Combat
             if (Tick >= HardDrawTick)
             {
                 FinishBattle(-1, CombatEndReason.HardTimeoutDraw);
+                return;
+            }
+
+            if (isEndgameAnomaly && Tick >= TimeoutStartTick)
+            {
+                FinishBattle(left.PlayerId, CombatEndReason.TimeoutKnockout);
                 return;
             }
 
@@ -146,7 +155,20 @@ namespace ProjectArtOfAll.Core.Combat
                 healthDamage -= shieldAbsorbed;
             }
 
-            target.Health = Math.Max(0, target.Health - healthDamage);
+            if (ReferenceEquals(target, right))
+            {
+                rightDamageTaken += amount;
+            }
+
+            if (isEndgameAnomaly && ReferenceEquals(target, right))
+            {
+                target.Health = Math.Max(1, target.MaximumHealth);
+            }
+            else
+            {
+                target.Health = Math.Max(0, target.Health - healthDamage);
+            }
+
             Publish(
                 new DamageDealtEvent(
                     sourcePlayerId,
@@ -285,6 +307,12 @@ namespace ProjectArtOfAll.Core.Combat
                             continue;
                         }
 
+                        if (passive.RequiresRightAdjacentSource &&
+                            (sourceCard == null || !sourceCard.IsImmediatelyRightOf(card)))
+                        {
+                            continue;
+                        }
+
                         // 企鹅「使用其他伙伴或食物时」：自己这次施放不算。
                         if (passive.ExcludesSource &&
                             sourceCard != null &&
@@ -357,7 +385,7 @@ namespace ProjectArtOfAll.Core.Combat
                 card.Cooldown.SetRemainingTicks(card.BattleCooldownTicks);
                 int casts = 1 + Math.Max(
                     0,
-                    auraResolver.GetBonusMultiCast(source, card));
+                    auraResolver.GetBonusMultiCast(source, card) + card.BattleMultiCastBonus);
 
                 for (int cast = 0; cast < casts && !card.IsDestroyed; cast++)
                 {
@@ -465,7 +493,11 @@ namespace ProjectArtOfAll.Core.Combat
                 left.Shield,
                 right.Shield,
                 left.ShardsGained,
-                right.ShardsGained);
+                right.ShardsGained,
+                rightDamageTaken,
+                isEndgameAnomaly,
+                left.NonCombatRollBonusCharges,
+                right.NonCombatRollBonusCharges);
             Result.Battle = battleSnapshot;
             Publish(new CombatEndedEvent(winnerPlayerId, reason));
             Result.Timeline = eventBus.History.ToArray();

@@ -16,6 +16,10 @@ namespace ProjectArtOfAll.Core.Match
         private readonly List<CardSlot> bagSlots = new List<CardSlot>();
         private readonly List<CardSlot> battleSlots = new List<CardSlot>();
 
+        internal PlayerCardCollection()
+        {
+        }
+
         public PlayerCardCollection(
             IEnumerable<CardInstance> startingCards,
             int startingBattleCapacity)
@@ -134,6 +138,49 @@ namespace ProjectArtOfAll.Core.Match
             }
 
             return null;
+        }
+
+        /// <summary>战斗栏这一排是否还有足够剩余宽度装下指定大小的卡牌。</summary>
+        public bool CanFitInBattle(int battleCapacity, int requiredWidth)
+        {
+            if (requiredWidth <= 0)
+            {
+                return true;
+            }
+
+            if (battleCapacity <= 0 || requiredWidth > battleCapacity)
+            {
+                return false;
+            }
+
+            return BattleWidth + requiredWidth <= battleCapacity;
+        }
+
+        /// <summary>直接把新牌放进战斗栏（用于手牌与背包统一容器直购/直接获牌）。</summary>
+        public bool TryAddToBattle(CardInstance card, int battleCapacity)
+        {
+            if (card == null)
+            {
+                throw new ArgumentNullException(nameof(card));
+            }
+
+            if (OwnedCards.Any(existing => existing.Uid == card.Uid) ||
+                !CanFitInBattle(battleCapacity, card.Definition.SlotSize))
+            {
+                return false;
+            }
+
+            int target = CardSlotRules.FindFreeColumn(
+                battleSlots,
+                card.Definition.SlotSize,
+                battleCapacity,
+                preferredColumn: -1);
+            if (target >= 0)
+            {
+                return TryPlace(battleSlots, card, target);
+            }
+
+            return TryRepackWithCard(battleSlots, battleCapacity, card, null);
         }
 
         /// <summary>把新牌放进背包：给了 <paramref name="column"/> 就放那里，否则最靠左的合法空位。</summary>
@@ -645,6 +692,22 @@ namespace ProjectArtOfAll.Core.Match
             }
 
             return null;
+        }
+
+        internal void RestoreSlot(bool inBattle, int column, CardInstance card)
+        {
+            if (card == null)
+            {
+                throw new ArgumentNullException(nameof(card));
+            }
+
+            if (column < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(column));
+            }
+
+            List<CardSlot> target = inBattle ? battleSlots : bagSlots;
+            target.Add(new CardSlot(column, card));
         }
     }
 }

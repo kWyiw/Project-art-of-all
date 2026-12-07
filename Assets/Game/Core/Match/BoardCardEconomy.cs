@@ -32,6 +32,9 @@ namespace ProjectArtOfAll.Core.Match
         public const string PiggyBankId = "piggy_bank";
         public const string LooseChangeId = "loose_change";
         public const string SavingsFundId = "savings_fund";
+        public const string EventStopperId = "placeholder_a1";
+        public const string RollChargeId = "placeholder_a2";
+        public const string FreeStopId = "placeholder_a3";
 
         /// <summary>出售这张牌时，给「最左侧的某类牌」加多少永久修正（升级版翻倍）。</summary>
         public static int SaleBuffAmount(CardDefinition sold)
@@ -164,6 +167,70 @@ namespace ProjectArtOfAll.Core.Match
             }
 
             return total;
+        }
+
+        /// <summary>占位符A1：是否拥有可在事件地块主动停下的藏品。</summary>
+        public static bool CanStopAtEvent(MatchPlayerState player)
+        {
+            if (player == null)
+            {
+                return false;
+            }
+
+            foreach (CardInstance owned in player.OwnedCards)
+            {
+                if (string.Equals(owned.Definition.BaseId, EventStopperId, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>占位符A1：每次停在事件地块获得的碎片（基础 4g / 升级 6g，多张叠加）。</summary>
+        public static int EventStopShards(MatchPlayerState player)
+        {
+            if (player == null)
+            {
+                return 0;
+            }
+
+            int total = 0;
+            foreach (CardInstance owned in player.OwnedCards)
+            {
+                if (string.Equals(owned.Definition.BaseId, EventStopperId, StringComparison.Ordinal))
+                {
+                    total += owned.IsUpgraded ? 6 : 4;
+                }
+            }
+
+            return total;
+        }
+
+        /// <summary>占位符A3：行动掷骰大于 3（升级版大于 2）时可选择在经过的任何地块停下。</summary>
+        public static bool CanStopAnywhere(MatchPlayerState player, int movementRoll)
+        {
+            if (player == null)
+            {
+                return false;
+            }
+
+            foreach (CardInstance owned in player.OwnedCards)
+            {
+                if (!string.Equals(owned.Definition.BaseId, FreeStopId, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                int threshold = owned.IsUpgraded ? 2 : 3;
+                if (movementRoll > threshold)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>生产线：回合开始随机生成 1c 牌及对应的价值加成列表。</summary>

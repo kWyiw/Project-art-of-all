@@ -96,6 +96,19 @@ namespace ProjectArtOfAll.Core.Combat
                 case EffectOp.ReduceCooldownPerBagTag:
                     ReduceBattleCooldownPerBagTag(simulation, owner, card, effect);
                     return;
+                case EffectOp.MultiCast:
+                    ApplyMultiCast(simulation, owner, card, effect);
+                    return;
+                case EffectOp.GrantNextNonCombatRollBonus:
+                    int rollCharges = Math.Max(1, effect.CardCount);
+                    int rollModifier = Math.Max(1, RollFlat(effect));
+                    owner.NonCombatRollBonusCharges += rollCharges;
+                    simulation.Publish(new CombatNonCombatRollBonusEvent(
+                        owner.PlayerId,
+                        card?.Instance.Uid ?? -1,
+                        rollModifier,
+                        rollCharges));
+                    return;
                 default:
                     break;
             }
@@ -178,10 +191,6 @@ namespace ProjectArtOfAll.Core.Combat
 
                 case EffectOp.Heal:
                     simulation.ApplyHealing(target, amount + owner.HealBonus);
-                    break;
-
-                case EffectOp.MultiCast:
-                    card.BattleDiceBonus += Math.Max(1, amount);
                     break;
 
                 case EffectOp.IncreaseMaxHealth:
@@ -441,6 +450,90 @@ namespace ProjectArtOfAll.Core.Combat
             CardEffect effect)
         {
             card.BattleDiceBonus += RollFlat(effect);
+        }
+
+        private void ApplyMultiCast(
+            CombatSimulation simulation,
+            CombatantRuntime owner,
+            CombatCardRuntime card,
+            CardEffect effect)
+        {
+            int bonus = Math.Max(1, RollFlat(effect));
+            if (effect.Target == EffectTarget.SelfCard)
+            {
+                if (card != null && !card.IsDestroyed && card.Definition.IsActive)
+                {
+                    card.BattleMultiCastBonus += bonus;
+                }
+
+                return;
+            }
+
+            if (effect.Target != EffectTarget.RandomOwnCard)
+            {
+                return;
+            }
+
+            int count = Math.Max(1, effect.CardCount);
+            List<CombatCardRuntime> candidates = RentCandidateList(owner.Cards.Count);
+            try
+            {
+                for (int i = 0; i < owner.Cards.Count; i++)
+                {
+                    CombatCardRuntime target = owner.Cards[i];
+                    if (target.IsDestroyed || !target.Definition.IsActive)
+                    {
+                        continue;
+                    }
+
+                    if (effect.RequiredTag != CardTag.None &&
+                        !target.Definition.HasTag(effect.RequiredTag))
+                    {
+                        continue;
+                    }
+
+                    if (effect.RequiredActiveOp.HasValue &&
+                        !HasActiveOperation(target.Definition, effect.RequiredActiveOp.Value))
+                    {
+                        continue;
+                    }
+
+                    candidates.Add(target);
+                }
+
+                for (int index = 0; index < count; index++)
+                {
+                    CombatCardRuntime target = PickRandomAndRemove(candidates, simulation.Rng);
+                    if (target == null)
+                    {
+                        return;
+                    }
+
+                    target.BattleMultiCastBonus += bonus;
+                }
+            }
+            finally
+            {
+                ReturnCandidateList(candidates);
+            }
+        }
+
+        private static bool HasActiveOperation(CardDefinition definition, EffectOp operation)
+        {
+            if (definition == null || definition.ActiveEffects == null)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < definition.ActiveEffects.Count; i++)
+            {
+                if (definition.ActiveEffects[i].Operation == operation)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private List<CombatCardRuntime> RentCandidateList(int capacity)

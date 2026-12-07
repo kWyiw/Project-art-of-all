@@ -226,8 +226,7 @@ namespace ProjectArtOfAll.Core.Match
             int selectedIndex = -1;
             for (int index = 0; index < controller.CurrentRewardChoices.Count; index++)
             {
-                int size = controller.CurrentRewardChoices[index].SlotSize;
-                if (player.BagCardWidth + size <= LoadoutRules.BagCapacity)
+                if (player.CanAcquireCard(controller.CurrentRewardChoices[index]))
                 {
                     selectedIndex = index;
                     break;
@@ -252,14 +251,19 @@ namespace ProjectArtOfAll.Core.Match
             MatchEventSession session = controller.CurrentEvent;
             int bestIndex = -1;
             int bestPrice = int.MaxValue;
+            int shardReserve = player.Level < 6 && player.Norma == NormaType.Shard
+                ? NormaRules.GetThreshold(player.Level, NormaType.Shard)
+                : 0;
+            int spendableShards = System.Math.Max(0, player.Shards - shardReserve);
 
             for (int index = 0; index < session.Options.Count; index++)
             {
                 MatchEventOption option = session.Options[index];
                 int shardCost = option.GetShardCost(player.Level);
-                if (shardCost > player.Shards ||
+                if (shardCost > spendableShards ||
                     option.WinsCost > player.Wins ||
-                    player.BagCardWidth + option.CardWidth > LoadoutRules.BagCapacity)
+                    !player.CanFitEventOption(option) ||
+                    !player.HasValidTargetsForEventOption(option))
                 {
                     continue;
                 }
@@ -281,7 +285,7 @@ namespace ProjectArtOfAll.Core.Match
             ShopSession shop = controller.CurrentShop;
             bool boughtOffer = false;
             ShopOffer bestOffer = null;
-            int shardReserve = player.Norma == NormaType.Shard
+            int shardReserve = player.Level < 6 && player.Norma == NormaType.Shard
                 ? NormaRules.GetThreshold(player.Level, NormaType.Shard)
                 : 0;
             int spendableShards = System.Math.Max(0, player.Shards - shardReserve);
@@ -295,8 +299,7 @@ namespace ProjectArtOfAll.Core.Match
                 }
 
                 if (spendableShards < offer.Price ||
-                    player.BagCardWidth + offer.Definition.SlotSize >
-                    LoadoutRules.BagCapacity)
+                    !player.CanAcquireCard(offer.Definition))
                 {
                     continue;
                 }

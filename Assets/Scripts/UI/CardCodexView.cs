@@ -270,6 +270,7 @@ namespace ProjectArtOfAll.UI
                 root.Find("BackToHub") == null ||
                 FindButton("TypeUpgraded") == null ||
                 FindButton("Type_" + CardTag.Vehicle) == null ||
+                FindButton("Type_" + CardTag.Apparel) == null ||
                 (Application.isEditor && root.Find("CombatSim") == null))
             {
                 RebuildHierarchyForMap2Style();
@@ -1440,10 +1441,10 @@ namespace ProjectArtOfAll.UI
             IReadOnlyList<string> body = CardDesignText.Lines(card);
             string summary = body.Count == 0
                 ? CardText.GeneratedDescription(card)
-                : string.Join("  ", body);
-            if (summary.Length > 76)
+                : string.Join("\n", body);
+            if (summary.Length > 92)
             {
-                summary = summary.Substring(0, 74) + "…";
+                summary = summary.Substring(0, 90) + "…";
             }
 
             float bodyWidth = (acquireHandler != null || combatSimMode) ? 344f : 448f;

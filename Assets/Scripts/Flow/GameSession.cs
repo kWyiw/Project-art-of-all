@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using ProjectArtOfAll.UI;
 using UnityEngine.SceneManagement;
 
@@ -60,9 +61,34 @@ namespace ProjectArtOfAll.Flow
         /// </summary>
         public static void PrepareLobby()
         {
+            GameSaveSystem.ClearPendingLoad();
             Mode = GameMode.Normal;
             ModeSelected = false;
             LobbyState.Reset();
+        }
+
+        /// <summary>从存档恢复会话上下文（模式、地图与席位），用于主页面「继续游戏」。</summary>
+        public static void RestoreForResume(
+            GameMode mode,
+            string mapId,
+            IReadOnlyList<LobbySeatSaveData> seats)
+        {
+            Mode = mode;
+            ModeSelected = true;
+            if (!string.IsNullOrEmpty(mapId) && MapCatalog.Get(mapId) != null)
+            {
+                SelectedMapId = mapId;
+            }
+
+            if (mode == GameMode.Normal)
+            {
+                LobbyState.Reset();
+                LobbyState.RestoreSeats(seats);
+            }
+            else
+            {
+                LobbyState.Reset();
+            }
         }
 
         /// <summary>
@@ -121,6 +147,7 @@ namespace ProjectArtOfAll.Flow
         /// <summary>局内暂停菜单的「回主页面」：清掉本局模式，回到主页面。</summary>
         public static void BackToMenu()
         {
+            GameSaveSystem.ClearPendingLoad();
             Mode = GameMode.Normal;
             ModeSelected = false;
             LobbyState.Reset();
@@ -139,6 +166,7 @@ namespace ProjectArtOfAll.Flow
         /// <summary>编辑器里直接开对局场景时也能有确定行为：默认正常模式。</summary>
         public static void Reset()
         {
+            GameSaveSystem.ClearPendingLoad();
             Mode = GameMode.Normal;
             ModeSelected = false;
             LobbyState.Reset();

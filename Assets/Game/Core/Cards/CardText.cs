@@ -29,6 +29,7 @@ namespace ProjectArtOfAll.Core.Cards
             CardTag.Resource,
             CardTag.Mascot,
             CardTag.Vehicle,
+            CardTag.Apparel,
             CardTag.Disease,
             CardTag.Event
         };
@@ -63,6 +64,8 @@ namespace ProjectArtOfAll.Core.Cards
                     return "事件";
                 case CardTag.Vehicle:
                     return "载具";
+                case CardTag.Apparel:
+                    return "服饰";
                 default:
                     return "无";
             }
@@ -193,10 +196,35 @@ namespace ProjectArtOfAll.Core.Cards
                     body = string.Concat("缓速 ", Seconds(effect.DurationTicks));
                     break;
                 case EffectOp.MultiCast:
+                {
+                    if (effect.Target == EffectTarget.RandomOwnCard)
+                    {
+                        string filter = string.Empty;
+                        if (effect.RequiredTag != CardTag.None)
+                        {
+                            filter = string.Concat(filter, TagName(effect.RequiredTag));
+                        }
+
+                        if (effect.RequiredActiveOp == EffectOp.ApplyBurn)
+                        {
+                            filter = string.Concat(filter, "灼烧");
+                        }
+
+                        return string.Concat("随机己方", filter, "牌 多重释放 +", amount);
+                    }
+
                     body = string.Concat(
                         "额外施放 ×",
                         effect.CardCount.ToString());
                     break;
+                }
+                case EffectOp.GrantNextNonCombatRollBonus:
+                    return string.Concat(
+                        "战斗外下 ",
+                        Math.Max(1, effect.CardCount).ToString(),
+                        " 次掷骰 +",
+                        amount,
+                        " 修正");
                 case EffectOp.DestroySelf:
                     body = "销毁自身";
                     break;
@@ -352,8 +380,12 @@ namespace ProjectArtOfAll.Core.Cards
             string tag = passive.CastTag == CardTag.None
                 ? string.Empty
                 : TagName(passive.CastTag);
+            string adjacent = passive.RequiresRightAdjacentSource
+                ? "右侧相邻"
+                : (passive.RequiresAdjacentSource ? "相邻" : string.Empty);
             return string.Concat(
                 TriggerName(passive.Trigger),
+                adjacent,
                 tag,
                 " → ",
                 Effect(passive.Effect));
@@ -465,6 +497,16 @@ namespace ProjectArtOfAll.Core.Cards
                     return "棋盘层：背包中每有一张藏品牌，战斗开始时冷却时间 -1 秒。";
                 case "savings_fund":
                     return "棋盘层：每次出售卡牌时，此牌价值 +1。";
+                case "placeholder_a1":
+                    return card.IsUpgraded
+                        ? "棋盘层：经过事件地块时可选择停在该地块，每次停在事件地块获得 6g。"
+                        : "棋盘层：经过事件地块时可选择停在该地块，每次停在事件地块获得 4g。";
+                case "placeholder_a2":
+                    return "棋盘层：战斗内每次主动使用，使你战斗外下 1 次掷骰获得 +1 修正（可叠加次数）。";
+                case "placeholder_a3":
+                    return card.IsUpgraded
+                        ? "棋盘层：行动掷骰若大于 2，可选择在经过的任何地块停下。"
+                        : "棋盘层：行动掷骰若大于 3，可选择在经过的任何地块停下。";
                 default:
                     return string.Empty;
             }
@@ -516,7 +558,7 @@ namespace ProjectArtOfAll.Core.Cards
                 parts.Add(note);
             }
 
-            return string.Join("，", parts);
+            return string.Join("\n", parts);
         }
 
         public static EffectActivationScope LineActivationScope(CardDefinition card, string line)
@@ -601,7 +643,7 @@ namespace ProjectArtOfAll.Core.Cards
                     formatted.Add(AppendActivationHint(card, designLines[index], bold));
                 }
 
-                return string.Join(" ", formatted);
+                return string.Join("\n", formatted);
             }
 
             if (card == null)
@@ -636,7 +678,7 @@ namespace ProjectArtOfAll.Core.Cards
                 parts.Add(AppendActivationHint(card, note, bold));
             }
 
-            return string.Join("，", parts);
+            return string.Join("\n", parts);
         }
 
         private static bool IsActiveOnlyLine(CardDefinition card, string line)
@@ -695,6 +737,9 @@ namespace ProjectArtOfAll.Core.Cards
                    line.Contains("每经过1回合") ||
                    line.Contains("每轮结束") ||
                    line.Contains("奖励地块") ||
+                   line.Contains("事件地块") ||
+                   line.Contains("行动掷骰") ||
+                   line.Contains("经过的任何地块") ||
                    line.Contains("每次战斗后") ||
                    line.Contains("摧毁你背包") ||
                    line.Contains("价值+") ||

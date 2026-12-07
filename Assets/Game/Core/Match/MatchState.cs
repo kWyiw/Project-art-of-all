@@ -23,6 +23,7 @@ namespace ProjectArtOfAll.Core.Match
             TurnNumber = 1;
             Phase = MatchPhase.AwaitRoll;
             WinnerPlayerId = -1;
+            EndgameTriggerPlayerId = -1;
             KillTimeStartRound = -1;
             KillTimeEndRound = -1;
 
@@ -43,6 +44,8 @@ namespace ProjectArtOfAll.Core.Match
         public int TurnNumber { get; internal set; }
         public MatchPhase Phase { get; internal set; }
         public int WinnerPlayerId { get; internal set; }
+        public bool IsEndgameActive { get; internal set; }
+        public int EndgameTriggerPlayerId { get; internal set; }
         public int LastRoll { get; internal set; }
         public int KillTimeStartRound { get; internal set; }
         public int KillTimeEndRound { get; internal set; }
@@ -98,6 +101,43 @@ namespace ProjectArtOfAll.Core.Match
         internal void RemoveTrap(BoardTrap trap)
         {
             traps.Remove(trap);
+        }
+
+        internal IReadOnlyDictionary<int, int> RawMonsterPools => monsterPools;
+
+        internal void RestorePoolsAndTraps(
+            IEnumerable<KeyValuePair<int, int>> pools,
+            IEnumerable<BoardTrap> savedTraps)
+        {
+            monsterPools.Clear();
+            if (pools != null)
+            {
+                foreach (KeyValuePair<int, int> pair in pools)
+                {
+                    monsterPools[pair.Key] = pair.Value;
+                }
+            }
+
+            traps.Clear();
+            if (savedTraps != null)
+            {
+                traps.AddRange(savedTraps);
+            }
+        }
+
+        internal MatchPlayerState AddRestoredPlayer(
+            int id,
+            string name,
+            int homeNode,
+            int currentNode)
+        {
+            MatchPlayerState player = new MatchPlayerState(
+                id,
+                name,
+                homeNode,
+                currentNode);
+            players.Add(player);
+            return player;
         }
 
         internal MatchPlayerState AddPlayer(
@@ -193,6 +233,8 @@ namespace ProjectArtOfAll.Core.Match
             hash = StableHash.Add(hash, TurnNumber);
             hash = StableHash.Add(hash, (long)Phase);
             hash = StableHash.Add(hash, WinnerPlayerId);
+            hash = StableHash.Add(hash, IsEndgameActive ? 1L : 0L);
+            hash = StableHash.Add(hash, EndgameTriggerPlayerId);
             hash = StableHash.Add(hash, LastRoll);
             hash = StableHash.Add(hash, (long)MonsterPhase);
             hash = StableHash.Add(hash, KillTimeStartRound);

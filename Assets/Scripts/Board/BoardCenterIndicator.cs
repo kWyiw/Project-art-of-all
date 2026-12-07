@@ -75,6 +75,8 @@ namespace ProjectArtOfAll.Board
             public float NumberElapsed;
             public float NumberDuration;
             public Color NumberColor;
+            public Font PendingNumberFont;
+            public FontStyle PendingNumberStyle;
             public string PendingNumberText;
             public Color PendingNumberColor;
             public bool HasPendingSwap;
@@ -95,12 +97,23 @@ namespace ProjectArtOfAll.Board
                 }
             }
 
-            public void StartReveal(string numberText, Color numberColor, float delay)
+            public void StartReveal(
+                string numberText,
+                Color numberColor,
+                float delay,
+                Font numberFont = null,
+                FontStyle numberStyle = FontStyle.Bold)
             {
                 HasPendingSwap = false;
                 NumberColor = numberColor;
                 if (NumberLabel != null)
                 {
+                    if (numberFont != null)
+                    {
+                        NumberLabel.font = numberFont;
+                    }
+
+                    NumberLabel.fontStyle = numberStyle;
                     NumberLabel.text = numberText;
                 }
 
@@ -120,13 +133,23 @@ namespace ProjectArtOfAll.Board
                 ApplyRowRevealPose(-RevealTravelY, 0f);
             }
 
-            public void TransitionNumber(string newNumberText, Color newNumberColor)
+            public void TransitionNumber(
+                string newNumberText,
+                Color newNumberColor,
+                Font newNumberFont = null,
+                FontStyle newNumberStyle = FontStyle.Bold)
             {
                 if (RowPhase == AnimPhase.Hidden)
                 {
                     NumberColor = newNumberColor;
                     if (NumberLabel != null)
                     {
+                        if (newNumberFont != null)
+                        {
+                            NumberLabel.font = newNumberFont;
+                        }
+
+                        NumberLabel.fontStyle = newNumberStyle;
                         NumberLabel.text = newNumberText;
                     }
 
@@ -136,6 +159,8 @@ namespace ProjectArtOfAll.Board
 
                 PendingNumberText = newNumberText;
                 PendingNumberColor = newNumberColor;
+                PendingNumberFont = newNumberFont;
+                PendingNumberStyle = newNumberStyle;
                 HasPendingSwap = true;
 
                 if (NumberPhase == AnimPhase.Sinking)
@@ -209,6 +234,12 @@ namespace ProjectArtOfAll.Board
                             NumberColor = PendingNumberColor;
                             if (NumberLabel != null)
                             {
+                                if (PendingNumberFont != null)
+                                {
+                                    NumberLabel.font = PendingNumberFont;
+                                }
+
+                                NumberLabel.fontStyle = PendingNumberStyle;
                                 NumberLabel.text = PendingNumberText;
                             }
 
@@ -328,10 +359,16 @@ namespace ProjectArtOfAll.Board
         private Vector3 anchorWorld;
         private float worldScale;
         private Canvas worldCanvas;
+        private Font uiFont;
+        private Font serifFont;
         private IndicatorRow phaseRow;
         private IndicatorRow roundRow;
 
+        private const string EndgamePhaseSymbol = "?";
+        private const string EndgameRoundSymbol = "??";
+
         private bool hasRevealed;
+        private bool displayedEndgame;
         private int displayedRound = 1;
         private MonsterPhase displayedPhase = MonsterPhase.Early;
 
@@ -383,11 +420,18 @@ namespace ProjectArtOfAll.Board
             rootRect.pivot = new Vector2(0.5f, 0.5f);
             rootRect.localScale = Vector3.one * worldScale;
 
-            Font uiFont = DynamicFontGuard.GetUiFont();
+            uiFont = DynamicFontGuard.GetUiFont();
+            serifFont = DynamicFontGuard.GetSerifFont();
             if (uiFont != null)
             {
                 uiFont.RequestCharactersInTexture("阶段①②③", PhaseFontSize, FontStyle.Bold);
                 uiFont.RequestCharactersInTexture("第回合0123456789", RoundFontSize, FontStyle.Bold);
+            }
+
+            if (serifFont != null)
+            {
+                serifFont.RequestCharactersInTexture("?", PhaseFontSize, FontStyle.Normal);
+                serifFont.RequestCharactersInTexture("?", RoundFontSize, FontStyle.Normal);
             }
 
             phaseRow = CreateRow(
@@ -549,47 +593,76 @@ namespace ProjectArtOfAll.Board
             outline.effectDistance = new Vector2(2f, -2f);
         }
 
-        public void Reveal(int roundNumber, MonsterPhase phase)
+        public void Reveal(int roundNumber, MonsterPhase phase, bool isEndgameActive = false)
         {
             displayedRound = Mathf.Max(1, roundNumber);
             displayedPhase = phase;
+            displayedEndgame = isEndgameActive;
             hasRevealed = true;
 
+            Font targetFont = isEndgameActive ? (serifFont ?? uiFont) : uiFont;
+            FontStyle targetStyle = isEndgameActive ? FontStyle.Normal : FontStyle.Bold;
             phaseRow?.StartReveal(
-                PhaseSymbol(displayedPhase),
-                PhaseColor(displayedPhase),
-                0f);
+                isEndgameActive ? EndgamePhaseSymbol : PhaseSymbol(displayedPhase),
+                isEndgameActive ? StaticTextColor : PhaseColor(displayedPhase),
+                0f,
+                targetFont,
+                targetStyle);
             roundRow?.StartReveal(
-                displayedRound.ToString(),
+                isEndgameActive ? EndgameRoundSymbol : displayedRound.ToString(),
                 StaticTextColor,
-                RevealStaggerDelay);
+                RevealStaggerDelay,
+                targetFont,
+                targetStyle);
         }
 
-        public void SetState(int roundNumber, MonsterPhase phase)
+        public void SetState(int roundNumber, MonsterPhase phase, bool isEndgameActive = false)
         {
             int nextRound = Mathf.Max(1, roundNumber);
             if (!hasRevealed)
             {
                 displayedRound = nextRound;
                 displayedPhase = phase;
+                displayedEndgame = isEndgameActive;
                 return;
             }
 
-            if (phase != displayedPhase)
+            if (isEndgameActive)
+            {
+                if (!displayedEndgame)
+                {
+                    displayedEndgame = true;
+                    displayedPhase = phase;
+                    displayedRound = nextRound;
+                    Font questionFont = serifFont != null ? serifFont : uiFont;
+                    phaseRow?.TransitionNumber(EndgamePhaseSymbol, StaticTextColor, questionFont, FontStyle.Normal);
+                    roundRow?.TransitionNumber(EndgameRoundSymbol, StaticTextColor, questionFont, FontStyle.Normal);
+                }
+
+                return;
+            }
+
+            if (displayedEndgame || phase != displayedPhase)
             {
                 displayedPhase = phase;
                 phaseRow?.TransitionNumber(
                     PhaseSymbol(displayedPhase),
-                    PhaseColor(displayedPhase));
+                    PhaseColor(displayedPhase),
+                    uiFont,
+                    FontStyle.Bold);
             }
 
-            if (nextRound != displayedRound)
+            if (displayedEndgame || nextRound != displayedRound)
             {
                 displayedRound = nextRound;
                 roundRow?.TransitionNumber(
                     displayedRound.ToString(),
-                    StaticTextColor);
+                    StaticTextColor,
+                    uiFont,
+                    FontStyle.Bold);
             }
+
+            displayedEndgame = false;
         }
 
         private void Update()

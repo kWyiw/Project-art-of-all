@@ -46,7 +46,7 @@ MonoBehaviour:
     description: "\u4F60\u5728\u6B64\u5904\u770B\u5230\u4E00\u6761\u5F81\u5175\u516C\u544A\u3002\u6700\u7EC8\uFF0C\u6068\u706B\u3001\u6D41\u5411\u539F\u91CE\u3002"
     options:
     - label: "\u6536\u4E70\u795E\u7947\u2026\u2026"
-      description: "\u652F\u4ED8 10 \u788E\u7247\uFF0C\u83B7\u5F97\u300C\u51F6\u5668\u300D\uFF0C\u63A5\u4E0B\u6765
+      description: "\u652F\u4ED8 10 \u788E\u7247\uFF0C\u83B7\u5F97\u300C\u539F\u70B9\u51F6\u5668\u300D\uFF0C\u63A5\u4E0B\u6765
         3 \u4E2A\u56DE\u5408\u5C3D\u60C5\u6740\u622E\u5427\u3002"
     - label: "\u2026\u2026\u6216\u8005\u4E0E\u7942\u4E00\u6218\u3002"
       description: "\u5931\u53BB 1 \u80DC\u573A\uFF0C\u7ACB\u5373\u83B7\u5F97 5 \u788E\u7247"
@@ -57,4 +57,40 @@ MonoBehaviour:
     - label: "\u52A0\u5165\u4ED6"
       description: 
     - label: "\u4E70\u901A\u4ED6"
+      description: 
+  - eventId: honor_wall
+    title: "\u8D4E\u4E70\u8363\u8000"
+    description: "\u4F60\u5728\u6B64\u5904\u89C1\u5230\u4E86\u4E00\u4F4D\u8363\u52CB\u7B49\u8EAB\u7684\u8001\u8005\u3002\u53EA\u8981\u4F60\u613F\u610F\u51FA\u94B1\uFF0C\u4ED6\u613F\u610F\u5356\u7ED9\u4F60\u4E00\u679A\u4ED6\u7684\u52CB\u7AE0\u3002"
+    options:
+    - label: 
+      description: 
+    - label: "\"\u4E3A\u4F60\u6388\u52CB\""
+      description: 
+  - eventId: fresh_start
+    title: "\u4E09\u8272\u67F1"
+    description: "\u4F60\u5728\u6B64\u5904\u9047\u5230\u4E86\u4E00\u4F4D\u7406\u53D1\u5E08\uFF0C\u4ED6\u58F0\u79F0\u53EF\u4EE5\u4E3A\u4F60\u6253\u7406\u4E00\u5207\u9648\u65E7\u7684\u75DB\u82E6\u3002"
+    options:
+    - label: 
+      description: 
+    - label: 
+      description: 
+  - eventId: art_studio
+    title: "\u65E7\u753B\u67B6"
+    description: "\u4F60\u5728\u6B64\u5904\u770B\u5230\u4E86\u4E00\u5957\u753B\u67B6\uFF0C\u5B83\u7B49\u5F85\u7740\u4E0B\u4E00\u4F4D\u4F7F\u7528\u8005\u3002"
+    options:
+    - label: "\u968F\u624B\u6D82\u6D82"
+      description: 
+    - label: "\u4ED4\u7EC6\u63CF\u6479"
+      description: 
+    - label: "\u753B\u9F99\u70B9\u775B"
+      description: 
+  - eventId: high_stakes
+    title: "\u7A7A\u8D4C\u684C"
+    description: "\u4F60\u5728\u6B64\u5904\u770B\u5230\u4E86\u4E00\u5F20\u8D4C\u684C\uFF0C\u5373\u4F7F\u6CA1\u6709\u4EBA\uFF0C\u8D4C\u5C40\u4ECD\u5728\u8FDB\u884C\u3002"
+    options:
+    - label: 
+      description: 
+    - label: "\u8DDF\u98CE\u500D\u6295"
+      description: 
+    - label: ALL IN
       description: 

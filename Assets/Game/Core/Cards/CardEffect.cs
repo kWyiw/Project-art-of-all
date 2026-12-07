@@ -44,7 +44,10 @@ namespace ProjectArtOfAll.Core.Cards
         IncreaseMaxHealth = 18,
 
         /// <summary>氪金游戏机: reduce cooldown ticks per matching card in the bag.</summary>
-        ReduceCooldownPerBagTag = 19
+        ReduceCooldownPerBagTag = 19,
+
+        /// <summary>占位符A2: grant +1 modifier to the owner's next out-of-combat dice roll.</summary>
+        GrantNextNonCombatRollBonus = 20
     }
 
     /// <summary>Who or what an effect lands on.</summary>
@@ -207,7 +210,8 @@ namespace ProjectArtOfAll.Core.Cards
             EffectTarget target,
             CardTag requiredTag = CardTag.None,
             int cardCount = 1,
-            int durationTicks = 0)
+            int durationTicks = 0,
+            EffectOp? requiredActiveOp = null)
         {
             if (cardCount < 0)
             {
@@ -225,6 +229,7 @@ namespace ProjectArtOfAll.Core.Cards
             RequiredTag = requiredTag;
             CardCount = cardCount;
             DurationTicks = durationTicks;
+            RequiredActiveOp = requiredActiveOp;
         }
 
         public EffectOp Operation { get; }
@@ -233,6 +238,7 @@ namespace ProjectArtOfAll.Core.Cards
         public CardTag RequiredTag { get; }
         public int CardCount { get; }
         public int DurationTicks { get; }
+        public EffectOp? RequiredActiveOp { get; }
 
         public override string ToString()
         {
@@ -277,7 +283,8 @@ namespace ProjectArtOfAll.Core.Cards
             bool excludesSource = false,
             bool sourceCardOnly = false,
             bool targetCardOnly = false,
-            bool oncePerBattle = false)
+            bool oncePerBattle = false,
+            bool requiresRightAdjacentSource = false)
         {
             Trigger = trigger;
             Effect = effect ?? throw new ArgumentNullException(nameof(effect));
@@ -288,6 +295,7 @@ namespace ProjectArtOfAll.Core.Cards
             SourceCardOnly = sourceCardOnly;
             TargetCardOnly = targetCardOnly;
             OncePerBattle = oncePerBattle;
+            RequiresRightAdjacentSource = requiresRightAdjacentSource;
         }
 
         public PassiveTrigger Trigger { get; }
@@ -307,5 +315,8 @@ namespace ProjectArtOfAll.Core.Cards
 
         /// <summary>Chainsaw: the passive can fire only once in one battle.</summary>
         public bool OncePerBattle { get; }
+
+        /// <summary>占位符8: only triggered by the card immediately to the right.</summary>
+        public bool RequiresRightAdjacentSource { get; }
     }
 }

@@ -46,8 +46,12 @@ namespace ProjectArtOfAll.Core.Match
                 case MatchEventKind.UnknownTrail:
                     return EventStageFlags.Stage1 | EventStageFlags.Stage2 | EventStageFlags.Stage3;
                 case MatchEventKind.Raid:
+                case MatchEventKind.HonorWall:
+                case MatchEventKind.FreshStart:
                     return EventStageFlags.Stage2;
                 case MatchEventKind.Biovirus:
+                case MatchEventKind.ArtStudio:
+                case MatchEventKind.HighStakes:
                     return EventStageFlags.Stage3;
                 default:
                     return EventStageFlags.Stage1;
@@ -106,7 +110,12 @@ namespace ProjectArtOfAll.Core.Match
                         if (effect == EventEffectType.RandomCards ||
                             effect == EventEffectType.GainCard ||
                             effect == EventEffectType.GainSpecificCards ||
-                            effect == EventEffectType.KillTime)
+                            effect == EventEffectType.KillTime ||
+                            effect == EventEffectType.ModifyAllCardsValue ||
+                            effect == EventEffectType.ModifyLeftmostBagCardValue ||
+                            effect == EventEffectType.UpgradeRandomCards ||
+                            effect == EventEffectType.UpgradeLeftmostBagCard ||
+                            effect == EventEffectType.UpgradeAllCards)
                         {
                             return true;
                         }
@@ -128,7 +137,11 @@ namespace ProjectArtOfAll.Core.Match
                         break;
                     case EventCategoryFilter.ResourceTrade:
                         if (effect == EventEffectType.LoseWinGainShards ||
-                            effect == EventEffectType.LoseShardsByLevel)
+                            effect == EventEffectType.LoseShardsByLevel ||
+                            effect == EventEffectType.HonorWallRoll ||
+                            effect == EventEffectType.GainWins ||
+                            effect == EventEffectType.BiovirusDiceLoss ||
+                            effect == EventEffectType.HighStakesRoll)
                         {
                             return true;
                         }
@@ -246,6 +259,26 @@ namespace ProjectArtOfAll.Core.Match
                     return $"同时获得事件限定珍宝「{names}」";
                 case EventEffectType.LoseShardsByLevel:
                     return $"失去当前等级 ×{option.Amount} 碎片以息事宁人";
+                case EventEffectType.HonorWallRoll:
+                    return "进行 1D6 掷骰判定，获得 骰点 × 当前等级 × 当前胜场 的碎片";
+                case EventEffectType.GainWins:
+                    return $"立即获得 {option.Amount} 胜场";
+                case EventEffectType.ModifyAllCardsValue:
+                    return $"你持有的所有卡牌价值 +{option.Amount}";
+                case EventEffectType.ModifyLeftmostBagCardValue:
+                    return $"背包最左侧卡牌价值 +{option.Amount}";
+                case EventEffectType.BiovirusDiceLoss:
+                    return $"进行 1D6 掷骰判定，失去 (6 - 1D6) × 当前等级 × {Math.Max(1, option.Amount)} 碎片";
+                case EventEffectType.UpgradeRandomCards:
+                    return $"随机升级 {option.Count} 张可升级的卡牌";
+                case EventEffectType.UpgradeLeftmostBagCard:
+                    return "升级背包最左侧可升级的卡牌";
+                case EventEffectType.UpgradeAllCards:
+                    return "升级你持有的所有可升级卡牌";
+                case EventEffectType.HighStakesRoll:
+                    return option.Amount > 1
+                        ? "进行 1D6 掷骰，按点数获得翻倍奖励（掷出 1 跳过下 2 回合）"
+                        : "进行 1D6 掷骰，按点数获得碎片/胜场/零钱（掷出 1 跳过下 1 回合）";
                 default:
                     return option.Description;
             }

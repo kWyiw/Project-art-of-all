@@ -223,7 +223,9 @@ namespace ProjectArtOfAll.Board
                 case TurnStartedEvent turn:
                     return "第 " + turn.RoundNumber + " 轮 · 玩家 " + (turn.PlayerId + 1) + " 行动";
                 case DiceRolledEvent dice:
-                    return "玩家 " + (dice.PlayerId + 1) + " 掷出 " + dice.Value;
+                    return dice.AppliedModifier > 0
+                        ? "玩家 " + (dice.PlayerId + 1) + " 掷出 " + dice.RawValue + "+" + dice.AppliedModifier + "（前进 " + dice.Value + " 步）"
+                        : "玩家 " + (dice.PlayerId + 1) + " 掷出 " + dice.Value;
                 case PlayerTeleportedEvent teleport:
                     return "传送：R" + (teleport.FromNodeId + 1).ToString("D2") + " → R"
                         + (teleport.ToNodeId + 1).ToString("D2");
@@ -276,9 +278,21 @@ namespace ProjectArtOfAll.Board
                 case PlayerImmobilizedEvent immobilized:
                     return "玩家 " + (immobilized.PlayerId + 1)
                         + " 被铁丝网困住，这回合不能移动";
+                case PlayerTurnSkippedEvent skipped:
+                    return "玩家 " + (skipped.PlayerId + 1) + " 本回合被跳过";
+                case EventDiceOutcomeEvent diceOutcome:
+                    return diceOutcome.AppliedModifier > 0
+                        ? "玩家 " + (diceOutcome.PlayerId + 1) + " 事件掷骰 "
+                            + diceOutcome.RawRoll + "+" + diceOutcome.AppliedModifier
+                            + " → " + diceOutcome.FinalRoll + "：" + diceOutcome.Summary
+                        : "玩家 " + (diceOutcome.PlayerId + 1) + " 事件掷骰 "
+                            + diceOutcome.FinalRoll + "：" + diceOutcome.Summary;
                 case BossEvolutionEvent boss:
                     return "玩家 " + (boss.TriggeredByPlayerId + 1)
                         + " 令游戏进入阶段③：所有怪物恒为首领";
+                case EndgameTriggeredEvent endgame:
+                    return "玩家 " + (endgame.TriggeredByPlayerId + 1)
+                        + " 升到 Lv.6：全棋盘异变为「?」地块";
                 case CombatResolvedEvent combat:
                     return CombatText(combat, match);
                 default:
@@ -292,14 +306,21 @@ namespace ProjectArtOfAll.Board
         {
             CombatResult result = combat.Result;
             string defender = combat.DefenderId >= 1000
-                ? string.Concat(
-                    match != null &&
-                    match.State.MonsterPhase == MonsterPhase.Late
-                        ? "首领 "
-                        : string.Empty,
-                    string.IsNullOrEmpty(result.RightDisplayName) ? "怪物" : result.RightDisplayName)
+                ? (result.IsEndgameAnomaly
+                    ? "???"
+                    : string.Concat(
+                        match != null &&
+                        match.State.MonsterPhase == MonsterPhase.Late
+                            ? "首领 "
+                            : string.Empty,
+                        string.IsNullOrEmpty(result.RightDisplayName) ? "怪物" : result.RightDisplayName))
                 : "玩家 " + (combat.DefenderId + 1);
             string who = "玩家 " + (combat.AttackerId + 1) + " 对 " + defender;
+            if (result.IsEndgameAnomaly)
+            {
+                return who + " 结算（造成 " + result.RightDamageTaken + " 点伤害 · " + result.EndSecond + " 秒）";
+            }
+
             if (result.IsDraw)
             {
                 return who + " 平局（" + result.EndSecond + " 秒）";

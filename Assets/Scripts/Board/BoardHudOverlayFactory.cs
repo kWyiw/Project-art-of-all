@@ -866,9 +866,12 @@ namespace ProjectArtOfAll.Board
                     16,
                     FontStyle.Normal,
                     new Vector2(26f, -82f),
-                    new Vector2(736f, 92f),
+                    new Vector2(736f, 86f),
                     TextAnchor.UpperLeft);
                 details[index].color = new Color(0.88f, 0.86f, 0.8f, 1f);
+                details[index].horizontalOverflow = HorizontalWrapMode.Wrap;
+                details[index].verticalOverflow = VerticalWrapMode.Truncate;
+                details[index].lineSpacing = 1.15f;
 
                 CreateText(
                     option,
@@ -1034,7 +1037,11 @@ namespace ProjectArtOfAll.Board
                     if (view.Details != null && i < view.Details.Length && view.Details[i] != null)
                     {
                         view.Details[i].rectTransform.anchoredPosition = new Vector2(24f, -78f);
+                        view.Details[i].rectTransform.sizeDelta = new Vector2(736f, 86f);
                         view.Details[i].color = bodyInk;
+                        view.Details[i].horizontalOverflow = HorizontalWrapMode.Wrap;
+                        view.Details[i].verticalOverflow = VerticalWrapMode.Truncate;
+                        view.Details[i].lineSpacing = 1.15f;
                     }
 
                     Text take = btn.transform.Find("Take")?.GetComponent<Text>();
@@ -1821,6 +1828,9 @@ namespace ProjectArtOfAll.Board
                     if (view.Details != null && i < view.Details.Length && view.Details[i] != null)
                     {
                         view.Details[i].color = bodyInk;
+                        view.Details[i].horizontalOverflow = HorizontalWrapMode.Wrap;
+                        view.Details[i].verticalOverflow = VerticalWrapMode.Truncate;
+                        view.Details[i].lineSpacing = 1.15f;
                     }
                 }
             }

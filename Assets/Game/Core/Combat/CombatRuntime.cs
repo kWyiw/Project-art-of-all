@@ -67,6 +67,9 @@ namespace ProjectArtOfAll.Core.Combat
         /// <summary>特种橡胶: every shield this side gains is +N.</summary>
         public int ShieldBonus { get; set; }
 
+        /// <summary>占位符A2: +1 out-of-combat roll charges earned during this battle.</summary>
+        public int NonCombatRollBonusCharges { get; set; }
+
         public List<CombatCardRuntime> Cards { get; }
 
         public bool IsKnockedOut => Health <= 0;
@@ -169,6 +172,9 @@ namespace ProjectArtOfAll.Core.Combat
 
         /// <summary>热熔切割器: dice gained inside this battle.</summary>
         public int BattleDiceBonus { get; set; }
+
+        /// <summary>占位符6 / 占位符9: extra casts gained inside this battle.</summary>
+        public int BattleMultiCastBonus { get; set; }
 
         /// <summary>Compound / Torch / Titan: per-die modifier gained inside this battle.</summary>
         public int BattleDiceModifier { get; set; }

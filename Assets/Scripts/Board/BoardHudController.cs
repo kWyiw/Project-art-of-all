@@ -96,6 +96,8 @@ namespace ProjectArtOfAll.Board
         private Button[] diceRangeButtons;
         private Button developerCodexButton;
         private CardCodexView developerCodex;
+        private Button developerEventButton;
+        private DeveloperEventPickerView developerEventPicker;
         private CardBandController cardBand;
         private Action<HomeUpgradeChoice> homeStopHandler;
         private Button homeUpgradeWinsButton;
@@ -131,6 +133,9 @@ namespace ProjectArtOfAll.Board
         private Image tileIconToggleBackground;
         private Image tileIconToggleGlyph;
         private bool isQuickPaused;
+        private int activeDiceModifier;
+        private bool hasRolledDiceResult;
+        private int lastDiceResultValue;
         private bool tileIconsHidden;
 
         private const float AvgHudTransitionDuration = 0.28f;
@@ -180,7 +185,7 @@ namespace ProjectArtOfAll.Board
 
             if (diceResult != null)
             {
-                diceResult.text = "—";
+                diceResult.text = FormatDiceDisplay("—", activeDiceModifier);
             }
 
             HideForkChoices();
@@ -446,6 +451,7 @@ namespace ProjectArtOfAll.Board
                 diceResult.fontStyle = FontStyle.Bold;
                 diceResult.color = inkBlack;
                 diceResult.alignment = TextAnchor.MiddleCenter;
+                diceResult.supportRichText = true;
                 RectTransform resRect = diceResult.rectTransform;
                 resRect.anchorMin = new Vector2(0f, 0f);
                 resRect.anchorMax = new Vector2(1f, 1f);
@@ -550,11 +556,85 @@ namespace ProjectArtOfAll.Board
             developerCodex.Show();
         }
 
+        private void EnsureDeveloperEventButton()
+        {
+            if (developerEventButton != null)
+            {
+                return;
+            }
+
+            developerEventButton = BoardHudOverlayFactory.CreateDebugToggleButton(
+                (RectTransform)transform,
+                BoardHudOverlayFactory.CreateFont(),
+                "DeveloperEventToggle",
+                "事件",
+                160f);
+            developerEventButton.onClick.RemoveAllListeners();
+            developerEventButton.onClick.AddListener(OpenDeveloperEventPicker);
+        }
+
+        public void OpenDeveloperEventPicker()
+        {
+            if (!GameSettings.DeveloperMode)
+            {
+                return;
+            }
+
+            if (boardGameplay == null)
+            {
+                boardGameplay = FindObjectOfType<BoardGameplayController>();
+            }
+
+            RectTransform canvas = CardTooltipHost.CanvasRect(transform);
+            if (canvas == null)
+            {
+                return;
+            }
+
+            if (developerEventPicker == null)
+            {
+                developerEventPicker = DeveloperEventPickerView.Create(
+                    canvas,
+                    BoardHudOverlayFactory.CreateFont());
+            }
+
+            developerEventPicker.Show(
+                kind =>
+                {
+                    if (boardGameplay == null)
+                    {
+                        SetMatchStatus("当前没有进行中的对局");
+                        return;
+                    }
+
+                    string result = boardGameplay.TriggerDeveloperEvent(kind);
+                    if (!string.IsNullOrEmpty(result))
+                    {
+                        SetMatchStatus(result);
+                    }
+                },
+                startCombat =>
+                {
+                    if (boardGameplay == null)
+                    {
+                        SetMatchStatus("当前没有进行中的对局");
+                        return;
+                    }
+
+                    string result = boardGameplay.TriggerDeveloperEndgame(startCombat);
+                    if (!string.IsNullOrEmpty(result))
+                    {
+                        SetMatchStatus(result);
+                    }
+                });
+        }
+
         private void ApplyDeveloperMode()
         {
 #if UNITY_EDITOR
             bool enabled = GameSettings.DeveloperMode;
             EnsureDeveloperCodexButton();
+            EnsureDeveloperEventButton();
 #else
             bool enabled = false;
 #endif
@@ -568,10 +648,16 @@ namespace ProjectArtOfAll.Board
                 developerCodexButton.gameObject.SetActive(enabled);
             }
 
+            if (developerEventButton != null)
+            {
+                developerEventButton.gameObject.SetActive(enabled);
+            }
+
             if (!enabled)
             {
                 SetTestUiVisible(false);
                 developerCodex?.Hide();
+                developerEventPicker?.Hide();
             }
         }
 
@@ -708,10 +794,7 @@ namespace ProjectArtOfAll.Board
 
             debugStepArmed = false;
             debugStepBuffer = string.Empty;
-            if (diceResult != null)
-            {
-                diceResult.text = "—";
-            }
+            ResetDiceResult();
 
             SetDiceHintText("点击投骰");
         }
@@ -866,16 +949,34 @@ namespace ProjectArtOfAll.Board
             diceResult.text = UnityEngine.Random.Range(1, 7).ToString();
         }
 
-        public void SetDiceResult(int value)
+        public void SetDiceModifier(int modifier)
         {
+            activeDiceModifier = Mathf.Max(0, modifier);
+#if UNITY_EDITOR
+            if (debugStepArmed)
+            {
+                return;
+            }
+#endif
+            if (!hasRolledDiceResult && diceResult != null)
+            {
+                diceResult.text = FormatDiceDisplay("—", activeDiceModifier);
+            }
+        }
+
+        public void SetDiceResult(int displayValue, int appliedModifier = 0)
+        {
+            hasRolledDiceResult = true;
+            lastDiceResultValue = displayValue;
             if (diceResult != null)
             {
-                diceResult.text = value.ToString();
+                diceResult.text = FormatDiceDisplay(displayValue.ToString(), Mathf.Max(0, appliedModifier));
             }
         }
 
         public void ResetDiceResult()
         {
+            hasRolledDiceResult = false;
 #if UNITY_EDITOR
             if (debugStepArmed)
             {
@@ -884,8 +985,22 @@ namespace ProjectArtOfAll.Board
 #endif
             if (diceResult != null)
             {
-                diceResult.text = "—";
+                diceResult.text = FormatDiceDisplay("—", activeDiceModifier);
             }
+        }
+
+        private static string FormatDiceDisplay(string mainText, int modifier)
+        {
+            if (modifier <= 0)
+            {
+                return mainText;
+            }
+
+            return string.Concat(
+                mainText,
+                "<size=28><color=#0E7A4D>+",
+                modifier.ToString(),
+                "</color></size>");
         }
 
         public void SetDiceInteractable(bool interactable)
@@ -946,7 +1061,12 @@ namespace ProjectArtOfAll.Board
                 cardBand.ApplyScreenLayout();
             }
 
-            cardBand.Refresh(player ?? boardGameplay?.HumanPlayer);
+            MatchPlayerState resolved = player ?? boardGameplay?.HumanPlayer;
+            cardBand.Refresh(resolved);
+            if (boardGameplay != null && resolved != null)
+            {
+                SetDiceModifier(boardGameplay.GetActiveRollModifier(resolved));
+            }
         }
 
         /// <summary>开局三句提示：让没看过规则书的人也知道该按什么、能拖什么。</summary>
@@ -1194,14 +1314,14 @@ namespace ProjectArtOfAll.Board
                     font,
                     top,
                     width,
-                    62f,
+                    68f,
                     out Text name,
                     out Text meta,
                     out Text detail);
                 name.text = card.Definition.DisplayName;
                 meta.text = CardText.Meta(card.Definition);
                 detail.text = CardText.DescriptionWithActivation(card.Definition);
-                top += 68f;
+                top += 74f;
             }
 
             return top + 6f;
@@ -1751,6 +1871,101 @@ namespace ProjectArtOfAll.Board
                 homeUpgradeWinsButton.onClick.AddListener(
                     () => ResolveHomeStop(HomeUpgradeChoice.SpendWins));
             }
+
+            homeStopView.ContinueButton.onClick.RemoveAllListeners();
+            homeStopView.ContinueButton.onClick.AddListener(
+                () => ResolveHomeStop(HomeUpgradeChoice.Decline));
+            return true;
+        }
+
+        /// <summary>
+        /// 藏品触发的自选停靠浮层（占位符A1 经过事件地块 / 占位符A3 大于 3/2 经过任意地块）。
+        /// 复用 homeStopView 面板，提供「停在这里」与「继续前进」两个选项。
+        /// </summary>
+        public bool ShowTileStopPrompt(
+            Action<bool> onChosen,
+            string title,
+            string body,
+            string stopLabel = "停在这里",
+            string continueLabel = "继续前进")
+        {
+            BindOverlayViews();
+            if (homeStopView == null ||
+                homeStopView.Overlay == null ||
+                homeStopView.StopButton == null ||
+                homeStopView.ContinueButton == null)
+            {
+                return false;
+            }
+
+            homeStopHandler = choice => onChosen?.Invoke(choice != HomeUpgradeChoice.Decline);
+
+            Color inkBlack = new Color(0.07f, 0.08f, 0.10f, 1f);
+            Color tacticalYellow = new Color(0.97f, 0.78f, 0.06f, 1f);
+            Color softGray = new Color(0.945f, 0.955f, 0.97f, 1f);
+            ApplyMap2UpgradeModalChrome(
+                homeStopView.Overlay,
+                homeStopView.Panel,
+                homeStopView.Title,
+                homeStopView.Body,
+                "MOVE // VOLUNTARY STOP",
+                "STOP",
+                620f,
+                312f,
+                210f);
+
+            if (homeStopView.Title != null)
+            {
+                homeStopView.Title.text = string.IsNullOrEmpty(title) ? "是否在此停下？" : title;
+            }
+
+            if (homeStopView.Body != null)
+            {
+                homeStopView.Body.text = string.IsNullOrEmpty(body) ? "你可以选择停在这个地块。" : body;
+            }
+
+            if (homeUpgradeWinsButton != null)
+            {
+                homeUpgradeWinsButton.gameObject.SetActive(false);
+            }
+
+            const float btnW = 262f;
+            if (homeStopView.StopButton != null)
+            {
+                homeStopView.StopButton.gameObject.SetActive(true);
+                StyleHomeUpgradeButton(
+                    homeStopView.StopButton,
+                    homeStopView.StopLabel,
+                    string.IsNullOrEmpty(stopLabel) ? "停在这里" : stopLabel,
+                    true,
+                    tacticalYellow,
+                    inkBlack,
+                    inkBlack,
+                    new Vector2(36f, -228f),
+                    btnW);
+            }
+
+            if (homeStopView.ContinueButton != null)
+            {
+                StyleHomeUpgradeButton(
+                    homeStopView.ContinueButton,
+                    homeStopView.ContinueLabel,
+                    string.IsNullOrEmpty(continueLabel) ? "继续前进" : continueLabel,
+                    true,
+                    softGray,
+                    inkBlack,
+                    inkBlack,
+                    new Vector2(322f, -228f),
+                    btnW);
+            }
+
+            homeStopView.Overlay.SetActive(true);
+            FitModalAboveCardBand(homeStopView.Overlay);
+            homeStopView.Overlay.transform.SetAsLastSibling();
+
+            homeStopView.StopButton.onClick.RemoveAllListeners();
+            homeStopView.StopButton.onClick.AddListener(
+                () => ResolveHomeStop(HomeUpgradeChoice.SpendShards));
 
             homeStopView.ContinueButton.onClick.RemoveAllListeners();
             homeStopView.ContinueButton.onClick.AddListener(
@@ -2687,7 +2902,8 @@ namespace ProjectArtOfAll.Board
             int monsterMaxHealth,
             bool isBoss,
             IReadOnlyList<CardSlot> enemySlots,
-            Action onCompleted)
+            Action onCompleted,
+            bool isUnknownEnemy = false)
         {
             if (!Application.isPlaying)
             {
@@ -2709,7 +2925,8 @@ namespace ProjectArtOfAll.Board
                 opponentDisplayName,
                 enemyLevel,
                 monsterMaxHealth,
-                isBoss);
+                isBoss,
+                isUnknownEnemy);
             EnsureTopEnemyCardBand();
             if (topEnemyCardBand != null)
             {
@@ -2731,7 +2948,8 @@ namespace ProjectArtOfAll.Board
                 () =>
                 {
                     onCompleted?.Invoke();
-                });
+                },
+                isUnknownEnemy);
             ArrangeCombatIntroLayering();
         }
 
@@ -2818,7 +3036,8 @@ namespace ProjectArtOfAll.Board
             string monsterName,
             int monsterLevel,
             int monsterMaxHealth,
-            bool isBoss)
+            bool isBoss,
+            bool isUnknownEnemy = false)
         {
             if (!Application.isPlaying)
             {
@@ -2843,7 +3062,7 @@ namespace ProjectArtOfAll.Board
                 }
                 else
                 {
-                    topRightEnemyCard.ShowMonster(monsterName, monsterLevel, monsterMaxHealth, isBoss);
+                    topRightEnemyCard.ShowMonster(monsterName, monsterLevel, monsterMaxHealth, isBoss, isUnknownEnemy);
                 }
             }
 
@@ -3489,7 +3708,7 @@ namespace ProjectArtOfAll.Board
 
             if (pauseOverlay != null)
             {
-                pauseOverlay.Bind(TogglePause);
+                pauseOverlay.Bind(TogglePause, OnPauseSaveAndBackToMenu);
             }
 
             EnsureGlobalSettingsButton();
@@ -4234,6 +4453,18 @@ namespace ProjectArtOfAll.Board
             pauseOverlay.Show();
         }
 
+        private void OnPauseSaveAndBackToMenu()
+        {
+            if (boardGameplay != null)
+            {
+                boardGameplay.SaveAndReturnToMenu();
+                return;
+            }
+
+            Time.timeScale = 1f;
+            GameSession.BackToMenu();
+        }
+
         /// <summary>
         /// 把内核新产生的事件逐条翻译成播报。第一次调用只记游标不回溯历史，
         /// 之后每次把游标之后的 GameEvent 全部入队（由 BoardEventFeed 串行播放）。
@@ -4439,8 +4670,15 @@ namespace ProjectArtOfAll.Board
             BoardHudOverlayFactory.ApplyRewardChoiceStyle(rewardView);
             rewardChoiceHandler = onChosen;
             rewardView.Title.text = "奖励 · 选一张";
+            int battleCap = player.Level <= 5
+                ? LoadoutRules.GetBattleCapacity(player.Level)
+                : LoadoutRules.BagCapacity;
             rewardView.Subtitle.text = string.Concat(
-                "免费获得 · 背包 ",
+                "免费获得 · 手牌 ",
+                player.BattleCardWidth.ToString(),
+                "/",
+                battleCap.ToString(),
+                "c · 背包 ",
                 player.BagCardWidth.ToString(),
                 "/",
                 LoadoutRules.BagCapacity.ToString(),
@@ -4456,18 +4694,23 @@ namespace ProjectArtOfAll.Board
                 }
 
                 CardDefinition definition = choices[index];
-                bool fits = LoadoutRules.FitsInBag(player.BagCardWidth, definition.SlotSize);
+                bool canFuse = player.CanFuseCard(definition);
+                bool fits = player.CanAcquireCard(definition);
                 rewardView.Names[index].text = definition.DisplayName;
-                rewardView.Metas[index].text = fits
-                    ? CardText.Meta(definition)
-                    : string.Concat(
+                rewardView.Metas[index].text = !fits
+                    ? string.Concat(
                         CardText.Meta(definition),
-                        "  ·  装不下（需要 ",
+                        "  ·  空位不足（需要 ",
                         definition.SlotSize.ToString(),
-                        "c）");
-                rewardView.Metas[index].color = fits
-                    ? new Color(0.42f, 0.46f, 0.52f, 1f)
-                    : new Color(0.84f, 0.22f, 0.20f, 1f);
+                        "c）")
+                    : canFuse
+                        ? string.Concat(CardText.Meta(definition), "  ·  可融合升级")
+                        : CardText.Meta(definition);
+                rewardView.Metas[index].color = !fits
+                    ? new Color(0.84f, 0.22f, 0.20f, 1f)
+                    : canFuse
+                        ? new Color(0.12f, 0.56f, 0.28f, 1f)
+                        : new Color(0.42f, 0.46f, 0.52f, 1f);
                 rewardView.Details[index].text = CardText.DescriptionWithActivation(definition);
                 rewardView.Buttons[index].interactable = fits;
                 UnityEngine.UI.Text take = rewardView.Buttons[index].transform.Find("Take")?.GetComponent<UnityEngine.UI.Text>();
@@ -4525,7 +4768,8 @@ namespace ProjectArtOfAll.Board
                 int shardCost = option.GetShardCost(player.Level);
                 bool affordable = player.Shards >= shardCost &&
                                   player.Wins >= option.WinsCost;
-                bool fits = LoadoutRules.FitsInBag(player.BagCardWidth, option.CardWidth);
+                bool fits = player.CanFitEventOption(option);
+                bool hasTargets = player.HasValidTargetsForEventOption(option);
 
                 eventView.Names[index].text = option.Label;
                 eventView.Metas[index].text = option.Description;
@@ -4549,12 +4793,18 @@ namespace ProjectArtOfAll.Board
                 {
                     eventView.Metas[index].text = string.Concat(
                         option.Description,
-                        "  ·  背包装不下（需要 ",
+                        "  ·  空位不足（需要 ",
                         option.CardWidth.ToString(),
                         "c）");
                 }
+                else if (!hasTargets)
+                {
+                    eventView.Metas[index].text = string.Concat(
+                        option.Description,
+                        "  ·  没有可用目标卡牌");
+                }
 
-                eventView.Buttons[index].interactable = affordable && fits;
+                eventView.Buttons[index].interactable = affordable && fits && hasTargets;
             }
 
             eventView.Overlay.SetActive(true);
@@ -4575,8 +4825,12 @@ namespace ProjectArtOfAll.Board
             RefreshModalLayering();
         }
 
-        /// <summary>升到 6 级触发的胜利结算弹窗。</summary>
-        public void ShowVictory(float elapsedSeconds, int roundNumber, Action onReturnToStartMenu)
+        /// <summary>升到 6 级并完成终局结算后触发的胜利结算弹窗。</summary>
+        public void ShowVictory(
+            float elapsedSeconds,
+            int roundNumber,
+            Action onReturnToStartMenu,
+            int? endgameDamageDealt = null)
         {
             if (!Application.isPlaying)
             {
@@ -4593,7 +4847,7 @@ namespace ProjectArtOfAll.Board
             SetDiceInteractable(false);
             CardTooltipHost.Hide();
             standeeClickPopup?.ClosePopup();
-            victoryView.Show(elapsedSeconds, roundNumber, onReturnToStartMenu);
+            victoryView.Show(elapsedSeconds, roundNumber, onReturnToStartMenu, endgameDamageDealt);
         }
 
         /// <summary>选项 -1 表示「走开」。</summary>
@@ -4648,7 +4902,7 @@ namespace ProjectArtOfAll.Board
                     return "传送到指定地块";
                 case EventEffectType.KillTime:
                     return string.Concat(
-                        "获得「凶器」，开启 ",
+                        "获得「原点凶器」，开启 ",
                         option.Rounds.ToString(),
                         " 回合杀戮时间");
                 case EventEffectType.LoseWinGainShards:
@@ -4662,6 +4916,29 @@ namespace ProjectArtOfAll.Board
                     return "获得生化病毒与母体";
                 case EventEffectType.LoseShardsByLevel:
                     return "失去当前等级 ×10 碎片";
+                case EventEffectType.HonorWallRoll:
+                    return "掷骰获得 骰点 × 等级 × 胜场 碎片";
+                case EventEffectType.GainWins:
+                    return string.Concat("获得 ", option.Amount.ToString(), " 胜场");
+                case EventEffectType.ModifyAllCardsValue:
+                    return string.Concat("所有卡牌价值 +", option.Amount.ToString());
+                case EventEffectType.ModifyLeftmostBagCardValue:
+                    return string.Concat("背包最左侧卡牌价值 +", option.Amount.ToString());
+                case EventEffectType.BiovirusDiceLoss:
+                    return string.Concat(
+                        "掷骰失去 (6 - 1D6) × 等级 × ",
+                        Math.Max(1, option.Amount).ToString(),
+                        " 碎片");
+                case EventEffectType.UpgradeRandomCards:
+                    return string.Concat("随机升级 ", option.Count.ToString(), " 张可升级的牌");
+                case EventEffectType.UpgradeLeftmostBagCard:
+                    return "升级背包最左侧可升级的牌";
+                case EventEffectType.UpgradeAllCards:
+                    return "升级所有可升级的牌";
+                case EventEffectType.HighStakesRoll:
+                    return option.Amount > 1
+                        ? "1D6 豪赌（奖励翻倍，1 跳过 2 回合）"
+                        : "1D6 豪赌（1 跳过下回合 / 2 零钱 / 3~6 碎片胜场）";
                 default:
                     return string.Empty;
             }
@@ -4757,7 +5034,8 @@ namespace ProjectArtOfAll.Board
 
                 ShopOffer offer = shop.Offers[index];
                 CardDefinition definition = offer.Definition;
-                bool fits = LoadoutRules.FitsInBag(player.BagCardWidth, definition.SlotSize);
+                bool canFuse = player.CanFuseCard(definition);
+                bool fits = player.CanAcquireCard(definition);
                 bool canPay = player.Shards >= offer.Price;
                 bool purchasable = offer.IsAvailable && fits && canPay;
 
@@ -4769,13 +5047,21 @@ namespace ProjectArtOfAll.Board
                 {
                     meta = string.Concat(
                         meta,
-                        "  ·  背包装不下（需要 ",
+                        "  ·  空位不足（需要 ",
                         definition.SlotSize.ToString(),
                         "c）");
                 }
-                else if (offer.IsAvailable && !canPay)
+                else if (offer.IsAvailable)
                 {
-                    meta = string.Concat(meta, "  ·  碎片不足");
+                    if (canFuse)
+                    {
+                        meta = string.Concat(meta, "  ·  可融合升级");
+                    }
+
+                    if (!canPay)
+                    {
+                        meta = string.Concat(meta, "  ·  碎片不足");
+                    }
                 }
 
                 shopView.Metas[index].text = meta;

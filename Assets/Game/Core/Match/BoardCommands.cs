@@ -204,6 +204,32 @@ namespace ProjectArtOfAll.Core.Match
         public int? Wins { get; }
     }
 
+    /// <summary>开发者模式：直接呼出指定的棋盘事件面板，结算后恢复触发前阶段。</summary>
+    public sealed class TriggerDeveloperEventCommand : IMatchCommand
+    {
+        public TriggerDeveloperEventCommand(int playerId, MatchEventKind kind)
+        {
+            PlayerId = playerId;
+            Kind = kind;
+        }
+
+        public int PlayerId { get; }
+        public MatchEventKind Kind { get; }
+    }
+
+    /// <summary>开发者模式：直接触发 6 级终局异变（可选立即进入与「???」的对战）。</summary>
+    public sealed class TriggerDeveloperEndgameCommand : IMatchCommand
+    {
+        public TriggerDeveloperEndgameCommand(int playerId, bool startCombatImmediately = false)
+        {
+            PlayerId = playerId;
+            StartCombatImmediately = startCombatImmediately;
+        }
+
+        public int PlayerId { get; }
+        public bool StartCombatImmediately { get; }
+    }
+
     /// <summary>
     /// 事件格上的选择（R-EVT-001）。<see cref="OptionIndex"/> 取 -1 表示不参与、
     /// 直接走完这一轮，所以碎片不够时永远有出路。
@@ -245,5 +271,16 @@ namespace ProjectArtOfAll.Core.Match
 
         public int PlayerId { get; }
         public HomeUpgradeChoice Choice { get; }
+    }
+
+    /// <summary>前端完成战斗预备倒计时或点击 Skip 后，用最新手牌快照真正结算挂起的战斗。</summary>
+    public sealed class ResolvePendingCombatCommand : IMatchCommand
+    {
+        public ResolvePendingCombatCommand(int playerId)
+        {
+            PlayerId = playerId;
+        }
+
+        public int PlayerId { get; }
     }
 }

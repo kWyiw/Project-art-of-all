@@ -52,6 +52,7 @@ namespace ProjectArtOfAll.Board
         private int maxHealth = 100;
         private int health = 100;
         private int shield;
+        private bool unknownHealthMode;
 
         public RectTransform Rect => rootRect;
 
@@ -162,19 +163,29 @@ namespace ProjectArtOfAll.Board
             return strip;
         }
 
+        public void SetUnknownHealthMode(bool unknown)
+        {
+            unknownHealthMode = unknown;
+            SetValues(health, maxHealth, shield);
+        }
+
         public void SetValues(int currentHealth, int maxHp, int currentShield)
         {
             maxHealth = Mathf.Max(1, maxHp);
             health = Mathf.Clamp(currentHealth, 0, maxHealth);
             shield = Mathf.Max(0, currentShield);
 
-            float hpRatio = Mathf.Clamp01(health / (float)maxHealth);
+            float hpRatio = unknownHealthMode
+                ? 1f
+                : Mathf.Clamp01(health / (float)maxHealth);
             if (healthFillRect != null)
             {
                 healthFillRect.anchorMax = new Vector2(hpRatio, 1f);
             }
 
-            float shieldRatio = Mathf.Clamp01(shield / (float)maxHealth);
+            float shieldRatio = unknownHealthMode
+                ? 0f
+                : Mathf.Clamp01(shield / (float)maxHealth);
             if (shieldFillRect != null)
             {
                 shieldFillRect.anchorMax = new Vector2(shieldRatio, 0f);
@@ -183,13 +194,34 @@ namespace ProjectArtOfAll.Board
 
             if (hpLabel != null)
             {
-                hpLabel.text = string.Concat(health.ToString(), " / ", maxHealth.ToString());
-                hpLabel.color = health <= maxHealth * 0.25f ? new Color(1f, 0.56f, 0.52f, 1f) : PureWhite;
+                if (unknownHealthMode)
+                {
+                    Font serif = ProjectArtOfAll.UI.DynamicFontGuard.GetSerifFont();
+                    if (serif != null)
+                    {
+                        hpLabel.font = serif;
+                    }
+
+                    hpLabel.fontStyle = FontStyle.Normal;
+                    hpLabel.text = "???/???";
+                    hpLabel.color = PureWhite;
+                }
+                else
+                {
+                    if (font != null)
+                    {
+                        hpLabel.font = font;
+                    }
+
+                    hpLabel.fontStyle = FontStyle.Bold;
+                    hpLabel.text = string.Concat(health.ToString(), " / ", maxHealth.ToString());
+                    hpLabel.color = health <= maxHealth * 0.25f ? new Color(1f, 0.56f, 0.52f, 1f) : PureWhite;
+                }
             }
 
             if (shieldLabel != null)
             {
-                bool showShield = shield > 0;
+                bool showShield = !unknownHealthMode && shield > 0;
                 shieldLabel.gameObject.SetActive(showShield);
                 if (showShield)
                 {

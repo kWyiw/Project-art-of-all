@@ -56,8 +56,7 @@ namespace ProjectArtOfAll.Core.Cards
         }
 
         /// <summary>
-        /// CJ-5.2: battle capacity is 4/6/8/10/10c for levels 1 through 5.
-        /// Level 6 never enters combat.
+        /// CJ-5.2: battle capacity is 4/6/8/10/10c for levels 1 through 5 (level 6 keeps 10c for endgame).
         /// </summary>
         public static int GetBattleCapacity(int level)
         {
@@ -71,11 +70,12 @@ namespace ProjectArtOfAll.Core.Cards
                     return 8;
                 case 4:
                 case 5:
+                case 6:
                     return 10;
                 default:
                     throw new ArgumentOutOfRangeException(
                         nameof(level),
-                        "Combat loadouts only exist for levels 1 through 5.");
+                        "Combat loadouts only exist for levels 1 through 6.");
             }
         }
 

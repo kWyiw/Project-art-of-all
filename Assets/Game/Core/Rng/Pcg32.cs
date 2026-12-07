@@ -42,6 +42,11 @@ namespace ProjectArtOfAll.Core.Rng
 
         public ulong State => state;
 
+        internal void SetState(ulong savedState)
+        {
+            state = savedState;
+        }
+
         public int NextInt(int exclusiveMaximum)
         {
             if (exclusiveMaximum <= 0)

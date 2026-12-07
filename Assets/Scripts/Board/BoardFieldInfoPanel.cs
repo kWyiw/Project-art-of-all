@@ -92,16 +92,19 @@ namespace ProjectArtOfAll.Board
 
             if (turnLabel != null)
             {
-                turnLabel.text = "第 " + state.RoundNumber + " 轮 · 第 " + state.TurnNumber + " 手";
+                turnLabel.text = state.IsEndgameActive
+                    ? "第 ?? 轮 · 第 ?? 手"
+                    : ("第 " + state.RoundNumber + " 轮 · 第 " + state.TurnNumber + " 手");
             }
 
             if (ruleLabel != null)
             {
-                ruleLabel.text =
-                    "怪物阶段：" + MonsterPhaseLabel(state.MonsterPhase) + "\n" +
-                    "每 " + MatchController.GlobalGrantInterval + " 轮：全员各得 " +
-                    MatchController.GlobalShardGrant + " 碎片\n" +
-                    "任意玩家到 4 级：进入后期，所有怪物恒为首领";
+                ruleLabel.text = state.IsEndgameActive
+                    ? "怪物阶段：?\n全棋盘已异变为「?」地块\n6 级玩家踏入「?」将直面「???」（20 秒限时结算）"
+                    : "怪物阶段：" + MonsterPhaseLabel(state.MonsterPhase) + "\n" +
+                      "每 " + MatchController.GlobalGrantInterval + " 轮：全员各得 " +
+                      MatchController.GlobalShardGrant + " 碎片\n" +
+                      "任意玩家到 4 级：进入后期，所有怪物恒为首领";
             }
 
             if (normaLabel != null)
@@ -537,14 +540,20 @@ namespace ProjectArtOfAll.Board
                 ApplyArknightsStyle();
             }
 
+            bool isEndgame = gameplay.IsEndgameActive;
             bool bossEncounter =
+                !isEndgame &&
                 gameplay.CurrentMonsterPhase == MonsterPhase.Late &&
                 MatchState.IsMonsterTile(tile.TileType);
-            string title = TitleOf(
-                tile.TileType,
-                tile.OwnerPlayerId,
-                bossEncounter);
-            string body = BodyOf(tile.TileType, bossEncounter);
+            string title = isEndgame
+                ? "?"
+                : TitleOf(
+                    tile.TileType,
+                    tile.OwnerPlayerId,
+                    bossEncounter);
+            string body = isEndgame
+                ? "终局异变地块：踩上后将与「???」作战，20 秒倒计时结束后按总伤害强制结算。"
+                : BodyOf(tile.TileType, bossEncounter);
             bool textChanged = false;
             if (titleLabel.text != title)
             {
@@ -560,7 +569,9 @@ namespace ProjectArtOfAll.Board
 
             if (tileSwatch != null)
             {
-                tileSwatch.color = SwatchColorOf(tile.TileType, bossEncounter);
+                tileSwatch.color = isEndgame
+                    ? Color.white
+                    : SwatchColorOf(tile.TileType, bossEncounter);
             }
 
             if (textChanged || !visible)

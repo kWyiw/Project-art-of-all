@@ -51,14 +51,22 @@ namespace ProjectArtOfAll.Core.Match
 
     public sealed class DiceRolledEvent : GameEvent
     {
-        public DiceRolledEvent(int playerId, int value)
+        public DiceRolledEvent(
+            int playerId,
+            int value,
+            int appliedModifier = 0,
+            int rawValue = 0)
         {
             PlayerId = playerId;
             Value = value;
+            AppliedModifier = appliedModifier;
+            RawValue = rawValue > 0 ? rawValue : value;
         }
 
         public int PlayerId { get; }
         public int Value { get; }
+        public int AppliedModifier { get; }
+        public int RawValue { get; }
     }
 
     public sealed class PlayerMovedEvent : GameEvent
@@ -323,6 +331,16 @@ namespace ProjectArtOfAll.Core.Match
         public int TriggeredByPlayerId { get; }
     }
 
+    public sealed class EndgameTriggeredEvent : GameEvent
+    {
+        public EndgameTriggeredEvent(int triggeredByPlayerId)
+        {
+            TriggeredByPlayerId = triggeredByPlayerId;
+        }
+
+        public int TriggeredByPlayerId { get; }
+    }
+
     /// <summary>玩家停在事件格，事件面板打开（R-EVT-001）。</summary>
     public sealed class EventOfferedEvent : GameEvent
     {
@@ -433,5 +451,48 @@ namespace ProjectArtOfAll.Core.Match
 
         public int PlayerId { get; }
         public int RoundsLeft { get; }
+    }
+
+    /// <summary>豪赌等效果导致玩家直接跳过本次回合。</summary>
+    public sealed class PlayerTurnSkippedEvent : GameEvent
+    {
+        public PlayerTurnSkippedEvent(int playerId, int skipsLeft)
+        {
+            PlayerId = playerId;
+            SkipsLeft = skipsLeft;
+        }
+
+        public int PlayerId { get; }
+        public int SkipsLeft { get; }
+    }
+
+    /// <summary>事件内的战斗外掷骰判定结果（荣誉墙 / 生化病毒 / 豪赌）。</summary>
+    public sealed class EventDiceOutcomeEvent : GameEvent
+    {
+        public EventDiceOutcomeEvent(
+            int playerId,
+            string eventId,
+            int optionIndex,
+            int rawRoll,
+            int appliedModifier,
+            int finalRoll,
+            string summary)
+        {
+            PlayerId = playerId;
+            EventId = eventId ?? string.Empty;
+            OptionIndex = optionIndex;
+            RawRoll = rawRoll;
+            AppliedModifier = appliedModifier;
+            FinalRoll = finalRoll;
+            Summary = summary ?? string.Empty;
+        }
+
+        public int PlayerId { get; }
+        public string EventId { get; }
+        public int OptionIndex { get; }
+        public int RawRoll { get; }
+        public int AppliedModifier { get; }
+        public int FinalRoll { get; }
+        public string Summary { get; }
     }
 }

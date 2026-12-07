@@ -16,7 +16,7 @@ namespace ProjectArtOfAll.Editor
     public static class BakeStartMenuUI
     {
         private const string StartMenuPath = "Assets/Scenes/StartMenu.unity";
-        private const string AutoBakeKey = "ProjectArtOfAll.StartMenuAutoBakedV1";
+        private const string AutoBakeKey = "ProjectArtOfAll.StartMenuAutoBakedV2";
 
         static BakeStartMenuUI()
         {

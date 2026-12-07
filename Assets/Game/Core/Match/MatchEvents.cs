@@ -14,7 +14,11 @@ namespace ProjectArtOfAll.Core.Match
         MysteryDrink = 1,
         UnknownTrail = 2,
         Raid = 3,
-        Biovirus = 4
+        Biovirus = 4,
+        HonorWall = 5,
+        FreshStart = 6,
+        ArtStudio = 7,
+        HighStakes = 8
     }
 
     /// <summary>选项结算后要做的事。数值由 <see cref="MatchEventOption"/> 上的字段解释。</summary>
@@ -48,7 +52,34 @@ namespace ProjectArtOfAll.Core.Match
         GainSpecificCards = 8,
 
         /// <summary>失去当前等级倍率的碎片。</summary>
-        LoseShardsByLevel = 9
+        LoseShardsByLevel = 9,
+
+        /// <summary>荣誉墙：进行一次掷骰判定，获得 骰点 × 当前等级 × 当前胜场 的碎片。</summary>
+        HonorWallRoll = 10,
+
+        /// <summary>获得若干胜场。</summary>
+        GainWins = 11,
+
+        /// <summary>己方全部卡牌价值 +Amount。</summary>
+        ModifyAllCardsValue = 12,
+
+        /// <summary>背包最左侧卡牌价值 +Amount。</summary>
+        ModifyLeftmostBagCardValue = 13,
+
+        /// <summary>生化病毒：进行一次掷骰判定，失去 (6 - 1D6) × 当前等级 × Amount 碎片。</summary>
+        BiovirusDiceLoss = 14,
+
+        /// <summary>画室：随机升级 Count 张可升级的牌。</summary>
+        UpgradeRandomCards = 15,
+
+        /// <summary>画室：升级背包最左侧可升级的牌。</summary>
+        UpgradeLeftmostBagCard = 16,
+
+        /// <summary>画室：升级所有可升级的牌。</summary>
+        UpgradeAllCards = 17,
+
+        /// <summary>豪赌：进行一次掷骰判定，Amount 为奖励倍率（1 或 2）。</summary>
+        HighStakesRoll = 18
     }
 
     /// <summary>事件面板上的一个选项。费用与效果都写在数据里，UI 只负责展示。</summary>
@@ -331,6 +362,10 @@ namespace ProjectArtOfAll.Core.Match
         private static readonly MatchEventDefinition UnknownTrail = CreateUnknownTrail();
         private static readonly MatchEventDefinition Raid = CreateRaid();
         private static readonly MatchEventDefinition Biovirus = CreateBiovirus();
+        private static readonly MatchEventDefinition HonorWall = CreateHonorWall();
+        private static readonly MatchEventDefinition FreshStart = CreateFreshStart();
+        private static readonly MatchEventDefinition ArtStudio = CreateArtStudio();
+        private static readonly MatchEventDefinition HighStakes = CreateHighStakes();
 
         // TODO: 暂时屏蔽 UnknownTrail（其中「雇个向导」会进入 MatchPhase.AwaitEventTarget，
         //       需在 CpuBrain / CpuMatchRunner 中补齐该阶段处理后再重新放回事件池）。
@@ -344,6 +379,8 @@ namespace ProjectArtOfAll.Core.Match
         private static readonly MatchEventDefinition[] StageTwo =
         {
             Raid,
+            HonorWall,
+            FreshStart,
             Expedition,
             MysteryDrink
             // UnknownTrail
@@ -351,7 +388,9 @@ namespace ProjectArtOfAll.Core.Match
 
         private static readonly MatchEventDefinition[] StageThree =
         {
-            Biovirus
+            Biovirus,
+            ArtStudio,
+            HighStakes
             // UnknownTrail
         };
 
@@ -361,7 +400,11 @@ namespace ProjectArtOfAll.Core.Match
             MysteryDrink,
             UnknownTrail,
             Raid,
-            Biovirus
+            Biovirus,
+            HonorWall,
+            FreshStart,
+            ArtStudio,
+            HighStakes
         };
 
         public static IReadOnlyList<MatchEventDefinition> All => Definitions;
@@ -437,6 +480,14 @@ namespace ProjectArtOfAll.Core.Match
                     return Raid;
                 case MatchEventKind.Biovirus:
                     return Biovirus;
+                case MatchEventKind.HonorWall:
+                    return HonorWall;
+                case MatchEventKind.FreshStart:
+                    return FreshStart;
+                case MatchEventKind.ArtStudio:
+                    return ArtStudio;
+                case MatchEventKind.HighStakes:
+                    return HighStakes;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(kind));
             }
@@ -570,7 +621,7 @@ namespace ProjectArtOfAll.Core.Match
                 {
                     new MatchEventOption(
                         "杀进去",
-                        "支付 10 碎片，获得「凶器」，开启 3 回合杀戮时间。",
+                        "支付 10 碎片，获得「原点凶器」，开启 3 回合杀戮时间。",
                         10,
                         EventEffectType.KillTime,
                         slotSize: 1,
@@ -606,12 +657,117 @@ namespace ProjectArtOfAll.Core.Match
                         cardIds: new[] { BiovirusCardId, MotherCardId },
                         cardWidth: 3),
                     new MatchEventOption(
-                        "花钱消灾",
-                        "失去当前等级 ×10 碎片。",
+                        "掷骰消灾",
+                        "进行一次掷骰判定，失去（6 - 1D6）× 当前等级 × 4 的碎片。",
                         0,
-                        EventEffectType.LoseShardsByLevel,
-                        amount: 10,
-                        shardCostPerLevel: 10)
+                        EventEffectType.BiovirusDiceLoss,
+                        amount: 4)
+                });
+        }
+
+        private static MatchEventDefinition CreateHonorWall()
+        {
+            return new MatchEventDefinition(
+                MatchEventKind.HonorWall,
+                "honor_wall",
+                "荣誉墙",
+                "斑驳的石壁刻满历代胜者的名号。你可以借由战绩换取赏金，或买下一份荣耀。",
+                new[]
+                {
+                    new MatchEventOption(
+                        "凭功领赏",
+                        "进行一次掷骰判定，获得 骰点 × 当前等级 × 当前胜场 的碎片。",
+                        0,
+                        EventEffectType.HonorWallRoll),
+                    new MatchEventOption(
+                        "刻下名号",
+                        "支付 5 碎片，获得 1 胜场。",
+                        5,
+                        EventEffectType.GainWins,
+                        amount: 1)
+                });
+        }
+
+        private static MatchEventDefinition CreateFreshStart()
+        {
+            return new MatchEventDefinition(
+                MatchEventKind.FreshStart,
+                "fresh_start",
+                "焕然一新",
+                "一阵细致的修整与擦拭让随身藏品泛出新的光泽。",
+                new[]
+                {
+                    new MatchEventOption(
+                        "全面打理",
+                        "你所有牌价值 +1。",
+                        0,
+                        EventEffectType.ModifyAllCardsValue,
+                        amount: 1),
+                    new MatchEventOption(
+                        "重点精修",
+                        "你背包最左侧的牌价值 +4。",
+                        0,
+                        EventEffectType.ModifyLeftmostBagCardValue,
+                        amount: 4)
+                });
+        }
+
+        private static MatchEventDefinition CreateArtStudio()
+        {
+            return new MatchEventDefinition(
+                MatchEventKind.ArtStudio,
+                "art_studio",
+                "画室",
+                "颜料与画架摆满了整间屋子，只为尚未定型的作品提供升级笔触。",
+                new[]
+                {
+                    new MatchEventOption(
+                        "随手点睛",
+                        "随机升级你的 2 张牌（仅选取可升级的牌）。",
+                        0,
+                        EventEffectType.UpgradeRandomCards,
+                        count: 2),
+                    new MatchEventOption(
+                        "精绘左幅",
+                        "支付 10 碎片，升级你背包最左侧可升级的牌。",
+                        10,
+                        EventEffectType.UpgradeLeftmostBagCard),
+                    new MatchEventOption(
+                        "倾力润色",
+                        "支付 30 碎片，升级你所有可升级的牌。",
+                        30,
+                        EventEffectType.UpgradeAllCards)
+                });
+        }
+
+        private static MatchEventDefinition CreateHighStakes()
+        {
+            return new MatchEventDefinition(
+                MatchEventKind.HighStakes,
+                "high_stakes",
+                "豪赌",
+                "骰点越大，奖品越丰厚。",
+                new[]
+                {
+                    new MatchEventOption(
+                        "小试一手",
+                        "进行一次掷骰判定。",
+                        0,
+                        EventEffectType.HighStakesRoll,
+                        amount: 1),
+                    new MatchEventOption(
+                        "重金加注",
+                        "支付 30 碎片进行掷骰，奖品翻倍（掷出 1 则跳过下 2 回合）。",
+                        30,
+                        EventEffectType.HighStakesRoll,
+                        amount: 2),
+                    new MatchEventOption(
+                        "押上荣耀",
+                        "支付 3 胜场进行掷骰，奖品翻倍（掷出 1 则跳过下 2 回合）。",
+                        0,
+                        EventEffectType.HighStakesRoll,
+                        amount: 2,
+                        winsCost: 3)
                 });
         }
     }

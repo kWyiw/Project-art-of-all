@@ -609,7 +609,7 @@ MonoBehaviour:
     scrimAlpha: 0.58
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
-    intro: "\u9489\u8D77\u8FC7\u4E00\u4E9B\u8457\u540D\u4EBA\u7269"
+    intro: "\u9489\u4F4F\u8FC7\u4E00\u4E9B\u8457\u540D\u4EBA\u7269"
     artNote: 
   - cardId: placeholder_5
     displayName: "\u7C73\u65AF\u7279\u62C9\u4E4B\u76FE"
@@ -713,7 +713,7 @@ MonoBehaviour:
     scrimAlpha: 0.58
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
-    intro: "\u7981\u5FCC\u7684\u529B\u91CF"
+    intro: "\u7981\u5FCC\u529B\u91CF\u7684\u6E90\u70B9"
     artNote: 
   - cardId: offroad_vehicle
     displayName: 
@@ -871,6 +871,97 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u8282\u7EA6\u6210\u672C\u7684\u505A\u6CD5\uFF0C\u4F46\u662F\u4F9D\u65E7\u6709\u6548"
     artNote: 
+  - cardId: placeholder_6
+    displayName: "\u4E8C\u91CD\u594F"
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    intro: "\u53EF\u4EE5\u518D\u7528\u4E00\u6B21"
+    artNote: 
+  - cardId: placeholder_7_tool
+    displayName: "\u8FBE\u5229\u7684\u94C3\u94DB"
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    intro: "\u8BB0\u5FC6\u8FC8\u5165\u6C38\u6052"
+    artNote: 
+  - cardId: placeholder_8
+    displayName: "\u8D1D\u5C3C\u6D85\u94C1\u9762"
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    intro: "\u6234\u4E0A\u53EF\u4E0D\u597D\u53D7"
+    artNote: 
+  - cardId: placeholder_9
+    displayName: "\u786B\u78FA\u6212\u6307"
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    intro: "\u706B\u7130\u7684\u52A9\u71C3\u5242"
+    artNote: 
+  - cardId: placeholder_a1
+    displayName: "\u91D1\u8272\u4F11\u6B62\u7B26"
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    intro: "\u5728\u6B64\u505C\u7559"
+    artNote: 
+  - cardId: placeholder_a2
+    displayName: "\u7EA2\u8272\u4F11\u6B62\u7B26"
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    intro: "\u4E0B\u6B21\u505C\u7559"
+    artNote: 
+  - cardId: placeholder_a3
+    displayName: "\u84DD\u8272\u4F11\u6B62\u7B26"
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    intro: "\u8FD9\u6B21\u505C\u7559"
+    artNote: 
   tagOverlays:
   - tag: 1
     enabled: 1
@@ -921,6 +1012,10 @@ MonoBehaviour:
     overlaySprite: {fileID: 0}
     tint: {r: 1, g: 1, b: 1, a: 1}
   - tag: 4096
+    enabled: 1
+    overlaySprite: {fileID: 0}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+  - tag: 8192
     enabled: 1
     overlaySprite: {fileID: 0}
     tint: {r: 1, g: 1, b: 1, a: 1}

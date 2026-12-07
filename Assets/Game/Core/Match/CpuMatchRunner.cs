@@ -380,7 +380,7 @@ namespace ProjectArtOfAll.Core.Match
             for (int index = 0; index < controller.CurrentRewardChoices.Count; index++)
             {
                 CardDefinition definition = controller.CurrentRewardChoices[index];
-                if (LoadoutRules.FitsInBag(player.BagCardWidth, definition.SlotSize))
+                if (player.CanAcquireCard(definition))
                 {
                     return index;
                 }

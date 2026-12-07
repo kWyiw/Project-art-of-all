@@ -20,6 +20,17 @@ namespace ProjectArtOfAll.Core.Match
             int maxHealth,
             int loadoutLevel,
             params string[] cardIds)
+            : this(id, displayName, maxHealth, loadoutLevel, isEndgameAnomaly: false, cardIds)
+        {
+        }
+
+        internal MonsterDefinition(
+            string id,
+            string displayName,
+            int maxHealth,
+            int loadoutLevel,
+            bool isEndgameAnomaly,
+            params string[] cardIds)
         {
             if (string.IsNullOrWhiteSpace(id))
             {
@@ -36,12 +47,12 @@ namespace ProjectArtOfAll.Core.Match
                 throw new ArgumentOutOfRangeException(nameof(maxHealth));
             }
 
-            if (loadoutLevel < 1 || loadoutLevel > 5)
+            if (loadoutLevel < 1 || loadoutLevel > 6)
             {
                 throw new ArgumentOutOfRangeException(nameof(loadoutLevel));
             }
 
-            if (cardIds == null || cardIds.Length == 0)
+            if (!isEndgameAnomaly && (cardIds == null || cardIds.Length == 0))
             {
                 throw new ArgumentException("A monster needs at least one card.", nameof(cardIds));
             }
@@ -50,7 +61,10 @@ namespace ProjectArtOfAll.Core.Match
             DisplayName = displayName;
             MaxHealth = maxHealth;
             LoadoutLevel = loadoutLevel;
-            CardIds = Array.AsReadOnly((string[])cardIds.Clone());
+            IsEndgameAnomaly = isEndgameAnomaly;
+            CardIds = cardIds == null
+                ? Array.AsReadOnly(Array.Empty<string>())
+                : Array.AsReadOnly((string[])cardIds.Clone());
         }
 
         public string Id { get; }
@@ -63,6 +77,8 @@ namespace ProjectArtOfAll.Core.Match
         /// </summary>
         public int LoadoutLevel { get; }
 
+        public bool IsEndgameAnomaly { get; }
+
         public IReadOnlyList<string> CardIds { get; }
     }
 
@@ -73,6 +89,14 @@ namespace ProjectArtOfAll.Core.Match
     public static class MonsterRoster
     {
         public const int TargetRosterSizePerPhase = 3;
+
+        public static MonsterDefinition EndgameAnomaly { get; } =
+            new MonsterDefinition(
+                "endgame_anomaly",
+                "???",
+                999999,
+                5,
+                isEndgameAnomaly: true);
 
         private static readonly IReadOnlyList<MonsterDefinition> Early =
             Array.AsReadOnly(new[]

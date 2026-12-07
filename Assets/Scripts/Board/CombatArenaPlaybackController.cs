@@ -39,6 +39,7 @@ namespace ProjectArtOfAll.Board
             public List<CombatCardRuntime> Cards;
             public Action<int> OnRegenerationChanged;
             public bool FloatPopupUp;
+            public bool IsUnknownHealth;
         }
 
         private readonly List<GameEvent> timeline = new List<GameEvent>();
@@ -96,7 +97,9 @@ namespace ProjectArtOfAll.Board
             cardBand.EnterCombatMode(selfSnap.MaxHealth, selfSnap.Level, selfSnap.BattleSlots, selfSnap.Wins);
             enemyBand.EnterCombatPhase(foeSnap.MaxHealth, foeSnap.Level, foeSnap.BattleSlots, isPvp, null, foeSnap.Wins);
             cardBand.CombatHealthBar?.ClearPopups();
+            cardBand.CombatHealthBar?.SetUnknownHealthMode(selfSnap.IsUnknownHealth);
             enemyBand.HealthBar?.ClearPopups();
+            enemyBand.HealthBar?.SetUnknownHealthMode(foeSnap.IsUnknownHealth);
 
             selfSide = new SideState
             {
@@ -108,7 +111,8 @@ namespace ProjectArtOfAll.Board
                 Strip = cardBand.CombatHealthBar,
                 Cards = cardBand.CombatCards,
                 OnRegenerationChanged = regen => cardBand?.RefreshCombatBonusBadges(regen),
-                FloatPopupUp = true
+                FloatPopupUp = true,
+                IsUnknownHealth = selfSnap.IsUnknownHealth
             };
 
             foeSide = new SideState
@@ -121,7 +125,8 @@ namespace ProjectArtOfAll.Board
                 Strip = enemyBand.HealthBar,
                 Cards = enemyBand.CombatCards,
                 OnRegenerationChanged = regen => enemyBand?.RefreshCombatBonusBadges(regen),
-                FloatPopupUp = false
+                FloatPopupUp = false,
+                IsUnknownHealth = foeSnap.IsUnknownHealth
             };
 
             timeline.Clear();
@@ -164,11 +169,13 @@ namespace ProjectArtOfAll.Board
         private IEnumerator RunRoutine(bool selfIsLeftInBattle)
         {
             float duration = Mathf.Max(0.5f, appliedResult.EndTick / (float)TicksPerSecond);
+            bool countdownMode = appliedResult.IsEndgameAnomaly ||
+                                 (foeSide != null && foeSide.IsUnknownHealth);
 
             if (introOverlay != null)
             {
-                introOverlay.ShowCombatStrip(ToggleSpeed, () => skipped = true);
-                introOverlay.UpdateCombatStrip(0f, DisplayTotalSeconds, speed);
+                introOverlay.ShowCombatStrip(ToggleSpeed, () => skipped = true, countdownMode);
+                introOverlay.UpdateCombatStrip(0f, DisplayTotalSeconds, speed, countdownMode);
             }
 
             // 等待双方把手滑动露出血条与撕毁块收拢
@@ -214,7 +221,7 @@ namespace ProjectArtOfAll.Board
 
                 RefreshStrip(selfSide);
                 RefreshStrip(foeSide);
-                introOverlay?.UpdateCombatStrip(clock, DisplayTotalSeconds, speed);
+                introOverlay?.UpdateCombatStrip(clock, DisplayTotalSeconds, speed, countdownMode);
                 cardBand?.TickCombatCards(currentTick, Time.unscaledDeltaTime);
                 enemyBand?.TickCombatCards(currentTick, Time.unscaledDeltaTime);
                 yield return null;
@@ -223,7 +230,7 @@ namespace ProjectArtOfAll.Board
             ApplyFinalSnapshot(selfIsLeftInBattle);
             RefreshStrip(selfSide);
             RefreshStrip(foeSide);
-            introOverlay?.UpdateCombatStrip(duration, DisplayTotalSeconds, speed);
+            introOverlay?.UpdateCombatStrip(duration, DisplayTotalSeconds, speed, countdownMode);
 
             int endTick = Mathf.FloorToInt(duration * TicksPerSecond);
             float hold = 0f;
@@ -272,13 +279,17 @@ namespace ProjectArtOfAll.Board
 
             if (foeSide != null)
             {
-                foeSide.Health = Mathf.Clamp(
-                    selfIsLeftInBattle ? appliedResult.RightHealth : appliedResult.LeftHealth,
-                    0,
-                    foeSide.MaxHealth);
-                foeSide.Shield = Mathf.Max(
-                    0,
-                    selfIsLeftInBattle ? appliedResult.RightShield : appliedResult.LeftShield);
+                foeSide.Health = foeSide.IsUnknownHealth
+                    ? foeSide.MaxHealth
+                    : Mathf.Clamp(
+                        selfIsLeftInBattle ? appliedResult.RightHealth : appliedResult.LeftHealth,
+                        0,
+                        foeSide.MaxHealth);
+                foeSide.Shield = foeSide.IsUnknownHealth
+                    ? 0
+                    : Mathf.Max(
+                        0,
+                        selfIsLeftInBattle ? appliedResult.RightShield : appliedResult.LeftShield);
             }
         }
 
@@ -349,9 +360,13 @@ namespace ProjectArtOfAll.Board
                     return;
                 }
 
-                target.Shield = Mathf.Max(0, target.Shield - damage.ShieldAbsorbed);
-                int hpLoss = Mathf.Max(0, damage.Amount - damage.ShieldAbsorbed);
-                target.Health = Mathf.Max(0, target.Health - hpLoss);
+                if (!target.IsUnknownHealth)
+                {
+                    target.Shield = Mathf.Max(0, target.Shield - damage.ShieldAbsorbed);
+                    int hpLoss = Mathf.Max(0, damage.Amount - damage.ShieldAbsorbed);
+                    target.Health = Mathf.Max(0, target.Health - hpLoss);
+                }
+
                 RefreshStrip(target);
                 if (spawnPopups)
                 {
@@ -408,6 +423,20 @@ namespace ProjectArtOfAll.Board
 
                 side.Regeneration = Mathf.Max(0, side.Regeneration + status.Layers);
                 side.OnRegenerationChanged?.Invoke(side.Regeneration);
+                return;
+            }
+
+            if (gameEvent is CombatNonCombatRollBonusEvent rollBonus)
+            {
+                SideState side = SideOf(rollBonus.PlayerId);
+                if (side != null && spawnPopups && rollBonus.Modifier > 0)
+                {
+                    side.Strip?.SpawnPopup(
+                        string.Concat("掷骰+", rollBonus.Modifier.ToString()),
+                        HealColor,
+                        side.FloatPopupUp,
+                        rowOffset: 1);
+                }
             }
         }
 

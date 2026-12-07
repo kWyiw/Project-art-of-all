@@ -57,7 +57,8 @@ namespace ProjectArtOfAll.Board
             CardTag.Mascot,
             CardTag.Disease,
             CardTag.Event,
-            CardTag.Vehicle
+            CardTag.Vehicle,
+            CardTag.Apparel
         };
 
         [SerializeField] private List<CardPresentationEntry> cards = new List<CardPresentationEntry>();

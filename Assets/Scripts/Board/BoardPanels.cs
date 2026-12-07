@@ -472,6 +472,7 @@ namespace ProjectArtOfAll.Board
 
         [SerializeField] private Font font;
         [SerializeField] private Button resumeButton;
+        [SerializeField] private Button backToMenuButton;
         [SerializeField] private Text seedText;
         [SerializeField] private ProjectArtOfAll.UI.GameSettingsPanel settingsPanel;
 
@@ -486,6 +487,7 @@ namespace ProjectArtOfAll.Board
         private Button developerButton;
         private Text developerLabel;
         private System.Action resumeCallback;
+        private System.Action backToMenuCallback;
         private string cachedSeedDisplay = string.Empty;
 
         public bool IsOpen => gameObject.activeSelf;
@@ -524,6 +526,7 @@ namespace ProjectArtOfAll.Board
             Transform panel = transform.Find("Panel");
             if (panel == null ||
                 panel.Find("UnifiedInGameSettings") == null ||
+                panel.Find("SaveMenuV1") == null ||
                 panel.Find("ResolutionLabel") == null ||
                 panel.Find("DisplayModeLabel") == null)
             {
@@ -554,6 +557,7 @@ namespace ProjectArtOfAll.Board
             }
 
             resumeButton = null;
+            backToMenuButton = null;
             seedText = null;
             resolutionDropdown = null;
             displayModeControl = null;
@@ -609,9 +613,11 @@ namespace ProjectArtOfAll.Board
             panelShadow.effectColor = new Color(0f, 0f, 0f, 0.40f);
             panelShadow.effectDistance = new Vector2(8f, -10f);
 
-            // 标记节点：用于识别已完成双栏融合
+            // 标记节点：用于识别已完成双栏融合与存档返回文案
             GameObject marker = new GameObject("UnifiedInGameSettings", typeof(RectTransform));
             marker.transform.SetParent(panel, false);
+            GameObject saveMarker = new GameObject("SaveMenuV1", typeof(RectTransform));
+            saveMarker.transform.SetParent(panel, false);
 
             // 顶部 40px 工业风黑色标头条
             GameObject headerBar = BoardHudOverlayFactory.CreateBar(
@@ -684,12 +690,16 @@ namespace ProjectArtOfAll.Board
 
             MakeStyledButton(panel, "Button_重开本局", "重开本局", 28f, 136f, 256f, 50f,
                 SoftPanelGray, HoverGray, InkBlack, RestartScene);
-            MakeStyledButton(panel, "Button_回主页面", "回主页面", 28f, 200f, 256f, 50f,
-                SoftPanelGray, HoverGray, InkBlack, ProjectArtOfAll.Flow.GameSession.BackToMenu);
+            backToMenuButton = MakeStyledButton(panel, "Button_回主页面", "存档并回主页面", 28f, 200f, 256f, 50f,
+                SoftPanelGray, HoverGray, InkBlack, HandleBackToMenuClicked);
             resumeButton = MakeStyledButton(panel, "Button_继续游戏", "继续游戏", 28f, 264f, 256f, 50f,
                 TacticalYellow, TacticalYellowHover, InkBlack, () => resumeCallback?.Invoke());
             MakeStyledButton(panel, "Button_退出游戏", "退出游戏", 28f, 328f, 256f, 50f,
                 DangerBg, DangerHover, DangerInk, QuitGame);
+            Text saveHint = Label(panel, "SaveHint", "每回合初自动记录进度，\n退回主界面后可继续本局。", 28f, 392f, 256f, 44f,
+                12, FontStyle.Normal, TextAnchor.UpperLeft);
+            saveHint.color = MutedSlate;
+            saveHint.horizontalOverflow = HorizontalWrapMode.Wrap;
 
             // 中间竖向分割线（x = 306）
             BoardHudOverlayFactory.CreateBar(
@@ -1025,7 +1035,13 @@ namespace ProjectArtOfAll.Board
 
         public void Bind(System.Action onResume)
         {
+            Bind(onResume, backToMenuCallback);
+        }
+
+        public void Bind(System.Action onResume, System.Action onBackToMenu)
+        {
             resumeCallback = onResume;
+            backToMenuCallback = onBackToMenu;
             ApplyArknightsStyle();
 
             ProjectArtOfAll.Flow.GameSettings.Changed -= OnSettingsChanged;
@@ -1037,7 +1053,30 @@ namespace ProjectArtOfAll.Board
                 resumeButton.onClick.AddListener(() => resumeCallback?.Invoke());
             }
 
+            if (backToMenuButton == null)
+            {
+                Transform found = transform.Find("Panel/Button_回主页面");
+                backToMenuButton = found != null ? found.GetComponent<Button>() : null;
+            }
+
+            if (backToMenuButton != null)
+            {
+                backToMenuButton.onClick.RemoveAllListeners();
+                backToMenuButton.onClick.AddListener(HandleBackToMenuClicked);
+            }
+
             RefreshSettingsControls();
+        }
+
+        private void HandleBackToMenuClicked()
+        {
+            if (backToMenuCallback != null)
+            {
+                backToMenuCallback.Invoke();
+                return;
+            }
+
+            ProjectArtOfAll.Flow.GameSession.BackToMenu();
         }
     }
 }

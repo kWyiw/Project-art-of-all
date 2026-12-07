@@ -861,7 +861,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "murder_weapon", "凶器", 1, 9,
+                    "murder_weapon", "凶器", 1, 8,
                     CardTag.Weapon | CardTag.Event, 1, battle,
                     effects: new[] { Damage(3, 20) },
                     auras: new[]
@@ -869,12 +869,13 @@ namespace ProjectArtOfAll.Core.Cards
                         new AuraDefinition(
                             AuraTarget.Self,
                             AuraStat.DamageDiceModifier,
-                            1,
+                            2,
                             scaling: AuraScaling.PerOwnerWins)
                     }),
                 new Upgrade(effects: new[] { Damage(4, 20) }));
 
-            all.Add(
+            Add(
+                all,
                 Card(
                     "biovirus", "生化病毒", 1, 3,
                     CardTag.Disease | CardTag.Event, 1, both,
@@ -886,9 +887,18 @@ namespace ProjectArtOfAll.Core.Cards
                             EffectAmount.Dice(1, 4),
                             EffectTarget.Self)
                     },
-                    cannotSell: true));
+                    cannotSell: true),
+                new Upgrade(effects: new[]
+                {
+                    Status(EffectOp.ApplyPoison, 1, 6),
+                    new CardEffect(
+                        EffectOp.ApplyPoison,
+                        EffectAmount.Dice(1, 6),
+                        EffectTarget.Self)
+                }));
 
-            all.Add(
+            Add(
+                all,
                 Card(
                     "mother", "母体", 2, 0,
                     CardTag.Companion | CardTag.Disease | CardTag.Event, 2, battle,
@@ -897,7 +907,7 @@ namespace ProjectArtOfAll.Core.Cards
                         new AuraDefinition(
                             AuraTarget.Self,
                             AuraStat.MaxHealthPerPoison,
-                            20)
+                            15)
                     },
                     passives: new[]
                     {
@@ -908,7 +918,14 @@ namespace ProjectArtOfAll.Core.Cards
                                 EffectAmount.FromTriggerAmount(),
                                 EffectTarget.Self))
                     },
-                    cannotSell: true));
+                    cannotSell: true),
+                new Upgrade(auras: new[]
+                {
+                    new AuraDefinition(
+                        AuraTarget.Self,
+                        AuraStat.MaxHealthPerPoison,
+                        20)
+                }));
 
             // ── 七、第三套：载具 / 藏品 / 经济扩展 ─────────────────────────
             Add(
@@ -1067,6 +1084,105 @@ namespace ProjectArtOfAll.Core.Cards
                             EffectAmount.FromCardValue(15),
                             EffectTarget.Self))
                 }));
+
+            // ── 八、占位符扩展：工具 / 服饰 / 藏品 ───────────────────────────
+            Add(
+                all,
+                Card(
+                    "placeholder_6", "占位符6", 2, 6, CardTag.Tool, 2, battle,
+                    effects: new[]
+                    {
+                        new CardEffect(
+                            EffectOp.MultiCast,
+                            EffectAmount.Flat(1),
+                            EffectTarget.RandomOwnCard,
+                            requiredTag: CardTag.Companion,
+                            cardCount: 1)
+                    }),
+                new Upgrade(cooldownSeconds: 5));
+
+            Add(
+                all,
+                Card(
+                    "placeholder_7_tool", "占位符7_工具", 1, 0, CardTag.Tool, 1, battle,
+                    passives: new[]
+                    {
+                        new PassiveDefinition(PassiveTrigger.BattleStart, Haste(1, 2)),
+                        new PassiveDefinition(PassiveTrigger.BattleStart, Slow(1, 2))
+                    }),
+                new Upgrade(passives: new[]
+                {
+                    new PassiveDefinition(PassiveTrigger.BattleStart, Haste(1, 3)),
+                    new PassiveDefinition(PassiveTrigger.BattleStart, Slow(1, 3))
+                }));
+
+            Add(
+                all,
+                Card(
+                    "placeholder_8", "占位符8", 1, 0, CardTag.Apparel, 1, battle,
+                    passives: new[]
+                    {
+                        new PassiveDefinition(
+                            PassiveTrigger.OwnCardCast,
+                            Slow(1, 1),
+                            requiresRightAdjacentSource: true)
+                    }),
+                new Upgrade(passives: new[]
+                {
+                    new PassiveDefinition(
+                        PassiveTrigger.OwnCardCast,
+                        Slow(2, 1),
+                        requiresRightAdjacentSource: true)
+                }));
+
+            Add(
+                all,
+                Card(
+                    "placeholder_9", "占位符9", 2, 10, CardTag.Apparel, 2, battle,
+                    effects: new[]
+                    {
+                        new CardEffect(
+                            EffectOp.MultiCast,
+                            EffectAmount.Flat(1),
+                            EffectTarget.RandomOwnCard,
+                            cardCount: 1,
+                            requiredActiveOp: EffectOp.ApplyBurn)
+                    },
+                    passives: new[]
+                    {
+                        new PassiveDefinition(
+                            PassiveTrigger.BurnApplied,
+                            Charge(2, EffectTarget.SelfCard))
+                    }),
+                new Upgrade(cooldownSeconds: 8));
+
+            Add(
+                all,
+                Card(
+                    "placeholder_a1", "占位符A1", 2, 0, CardTag.Mascot, 2, both,
+                    allowNoEffects: true),
+                new Upgrade());
+
+            Add(
+                all,
+                Card(
+                    "placeholder_a2", "占位符A2", 1, 8, CardTag.Mascot, 1, both,
+                    effects: new[]
+                    {
+                        new CardEffect(
+                            EffectOp.GrantNextNonCombatRollBonus,
+                            EffectAmount.Flat(1),
+                            EffectTarget.Self,
+                            cardCount: 1)
+                    }),
+                new Upgrade(cooldownSeconds: 6));
+
+            Add(
+                all,
+                Card(
+                    "placeholder_a3", "占位符A3", 3, 0, CardTag.Mascot, 4, both,
+                    allowNoEffects: true),
+                new Upgrade());
 
             return all;
         }

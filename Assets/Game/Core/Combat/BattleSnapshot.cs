@@ -17,7 +17,8 @@ namespace ProjectArtOfAll.Core.Combat
             string displayName = null,
             int wins = 0,
             int shards = 0,
-            int bagMascotCount = 0)
+            int bagMascotCount = 0,
+            bool isUnknownHealth = false)
             : this(
                 playerId,
                 level,
@@ -27,7 +28,8 @@ namespace ProjectArtOfAll.Core.Combat
                 displayName,
                 wins,
                 shards,
-                bagMascotCount)
+                bagMascotCount,
+                isUnknownHealth)
         {
         }
 
@@ -43,7 +45,8 @@ namespace ProjectArtOfAll.Core.Combat
             string displayName = null,
             int wins = 0,
             int shards = 0,
-            int bagMascotCount = 0)
+            int bagMascotCount = 0,
+            bool isUnknownHealth = false)
         {
             if (playerId < 0)
             {
@@ -111,6 +114,7 @@ namespace ProjectArtOfAll.Core.Combat
             Wins = Math.Max(0, wins);
             Shards = Math.Max(0, shards);
             BagMascotCount = Math.Max(0, bagMascotCount);
+            IsUnknownHealth = isUnknownHealth;
             BattleSlots = Array.AsReadOnly(
                 slots.OrderBy(slot => slot.Column).ToArray());
             BattleCards = Array.AsReadOnly(
@@ -139,6 +143,9 @@ namespace ProjectArtOfAll.Core.Combat
 
         /// <summary>背包中带有藏品词条的牌数量（氪金游戏机开战减冷却）。</summary>
         public int BagMascotCount { get; }
+
+        /// <summary>生命值显示为 ???/??? 且受击仅掉血跳字、不缩短血条（终局异象单位）。</summary>
+        public bool IsUnknownHealth { get; }
 
         /// <summary>战斗栏的占位（按列排序，中间可能有空列）。</summary>
         public IReadOnlyList<CardSlot> BattleSlots { get; }
@@ -238,10 +245,12 @@ namespace ProjectArtOfAll.Core.Combat
                     return 250;
                 case 5:
                     return 300;
+                case 6:
+                    return 350;
                 default:
                     throw new ArgumentOutOfRangeException(
                         nameof(level),
-                        "Combat levels must be between 1 and 5.");
+                        "Combat levels must be between 1 and 6.");
             }
         }
     }

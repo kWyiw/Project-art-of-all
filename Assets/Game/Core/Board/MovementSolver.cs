@@ -19,7 +19,9 @@ namespace ProjectArtOfAll.Core.Board
             int previousNodeId,
             int remainingSteps,
             IReadOnlyDictionary<int, int> playerNodeIds,
-            int forcedFirstNodeId = -1)
+            int forcedFirstNodeId = -1,
+            bool canStopAtEvent = false,
+            bool canStopAnywhere = false)
         {
             if (graph == null)
             {
@@ -44,6 +46,8 @@ namespace ProjectArtOfAll.Core.Board
                 remainingSteps,
                 occupants,
                 forcedFirstNodeId,
+                canStopAtEvent,
+                canStopAnywhere,
                 path,
                 candidates);
 
@@ -139,6 +143,8 @@ namespace ProjectArtOfAll.Core.Board
             int stepsLeft,
             IReadOnlyDictionary<int, List<int>> occupants,
             int forcedFirstNodeId,
+            bool canStopAtEvent,
+            bool canStopAnywhere,
             List<int> path,
             List<MovementCandidate> candidates)
         {
@@ -157,7 +163,13 @@ namespace ProjectArtOfAll.Core.Board
                 path.Add(next);
 
                 bool isFinalStep = stepsLeft == 1;
-                if (IsStoppable(graph.GetNode(next), playerId, occupants, isFinalStep))
+                if (IsStoppable(
+                        graph.GetNode(next),
+                        playerId,
+                        occupants,
+                        isFinalStep,
+                        canStopAtEvent,
+                        canStopAnywhere))
                 {
                     candidates.Add(new MovementCandidate(next, path));
                 }
@@ -170,6 +182,8 @@ namespace ProjectArtOfAll.Core.Board
                     stepsLeft - 1,
                     occupants,
                     forcedFirstNodeId,
+                    canStopAtEvent,
+                    canStopAnywhere,
                     path,
                     candidates);
 
@@ -350,8 +364,20 @@ namespace ProjectArtOfAll.Core.Board
             MapNode node,
             int playerId,
             IReadOnlyDictionary<int, List<int>> occupants,
-            bool isFinalStep)
+            bool isFinalStep,
+            bool canStopAtEvent,
+            bool canStopAnywhere)
         {
+            if (canStopAnywhere)
+            {
+                return true;
+            }
+
+            if (canStopAtEvent && node.TileType == TileType.Event)
+            {
+                return true;
+            }
+
             if (node.TileType == TileType.Home &&
                 (node.OwnerPlayerId == playerId || isFinalStep))
             {

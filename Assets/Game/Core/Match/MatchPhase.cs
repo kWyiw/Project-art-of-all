@@ -16,6 +16,9 @@ namespace ProjectArtOfAll.Core.Match
         AwaitEventTarget = 7,
 
         /// <summary>Home 格战斗结算完毕，等待玩家确认是否升级。</summary>
-        AwaitHomeUpgrade = 8
+        AwaitHomeUpgrade = 8,
+
+        /// <summary>移动已触发交战条件，等待战斗预备倒计时结束或 Skip 后再正式结算战斗。</summary>
+        AwaitCombatPrep = 9
     }
 }

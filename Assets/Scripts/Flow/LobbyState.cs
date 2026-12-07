@@ -133,6 +133,39 @@ namespace ProjectArtOfAll.Flow
             Notify();
         }
 
+        /// <summary>Restore lobby seat states from a save file without firing reset side-effects.</summary>
+        public static void RestoreSeats(IReadOnlyList<LobbySeatSaveData> savedSeats)
+        {
+            EnsureCreated();
+            if (savedSeats == null || savedSeats.Count != SeatCount)
+            {
+                return;
+            }
+
+            for (int index = 0; index < SeatCount; index++)
+            {
+                LobbySeatSaveData saved = savedSeats[index];
+                if (saved == null)
+                {
+                    continue;
+                }
+
+                LobbySeat seat = seats[index];
+                seat.Kind = Enum.IsDefined(typeof(LobbySeatKind), saved.Kind)
+                    ? (LobbySeatKind)saved.Kind
+                    : (index == HostSeat ? LobbySeatKind.LocalHuman : LobbySeatKind.Cpu);
+                seat.Archetype = Enum.IsDefined(typeof(CpuArchetype), saved.Archetype)
+                    ? (CpuArchetype)saved.Archetype
+                    : Archetypes[index % Archetypes.Length];
+                seat.Difficulty = Enum.IsDefined(typeof(CpuDifficulty), saved.Difficulty)
+                    ? (CpuDifficulty)saved.Difficulty
+                    : CpuDifficulty.Normal;
+                seat.Ready = saved.Ready;
+            }
+
+            Notify();
+        }
+
         /// <summary>Put a CPU on an empty seat with a default (rotating) personality.</summary>
         public static bool AddCpu(int index)
         {

@@ -158,6 +158,13 @@ namespace ProjectArtOfAll.Core.Match
 
         public bool EnableNoise { get; }
 
+        public ulong RandomState => random.State;
+
+        public void RestoreRandomState(ulong savedState)
+        {
+            random.SetState(savedState);
+        }
+
         public CpuDecision Decide(CpuObservation observation)
         {
             if (observation == null)
@@ -315,7 +322,7 @@ namespace ProjectArtOfAll.Core.Match
             for (int i = 0; i < observation.RewardChoices.Count; i++)
             {
                 CardDefinition definition = observation.RewardChoices[i];
-                if (!LoadoutRules.FitsInBag(observation.BagWidth, definition.SlotSize))
+                if (!CanAcquire(observation, definition))
                 {
                     continue;
                 }
@@ -357,7 +364,7 @@ namespace ProjectArtOfAll.Core.Match
                     continue;
                 }
 
-                if (observation.BagWidth + offer.Definition.SlotSize > observation.BagCapacity)
+                if (!CanAcquire(observation, offer.Definition))
                 {
                     continue;
                 }
@@ -393,6 +400,46 @@ namespace ProjectArtOfAll.Core.Match
             }
 
             return CpuDecision.Leave("离开商店");
+        }
+
+        private static bool CanAcquire(CpuObservation observation, CardDefinition definition)
+        {
+            if (observation == null || definition == null)
+            {
+                return false;
+            }
+
+            if (!definition.IsUpgraded)
+            {
+                for (int i = 0; i < observation.BattleCards.Count; i++)
+                {
+                    CpuOwnCard owned = observation.BattleCards[i];
+                    if (owned.Card.CanUpgrade &&
+                        string.Equals(owned.Definition.BaseId, definition.BaseId, StringComparison.Ordinal))
+                    {
+                        return true;
+                    }
+                }
+
+                for (int i = 0; i < observation.Bag.Count; i++)
+                {
+                    CpuOwnCard owned = observation.Bag[i];
+                    if (owned.Card.CanUpgrade &&
+                        string.Equals(owned.Definition.BaseId, definition.BaseId, StringComparison.Ordinal))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            int size = definition.SlotSize;
+            if (observation.BagWidth + size <= observation.BagCapacity)
+            {
+                return true;
+            }
+
+            return observation.Level <= 5 &&
+                   observation.BattleWidth + size <= observation.BattleCapacity;
         }
 
         /// <summary>
@@ -443,6 +490,11 @@ namespace ProjectArtOfAll.Core.Match
                 case TileType.Event:
                     score += (observation.Shards >= 6 ? 5.5 : observation.Shards >= 3 ? 3.0 : 0.5)
                              * (Personality.Economy + Personality.Growth) * 0.5;
+                    int eventBonusShards = CountEventStopBonus(observation);
+                    if (eventBonusShards > 0)
+                    {
+                        score += eventBonusShards * 0.8 * Personality.Economy;
+                    }
                     break;
 
                 case TileType.Monster:
@@ -520,6 +572,48 @@ namespace ProjectArtOfAll.Core.Match
                     case EventEffectType.LoseShardsByLevel:
                         value = 0.0;
                         break;
+                    case EventEffectType.HonorWallRoll:
+                        value = 3.5 * Math.Max(1, observation.Level) * Math.Max(0, observation.Wins) * 0.45 * Personality.Economy;
+                        break;
+                    case EventEffectType.GainWins:
+                        value = 7.5 * option.Amount * Personality.Aggression;
+                        break;
+                    case EventEffectType.ModifyAllCardsValue:
+                    {
+                        int cardCount = observation.BattleCards.Count + observation.Bag.Count;
+                        value = cardCount > 0 ? cardCount * option.Amount * 2.2 * Personality.Economy : 0.0;
+                        break;
+                    }
+                    case EventEffectType.ModifyLeftmostBagCardValue:
+                        value = observation.Bag.Count > 0 ? option.Amount * 2.4 * Personality.Economy : 0.0;
+                        break;
+                    case EventEffectType.BiovirusDiceLoss:
+                        value = Math.Max(0.1, 2.5 * Math.Max(1, observation.Level) * -0.5);
+                        break;
+                    case EventEffectType.UpgradeRandomCards:
+                    {
+                        int upgradable = observation.BattleCards.Concat(observation.Bag)
+                            .Count(c => c.Definition.CanUpgrade);
+                        value = Math.Min(option.Count, upgradable) * 7.5 * Personality.Growth;
+                        break;
+                    }
+                    case EventEffectType.UpgradeLeftmostBagCard:
+                        value = observation.Bag.Any(c => c.Definition.CanUpgrade) ? 8.5 * Personality.Growth : 0.0;
+                        break;
+                    case EventEffectType.UpgradeAllCards:
+                    {
+                        int upgradable = observation.BattleCards.Concat(observation.Bag)
+                            .Count(c => c.Definition.CanUpgrade);
+                        value = upgradable > 0 ? upgradable * 8.0 * Personality.Growth : 0.0;
+                        break;
+                    }
+                    case EventEffectType.HighStakesRoll:
+                    {
+                        int mult = Math.Max(1, option.Amount);
+                        // Expected gain across 1..6: avg shards ~15*mult, avg wins ~1.67*mult, risk of skip turn.
+                        value = (15.0 * mult * 0.65) + (1.67 * mult * 4.5 * Personality.Aggression) - (3.0 * mult * Personality.Caution);
+                        break;
+                    }
                     default:
                         value = 0.0;
                         break;
@@ -726,7 +820,9 @@ namespace ProjectArtOfAll.Core.Match
                 case EffectOp.Charge:
                     return 0.35 * Math.Max(1, effect.CardCount);
                 case EffectOp.MultiCast:
-                    return 0.5 * Math.Max(1, effect.CardCount);
+                    return 1.2 * Math.Max(1, effect.CardCount);
+                case EffectOp.GrantNextNonCombatRollBonus:
+                    return 0.9 * Math.Max(1, effect.CardCount);
                 case EffectOp.DestroySelf:
                     return -3.0;
                 case EffectOp.ModifyValue:
@@ -755,6 +851,33 @@ namespace ProjectArtOfAll.Core.Match
                 default:
                     return 0.0;
             }
+        }
+
+        private static int CountEventStopBonus(CpuObservation observation)
+        {
+            if (observation == null)
+            {
+                return 0;
+            }
+
+            int total = 0;
+            foreach (CpuOwnCard card in observation.BattleCards)
+            {
+                if (string.Equals(card.Definition.BaseId, BoardCardEconomy.EventStopperId, StringComparison.Ordinal))
+                {
+                    total += card.Definition.IsUpgraded ? 6 : 4;
+                }
+            }
+
+            foreach (CpuOwnCard card in observation.Bag)
+            {
+                if (string.Equals(card.Definition.BaseId, BoardCardEconomy.EventStopperId, StringComparison.Ordinal))
+                {
+                    total += card.Definition.IsUpgraded ? 6 : 4;
+                }
+            }
+
+            return total;
         }
 
         private double ApplyNoise(double score)

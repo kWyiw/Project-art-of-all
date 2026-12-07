@@ -10,7 +10,8 @@ namespace ProjectArtOfAll.Board
     /// </summary>
     public static class BoardTileIconVisual
     {
-        private const string TileIconObjectName = "TileIcon";
+        public const string TileIconObjectName = "TileIcon";
+        public const string EndgameQuestionIconObjectName = "EndgameQuestionIcon";
         private const string HomeIconResourcePrefix = "TileIcons/home_floor_";
         private const string ShopIconResourcePath = "TileIcons/tile_shop";
         private const string WarpIconResourcePath = "TileIcons/tile_warp";
@@ -19,6 +20,7 @@ namespace ProjectArtOfAll.Board
         private const string MonsterIconResourcePath = "TileIcons/tile_monster";
         private const int PlayerCount = 4;
         private const float IconScaleRatio = 0.82f;
+        private const float EndgameQuestionScaleRatio = 0.78f;
         private const float FullTileScaleRatio = 1f;
         private const float SurfaceLift = 0.006f;
         private const float AlphaCutoff = 0.5f;
@@ -288,6 +290,96 @@ namespace ProjectArtOfAll.Board
 
             CachedMaterials[materialName] = material;
             return material;
+        }
+
+        public static Transform EnsureEndgameQuestionIcon(
+            BoardTileView tile,
+            out UnityEngine.UI.Text questionLabel)
+        {
+            questionLabel = null;
+            if (tile == null)
+            {
+                return null;
+            }
+
+            const float canvasSize = 128f;
+            const int questionFontSize = 104;
+
+            Transform existing = tile.transform.Find(EndgameQuestionIconObjectName);
+            GameObject iconObject;
+            if (existing == null)
+            {
+                iconObject = new GameObject(
+                    EndgameQuestionIconObjectName,
+                    typeof(RectTransform),
+                    typeof(Canvas),
+                    typeof(UnityEngine.UI.CanvasScaler));
+                existing = iconObject.transform;
+                existing.SetParent(tile.transform, false);
+
+                Canvas worldCanvas = iconObject.GetComponent<Canvas>();
+                worldCanvas.renderMode = RenderMode.WorldSpace;
+                worldCanvas.worldCamera = Camera.main;
+                worldCanvas.sortingOrder = 0;
+
+                UnityEngine.UI.CanvasScaler scaler = iconObject.GetComponent<UnityEngine.UI.CanvasScaler>();
+                scaler.dynamicPixelsPerUnit = 3f;
+
+                GameObject labelObj = new GameObject("Glyph", typeof(RectTransform), typeof(UnityEngine.UI.Text));
+                RectTransform labelRect = labelObj.GetComponent<RectTransform>();
+                labelRect.SetParent(existing, false);
+                labelRect.anchorMin = Vector2.zero;
+                labelRect.anchorMax = Vector2.one;
+                labelRect.pivot = new Vector2(0.5f, 0.5f);
+                labelRect.offsetMin = Vector2.zero;
+                labelRect.offsetMax = Vector2.zero;
+            }
+            else
+            {
+                iconObject = existing.gameObject;
+            }
+
+            RectTransform canvasRect = iconObject.GetComponent<RectTransform>();
+            canvasRect.sizeDelta = new Vector2(canvasSize, canvasSize);
+            canvasRect.pivot = new Vector2(0.5f, 0.5f);
+
+            Transform glyphTf = existing.Find("Glyph");
+            questionLabel = glyphTf != null ? glyphTf.GetComponent<UnityEngine.UI.Text>() : null;
+            if (questionLabel != null)
+            {
+                Font serifFont = ProjectArtOfAll.UI.DynamicFontGuard.GetSerifFont();
+                if (serifFont != null)
+                {
+                    serifFont.RequestCharactersInTexture("?", questionFontSize, FontStyle.Normal);
+                }
+
+                questionLabel.font = serifFont != null
+                    ? serifFont
+                    : ProjectArtOfAll.UI.DynamicFontGuard.GetUiFont();
+                questionLabel.fontSize = questionFontSize;
+                questionLabel.fontStyle = FontStyle.Normal;
+                questionLabel.alignment = TextAnchor.MiddleCenter;
+                questionLabel.horizontalOverflow = HorizontalWrapMode.Overflow;
+                questionLabel.verticalOverflow = VerticalWrapMode.Overflow;
+                questionLabel.raycastTarget = false;
+                questionLabel.text = "?";
+                questionLabel.color = new Color(0.06f, 0.07f, 0.09f, 1f);
+            }
+
+            Vector3 tileScale = tile.transform.lossyScale;
+            float absX = Mathf.Max(0.0001f, Mathf.Abs(tileScale.x));
+            float absY = Mathf.Max(0.0001f, Mathf.Abs(tileScale.y));
+            float absZ = Mathf.Max(0.0001f, Mathf.Abs(tileScale.z));
+            float iconWorldSize = Mathf.Min(absX, absZ) * EndgameQuestionScaleRatio;
+
+            existing.localPosition = new Vector3(0f, 0.5f + SurfaceLift / absY, 0f);
+            existing.localRotation = Quaternion.Euler(90f, -90f, 0f);
+            existing.localScale = new Vector3(
+                iconWorldSize / (canvasSize * absZ),
+                iconWorldSize / (canvasSize * absX),
+                1f);
+
+            return existing;
         }
     }
 }

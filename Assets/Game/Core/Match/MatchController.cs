@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using ProjectArtOfAll.Core.Board;
 using ProjectArtOfAll.Core.Cards;
@@ -11,6 +12,38 @@ using ProjectArtOfAll.Core.Util;
 
 namespace ProjectArtOfAll.Core.Match
 {
+    public sealed class PendingCombatInfo
+    {
+        internal PendingCombatInfo(
+            int attackerId,
+            int defenderPlayerId,
+            string opponentDisplayName,
+            int opponentLevel,
+            int opponentMaxHealth,
+            bool isBoss,
+            IReadOnlyList<CardSlot> opponentSlots,
+            bool isUnknownHealth = false)
+        {
+            AttackerId = attackerId;
+            DefenderPlayerId = defenderPlayerId;
+            OpponentDisplayName = opponentDisplayName;
+            OpponentLevel = opponentLevel;
+            OpponentMaxHealth = opponentMaxHealth;
+            IsBoss = isBoss;
+            OpponentSlots = opponentSlots;
+            IsUnknownHealth = isUnknownHealth;
+        }
+
+        public int AttackerId { get; }
+        public int DefenderPlayerId { get; }
+        public string OpponentDisplayName { get; }
+        public int OpponentLevel { get; }
+        public int OpponentMaxHealth { get; }
+        public bool IsBoss { get; }
+        public IReadOnlyList<CardSlot> OpponentSlots { get; }
+        public bool IsUnknownHealth { get; }
+    }
+
     /// <summary>
     /// Authoritative board, economy and progression controller.
     /// </summary>
@@ -66,6 +99,51 @@ namespace ProjectArtOfAll.Core.Match
         private int nextCardUid = 1;
         private int pendingEventOptionIndex = -1;
         private int pendingEventShardCost;
+        private bool developerEventActive;
+        private MatchPhase developerEventReturnPhase;
+        private PendingCombatState pendingCombat;
+
+        private sealed class PendingCombatState
+        {
+            public int AttackerId;
+            public int ArrivalNodeId;
+            public bool HasPendingPvp;
+            public int PvpDefenderId;
+            public bool HasPendingMonster;
+            public bool HasPendingEndgame;
+            public MonsterDefinition Monster;
+            public List<CardInstance> MonsterCards;
+            public bool MonsterBoss;
+            public HomeUpgradeChoice UpgradeChoice;
+            public bool DeferHomeUpgrade;
+        }
+
+        public PendingCombatInfo CurrentPendingCombat { get; private set; }
+
+        /// <summary>
+        /// 每回合进入初始空闲状态（PublishTurnStarted + ApplyTurnStartEconomy 完成）时触发。
+        /// </summary>
+        public event Action TurnInitialStateReady;
+
+        private MatchController(MapGraph graph, ulong seed, bool restored)
+        {
+            this.graph = graph ?? throw new ArgumentNullException(nameof(graph));
+            if (graph.PlayerCount != 4)
+            {
+                throw new ArgumentException(
+                    "M1 matches require exactly four seats.",
+                    nameof(graph));
+            }
+
+            this.seed = seed;
+            random = new Pcg32(seed, DiceStream);
+            shopRandom = new Pcg32(seed, ShopStream);
+            rewardRandom = new Pcg32(seed, RewardStream);
+            combatRandom = new Pcg32(seed, CombatStream);
+            eventRandom = new Pcg32(seed, EventStream);
+            monsterRandom = new Pcg32(seed, MonsterStream);
+            State = new MatchState(graph, seed);
+        }
 
         public MatchController(MapGraph graph, ulong seed, int startingPlayerId = 0)
         {
@@ -105,6 +183,35 @@ namespace ProjectArtOfAll.Core.Match
         public MatchEventSession CurrentEvent { get; private set; }
         public CombatResult LastCombatResult { get; private set; }
         public bool IsFinished => State.Phase == MatchPhase.Finished;
+
+        public bool CanVoluntarilyStopAt(MatchPlayerState player, MapNode node, int movementRoll)
+        {
+            if (player == null || node == null)
+            {
+                return false;
+            }
+
+            if (BoardCardEconomy.CanStopAnywhere(player, movementRoll))
+            {
+                return true;
+            }
+
+            return node.TileType == TileType.Event &&
+                   BoardCardEconomy.CanStopAtEvent(player);
+        }
+
+        /// <summary>当前战斗外掷骰将要生效的总修正（含好运骰与红色休止符剩余次数）。</summary>
+        public int GetActiveNonCombatRollModifier(MatchPlayerState player)
+        {
+            if (player == null)
+            {
+                return 0;
+            }
+
+            int permanent = BoardCardEconomy.NonCombatRollModifier(player);
+            int chargeBonus = player.PendingNonCombatRollBonusCharges > 0 ? 1 : 0;
+            return Math.Max(0, permanent + chargeBonus);
+        }
 
         public void Submit(IMatchCommand command)
         {
@@ -165,8 +272,17 @@ namespace ProjectArtOfAll.Core.Match
                 case SetPlayerStatsCommand setStats:
                     HandleDeveloperSetStats(setStats);
                     break;
+                case TriggerDeveloperEventCommand triggerEvent:
+                    HandleDeveloperTriggerEvent(triggerEvent);
+                    break;
+                case TriggerDeveloperEndgameCommand triggerEndgame:
+                    HandleDeveloperTriggerEndgame(triggerEndgame);
+                    break;
                 case HomeUpgradeCommand homeUpgrade:
                     HandleHomeUpgrade(homeUpgrade);
+                    break;
+                case ResolvePendingCombatCommand resolveCombat:
+                    HandleResolvePendingCombat(resolveCombat);
                     break;
                 default:
                     throw new NotSupportedException(
@@ -209,6 +325,14 @@ namespace ProjectArtOfAll.Core.Match
                 hash = Util.StableHash.Add(hash, CurrentEvent.NodeId);
             }
 
+            if (pendingCombat != null)
+            {
+                hash = Util.StableHash.Add(hash, pendingCombat.AttackerId);
+                hash = Util.StableHash.Add(hash, pendingCombat.ArrivalNodeId);
+                hash = Util.StableHash.Add(hash, pendingCombat.HasPendingPvp ? pendingCombat.PvpDefenderId : -1);
+                hash = Util.StableHash.Add(hash, pendingCombat.HasPendingMonster ? 1L : 0L);
+            }
+
             return hash;
         }
 
@@ -225,21 +349,39 @@ namespace ProjectArtOfAll.Core.Match
             if (roller.ImmobileRounds > 0)
             {
                 // 铁丝网：掷骰照常，但不进入移动阶段。
-                RecordRoll(roller.Id, RollD6(roller));
+                int immobileValue = RollD6(roller, out int immobileModifier, out int immobileRaw);
+                RecordRoll(roller.Id, immobileValue, immobileModifier, immobileRaw);
                 roller.ImmobileRounds--;
                 Publish(new PlayerImmobilizedEvent(roller.Id, roller.ImmobileRounds));
                 EndCurrentTurn();
                 return;
             }
 
-            ApplyRoll(command.PlayerId, RollD6(roller));
+            int rolledValue = RollD6(roller, out int appliedModifier, out int rawValue);
+            ApplyRoll(command.PlayerId, rolledValue, appliedModifier, rawValue);
         }
 
-        private int RollD6(MatchPlayerState roller)
+        private int RollD6(
+            MatchPlayerState roller,
+            out int appliedModifier,
+            out int rawValue)
         {
-            int raw = random.NextD6();
-            int modifier = BoardCardEconomy.NonCombatRollModifier(roller);
-            return Math.Max(1, Math.Min(6, raw + modifier));
+            return RollOutOfCombatD6(roller, out appliedModifier, out rawValue);
+        }
+
+        private int RollOutOfCombatD6(
+            MatchPlayerState roller,
+            out int appliedModifier,
+            out int rawValue)
+        {
+            rawValue = random.NextD6();
+            appliedModifier = BoardCardEconomy.NonCombatRollModifier(roller);
+            if (roller.ConsumeNonCombatRollBonusCharge())
+            {
+                appliedModifier += 1;
+            }
+
+            return Math.Max(1, Math.Min(6, rawValue + appliedModifier));
         }
 
         private void HandleDebugRoll(DebugRollCommand command)
@@ -264,28 +406,39 @@ namespace ProjectArtOfAll.Core.Match
             ApplyRoll(command.PlayerId, command.Value);
         }
 
-        private void ApplyRoll(int playerId, int value)
+        private void ApplyRoll(
+            int playerId,
+            int value,
+            int appliedModifier = 0,
+            int rawValue = 0)
         {
-            RecordRoll(playerId, value);
+            RecordRoll(playerId, value, appliedModifier, rawValue);
 
+            MatchPlayerState currentPlayer = State.CurrentPlayer;
             currentCandidates.Clear();
             currentCandidates.AddRange(
                 MovementSolver.FindStopCandidates(
                     graph,
                     playerId,
-                    State.CurrentPlayer.CurrentNode,
-                    State.CurrentPlayer.LastArrivalNode,
+                    currentPlayer.CurrentNode,
+                    currentPlayer.LastArrivalNode,
                     State.LastRoll,
                     State.GetPlayerNodeIds(),
-                    ForcedFirstStepNodeId()));
+                    ForcedFirstStepNodeId(),
+                    canStopAtEvent: BoardCardEconomy.CanStopAtEvent(currentPlayer),
+                    canStopAnywhere: BoardCardEconomy.CanStopAnywhere(currentPlayer, value)));
 
             State.Phase = MatchPhase.AwaitMove;
         }
 
-        private void RecordRoll(int playerId, int value)
+        private void RecordRoll(
+            int playerId,
+            int value,
+            int appliedModifier = 0,
+            int rawValue = 0)
         {
             State.LastRoll = value;
-            Publish(new DiceRolledEvent(playerId, State.LastRoll));
+            Publish(new DiceRolledEvent(playerId, State.LastRoll, appliedModifier, rawValue));
             BoardCardEconomy.OnDiceRolled(State.CurrentPlayer, value);
         }
 
@@ -325,7 +478,7 @@ namespace ProjectArtOfAll.Core.Match
             bool isWarpDestination = false;
             int arrivalNode = player.CurrentNode;
             MapNode arrival = graph.GetNode(arrivalNode);
-            if (arrival.TileType == TileType.Warp)
+            if (!State.IsEndgameActive && arrival.TileType == TileType.Warp)
             {
                 int warpTarget = SelectWarpTarget(arrivalNode);
                 if (warpTarget != arrivalNode)
@@ -343,12 +496,65 @@ namespace ProjectArtOfAll.Core.Match
                 }
             }
 
-            if (!isWarpDestination &&
+            bool shouldTriggerPvp =
+                !State.IsEndgameActive &&
+                !isWarpDestination &&
                 command.TargetNodeId.HasValue &&
                 player.CurrentNode == command.TargetNodeId.Value &&
-                !command.AvoidEncounter)
+                !command.AvoidEncounter;
+            MatchPlayerState pvpDefender = shouldTriggerPvp
+                ? FindPlayerEncounterDefender(player.Id, player.CurrentNode)
+                : null;
+            bool shouldTriggerEndgameCombat =
+                State.IsEndgameActive && player.Level >= 6;
+            bool shouldTriggerMonster = State.IsEndgameActive
+                ? shouldTriggerEndgameCombat
+                : (!isWarpDestination && MatchState.IsMonsterTile(arrival.TileType));
+
+            if (command.DeferCombat && (pvpDefender != null || shouldTriggerMonster))
             {
-                ResolvePlayerEncounter(player, player.CurrentNode);
+                MonsterDefinition preparedMonster = null;
+                List<CardInstance> preparedEnemyCards = null;
+                bool isBoss = false;
+                if (shouldTriggerEndgameCombat)
+                {
+                    preparedMonster = MonsterRoster.EndgameAnomaly;
+                    preparedEnemyCards = new List<CardInstance>();
+                    isBoss = true;
+                }
+                else if (shouldTriggerMonster)
+                {
+                    preparedMonster = MonsterRoster.Pick(
+                        State.MonsterPhase,
+                        monsterRandom);
+                    preparedEnemyCards = CreateEnemyDeck(
+                        preparedMonster,
+                        5000 + arrival.Id * 10);
+                    isBoss = State.MonsterPhase == MonsterPhase.Late;
+                }
+
+                pendingCombat = new PendingCombatState
+                {
+                    AttackerId = player.Id,
+                    ArrivalNodeId = arrival.Id,
+                    HasPendingPvp = pvpDefender != null,
+                    PvpDefenderId = pvpDefender != null ? pvpDefender.Id : -1,
+                    HasPendingMonster = shouldTriggerMonster,
+                    HasPendingEndgame = shouldTriggerEndgameCombat,
+                    Monster = preparedMonster,
+                    MonsterCards = preparedEnemyCards,
+                    MonsterBoss = isBoss,
+                    UpgradeChoice = command.UpgradeChoice,
+                    DeferHomeUpgrade = command.DeferHomeUpgrade
+                };
+                RefreshPendingCombatInfo();
+                State.Phase = MatchPhase.AwaitCombatPrep;
+                return;
+            }
+
+            if (pvpDefender != null)
+            {
+                ResolvePlayerEncounterWithDefender(player, pvpDefender);
             }
 
             ResolveArrivalEffect(
@@ -546,6 +752,89 @@ namespace ProjectArtOfAll.Core.Match
                     AddWins(player, delta);
                 }
             }
+        }
+
+        private void HandleDeveloperTriggerEvent(TriggerDeveloperEventCommand command)
+        {
+            if (IsFinished)
+            {
+                throw new InvalidOperationException("Cannot trigger an event after the match finishes.");
+            }
+
+            ValidateCurrentPlayer(command.PlayerId);
+            if (State.Phase != MatchPhase.AwaitRoll)
+            {
+                throw new InvalidOperationException(
+                    $"TriggerDeveloperEventCommand requires AwaitRoll phase (currently {State.Phase}).");
+            }
+
+            MatchPlayerState player = State.CurrentPlayer;
+            developerEventReturnPhase = State.Phase;
+            developerEventActive = true;
+            currentRewardChoices.Clear();
+            CurrentShop = null;
+            MatchEventDefinition definition = MatchEventCatalog.Get(command.Kind);
+            CurrentEvent = new MatchEventSession(player.CurrentNode, definition);
+            State.Phase = MatchPhase.AwaitEvent;
+            Publish(new EventOfferedEvent(player.Id, definition.Id, player.CurrentNode));
+        }
+
+        private void HandleDeveloperTriggerEndgame(TriggerDeveloperEndgameCommand command)
+        {
+            if (IsFinished)
+            {
+                throw new InvalidOperationException("Cannot trigger endgame after the match finishes.");
+            }
+
+            ValidateCurrentPlayer(command.PlayerId);
+            if (State.Phase != MatchPhase.AwaitRoll)
+            {
+                throw new InvalidOperationException(
+                    $"TriggerDeveloperEndgameCommand requires AwaitRoll phase (currently {State.Phase}).");
+            }
+
+            MatchPlayerState player = State.CurrentPlayer;
+            if (player.Level < 6)
+            {
+                int previousLevel = player.Level;
+                bool bossPhaseBefore = State.MonsterPhase == MonsterPhase.Late;
+                player.Level = 6;
+                player.ShiftBattleColumnsOnLevelUp(previousLevel);
+                Publish(new PlayerLeveledUpEvent(player.Id, player.Level));
+                if (!bossPhaseBefore && State.MonsterPhase == MonsterPhase.Late)
+                {
+                    Publish(new BossEvolutionEvent(player.Id));
+                }
+            }
+
+            if (!State.IsEndgameActive)
+            {
+                State.IsEndgameActive = true;
+                State.EndgameTriggerPlayerId = player.Id;
+                Publish(new EndgameTriggeredEvent(player.Id));
+            }
+
+            if (!command.StartCombatImmediately)
+            {
+                return;
+            }
+
+            pendingCombat = new PendingCombatState
+            {
+                AttackerId = player.Id,
+                ArrivalNodeId = player.CurrentNode,
+                HasPendingPvp = false,
+                PvpDefenderId = -1,
+                HasPendingMonster = true,
+                HasPendingEndgame = true,
+                Monster = MonsterRoster.EndgameAnomaly,
+                MonsterCards = new List<CardInstance>(),
+                MonsterBoss = true,
+                UpgradeChoice = HomeUpgradeChoice.Decline,
+                DeferHomeUpgrade = false
+            };
+            RefreshPendingCombatInfo();
+            State.Phase = MatchPhase.AwaitCombatPrep;
         }
 
         /// <summary>
@@ -795,9 +1084,16 @@ namespace ProjectArtOfAll.Core.Match
                 return false;
             }
 
-            int projectedBagWidth = actor.BagCardWidth + cardMovingToBag.Definition.SlotSize;
+            int projectedBagFree = LoadoutRules.BagCapacity -
+                (actor.BagCardWidth + cardMovingToBag.Definition.SlotSize);
+            int projectedBattleFree = actor.Level <= 5
+                ? Math.Max(0, LoadoutRules.GetBattleCapacity(actor.Level) -
+                    (actor.BattleCardWidth - cardMovingToBag.Definition.SlotSize))
+                : 0;
             return !currentRewardChoices.Any(definition =>
-                LoadoutRules.FitsInBag(projectedBagWidth, definition.SlotSize));
+                actor.CanFuseCard(definition) ||
+                projectedBagFree >= definition.SlotSize ||
+                projectedBattleFree >= definition.SlotSize);
         }
 
         /// <summary>
@@ -955,6 +1251,20 @@ namespace ProjectArtOfAll.Core.Match
             HomeUpgradeChoice upgradeChoice = HomeUpgradeChoice.Auto,
             bool deferHomeUpgrade = false)
         {
+            if (State.IsEndgameActive)
+            {
+                if (player.Level >= 6)
+                {
+                    ResolveEndgameEncounter(
+                        player,
+                        arrival,
+                        MonsterRoster.EndgameAnomaly,
+                        new List<CardInstance>());
+                }
+
+                return;
+            }
+
             TriggerImmobilizeTrap(player, arrival.Id);
             switch (arrival.TileType)
             {
@@ -993,6 +1303,12 @@ namespace ProjectArtOfAll.Core.Match
                     BeginShop(player);
                     break;
                 case TileType.Event:
+                    int eventBonusShards = BoardCardEconomy.EventStopShards(player);
+                    if (eventBonusShards > 0)
+                    {
+                        AddShards(player, eventBonusShards);
+                    }
+
                     BeginEvent(player, arrival);
                     break;
                 case TileType.Neutral:
@@ -1008,7 +1324,7 @@ namespace ProjectArtOfAll.Core.Match
                 CreateRandomDefinitions(RewardChoiceCount, rewardRandom));
 
             bool canTakeAtLeastOne = currentRewardChoices.Any(
-                definition => LoadoutRules.FitsInBag(player.BagCardWidth, definition.SlotSize));
+                definition => player.CanAcquireCard(definition));
             if (!canTakeAtLeastOne)
             {
                 currentRewardChoices.Clear();
@@ -1076,7 +1392,7 @@ namespace ProjectArtOfAll.Core.Match
             }
 
             if (option.CardWidth > 0 &&
-                !LoadoutRules.FitsInBag(player.BagCardWidth, option.CardWidth))
+                !player.CanFitEventOption(option))
             {
                 throw new InvalidOperationException(
                     "The event reward does not fit in the player's Bag.");
@@ -1085,6 +1401,11 @@ namespace ProjectArtOfAll.Core.Match
             if (shardCost > 0)
             {
                 AddShards(player, -shardCost);
+            }
+
+            if (option.WinsCost > 0)
+            {
+                AddWins(player, -option.WinsCost);
             }
 
             if (option.Effect == EventEffectType.TeleportTarget)
@@ -1099,7 +1420,7 @@ namespace ProjectArtOfAll.Core.Match
                 return;
             }
 
-            ApplyEventOption(player, option);
+            ApplyEventOption(player, option, index);
             FinishEvent(player, index, shardCost);
         }
 
@@ -1123,7 +1444,7 @@ namespace ProjectArtOfAll.Core.Match
             FinishEvent(player, pendingEventOptionIndex, pendingEventShardCost);
         }
 
-        private void ApplyEventOption(MatchPlayerState player, MatchEventOption option)
+        private void ApplyEventOption(MatchPlayerState player, MatchEventOption option, int optionIndex)
         {
             switch (option.Effect)
             {
@@ -1134,9 +1455,11 @@ namespace ProjectArtOfAll.Core.Match
                     GrantEventCard(player, option.CardId);
                     break;
                 case EventEffectType.GainSpecificCards:
-                    foreach (string cardId in option.CardIds)
+                    foreach (CardDefinition definition in option.CardIds
+                        .Select(id => cardCatalog.Get(id))
+                        .OrderByDescending(def => def.SlotSize))
                     {
-                        GrantEventCard(player, cardId);
+                        GrantEventCard(player, definition.Id);
                     }
 
                     break;
@@ -1168,16 +1491,192 @@ namespace ProjectArtOfAll.Core.Match
                     State.StartKillTime(option.Rounds);
                     break;
                 case EventEffectType.LoseWinGainShards:
-                    AddWins(player, -option.WinsCost);
                     AddShards(player, option.Amount);
                     break;
                 case EventEffectType.LoseShardsByLevel:
                     // The dynamic shard cost was already paid in HandleEventChoice.
                     break;
+                case EventEffectType.HonorWallRoll:
+                {
+                    int finalRoll = RollOutOfCombatD6(player, out int mod, out int raw);
+                    int gained = finalRoll * Math.Max(1, player.Level) * Math.Max(0, player.Wins);
+                    AddShards(player, gained);
+                    PublishEventDiceOutcome(
+                        player,
+                        optionIndex,
+                        raw,
+                        mod,
+                        finalRoll,
+                        $"获得 {gained} 碎片");
+                    break;
+                }
+                case EventEffectType.GainWins:
+                    AddWins(player, option.Amount);
+                    break;
+                case EventEffectType.ModifyAllCardsValue:
+                    foreach (CardInstance owned in player.OwnedCards)
+                    {
+                        owned.ModifyValue(option.Amount);
+                    }
+
+                    break;
+                case EventEffectType.ModifyLeftmostBagCardValue:
+                    BoardCardEconomy.LeftmostBagCard(player)?.ModifyValue(option.Amount);
+                    break;
+                case EventEffectType.BiovirusDiceLoss:
+                {
+                    int finalRoll = RollOutOfCombatD6(player, out int mod, out int raw);
+                    int multiplier = option.Amount > 0 ? option.Amount : 4;
+                    int loss = Math.Max(0, (6 - finalRoll) * Math.Max(1, player.Level) * multiplier);
+                    int actualLoss = Math.Min(player.Shards, loss);
+                    if (actualLoss > 0)
+                    {
+                        AddShards(player, -actualLoss);
+                    }
+
+                    PublishEventDiceOutcome(
+                        player,
+                        optionIndex,
+                        raw,
+                        mod,
+                        finalRoll,
+                        $"失去 {actualLoss} 碎片");
+                    break;
+                }
+                case EventEffectType.UpgradeRandomCards:
+                {
+                    List<CardInstance> upgradable = player.OwnedCards
+                        .Where(card => card.CanUpgrade)
+                        .ToList();
+                    Shuffle(upgradable, eventRandom);
+                    int limit = Math.Min(option.Count, upgradable.Count);
+                    for (int i = 0; i < limit; i++)
+                    {
+                        TryUpgradeCardInPlace(player, upgradable[i], "Event");
+                    }
+
+                    break;
+                }
+                case EventEffectType.UpgradeLeftmostBagCard:
+                {
+                    CardInstance leftmostUpgradable = player.BagCards.FirstOrDefault(card => card.CanUpgrade);
+                    TryUpgradeCardInPlace(player, leftmostUpgradable, "Event");
+                    break;
+                }
+                case EventEffectType.UpgradeAllCards:
+                {
+                    foreach (CardInstance owned in player.OwnedCards)
+                    {
+                        if (owned.CanUpgrade)
+                        {
+                            TryUpgradeCardInPlace(player, owned, "Event");
+                        }
+                    }
+
+                    break;
+                }
+                case EventEffectType.HighStakesRoll:
+                {
+                    int finalRoll = RollOutOfCombatD6(player, out int mod, out int raw);
+                    int mult = Math.Max(1, option.Amount);
+                    string summary;
+                    switch (finalRoll)
+                    {
+                        case 1:
+                            player.SkipTurns += mult;
+                            summary = $"跳过下 {mult} 回合";
+                            break;
+                        case 2:
+                        {
+                            CardDefinition looseChange = cardCatalog.Get(BoardCardEconomy.LooseChangeId);
+                            int granted = 0;
+                            for (int i = 0; i < mult; i++)
+                            {
+                                if (AcquireOrUpgrade(
+                                        player,
+                                        looseChange,
+                                        "Event",
+                                        null,
+                                        required: false,
+                                        equipIfPossible: false) != null)
+                                {
+                                    granted++;
+                                }
+                            }
+
+                            summary = $"获得 {granted} 张「零钱」";
+                            break;
+                        }
+                        case 3:
+                            AddShards(player, 15 * mult);
+                            AddWins(player, 1 * mult);
+                            summary = $"获得 {15 * mult} 碎片与 {1 * mult} 胜场";
+                            break;
+                        case 4:
+                            AddShards(player, 20 * mult);
+                            AddWins(player, 2 * mult);
+                            summary = $"获得 {20 * mult} 碎片与 {2 * mult} 胜场";
+                            break;
+                        case 5:
+                            AddShards(player, 25 * mult);
+                            AddWins(player, 3 * mult);
+                            summary = $"获得 {25 * mult} 碎片与 {3 * mult} 胜场";
+                            break;
+                        default:
+                            AddShards(player, 30 * mult);
+                            AddWins(player, 4 * mult);
+                            summary = $"获得 {30 * mult} 碎片与 {4 * mult} 胜场";
+                            break;
+                    }
+
+                    PublishEventDiceOutcome(
+                        player,
+                        optionIndex,
+                        raw,
+                        mod,
+                        finalRoll,
+                        summary);
+                    break;
+                }
                 default:
                     throw new InvalidOperationException(
                         $"Event effect {option.Effect} is not handled.");
             }
+        }
+
+        private void PublishEventDiceOutcome(
+            MatchPlayerState player,
+            int optionIndex,
+            int rawRoll,
+            int appliedModifier,
+            int finalRoll,
+            string summary)
+        {
+            string eventId = CurrentEvent != null ? CurrentEvent.Definition.Id : string.Empty;
+            Publish(new EventDiceOutcomeEvent(
+                player.Id,
+                eventId,
+                optionIndex,
+                rawRoll,
+                appliedModifier,
+                finalRoll,
+                summary));
+        }
+
+        private bool TryUpgradeCardInPlace(MatchPlayerState player, CardInstance card, string source)
+        {
+            if (player == null || card == null || !card.TryUpgrade())
+            {
+                return false;
+            }
+
+            Publish(new CardUpgradedEvent(
+                player.Id,
+                card.Uid,
+                card.Definition.BaseId,
+                card.Definition.Id,
+                source));
+            return true;
         }
 
         private void GrantRandomEventCards(MatchPlayerState player, MatchEventOption option)
@@ -1376,6 +1875,13 @@ namespace ProjectArtOfAll.Core.Match
             pendingEventOptionIndex = -1;
             pendingEventShardCost = 0;
             Publish(new EventResolvedEvent(player.Id, eventId, optionIndex, shardCost));
+            if (developerEventActive)
+            {
+                developerEventActive = false;
+                State.Phase = developerEventReturnPhase;
+                return;
+            }
+
             EndCurrentTurn();
         }
 
@@ -1496,16 +2002,142 @@ namespace ProjectArtOfAll.Core.Match
             }
         }
 
-        private void ResolvePlayerEncounter(
-            MatchPlayerState attacker,
-            int arrivalNode)
+        private MatchPlayerState FindPlayerEncounterDefender(int attackerId, int arrivalNode)
         {
-            MatchPlayerState defender = State.Players
-                .Where(player => player.Id != attacker.Id &&
+            return State.Players
+                .Where(player => player.Id != attackerId &&
                                  player.CurrentNode == arrivalNode)
                 .OrderBy(player => player.Id)
                 .FirstOrDefault();
-            if (defender == null)
+        }
+
+        private void RefreshPendingCombatInfo()
+        {
+            if (pendingCombat == null)
+            {
+                CurrentPendingCombat = null;
+                return;
+            }
+
+            if (pendingCombat.HasPendingPvp)
+            {
+                MatchPlayerState defender = State.Players[pendingCombat.PvpDefenderId];
+                CurrentPendingCombat = new PendingCombatInfo(
+                    pendingCombat.AttackerId,
+                    defender.Id,
+                    $"玩家 {defender.Id + 1}",
+                    defender.Level,
+                    BattleConfig.GetMaxHealth(defender.Level),
+                    isBoss: false,
+                    defender.BattleSlots.ToArray());
+                return;
+            }
+
+            if (pendingCombat.HasPendingMonster && pendingCombat.Monster != null)
+            {
+                bool isUnknownHealth =
+                    pendingCombat.HasPendingEndgame || pendingCombat.Monster.IsEndgameAnomaly;
+                string title = isUnknownHealth
+                    ? pendingCombat.Monster.DisplayName
+                    : (pendingCombat.MonsterBoss
+                        ? $"首领 · {pendingCombat.Monster.DisplayName}"
+                        : pendingCombat.Monster.DisplayName);
+                CurrentPendingCombat = new PendingCombatInfo(
+                    pendingCombat.AttackerId,
+                    -1,
+                    title,
+                    pendingCombat.Monster.LoadoutLevel,
+                    pendingCombat.Monster.MaxHealth,
+                    pendingCombat.MonsterBoss,
+                    CardSlotRules.Unpack(pendingCombat.MonsterCards).ToArray(),
+                    isUnknownHealth);
+                return;
+            }
+
+            CurrentPendingCombat = null;
+        }
+
+        private void HandleResolvePendingCombat(ResolvePendingCombatCommand command)
+        {
+            ValidateCurrentPlayer(command.PlayerId);
+            if (State.Phase != MatchPhase.AwaitCombatPrep || pendingCombat == null)
+            {
+                throw new InvalidOperationException(
+                    $"ResolvePendingCombatCommand is invalid during phase {State.Phase}.");
+            }
+
+            PendingCombatState pending = pendingCombat;
+            MatchPlayerState attacker = State.CurrentPlayer;
+            MapNode arrival = graph.GetNode(pending.ArrivalNodeId);
+
+            if (pending.HasPendingPvp)
+            {
+                pending.HasPendingPvp = false;
+                MatchPlayerState defender = State.Players[pending.PvpDefenderId];
+                ResolvePlayerEncounterWithDefender(attacker, defender);
+
+                if (pending.HasPendingMonster)
+                {
+                    RefreshPendingCombatInfo();
+                    State.Phase = MatchPhase.AwaitCombatPrep;
+                    return;
+                }
+            }
+            else if (pending.HasPendingMonster)
+            {
+                pending.HasPendingMonster = false;
+                if (pending.HasPendingEndgame)
+                {
+                    pending.HasPendingEndgame = false;
+                    ResolveEndgameEncounter(
+                        attacker,
+                        arrival,
+                        pending.Monster,
+                        pending.MonsterCards);
+                }
+                else
+                {
+                    ResolvePreparedMonster(
+                        attacker,
+                        arrival,
+                        pending.Monster,
+                        pending.MonsterCards,
+                        pending.MonsterBoss);
+                }
+            }
+
+            bool skipNormalArrival = State.IsEndgameActive || State.Phase == MatchPhase.Finished;
+            pendingCombat = null;
+            CurrentPendingCombat = null;
+
+            if (!skipNormalArrival &&
+                arrival.TileType != TileType.Monster &&
+                arrival.TileType != TileType.Boss)
+            {
+                ResolveArrivalEffect(
+                    attacker,
+                    arrival,
+                    isWarpDestination: false,
+                    pending.UpgradeChoice,
+                    pending.DeferHomeUpgrade);
+            }
+
+            if (State.Phase != MatchPhase.AwaitNorma &&
+                State.Phase != MatchPhase.AwaitReward &&
+                State.Phase != MatchPhase.AwaitShop &&
+                State.Phase != MatchPhase.AwaitEvent &&
+                State.Phase != MatchPhase.AwaitHomeUpgrade &&
+                State.Phase != MatchPhase.Finished)
+            {
+                EndCurrentTurn();
+            }
+        }
+
+        private void ResolvePlayerEncounterWithDefender(
+            MatchPlayerState attacker,
+            MatchPlayerState defender)
+        {
+            if (attacker == null || defender == null)
             {
                 return;
             }
@@ -1552,6 +2184,16 @@ namespace ProjectArtOfAll.Core.Match
             List<CardInstance> enemyCards = CreateEnemyDeck(
                 monster,
                 5000 + arrival.Id * 10);
+            ResolvePreparedMonster(player, arrival, monster, enemyCards, boss);
+        }
+
+        private void ResolvePreparedMonster(
+            MatchPlayerState player,
+            MapNode arrival,
+            MonsterDefinition monster,
+            List<CardInstance> enemyCards,
+            bool boss)
+        {
             int enemyId = 1000 + arrival.Id;
 
             CombatResult result = RunCombat(
@@ -1575,6 +2217,33 @@ namespace ProjectArtOfAll.Core.Match
             }
 
             ApplyBioVirusAfterBattle(player);
+        }
+
+        private void ResolveEndgameEncounter(
+            MatchPlayerState player,
+            MapNode arrival,
+            MonsterDefinition monster,
+            List<CardInstance> enemyCards)
+        {
+            MonsterDefinition anomaly = monster ?? MonsterRoster.EndgameAnomaly;
+            IReadOnlyList<CardInstance> cards = enemyCards ?? (IReadOnlyList<CardInstance>)Array.Empty<CardInstance>();
+            int enemyId = 1000 + arrival.Id;
+
+            CombatResult result = RunCombat(
+                player,
+                enemyId,
+                player.Level,
+                anomaly.LoadoutLevel,
+                cards,
+                rightPlayer: null,
+                rightMaxHealth: anomaly.MaxHealth,
+                rightDisplayName: anomaly.DisplayName,
+                rightIsUnknownHealth: true);
+            Publish(new CombatResolvedEvent(player.Id, enemyId, result));
+
+            State.WinnerPlayerId = player.Id;
+            State.Phase = MatchPhase.Finished;
+            Publish(new MatchFinishedEvent(player.Id));
         }
 
         private void ApplyBioVirusAfterBattle(params MatchPlayerState[] participants)
@@ -1661,7 +2330,8 @@ namespace ProjectArtOfAll.Core.Match
             IEnumerable<CardInstance> rightCards,
             MatchPlayerState rightPlayer = null,
             int? rightMaxHealth = null,
-            string rightDisplayName = null)
+            string rightDisplayName = null,
+            bool rightIsUnknownHealth = false)
         {
             PrepareShredders(left);
             PrepareShredders(rightPlayer);
@@ -1693,7 +2363,8 @@ namespace ProjectArtOfAll.Core.Match
                     rightCards,
                     rightMaxHealth,
                     null,
-                    rightDisplayName);
+                    rightDisplayName,
+                    isUnknownHealth: rightIsUnknownHealth);
             BattleSnapshot battle = new BattleSnapshot(
                 leftSnapshot,
                 rightSnapshot);
@@ -1711,6 +2382,16 @@ namespace ProjectArtOfAll.Core.Match
             if (rightPlayer != null && result.RightShardsGained > 0)
             {
                 AddShards(rightPlayer, result.RightShardsGained);
+            }
+
+            if (result.LeftNonCombatRollBonusCharges > 0)
+            {
+                left.AddNonCombatRollBonusCharges(result.LeftNonCombatRollBonusCharges);
+            }
+
+            if (rightPlayer != null && result.RightNonCombatRollBonusCharges > 0)
+            {
+                rightPlayer.AddNonCombatRollBonusCharges(result.RightNonCombatRollBonusCharges);
             }
 
             // 事件增益按「场」计数（R-EVT-003）：打完就从两边各消耗一场。
@@ -1865,9 +2546,13 @@ namespace ProjectArtOfAll.Core.Match
 
             if (player.Level >= 6)
             {
-                State.WinnerPlayerId = player.Id;
-                State.Phase = MatchPhase.Finished;
-                Publish(new MatchFinishedEvent(player.Id));
+                if (!State.IsEndgameActive)
+                {
+                    State.IsEndgameActive = true;
+                    State.EndgameTriggerPlayerId = player.Id;
+                    Publish(new EndgameTriggeredEvent(player.Id));
+                }
+
                 return;
             }
 
@@ -1929,6 +2614,30 @@ namespace ProjectArtOfAll.Core.Match
             Publish(new TurnEndedEvent(endingPlayer.Id, State.TurnNumber));
             ApplyTurnEndEconomy(endingPlayer);
 
+            for (int guard = 0; guard < State.Players.Count * 4; guard++)
+            {
+                AdvanceSeatAndRound();
+                if (State.CurrentPlayer.SkipTurns <= 0)
+                {
+                    break;
+                }
+
+                MatchPlayerState skipped = State.CurrentPlayer;
+                skipped.SkipTurns--;
+                Publish(new PlayerTurnSkippedEvent(skipped.Id, skipped.SkipTurns));
+            }
+
+            State.TurnNumber++;
+            State.Phase = MatchPhase.AwaitRoll;
+            currentCandidates.Clear();
+            currentRewardChoices.Clear();
+            CurrentShop = null;
+            CurrentEvent = null;
+            PublishTurnStarted();
+        }
+
+        private void AdvanceSeatAndRound()
+        {
             State.CurrentPlayerIndex =
                 (State.CurrentPlayerIndex + 1) % State.Players.Count;
             if (State.CurrentPlayerIndex == 0)
@@ -1945,14 +2654,6 @@ namespace ProjectArtOfAll.Core.Match
                     State.RefillMonsterPools();
                 }
             }
-
-            State.TurnNumber++;
-            State.Phase = MatchPhase.AwaitRoll;
-            currentCandidates.Clear();
-            currentRewardChoices.Clear();
-            CurrentShop = null;
-            CurrentEvent = null;
-            PublishTurnStarted();
         }
 
         private void PublishTurnStarted()
@@ -1963,6 +2664,7 @@ namespace ProjectArtOfAll.Core.Match
                     State.RoundNumber,
                     State.TurnNumber));
             ApplyTurnStartEconomy(State.CurrentPlayer);
+            TurnInitialStateReady?.Invoke();
         }
 
         private void Publish(GameEvent gameEvent)
@@ -2077,6 +2779,291 @@ namespace ProjectArtOfAll.Core.Match
             }
 
             return cards;
+        }
+
+        /// <summary>导出当前对局完整状态快照，用于回合初存档与读档恢复。</summary>
+        public MatchSnapshot ExportSnapshot()
+        {
+            MatchSnapshot snapshot = new MatchSnapshot
+            {
+                Seed = seed.ToString(CultureInfo.InvariantCulture),
+                RandomState = random.State.ToString(CultureInfo.InvariantCulture),
+                ShopRandomState = shopRandom.State.ToString(CultureInfo.InvariantCulture),
+                RewardRandomState = rewardRandom.State.ToString(CultureInfo.InvariantCulture),
+                CombatRandomState = combatRandom.State.ToString(CultureInfo.InvariantCulture),
+                EventRandomState = eventRandom.State.ToString(CultureInfo.InvariantCulture),
+                MonsterRandomState = monsterRandom.State.ToString(CultureInfo.InvariantCulture),
+                NextCardUid = nextCardUid,
+                CurrentPlayerIndex = State.CurrentPlayerIndex,
+                RoundNumber = State.RoundNumber,
+                TurnNumber = State.TurnNumber,
+                Phase = (int)State.Phase,
+                WinnerPlayerId = State.WinnerPlayerId,
+                IsEndgameActive = State.IsEndgameActive,
+                EndgameTriggerPlayerId = State.EndgameTriggerPlayerId,
+                LastRoll = State.LastRoll,
+                KillTimeStartRound = State.KillTimeStartRound,
+                KillTimeEndRound = State.KillTimeEndRound
+            };
+
+            foreach (KeyValuePair<int, int> pool in State.RawMonsterPools.OrderBy(pair => pair.Key))
+            {
+                snapshot.MonsterPools.Add(new MonsterPoolSnapshot
+                {
+                    NodeId = pool.Key,
+                    Count = pool.Value
+                });
+            }
+
+            foreach (BoardTrap trap in State.Traps)
+            {
+                snapshot.Traps.Add(new BoardTrapSnapshot
+                {
+                    NodeId = trap.NodeId,
+                    Kind = (int)trap.Kind,
+                    OwnerPlayerId = trap.OwnerPlayerId,
+                    Charges = trap.Charges
+                });
+            }
+
+            foreach (MatchPlayerState player in State.Players)
+            {
+                MatchPlayerSnapshot playerSnapshot = new MatchPlayerSnapshot
+                {
+                    Id = player.Id,
+                    Name = player.Name,
+                    HomeNode = player.HomeNode,
+                    CurrentNode = player.CurrentNode,
+                    LastArrivalNode = player.LastArrivalNode,
+                    HasMoved = player.HasMoved,
+                    ImmobileRounds = player.ImmobileRounds,
+                    PendingNonCombatRollBonusCharges = player.PendingNonCombatRollBonusCharges,
+                    SkipTurns = player.SkipTurns,
+                    Level = player.Level,
+                    Shards = player.Shards,
+                    Wins = player.Wins,
+                    Norma = (int)player.Norma
+                };
+
+                foreach (BattleModifier modifier in player.BattleModifiers)
+                {
+                    playerSnapshot.BattleModifiers.Add(new BattleModifierSnapshot
+                    {
+                        ShieldPercent = modifier.ShieldPercent,
+                        DamageBonus = modifier.DamageBonus,
+                        BlockBonus = modifier.BlockBonus,
+                        BattlesRemaining = modifier.BattlesRemaining,
+                        HealBonus = modifier.HealBonus,
+                        PoisonBonus = modifier.PoisonBonus,
+                        BurnBonus = modifier.BurnBonus,
+                        RegenerationBonus = modifier.RegenerationBonus
+                    });
+                }
+
+                foreach (CardSlot slot in player.BagSlots)
+                {
+                    playerSnapshot.BagSlots.Add(CreateCardSlotSnapshot(slot));
+                }
+
+                foreach (CardSlot slot in player.BattleSlots)
+                {
+                    playerSnapshot.BattleSlots.Add(CreateCardSlotSnapshot(slot));
+                }
+
+                snapshot.Players.Add(playerSnapshot);
+            }
+
+            return snapshot;
+        }
+
+        /// <summary>从回合初状态快照重建对局控制器，完整恢复 RNG、玩家与棋盘状态。</summary>
+        public static MatchController RestoreFromSnapshot(
+            MapGraph graph,
+            MatchSnapshot snapshot)
+        {
+            if (graph == null)
+            {
+                throw new ArgumentNullException(nameof(graph));
+            }
+
+            if (snapshot == null)
+            {
+                throw new ArgumentNullException(nameof(snapshot));
+            }
+
+            if (snapshot.Players == null || snapshot.Players.Count != 4)
+            {
+                throw new InvalidOperationException("Save snapshot must contain exactly 4 players.");
+            }
+
+            ulong parsedSeed = ParseUInt64(snapshot.Seed, nameof(snapshot.Seed));
+            MatchController controller = new MatchController(graph, parsedSeed, restored: true);
+
+            controller.random.SetState(ParseUInt64(snapshot.RandomState, nameof(snapshot.RandomState)));
+            controller.shopRandom.SetState(ParseUInt64(snapshot.ShopRandomState, nameof(snapshot.ShopRandomState)));
+            controller.rewardRandom.SetState(ParseUInt64(snapshot.RewardRandomState, nameof(snapshot.RewardRandomState)));
+            controller.combatRandom.SetState(ParseUInt64(snapshot.CombatRandomState, nameof(snapshot.CombatRandomState)));
+            controller.eventRandom.SetState(ParseUInt64(snapshot.EventRandomState, nameof(snapshot.EventRandomState)));
+            controller.monsterRandom.SetState(ParseUInt64(snapshot.MonsterRandomState, nameof(snapshot.MonsterRandomState)));
+
+            MatchState state = controller.State;
+            state.CurrentPlayerIndex = Math.Max(0, Math.Min(3, snapshot.CurrentPlayerIndex));
+            state.RoundNumber = Math.Max(1, snapshot.RoundNumber);
+            state.TurnNumber = Math.Max(1, snapshot.TurnNumber);
+            state.Phase = (MatchPhase)snapshot.Phase;
+            state.WinnerPlayerId = snapshot.WinnerPlayerId;
+            state.IsEndgameActive = snapshot.IsEndgameActive;
+            state.EndgameTriggerPlayerId = snapshot.EndgameTriggerPlayerId;
+            state.LastRoll = snapshot.LastRoll;
+            state.KillTimeStartRound = snapshot.KillTimeStartRound;
+            state.KillTimeEndRound = snapshot.KillTimeEndRound;
+
+            Dictionary<int, int> pools = new Dictionary<int, int>();
+            if (snapshot.MonsterPools != null)
+            {
+                foreach (MonsterPoolSnapshot pool in snapshot.MonsterPools)
+                {
+                    if (pool != null)
+                    {
+                        pools[pool.NodeId] = pool.Count;
+                    }
+                }
+            }
+
+            List<BoardTrap> traps = new List<BoardTrap>();
+            if (snapshot.Traps != null)
+            {
+                foreach (BoardTrapSnapshot trap in snapshot.Traps)
+                {
+                    if (trap != null && trap.Charges > 0 && trap.NodeId >= 0)
+                    {
+                        traps.Add(new BoardTrap(
+                            trap.NodeId,
+                            (BoardTrapKind)trap.Kind,
+                            trap.OwnerPlayerId,
+                            trap.Charges));
+                    }
+                }
+            }
+
+            state.RestorePoolsAndTraps(pools, traps);
+
+            int maxUid = 0;
+            for (int index = 0; index < snapshot.Players.Count; index++)
+            {
+                MatchPlayerSnapshot ps = snapshot.Players[index];
+                if (ps == null || ps.Id != index)
+                {
+                    throw new InvalidOperationException("Save snapshot player order is invalid.");
+                }
+
+                MatchPlayerState player = state.AddRestoredPlayer(
+                    ps.Id,
+                    string.IsNullOrEmpty(ps.Name) ? $"Player {ps.Id + 1}" : ps.Name,
+                    ps.HomeNode,
+                    ps.CurrentNode);
+                player.LastArrivalNode = ps.LastArrivalNode;
+                player.HasMoved = ps.HasMoved;
+                player.ImmobileRounds = Math.Max(0, ps.ImmobileRounds);
+                player.PendingNonCombatRollBonusCharges = Math.Max(0, ps.PendingNonCombatRollBonusCharges);
+                player.SkipTurns = Math.Max(0, ps.SkipTurns);
+                player.Level = Math.Max(1, ps.Level);
+                player.Shards = Math.Max(0, ps.Shards);
+                player.Wins = Math.Max(0, ps.Wins);
+                player.Norma = (NormaType)ps.Norma;
+
+                if (ps.BattleModifiers != null)
+                {
+                    List<BattleModifier> modifiers = new List<BattleModifier>(ps.BattleModifiers.Count);
+                    foreach (BattleModifierSnapshot mod in ps.BattleModifiers)
+                    {
+                        if (mod != null && mod.BattlesRemaining > 0)
+                        {
+                            modifiers.Add(new BattleModifier(
+                                Math.Max(0, mod.ShieldPercent),
+                                Math.Max(0, mod.DamageBonus),
+                                Math.Max(0, mod.BlockBonus),
+                                mod.BattlesRemaining,
+                                Math.Max(0, mod.HealBonus),
+                                Math.Max(0, mod.PoisonBonus),
+                                Math.Max(0, mod.BurnBonus),
+                                Math.Max(0, mod.RegenerationBonus)));
+                        }
+                    }
+
+                    player.RestoreBattleModifiers(modifiers);
+                }
+
+                RestoreSlots(controller.cardCatalog, player.CardCollection, false, ps.BagSlots, ref maxUid);
+                RestoreSlots(controller.cardCatalog, player.CardCollection, true, ps.BattleSlots, ref maxUid);
+            }
+
+            controller.nextCardUid = Math.Max(snapshot.NextCardUid, maxUid + 1);
+            return controller;
+        }
+
+        private static CardSlotSnapshot CreateCardSlotSnapshot(CardSlot slot)
+        {
+            return new CardSlotSnapshot
+            {
+                Column = slot.Column,
+                Uid = slot.Card.Uid,
+                CardId = slot.Card.Definition.Id,
+                ValueBonus = slot.Card.ValueBonus,
+                PermanentDiceModifier = slot.Card.PermanentDiceModifier,
+                PermanentDiceCountBonus = slot.Card.PermanentDiceCountBonus,
+                PermanentHealingModifier = slot.Card.PermanentHealingModifier
+            };
+        }
+
+        private static void RestoreSlots(
+            ICardCatalog catalog,
+            PlayerCardCollection collection,
+            bool inBattle,
+            List<CardSlotSnapshot> slots,
+            ref int maxUid)
+        {
+            if (slots == null)
+            {
+                return;
+            }
+
+            foreach (CardSlotSnapshot slot in slots)
+            {
+                if (slot == null)
+                {
+                    continue;
+                }
+
+                CardDefinition definition = catalog.Get(slot.CardId);
+                CardInstance instance = new CardInstance(slot.Uid, definition)
+                {
+                    ValueBonus = slot.ValueBonus,
+                    PermanentDiceModifier = slot.PermanentDiceModifier,
+                    PermanentDiceCountBonus = slot.PermanentDiceCountBonus,
+                    PermanentHealingModifier = slot.PermanentHealingModifier
+                };
+                collection.RestoreSlot(inBattle, slot.Column, instance);
+                if (slot.Uid > maxUid)
+                {
+                    maxUid = slot.Uid;
+                }
+            }
+        }
+
+        private static ulong ParseUInt64(string text, string fieldName)
+        {
+            if (!ulong.TryParse(
+                    text,
+                    NumberStyles.Integer,
+                    CultureInfo.InvariantCulture,
+                    out ulong value))
+            {
+                throw new InvalidOperationException(
+                    $"Invalid unsigned integer for {fieldName}: '{text}'.");
+            }
+
+            return value;
         }
     }
 

@@ -31,6 +31,42 @@ namespace ProjectArtOfAll.Core.Match
             this.cards = new PlayerCardCollection(cards, 4);
         }
 
+        internal MatchPlayerState(
+            int id,
+            string name,
+            int homeNode,
+            int currentNode)
+        {
+            Id = id;
+            Name = name;
+            HomeNode = homeNode;
+            CurrentNode = currentNode;
+            Level = 1;
+            Shards = 0;
+            Wins = 0;
+            Norma = NormaType.Shard;
+            cards = new PlayerCardCollection();
+        }
+
+        internal PlayerCardCollection CardCollection => cards;
+
+        internal void RestoreBattleModifiers(IEnumerable<BattleModifier> modifiers)
+        {
+            battleModifiers.Clear();
+            if (modifiers == null)
+            {
+                return;
+            }
+
+            foreach (BattleModifier modifier in modifiers)
+            {
+                if (!modifier.IsExpired)
+                {
+                    battleModifiers.Add(modifier);
+                }
+            }
+        }
+
         public int Id { get; }
         public string Name { get; }
         public int HomeNode { get; }
@@ -51,6 +87,12 @@ namespace ProjectArtOfAll.Core.Match
 
         /// <summary>铁丝网留下的禁行回合数；大于 0 时这几次掷骰都不能移动（R-TRAP-001）。</summary>
         public int ImmobileRounds { get; internal set; }
+
+        /// <summary>占位符A2：战斗内主动触发后，后续几次战斗外掷骰获得 +1 修正。</summary>
+        public int PendingNonCombatRollBonusCharges { get; internal set; }
+
+        /// <summary>豪赌等效果触发的整回合跳过次数。</summary>
+        public int SkipTurns { get; internal set; }
         public int Level { get; internal set; }
         public int Shards { get; internal set; }
         public int Wins { get; internal set; }
@@ -159,6 +201,25 @@ namespace ProjectArtOfAll.Core.Match
             battleModifiers.Add(modifier);
         }
 
+        internal void AddNonCombatRollBonusCharges(int count)
+        {
+            if (count > 0)
+            {
+                PendingNonCombatRollBonusCharges += count;
+            }
+        }
+
+        internal bool ConsumeNonCombatRollBonusCharge()
+        {
+            if (PendingNonCombatRollBonusCharges <= 0)
+            {
+                return false;
+            }
+
+            PendingNonCombatRollBonusCharges--;
+            return true;
+        }
+
         /// <summary>每打完一场战斗，所有增益的剩余场次各减一，归零的丢掉。</summary>
         internal void ConsumeBattleModifiers()
         {
@@ -187,6 +248,8 @@ namespace ProjectArtOfAll.Core.Match
             hash = StableHash.Add(hash, Wins);
             hash = StableHash.Add(hash, (long)Norma);
             hash = StableHash.Add(hash, ImmobileRounds);
+            hash = StableHash.Add(hash, PendingNonCombatRollBonusCharges);
+            hash = StableHash.Add(hash, SkipTurns);
 
             foreach (BattleModifier modifier in battleModifiers)
             {
@@ -232,19 +295,182 @@ namespace ProjectArtOfAll.Core.Match
                 : CardAcquisition.Failed();
         }
 
-        internal bool TryAddCard(CardInstance card, bool equipIfPossible)
+        public bool CanFuseCard(CardDefinition definition)
         {
-            if (!cards.TryAddCard(card))
+            return definition != null &&
+                   !definition.IsUpgraded &&
+                   cards.FindUpgradableCopy(definition.BaseId) != null;
+        }
+
+        /// <summary>
+        /// 统一容器容量判断：只要能原地融合升级，或者背包栏/手牌栏任一侧还放得下这张牌即允许获得。
+        /// </summary>
+        public bool CanAcquireCard(CardDefinition definition, bool equipIfPossible = true)
+        {
+            if (definition == null)
             {
                 return false;
             }
 
-            if (equipIfPossible && Level <= 5)
+            if (CanFuseCard(definition))
             {
-                cards.TryEquip(card.Uid, LoadoutRules.GetBattleCapacity(Level));
+                return true;
             }
 
-            return true;
+            int size = definition.SlotSize;
+            if (LoadoutRules.FitsInBag(BagCardWidth, size))
+            {
+                return true;
+            }
+
+            return equipIfPossible &&
+                   Level <= 6 &&
+                   cards.CanFitInBattle(LoadoutRules.GetBattleCapacity(Level), size);
+        }
+
+        /// <summary>判断事件给牌选项能否放入手牌栏与背包栏构成的统一容器（含融合）。</summary>
+        public bool CanFitEventOption(MatchEventOption option)
+        {
+            if (option == null)
+            {
+                return false;
+            }
+
+            switch (option.Effect)
+            {
+                case EventEffectType.GainCard:
+                case EventEffectType.KillTime:
+                    return !string.IsNullOrEmpty(option.CardId) &&
+                           CanAcquireCard(CardDatabase.Instance.Get(option.CardId));
+                case EventEffectType.GainSpecificCards:
+                    if (option.CardIds == null || option.CardIds.Count == 0)
+                    {
+                        return true;
+                    }
+
+                    int bagFree = Math.Max(0, LoadoutRules.BagCapacity - BagCardWidth);
+                    int battleFree = Level <= 5
+                        ? Math.Max(0, LoadoutRules.GetBattleCapacity(Level) - BattleCardWidth)
+                        : 0;
+                    List<int> neededSizes = new List<int>();
+                    HashSet<int> fusedUids = new HashSet<int>();
+                    for (int index = 0; index < option.CardIds.Count; index++)
+                    {
+                        CardDefinition def = CardDatabase.Instance.Get(option.CardIds[index]);
+                        if (def == null)
+                        {
+                            continue;
+                        }
+
+                        if (!def.IsUpgraded)
+                        {
+                            CardInstance match = cards.FindUpgradableCopy(def.BaseId);
+                            if (match != null && fusedUids.Add(match.Uid))
+                            {
+                                continue;
+                            }
+                        }
+
+                        neededSizes.Add(Math.Max(1, def.SlotSize));
+                    }
+
+                    neededSizes.Sort((left, right) => right.CompareTo(left));
+                    for (int index = 0; index < neededSizes.Count; index++)
+                    {
+                        int size = neededSizes[index];
+                        if (bagFree >= size)
+                        {
+                            bagFree -= size;
+                        }
+                        else if (battleFree >= size)
+                        {
+                            battleFree -= size;
+                        }
+                        else
+                        {
+                            return false;
+                        }
+                    }
+
+                    return true;
+                case EventEffectType.RandomCards:
+                    if (option.Count <= 0 || option.SlotSize <= 0)
+                    {
+                        return true;
+                    }
+
+                    int unitSize = option.SlotSize;
+                    int bagSlotsAvailable = Math.Max(0, LoadoutRules.BagCapacity - BagCardWidth) / unitSize;
+                    int battleSlotsAvailable = Level <= 5
+                        ? Math.Max(0, LoadoutRules.GetBattleCapacity(Level) - BattleCardWidth) / unitSize
+                        : 0;
+                    return bagSlotsAvailable + battleSlotsAvailable >= option.Count;
+                default:
+                    return option.CardWidth <= 0 ||
+                           LoadoutRules.FitsInBag(BagCardWidth, option.CardWidth) ||
+                           (Level <= 5 && cards.CanFitInBattle(LoadoutRules.GetBattleCapacity(Level), option.CardWidth));
+            }
+        }
+
+        public bool HasValidTargetsForEventOption(MatchEventOption option)
+        {
+            if (option == null)
+            {
+                return false;
+            }
+
+            switch (option.Effect)
+            {
+                case EventEffectType.ModifyAllCardsValue:
+                    return OwnedCards.Count > 0;
+                case EventEffectType.ModifyLeftmostBagCardValue:
+                    return BagCards.Count > 0;
+                case EventEffectType.UpgradeRandomCards:
+                case EventEffectType.UpgradeAllCards:
+                    for (int i = 0; i < OwnedCards.Count; i++)
+                    {
+                        if (OwnedCards[i].CanUpgrade)
+                        {
+                            return true;
+                        }
+                    }
+
+                    return false;
+                case EventEffectType.UpgradeLeftmostBagCard:
+                    for (int i = 0; i < BagCards.Count; i++)
+                    {
+                        if (BagCards[i].CanUpgrade)
+                        {
+                            return true;
+                        }
+                    }
+
+                    return false;
+                default:
+                    return true;
+            }
+        }
+
+        internal bool TryAddCard(CardInstance card, bool equipIfPossible)
+        {
+            if (card == null)
+            {
+                return false;
+            }
+
+            if (cards.TryAddCard(card))
+            {
+                if (equipIfPossible && Level <= 6)
+                {
+                    cards.TryEquip(card.Uid, LoadoutRules.GetBattleCapacity(Level));
+                }
+
+                return true;
+            }
+
+            return equipIfPossible &&
+                   Level <= 6 &&
+                   cards.TryAddToBattle(card, LoadoutRules.GetBattleCapacity(Level));
         }
 
         internal bool TrySellCard(int cardUid, out CardInstance removed)
@@ -265,7 +491,7 @@ namespace ProjectArtOfAll.Core.Match
 
         internal bool TryEquipCard(int cardUid)
         {
-            return Level <= 5 &&
+            return Level <= 6 &&
                    cards.TryEquip(cardUid, LoadoutRules.GetBattleCapacity(Level));
         }
 

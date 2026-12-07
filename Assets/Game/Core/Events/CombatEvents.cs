@@ -214,4 +214,21 @@ namespace ProjectArtOfAll.Core.Events
         public int MaximumHealth { get; }
         public int Health { get; }
     }
+
+    /// <summary>战斗内牌（如红色休止符）为拥有者累计战斗外掷骰修正。</summary>
+    public sealed class CombatNonCombatRollBonusEvent : GameEvent
+    {
+        public CombatNonCombatRollBonusEvent(int playerId, int cardUid, int modifier, int charges)
+        {
+            PlayerId = playerId;
+            CardUid = cardUid;
+            Modifier = modifier;
+            Charges = charges;
+        }
+
+        public int PlayerId { get; }
+        public int CardUid { get; }
+        public int Modifier { get; }
+        public int Charges { get; }
+    }
 }

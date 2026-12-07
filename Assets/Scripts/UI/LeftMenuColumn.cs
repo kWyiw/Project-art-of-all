@@ -2,6 +2,7 @@ using System.Collections;
 using ProjectArtOfAll.Flow;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 namespace ProjectArtOfAll.UI
@@ -69,6 +70,7 @@ namespace ProjectArtOfAll.UI
 
             EnsureTransitionMask();
             BindMenu();
+            RefreshContinueOption();
 
             if (settingsPanel != null)
             {
@@ -89,8 +91,14 @@ namespace ProjectArtOfAll.UI
             int introIndex = 0;
             for (int index = 0; index < menuColumn.childCount; index++)
             {
+                Transform child = menuColumn.GetChild(index);
+                if (!child.gameObject.activeSelf)
+                {
+                    continue;
+                }
+
                 StartMenuOptionView option =
-                    menuColumn.GetChild(index).GetComponent<StartMenuOptionView>();
+                    child.GetComponent<StartMenuOptionView>();
                 if (option == null)
                 {
                     continue;
@@ -153,11 +161,41 @@ namespace ProjectArtOfAll.UI
         {
             return new[]
             {
-                new MenuEntry("开始游戏", StartGame),
+                new MenuEntry("继续游戏", ContinueGame),
+                new MenuEntry("新游戏", StartGame),
                 new MenuEntry("图鉴", OpenCodex),
                 new MenuEntry("设置", OpenSettings),
                 new MenuEntry("退出游戏", QuitGame)
             };
+        }
+
+        private void RefreshContinueOption()
+        {
+            if (menuColumn == null || !Application.isPlaying)
+            {
+                return;
+            }
+
+            bool showContinue = GameSaveSystem.HasResumableSave();
+            for (int index = 0; index < menuColumn.childCount; index++)
+            {
+                Transform child = menuColumn.GetChild(index);
+                StartMenuOptionView option = child.GetComponent<StartMenuOptionView>();
+                if (option == null)
+                {
+                    continue;
+                }
+
+                bool isContinue = string.Equals(
+                    option.Label,
+                    "继续游戏",
+                    System.StringComparison.Ordinal);
+                bool visible = !isContinue || showContinue;
+                if (child.gameObject.activeSelf != visible)
+                {
+                    child.gameObject.SetActive(visible);
+                }
+            }
         }
 
         private void BuildMenu()
@@ -758,9 +796,46 @@ namespace ProjectArtOfAll.UI
             }
         }
 
-        /// <summary>主菜单「开始游戏」：通过黑幕过渡进入 avg player 播放 st0。</summary>
+        /// <summary>主菜单「继续游戏」：读取未结束存档并直接加载对应棋盘场景。</summary>
+        public void ContinueGame()
+        {
+            if (transitionPlaying)
+            {
+                return;
+            }
+
+            if (!GameSaveSystem.TryLoadResumableSave(out GameSaveData saveData))
+            {
+                RefreshContinueOption();
+                return;
+            }
+
+            BoardMapInfo targetMap = MapCatalog.Get(saveData.MapId);
+            string targetScene = targetMap != null
+                ? targetMap.SceneName
+                : GameSession.SelectedMapSceneName;
+            if (!Application.CanStreamedLevelBeLoaded(targetScene))
+            {
+                Debug.LogWarning("[StartMenu] Saved map scene cannot be loaded: " + targetScene);
+                RefreshContinueOption();
+                return;
+            }
+
+            transitionPlaying = true;
+            if (!SceneTransitionOverlay.Play(
+                    targetScene,
+                    () => GameSaveSystem.PrepareResume(saveData)))
+            {
+                transitionPlaying = false;
+                GameSaveSystem.PrepareResume(saveData);
+                SceneManager.LoadScene(targetScene);
+            }
+        }
+
+        /// <summary>主菜单「新游戏」：通过黑幕过渡进入 avg player 播放 st0。</summary>
         public void StartGame()
         {
+            GameSaveSystem.ClearPendingLoad();
             BeginAvgStoryTransition();
         }
 

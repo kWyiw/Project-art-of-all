@@ -20,7 +20,8 @@ namespace ProjectArtOfAll.Core.Cards
         Mascot = 1 << 9,
         Disease = 1 << 10,
         Event = 1 << 11,
-        Vehicle = 1 << 12
+        Vehicle = 1 << 12,
+        Apparel = 1 << 13
     }
 
     public enum CardScope

@@ -295,7 +295,12 @@ namespace ProjectArtOfAll.Board
             SlideIn();
         }
 
-        public void ShowMonster(string displayName, int level, int maxHealth, bool isBoss)
+        public void ShowMonster(
+            string displayName,
+            int level,
+            int maxHealth,
+            bool isBoss,
+            bool isUnknownHealth = false)
         {
             if (rightStripImage != null)
             {
@@ -304,25 +309,33 @@ namespace ProjectArtOfAll.Board
 
             if (headerTagText != null)
             {
-                headerTagText.text = isBoss ? "BOSS" : "HOSTILE";
+                headerTagText.text = isUnknownHealth
+                    ? "ANOMALY"
+                    : (isBoss ? "BOSS" : "HOSTILE");
             }
 
             if (statusTagText != null)
             {
-                statusTagText.text = isBoss ? "ALERT" : "WILD";
+                statusTagText.text = isUnknownHealth
+                    ? "???"
+                    : (isBoss ? "ALERT" : "WILD");
                 statusTagText.color = CombatCrimson;
             }
 
             if (seatBadgeText != null)
             {
-                seatBadgeText.text = isBoss ? "BOSS" : "WILD";
+                seatBadgeText.text = isUnknownHealth
+                    ? "???"
+                    : (isBoss ? "BOSS" : "WILD");
             }
 
             if (footerTagText != null)
             {
-                footerTagText.text = string.IsNullOrEmpty(displayName)
-                    ? "IEx-E//Wild"
-                    : displayName;
+                footerTagText.text = isUnknownHealth
+                    ? "???"
+                    : (string.IsNullOrEmpty(displayName)
+                        ? "IEx-E//Wild"
+                        : displayName);
             }
 
             SetPortrait(null, placeholderLabel: string.Empty);
@@ -334,7 +347,9 @@ namespace ProjectArtOfAll.Board
 
             if (levelValueText != null)
             {
-                levelValueText.text = Mathf.Max(1, level).ToString("D2");
+                levelValueText.text = isUnknownHealth
+                    ? "??"
+                    : Mathf.Max(1, level).ToString("D2");
             }
 
             if (currencyTagText != null)
@@ -344,7 +359,9 @@ namespace ProjectArtOfAll.Board
 
             if (currencyValueText != null)
             {
-                currencyValueText.text = Mathf.Max(0, maxHealth).ToString();
+                currencyValueText.text = isUnknownHealth
+                    ? "???"
+                    : Mathf.Max(0, maxHealth).ToString();
             }
 
             if (currencyDotImage != null)
@@ -359,7 +376,9 @@ namespace ProjectArtOfAll.Board
 
             if (progressValueText != null)
             {
-                progressValueText.text = isBoss ? "首领" : "野怪";
+                progressValueText.text = isUnknownHealth
+                    ? "???"
+                    : (isBoss ? "首领" : "野怪");
             }
 
             if (progressDotImage != null)

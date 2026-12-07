@@ -28,7 +28,8 @@ namespace ProjectArtOfAll.Core.Commands
             IEnumerable<int> forkDirections = null,
             bool avoidEncounter = false,
             HomeUpgradeChoice homeUpgradeChoice = HomeUpgradeChoice.Auto,
-            bool deferHomeUpgrade = false)
+            bool deferHomeUpgrade = false,
+            bool deferCombat = false)
         {
             PlayerId = playerId;
             TargetNodeId = targetNodeId;
@@ -38,6 +39,7 @@ namespace ProjectArtOfAll.Core.Commands
             AvoidEncounter = avoidEncounter;
             UpgradeChoice = homeUpgradeChoice;
             DeferHomeUpgrade = deferHomeUpgrade;
+            DeferCombat = deferCombat;
         }
 
         public int PlayerId { get; }
@@ -60,5 +62,10 @@ namespace ProjectArtOfAll.Core.Commands
         /// 停在 Home 格且先结算战斗时延后到战斗播完再确认升级。
         /// </summary>
         public bool DeferHomeUpgrade { get; }
+
+        /// <summary>
+        /// 是否挂起战斗到前端倒计时/Skip 预备阶段结束后再调用 ResolvePendingCombatCommand 结算。
+        /// </summary>
+        public bool DeferCombat { get; }
     }
 }

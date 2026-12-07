@@ -15,7 +15,11 @@ namespace ProjectArtOfAll.Core.Combat
             int leftShield,
             int rightShield,
             int leftShardsGained = 0,
-            int rightShardsGained = 0)
+            int rightShardsGained = 0,
+            int rightDamageTaken = 0,
+            bool isEndgameAnomaly = false,
+            int leftNonCombatRollBonusCharges = 0,
+            int rightNonCombatRollBonusCharges = 0)
         {
             WinnerPlayerId = winnerPlayerId;
             Reason = reason;
@@ -26,6 +30,10 @@ namespace ProjectArtOfAll.Core.Combat
             RightShield = rightShield;
             LeftShardsGained = leftShardsGained;
             RightShardsGained = rightShardsGained;
+            RightDamageTaken = rightDamageTaken;
+            IsEndgameAnomaly = isEndgameAnomaly;
+            LeftNonCombatRollBonusCharges = leftNonCombatRollBonusCharges;
+            RightNonCombatRollBonusCharges = rightNonCombatRollBonusCharges;
         }
 
         private string releasedRightDisplayName;
@@ -39,6 +47,10 @@ namespace ProjectArtOfAll.Core.Combat
         public int RightShield { get; }
         public int LeftShardsGained { get; }
         public int RightShardsGained { get; }
+        public int RightDamageTaken { get; }
+        public bool IsEndgameAnomaly { get; }
+        public int LeftNonCombatRollBonusCharges { get; }
+        public int RightNonCombatRollBonusCharges { get; }
         /// <summary>战前快照：表现层据此画出双方的战斗栏。</summary>
         public BattleSnapshot Battle { get; internal set; }
 

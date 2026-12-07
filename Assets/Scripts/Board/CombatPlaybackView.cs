@@ -73,6 +73,7 @@ namespace ProjectArtOfAll.Board
             public int Burn;
             public int Regeneration;
             public bool IsSelf;
+            public bool IsUnknownHealth;
             public float HealthWidth;
             public RectTransform HealthFill;
             public RectTransform ShieldFill;
@@ -423,6 +424,7 @@ namespace ProjectArtOfAll.Board
                 Health = maxHealth,
                 Shield = 0,
                 IsSelf = isSelf,
+                IsUnknownHealth = snapshot != null && snapshot.IsUnknownHealth,
                 HealthWidth = innerWidth
             };
 
@@ -815,9 +817,13 @@ namespace ProjectArtOfAll.Board
                     return;
                 }
 
-                target.Shield = Mathf.Max(0, target.Shield - damage.ShieldAbsorbed);
                 int healthDamage = Mathf.Max(0, damage.Amount - damage.ShieldAbsorbed);
-                target.Health = Mathf.Max(0, target.Health - healthDamage);
+                if (!target.IsUnknownHealth)
+                {
+                    target.Shield = Mathf.Max(0, target.Shield - damage.ShieldAbsorbed);
+                    target.Health = Mathf.Max(0, target.Health - healthDamage);
+                }
+
                 SpawnPopup(target, string.Concat("-", damage.Amount.ToString()), DamageColor);
                 SpawnMeterPopup(target, string.Concat("-", healthDamage.ToString()), DamageColor);
                 logLabel.text = string.Concat(
@@ -994,6 +1000,26 @@ namespace ProjectArtOfAll.Board
                     " 被缓速 ",
                     (slow.DurationTicks / (float)TicksPerSecond).ToString("0.0"),
                     " 秒");
+                return;
+            }
+
+            if (gameEvent is CombatNonCombatRollBonusEvent rollBonus)
+            {
+                SideRuntime side = SideOf(rollBonus.PlayerId);
+                if (side == null)
+                {
+                    return;
+                }
+
+                Flash(side, rollBonus.CardUid);
+                SpawnPopup(side, string.Concat("掷骰+", rollBonus.Modifier.ToString()), HealColor, rowOffset: 1);
+                logLabel.text = string.Concat(
+                    SidePrefix(side),
+                    " 获得下 ",
+                    rollBonus.Charges.ToString(),
+                    " 次战斗外掷骰 +",
+                    rollBonus.Modifier.ToString(),
+                    " 修正");
             }
         }
 
@@ -1135,22 +1161,23 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
-            float healthFraction = side.MaxHealth <= 0
-                ? 0f
-                : Mathf.Clamp01(side.Health / (float)side.MaxHealth);
+            float healthFraction = side.IsUnknownHealth
+                ? 1f
+                : (side.MaxHealth <= 0
+                    ? 0f
+                    : Mathf.Clamp01(side.Health / (float)side.MaxHealth));
             side.HealthFill.sizeDelta = new Vector2(side.HealthWidth * healthFraction, 0f);
 
-            side.HealthLabel.text = string.Concat(
-                side.Health.ToString(),
-                " / ",
-                side.MaxHealth.ToString());
+            side.HealthLabel.text = side.IsUnknownHealth
+                ? "???/???"
+                : string.Concat(side.Health.ToString(), " / ", side.MaxHealth.ToString());
 
             if (side.MeterHealth != null)
             {
-                float ratio = side.MaxHealth <= 0
-                    ? 0f
-                    : side.Health / (float)side.MaxHealth;
-                side.MeterHealth.text = side.Health.ToString();
+                float ratio = side.IsUnknownHealth
+                    ? 1f
+                    : (side.MaxHealth <= 0 ? 0f : side.Health / (float)side.MaxHealth);
+                side.MeterHealth.text = side.IsUnknownHealth ? "???" : side.Health.ToString();
                 side.MeterHealthBack.color = ratio <= 0.3f ? MeterHealthLow : HealthBack;
             }
 
