@@ -349,10 +349,18 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
-            centerIndicator?.Reveal(
-                match.State.RoundNumber,
-                match.State.MonsterPhase,
-                match.State.IsEndgameActive);
+            if (isResumedMatch)
+            {
+                StartCoroutine(RevealRestoredCenterIndicatorAfterLayout());
+            }
+            else
+            {
+                centerIndicator?.Reveal(
+                    match.State.RoundNumber,
+                    match.State.MonsterPhase,
+                    match.State.IsEndgameActive);
+            }
+
             ActivateCurrentPlayer();
             if (isResumedMatch)
             {
@@ -363,6 +371,18 @@ namespace ProjectArtOfAll.Board
                 UpdateHudStatus();
                 hud?.ShowOpeningHints();
             }
+        }
+
+        private System.Collections.IEnumerator RevealRestoredCenterIndicatorAfterLayout()
+        {
+            // 读档发生在场景 Start 阶段，Renderer.bounds 可能尚未完成首帧更新。
+            // 等一帧后按稳定的圆柱 bounds 重建，否则世界空间 Canvas 可能落到圆柱内部。
+            yield return null;
+            InitializeCenterIndicator();
+            centerIndicator?.Reveal(
+                match.State.RoundNumber,
+                match.State.MonsterPhase,
+                match.State.IsEndgameActive);
         }
 
         private Transform ResolveOpeningBoardRoot()
@@ -4643,6 +4663,10 @@ namespace ProjectArtOfAll.Board
                         arrivalNode,
                         stoppingHere: true,
                         value => choice = value);
+                    // 升级选择已经结束本地移动表现；释放移动锁后 committed
+                    // HomeUpgradeCommand 才能在下一帧被消费。
+                    cameraController?.SetPlayerMoving(false);
+                    isMoving = false;
                     awaitingLocalCommandCommit = true;
                     commandBus.RequestCommand(new HomeUpgradeCommand(playerId, choice));
                     yield break;

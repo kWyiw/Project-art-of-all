@@ -7,7 +7,7 @@ using UnityEngine.EventSystems;
 namespace ProjectArtOfAll.Board
 {
     /// <summary>
-    /// 点击 2P/3P/4P 立牌时，在角色立牌旁实时锚定显示信息栏：
+    /// 点击任意其他玩家的立牌时，在角色立牌旁实时锚定显示信息栏：
     /// 位置与缩放随立牌世界包围盒和镜头缩放动态同步，从立牌侧平滑滑入/收回。
     /// </summary>
     [DisallowMultipleComponent]
@@ -136,11 +136,18 @@ namespace ProjectArtOfAll.Board
             }
 
             System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+            BoardGameplayController gameplay = FindObjectOfType<BoardGameplayController>();
+            int localPlayerId = gameplay != null && gameplay.HumanPlayer != null
+                ? gameplay.HumanPlayer.Id
+                : -1;
             BoardPlayerToken hitToken = null;
             for (int i = 0; i < hits.Length; i++)
             {
                 BoardPlayerToken token = hits[i].collider.GetComponentInParent<BoardPlayerToken>();
-                if (token != null && token.PlayerId >= 1 && token.PlayerId <= 3)
+                if (token != null &&
+                    token.PlayerId >= 0 &&
+                    token.PlayerId < LobbyState.SeatCount &&
+                    token.PlayerId != localPlayerId)
                 {
                     hitToken = token;
                     break;
