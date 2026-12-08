@@ -491,85 +491,85 @@ namespace ProjectArtOfAll.Core.Cards
         {
             switch (card?.BaseId)
             {
-                case "shredder":
+                case "id001":
                     return "棋盘层：每场战斗开始吃掉背包最左侧的一张废料，自身骰数永久 +1。";
-                case "snow_purifier":
+                case "id020":
                     return "棋盘层：每回合结束生成一张「淡水」。";
-                case "recycler":
+                case "id019":
                     return card.IsUpgraded
                         ? "棋盘层：出售废料时按尺寸多卖碎片，升级版翻倍。"
                         : "棋盘层：出售废料时按尺寸多卖碎片。";
-                case "fresh_water":
+                case "id021":
                     return card.IsUpgraded
                         ? "棋盘层：出售时给最左侧的恢复珍宝 +2 永久修正。"
                         : "棋盘层：出售时给最左侧的恢复珍宝 +1 永久修正。";
-                case "fortune_cookie":
+                case "id028":
                     return card.IsUpgraded
                         ? "棋盘层：出售时给最左侧的食物 +2 永久修正。"
                         : "棋盘层：出售时给最左侧的食物 +1 永久修正。";
-                case "dorayaki":
+                case "id027":
                     return "棋盘层：每回合结束价值 +1，恢复的骰数跟着涨。";
-                case "golden_chariot":
+                case "id034":
                     return "棋盘层：你每卖掉一张珍宝，它的价值 +1。";
-                case "six_six_streak":
+                case "id035":
                     return "棋盘层：你每次移动骰掷出 6，此珍宝价值 +2。";
-                case "placeholder_7":
+                case "id036":
                     return "棋盘层：每次停在奖励地块，此珍宝价值 +1。";
-                case "placeholder_1":
+                case "id041":
                     return "棋盘层：每轮结束永久 +1 伤害修正。";
-                case "barbed_wire":
+                case "id017":
                     return card.IsUpgraded
                         ? "棋盘层：出售时在当前地块留下陷阱，停留者 3 回合不能移动。"
                         : "棋盘层：出售时在当前地块留下陷阱，停留者 2 回合不能移动。";
-                case "roadblock":
+                case "id022":
                     return card.IsUpgraded
                         ? "棋盘层：出售时在当前地块留下陷阱，经过者强制停下（触发 4 次后失效）。"
                         : "棋盘层：出售时在当前地块留下陷阱，经过者强制停下（触发 3 次后失效）。";
-                case "private_territory":
+                case "id074":
                     return card.IsUpgraded
                         ? "棋盘层：出售时在当前地块放置持续 5 回合的陷阱，其他玩家停留时须支付等于出售价值的碎片。"
                         : "棋盘层：出售时在当前地块放置持续 3 回合的陷阱，其他玩家停留时须支付等于出售价值的碎片。";
-                case "mystery_drink":
+                case "id051":
                     return "事件珍宝：在商店出售额外获得 6 碎片。";
-                case "biovirus":
+                case "id053":
                     return "棋盘层：每次战斗后，将双方背包中一张 1c 珍宝转化为瘟疫表征；无法出售。";
-                case "mother":
+                case "id054":
                     return "棋盘层：此珍宝无法出售。";
-                case "lucky_die":
+                case "id057":
                     return card.IsUpgraded
                         ? "棋盘层：战斗外的所有掷骰获得 +2 修正。"
                         : "棋盘层：战斗外的所有掷骰获得 +1 修正。";
-                case "luckydie":
+                case "id076":
                     return "消耗品：出售时下 1 次战斗外掷骰 +5 修正，触发后消耗此珍宝。";
-                case "production_line":
+                case "id059":
                     return card.IsUpgraded
                         ? "棋盘层：每当你的回合开始时，随机生成 1 张 1c 珍宝，其价值 +2。"
                         : "棋盘层：每当你的回合开始时，随机生成 1 张 1c 珍宝，其价值 +1。";
-                case "black_market":
+                case "id060":
                     return "棋盘层：每当你的回合结束时，永久摧毁背包最左侧的珍宝，根据其大小获得 2/4/6 碎片。";
-                case "points_card":
+                case "id061":
                     return card.IsUpgraded
                         ? "棋盘层：每次在商店消费，其价值 +2。"
                         : "棋盘层：每次在商店消费，其价值 +1。";
-                case "member_card":
+                case "id062":
                     return card.IsUpgraded
                         ? "棋盘层：商店中随机一张珍宝售价 -3。"
                         : "棋盘层：商店中随机一张珍宝售价 -2。";
-                case "piggy_bank":
+                case "id063":
                     return "棋盘层：回合结束失去 1g 使此珍宝价值 +1；出售时向手中加入等于其价值张「镀金铜钱」。";
-                case "loose_change":
+                case "id064":
                     return "无额外被动。";
-                case "pay_to_win_arcade":
+                case "id065":
                     return "棋盘层：背包中每有一张藏品珍宝，战斗开始时冷却时间 -1 秒。";
-                case "savings_fund":
+                case "id066":
                     return "棋盘层：每次出售珍宝时，此珍宝价值 +1。";
-                case "placeholder_a1":
+                case "id071":
                     return card.IsUpgraded
                         ? "棋盘层：经过事件地块时可选择停在该地块，每次停在事件地块获得 6g。"
                         : "棋盘层：经过事件地块时可选择停在该地块，每次停在事件地块获得 4g。";
-                case "placeholder_a2":
+                case "id072":
                     return "棋盘层：战斗内每次主动使用，使你战斗外下 1 次掷骰获得 +1 修正（可叠加次数）。";
-                case "placeholder_a3":
+                case "id073":
                     return card.IsUpgraded
                         ? "棋盘层：行动掷骰若大于 2，可选择在经过的任何地块停下。"
                         : "棋盘层：行动掷骰若大于 3，可选择在经过的任何地块停下。";
@@ -591,7 +591,7 @@ namespace ProjectArtOfAll.Core.Cards
                 return line;
             }
 
-            if (string.Equals(card.BaseId, "million_pounds", StringComparison.Ordinal) &&
+            if (string.Equals(card.BaseId, "id078", StringComparison.Ordinal) &&
                 line.Contains("持有的所有珍宝价值之和"))
             {
                 int total = Math.Max(0, ownedTotalValue.Value);
@@ -674,7 +674,7 @@ namespace ProjectArtOfAll.Core.Cards
             }
 
             string trimmed = line.Trim();
-            if (string.Equals(card.BaseId, "loose_change", StringComparison.Ordinal) ||
+            if (string.Equals(card.BaseId, "id064", StringComparison.Ordinal) ||
                 string.Equals(trimmed, "无法出售。", StringComparison.Ordinal) ||
                 string.Equals(trimmed, "无法出售", StringComparison.Ordinal) ||
                 trimmed.StartsWith("消耗品：", StringComparison.Ordinal) ||
@@ -802,7 +802,7 @@ namespace ProjectArtOfAll.Core.Cards
 
             // 铜锣烧第一行无「主动：」前缀但属于冷却触发的主动治疗效果。
             if (card != null &&
-                string.Equals(card.BaseId, "dorayaki", StringComparison.Ordinal) &&
+                string.Equals(card.BaseId, "id027", StringComparison.Ordinal) &&
                 line.StartsWith("恢复", StringComparison.Ordinal))
             {
                 return true;

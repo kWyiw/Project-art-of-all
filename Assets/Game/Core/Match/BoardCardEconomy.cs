@@ -14,28 +14,28 @@ namespace ProjectArtOfAll.Core.Match
     /// </summary>
     internal static class BoardCardEconomy
     {
-        public const string ShredderId = "shredder";
-        public const string SnowPurifierId = "snow_purifier";
-        public const string RecyclerId = "recycler";
-        public const string FreshWaterId = "fresh_water";
-        public const string DorayakiId = "dorayaki";
-        public const string FortuneCookieId = "fortune_cookie";
-        public const string GoldenChariotId = "golden_chariot";
-        public const string SixSixStreakId = "six_six_streak";
-        public const string ValuePlaceholder7Id = "placeholder_7";
-        public const string DamageCompanionId = "placeholder_1";
-        public const string LuckyDieId = "lucky_die";
-        public const string NewLuckyDieId = "luckydie";
-        public const string ProductionLineId = "production_line";
-        public const string BlackMarketId = "black_market";
-        public const string PointsCardId = "points_card";
-        public const string MemberCardId = "member_card";
-        public const string PiggyBankId = "piggy_bank";
-        public const string LooseChangeId = "loose_change";
-        public const string SavingsFundId = "savings_fund";
-        public const string EventStopperId = "placeholder_a1";
-        public const string RollChargeId = "placeholder_a2";
-        public const string FreeStopId = "placeholder_a3";
+        public const string ShredderId = "id001";
+        public const string SnowPurifierId = "id020";
+        public const string RecyclerId = "id019";
+        public const string FreshWaterId = "id021";
+        public const string DorayakiId = "id027";
+        public const string FortuneCookieId = "id028";
+        public const string GoldenChariotId = "id034";
+        public const string SixSixStreakId = "id035";
+        public const string ValuePlaceholder7Id = "id036";
+        public const string DamageCompanionId = "id041";
+        public const string LuckyDieId = "id057";
+        public const string NewLuckyDieId = "id076";
+        public const string ProductionLineId = "id059";
+        public const string BlackMarketId = "id060";
+        public const string PointsCardId = "id061";
+        public const string MemberCardId = "id062";
+        public const string PiggyBankId = "id063";
+        public const string LooseChangeId = "id064";
+        public const string SavingsFundId = "id066";
+        public const string EventStopperId = "id071";
+        public const string RollChargeId = "id072";
+        public const string FreeStopId = "id073";
 
         /// <summary>出售这张牌时，给「最左侧的某类牌」加多少永久修正（升级版翻倍）。</summary>
         public static int SaleBuffAmount(CardDefinition sold)
@@ -91,7 +91,7 @@ namespace ProjectArtOfAll.Core.Match
 
             int eventSaleBonus = string.Equals(
                     card.Definition.BaseId,
-                    "mystery_drink",
+                    "id051",
                     StringComparison.Ordinal)
                 ? 6
                 : 0;

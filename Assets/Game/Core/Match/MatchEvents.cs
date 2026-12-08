@@ -66,7 +66,7 @@ namespace ProjectArtOfAll.Core.Match
         /// <summary>背包最左侧卡牌价值 +Amount。</summary>
         ModifyLeftmostBagCardValue = 13,
 
-        /// <summary>生化病毒：进行一次掷骰判定，失去 (6 - 1D6) × 当前等级 × Amount 碎片。</summary>
+        /// <summary>瘟疫表征：进行一次掷骰判定，失去 (6 - 1D6) × 当前等级 × Amount 碎片。</summary>
         BiovirusDiceLoss = 14,
 
         /// <summary>画室：随机升级 Count 张可升级的牌。</summary>
@@ -343,10 +343,10 @@ namespace ProjectArtOfAll.Core.Match
     /// </summary>
     public static class MatchEventCatalog
     {
-        public const string MysteryDrinkCardId = "mystery_drink";
-        public const string MurderWeaponCardId = "murder_weapon";
-        public const string BiovirusCardId = "biovirus";
-        public const string MotherCardId = "mother";
+        public const string MysteryDrinkCardId = "id051";
+        public const string MurderWeaponCardId = "id052";
+        public const string BiovirusCardId = "id053";
+        public const string MotherCardId = "id054";
 
         /// <summary>只能由事件发放的牌：不进奖励 / 商店的随机牌池。</summary>
         public static bool IsEventOnlyCard(string cardId)
@@ -524,7 +524,7 @@ namespace ProjectArtOfAll.Core.Match
         {
             return new MatchEventDefinition(
                 MatchEventKind.Expedition,
-                "expedition",
+                "event001",
                 "探险委托",
                 "一位满身尘土的老手在树下招人。挑一档报酬，跟着他走一趟。",
                 new[]
@@ -557,7 +557,7 @@ namespace ProjectArtOfAll.Core.Match
         {
             return new MatchEventDefinition(
                 MatchEventKind.MysteryDrink,
-                "mystery_drink",
+                "event002",
                 "神秘饮料",
                 "路边摊上摆着一只不断冒泡的玻璃瓶。选择一种喝法，或者把它打包带走。",
                 new[]
@@ -592,7 +592,7 @@ namespace ProjectArtOfAll.Core.Match
         {
             return new MatchEventDefinition(
                 MatchEventKind.UnknownTrail,
-                "unknown_trail",
+                "event003",
                 "未知小径",
                 "一条没有路标的小径伸进雾里。你可以赌一把，也可以花钱让向导带路。",
                 new[]
@@ -614,7 +614,7 @@ namespace ProjectArtOfAll.Core.Match
         {
             return new MatchEventDefinition(
                 MatchEventKind.Raid,
-                "raid",
+                "event004",
                 "烧杀劫掠",
                 "战火与贪婪一起点燃。接下来三回合，PvP 会变得更加凶狠。",
                 new[]
@@ -642,7 +642,7 @@ namespace ProjectArtOfAll.Core.Match
         {
             return new MatchEventDefinition(
                 MatchEventKind.Biovirus,
-                "biovirus",
+                "event005",
                 "瘟疫表征",
                 "实验室的封条已经破裂。拿走样本，或者用碎片喂饱看守。",
                 new[]
@@ -669,7 +669,7 @@ namespace ProjectArtOfAll.Core.Match
         {
             return new MatchEventDefinition(
                 MatchEventKind.HonorWall,
-                "honor_wall",
+                "event006",
                 "荣誉墙",
                 "斑驳的石壁刻满历代胜者的名号。你可以借由战绩换取赏金，或买下一份荣耀。",
                 new[]
@@ -692,7 +692,7 @@ namespace ProjectArtOfAll.Core.Match
         {
             return new MatchEventDefinition(
                 MatchEventKind.FreshStart,
-                "fresh_start",
+                "event007",
                 "焕然一新",
                 "一阵细致的修整与擦拭让随身藏品泛出新的光泽。",
                 new[]
@@ -716,7 +716,7 @@ namespace ProjectArtOfAll.Core.Match
         {
             return new MatchEventDefinition(
                 MatchEventKind.ArtStudio,
-                "art_studio",
+                "event008",
                 "画室",
                 "颜料与画架摆满了整间屋子，只为尚未定型的作品提供升级笔触。",
                 new[]
@@ -744,7 +744,7 @@ namespace ProjectArtOfAll.Core.Match
         {
             return new MatchEventDefinition(
                 MatchEventKind.HighStakes,
-                "high_stakes",
+                "event009",
                 "豪赌",
                 "骰点越大，奖品越丰厚。",
                 new[]

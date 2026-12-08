@@ -101,13 +101,13 @@ namespace ProjectArtOfAll.Core.Match
                 6,
                 isEndgameAnomaly: true,
                 initialShield: 200,
-                "boss_echo_ring",
-                "boss_primal_black_staff",
-                "boss_page_left_wing",
-                "boss_thorns_crown",
-                "boss_leaf_right_wing",
-                "boss_white_codex",
-                "boss_king_ring");
+                "id1001",
+                "id1002",
+                "id1003",
+                "id1004",
+                "id1006",
+                "id1007",
+                "id1008");
 
         private static readonly IReadOnlyList<MonsterDefinition> Early =
             Array.AsReadOnly(new[]
@@ -117,17 +117,17 @@ namespace ProjectArtOfAll.Core.Match
                     "杂鱼A",
                     50,
                     1,
-                    "crowbar",
-                    "concrete_block",
-                    "concrete_block"),
+                    "id004",
+                    "id003",
+                    "id003"),
                 new MonsterDefinition(
                     "early_grunt_b",
                     "杂鱼B",
                     200,
                     1,
-                    "whetstone",
-                    "duct_tape",
-                    "special_rubber")
+                    "id011",
+                    "id012",
+                    "id010")
             });
 
         private static readonly IReadOnlyList<MonsterDefinition> Mid =
@@ -138,9 +138,9 @@ namespace ProjectArtOfAll.Core.Match
                     "大杂鱼A",
                     100,
                     2,
-                    "car_door",
-                    "fireman_axe",
-                    "nail_gun")
+                    "id006",
+                    "id005",
+                    "id046")
             });
 
         private static readonly IReadOnlyList<MonsterDefinition> Late =
@@ -151,10 +151,10 @@ namespace ProjectArtOfAll.Core.Match
                     "超级杂鱼A",
                     300,
                     5,
-                    "titan",
-                    "placeholder_4",
-                    "torch",
-                    "compound")
+                    "id048",
+                    "id044",
+                    "id039",
+                    "id038")
             });
 
         public static IReadOnlyList<MonsterDefinition> For(MonsterPhase phase)

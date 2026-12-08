@@ -19,18 +19,18 @@ public static class CardTooltipPreview
     [MenuItem("Tools/Preview Card Tooltip")]
     public static void RenderFromMenu()
     {
-        Render("_tmp/tooltip_preview.png", "generator");
+        Render("_tmp/tooltip_preview.png", "id002");
     }
 
     public static void RenderBatch()
     {
-        Render("_tmp/tooltip_preview.png", "generator");
-        Render("_tmp/tooltip_preview_food.png", "hardtack");
-        Render("_tmp/tooltip_preview_weapon.png", "shredder");
-        Render("_tmp/tooltip_preview_board.png", "fortune_cookie");
-        Render("_tmp/tooltip_preview_upgraded.png", "lighter+");
-        Render("_tmp/tooltip_preview_long.png", "campfire");
-        Render("_tmp/tooltip_preview_molotov.png", "molotov");
+        Render("_tmp/tooltip_preview.png", "id002");
+        Render("_tmp/tooltip_preview_food.png", "id025");
+        Render("_tmp/tooltip_preview_weapon.png", "id001");
+        Render("_tmp/tooltip_preview_board.png", "id028");
+        Render("_tmp/tooltip_preview_upgraded.png", "id014+");
+        Render("_tmp/tooltip_preview_long.png", "id015");
+        Render("_tmp/tooltip_preview_molotov.png", "id013");
     }
 
     private static void Render(string path, string cardId)

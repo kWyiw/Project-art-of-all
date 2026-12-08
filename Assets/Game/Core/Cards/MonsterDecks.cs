@@ -21,24 +21,24 @@ namespace ProjectArtOfAll.Core.Cards
 
         public static readonly IReadOnlyList<string> ScavengerCards = new[]
         {
-            "crowbar",
-            "nuclear_water",
-            "hardtack"
+            "id004",
+            "id007",
+            "id025"
         };
 
         public static readonly IReadOnlyList<string> TorchGangCards = new[]
         {
-            "crowbar",
-            "lighter",
-            "hardtack"
+            "id004",
+            "id014",
+            "id025"
         };
 
         public static readonly IReadOnlyList<string> WreckerCards = new[]
         {
-            "crowbar",
-            "lighter",
-            "hardtack",
-            "car_door"
+            "id004",
+            "id014",
+            "id025",
+            "id006"
         };
 
         /// <summary>野怪按玩家等级换装：1 级打火队，2 级起改拆车队。</summary>

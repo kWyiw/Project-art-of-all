@@ -77,10 +77,10 @@ public static class CombatLabLibraryProbe
             .Where(name => name.StartsWith("Card_", System.StringComparison.Ordinal))
             .Select(name => name.Substring("Card_".Length))
             .ToArray();
-        bool hasBarbed = ids.Contains("barbed_wire");
-        bool hasRoadblock = ids.Contains("roadblock");
-        bool hasRustedBlade = ids.Contains("rusted_blade");
-        bool hasRustedBladePlus = ids.Contains("rusted_blade+");
+        bool hasBarbed = ids.Contains("id017");
+        bool hasRoadblock = ids.Contains("id022");
+        bool hasRustedBlade = ids.Contains("id037");
+        bool hasRustedBladePlus = ids.Contains("id037+");
 
         if (ids.Length != expected ||
             !hasBarbed ||

@@ -63,8 +63,8 @@ public static class CombatMeterPreview
         Font font = BoardHudOverlayFactory.CreateFont();
 
         BattleSnapshot battle = new BattleSnapshot(
-            BuildSide(0, 2, new[] { "crowbar", "nuclear_water", "oil_barrel", "hardtack" }),
-            BuildSide(1, 2, new[] { "car_door", "lighter", "snow_purifier", "molotov" }));
+            BuildSide(0, 2, new[] { "id004", "id007", "id008", "id025" }),
+            BuildSide(1, 2, new[] { "id006", "id014", "id020", "id013" }));
 
         CombatSimulation simulation = new CombatSimulation(battle, 20240521UL);
         CombatResult result = simulation.RunToCompletion();

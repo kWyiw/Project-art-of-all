@@ -67,9 +67,9 @@ namespace ProjectArtOfAll.Core.Match
     /// <summary>哪张牌出售时留下什么陷阱、剩几次（设计稿数值，升级版加一档）。</summary>
     public static class BoardTrapCatalog
     {
-        public const string BarbedWireId = "barbed_wire";
-        public const string RoadblockId = "roadblock";
-        public const string PrivateTerritoryId = "private_territory";
+        public const string BarbedWireId = "id017";
+        public const string RoadblockId = "id022";
+        public const string PrivateTerritoryId = "id074";
 
         public static bool TryDescribe(
             string baseCardId,

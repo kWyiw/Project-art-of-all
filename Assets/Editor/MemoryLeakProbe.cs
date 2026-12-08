@@ -87,7 +87,7 @@ public static class MemoryLeakProbe
             BoardHudOverlayFactory.CreateFont());
         CardTooltipHost.Register(view);
 
-        CardDefinition card = CardDatabase.Instance.Get("crowbar");
+        CardDefinition card = CardDatabase.Instance.Get("id004");
         CardTooltipHost.Show(
             canvas,
             BoardHudOverlayFactory.CreateFont(),

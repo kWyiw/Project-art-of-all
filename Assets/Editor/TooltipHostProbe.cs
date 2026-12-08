@@ -36,7 +36,7 @@ public static class TooltipHostProbe
         CardTooltipView baked = CardTooltipView.Create(bakedOverlays, font);
         CardTooltipHost.Register(baked);
 
-        CardDefinition crowbar = CardDatabase.Instance.Get("crowbar");
+        CardDefinition crowbar = CardDatabase.Instance.Get("id004");
 
         // 第一次悬停：模拟卡槽带扫到一张牌。
         CardTooltipHost.Show(CardTooltipHost.CanvasRect(bandRoot), font, crowbar, new Vector2(900f, 800f));
@@ -47,7 +47,7 @@ public static class TooltipHostProbe
         CardTooltipHost.Show(
             CardTooltipHost.CanvasRect(bandRoot),
             font,
-            CardDatabase.Instance.Get("lighter"),
+            CardDatabase.Instance.Get("id014"),
             new Vector2(880f, 780f));
         views = Object.FindObjectsOfType<CardTooltipView>(true);
         bool secondOk = views.Length == 1 && ((CardTooltipView)views[0]).IsShown;

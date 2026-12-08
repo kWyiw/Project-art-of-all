@@ -34,18 +34,18 @@ namespace ProjectArtOfAll.Core.BalanceSim
                     level: 3,
                     battleCards: new[]
                     {
-                        new CardInstance(100, catalog.Get("whetstone")),
-                        new CardInstance(101, catalog.Get("crowbar")),
-                        new CardInstance(102, catalog.Get("nuclear_water"))
+                        new CardInstance(100, catalog.Get("id011")),
+                        new CardInstance(101, catalog.Get("id004")),
+                        new CardInstance(102, catalog.Get("id007"))
                     }),
                 new CombatantSnapshot(
                     playerId: 1,
                     level: 3,
                     battleCards: new[]
                     {
-                        new CardInstance(200, catalog.Get("car_door")),
-                        new CardInstance(201, catalog.Get("hardtack")),
-                        new CardInstance(202, catalog.Get("lighter"))
+                        new CardInstance(200, catalog.Get("id006")),
+                        new CardInstance(201, catalog.Get("id025")),
+                        new CardInstance(202, catalog.Get("id014"))
                     }));
 
             Pcg32 seedSource = new Pcg32(20261031UL, 0x42414C414E4345UL);
@@ -182,7 +182,7 @@ namespace ProjectArtOfAll.Core.BalanceSim
                     level: 1,
                     battleCards: new[]
                     {
-                        new CardInstance(2, catalog.Get("crowbar"))
+                        new CardInstance(2, catalog.Get("id004"))
                     }));
         }
 

@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: CardPresentationCatalog
   m_EditorClassIdentifier: 
   cards:
-  - cardId: shredder
+  - cardId: id001
     displayName: "\u788E\u753B\u5C55\u67DC"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -26,7 +26,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: 
     artNote: 
-  - cardId: generator
+  - cardId: id002
     displayName: "\u6CD5\u62C9\u7B2C\u53D1\u7535\u673A"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -39,7 +39,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u4EBA\u7C7B\u5BF9\u7535\u78C1\u7684\u5C0F\u5C0F\u63A2\u7D22"
     artNote: 
-  - cardId: concrete_block
+  - cardId: id003
     displayName: "\u65AD\u81C2\u77F3\u818F"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -52,7 +52,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u597D\u50CF\u6765\u81EA\u4E00\u5EA7\u8457\u540D\u7684\u96D5\u5851"
     artNote: 
-  - cardId: crowbar
+  - cardId: id004
     displayName: "\u7269\u7406\u5B66\u5723\u5251"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -65,7 +65,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u663E\u7136\u53EA\u662F\u4E00\u628A\u64AC\u68CD"
     artNote: 
-  - cardId: fireman_axe
+  - cardId: id005
     displayName: 
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -78,7 +78,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u968F\u5904\u53EF\u89C1\u7684\u81F4\u547D\u6B66\u5668"
     artNote: 
-  - cardId: car_door
+  - cardId: id006
     displayName: "\u5E9F\u5F03\u753B\u6846"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -91,7 +91,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u4E5F\u53EF\u4EE5\u7528\u6765\u9632\u8EAB"
     artNote: 
-  - cardId: nuclear_water
+  - cardId: id007
     displayName: "\u6838\u5B50\u5E9F\u6C34"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -104,7 +104,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u5357\u6781\u6218\u4E89\u4E4B\u540E\u968F\u5904\u53EF\u89C1"
     artNote: 
-  - cardId: oil_barrel
+  - cardId: id008
     displayName: "\u62A5\u5E9F\u6CB9\u6876"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -117,7 +117,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u5927\u6982\u5DF2\u7ECF\u4E0D\u80FD\u518D\u7528\u4E86"
     artNote: 
-  - cardId: plastic_shed
+  - cardId: id009
     displayName: "\u5851\u80F6\u8986\u819C"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -130,7 +130,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u65F6\u95F4\u6C89\u79EF\u4E4B\u4E0A"
     artNote: 
-  - cardId: special_rubber
+  - cardId: id010
     displayName: "\u706B\u4E4B\u5899"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -143,7 +143,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u795E\u79D8\u7684\u70ED\u91CF"
     artNote: 
-  - cardId: whetstone
+  - cardId: id011
     displayName: "\u5931\u8272\u953B\u9020\u77F3"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -156,7 +156,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u6572\u6572\u6253\u6253"
     artNote: 
-  - cardId: duct_tape
+  - cardId: id012
     displayName: "\u7EB8\u80F6\u5E26"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -169,7 +169,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u6495\u6389\u7684\u65F6\u5019\u5343\u4E07\u5C0F\u5FC3"
     artNote: 
-  - cardId: molotov
+  - cardId: id013
     displayName: "\u6C7D\u6CB9\u71C3\u70E7\u74F6"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -182,7 +182,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u9020\u53CD\u7684\u667A\u6167"
     artNote: 
-  - cardId: lighter
+  - cardId: id014
     displayName: "\u7164\u6CB9\u6253\u706B\u673A"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -195,7 +195,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u501F\u4E2A\u706B\uFF1F"
     artNote: 
-  - cardId: campfire
+  - cardId: id015
     displayName: "\u5E9F\u54C1\u706B\u5806"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -208,7 +208,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u71C3\u8D77\u67F4\u85AA"
     artNote: 
-  - cardId: lubricant
+  - cardId: id016
     displayName: "\u8FC7\u671F\u51E1\u58EB\u6797"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -221,7 +221,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u4E0D\u5F71\u54CD\u4F7F\u7528"
     artNote: 
-  - cardId: barbed_wire
+  - cardId: id017
     displayName: "\u5C0F\u74F6\u80F6\u6C34"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -234,7 +234,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u4E0D\u53EA\u80FD\u7C98\u4F4F\u753B\u5E03"
     artNote: 
-  - cardId: heat_cutter
+  - cardId: id018
     displayName: "\u878D\u8721\u55B7\u67AA"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -247,7 +247,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u5C0F\u5FC3\u70ED\u8721"
     artNote: 
-  - cardId: recycler
+  - cardId: id019
     displayName: "\u6C99\u9F99\u843D\u9009\u5C55"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -260,7 +260,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u827A\u672F\u7684\u4E8C\u56DE\u6218"
     artNote: 
-  - cardId: snow_purifier
+  - cardId: id020
     displayName: "\u5E9F\u6C34\u6EE4\u82AF"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -273,7 +273,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u66FE\u7ECF\u7684\u62A2\u624B\u8D27"
     artNote: 
-  - cardId: fresh_water
+  - cardId: id021
     displayName: "\u6DE1\u6C34"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -286,7 +286,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u5DF2\u8FBE\u5230\u996E\u7528\u6C34\u6807\u51C6"
     artNote: 
-  - cardId: roadblock
+  - cardId: id022
     displayName: "\u5E9F\u5F03\u82F9\u679C\u7BB1"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -299,7 +299,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u6709\u65F6\u4F1A\u8BA9\u4EBA\u4E0B\u610F\u8BC6\u505C\u7559"
     artNote: 
-  - cardId: mineral_water
+  - cardId: id023
     displayName: "\u751C\u6CC9\u6C34"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -312,7 +312,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u4E3A\u4EC0\u4E48\u662F\u751C\u7684\uFF1F"
     artNote: 
-  - cardId: chocolate
+  - cardId: id024
     displayName: 
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -325,7 +325,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u80FD\u91CF\u5DE8\u5927"
     artNote: 
-  - cardId: hardtack
+  - cardId: id025
     displayName: "\u5C0F\u5757\u5723\u997C"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -338,7 +338,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u5B97\u6559\u4E4B\u529B"
     artNote: 
-  - cardId: baguette
+  - cardId: id026
     displayName: 
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -351,7 +351,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u786C\u3001\u771F\u7684\u5F88\u786C"
     artNote: 
-  - cardId: dorayaki
+  - cardId: id027
     displayName: "\u94DC\u9523\u70E7"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -364,7 +364,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u5355\u72EC\u5403\u6216\u8BB8\u4F1A\u564E\u4F4F"
     artNote: 
-  - cardId: fortune_cookie
+  - cardId: id028
     displayName: 
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -377,7 +377,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u63B0\u5F00\u6709\u597D\u8FD0"
     artNote: 
-  - cardId: doggy
+  - cardId: id029
     displayName: "\u523B\u8033\u67CF\u6D1B\u65AF"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -390,7 +390,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u5B83\u6216\u8BB8\u997F\u4E86"
     artNote: 
-  - cardId: shark_cyclone
+  - cardId: id030
     displayName: "\u4E94\u5934\u9CA8\u6807\u672C"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -403,7 +403,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u4E94\u5934\u9CA8\u2026\u2026\uFF1F"
     artNote: 
-  - cardId: blade
+  - cardId: id031
     displayName: "\u62C6\u4FE1\u5200"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -416,7 +416,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u81EA\u6253\u9020\u51FA\u90A3\u5929\u8D77\u5C31\u6CA1\u62C6\u8FC7\u4FE1"
     artNote: 
-  - cardId: penguin
+  - cardId: id032
     displayName: PENPEN
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -429,7 +429,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u4E00\u53EA\u5947\u602A\u7684\u4F01\u9E45"
     artNote: 
-  - cardId: ouroboros
+  - cardId: id033
     displayName: "\u8854\u5C3E\u86C7\u6807\u672C"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -442,7 +442,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u62D3\u6251\u5B66\u4E0A\u5E76\u4E0D\u6210\u7ACB"
     artNote: 
-  - cardId: golden_chariot
+  - cardId: id034
     displayName: "\u94F6\u8272\u6218\u8F66"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -455,7 +455,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "Silver Chariot\uFF01"
     artNote: 
-  - cardId: six_six_streak
+  - cardId: id035
     displayName: "\u516D\u516D\u5927\u987A"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -468,7 +468,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u6C11\u4FD7\u5B66\u7684\u529B\u91CF"
     artNote: 
-  - cardId: placeholder_7
+  - cardId: id036
     displayName: "\u9540\u91D1\u5341\u5B57\u67B6"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -481,7 +481,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u5B83\u4F1A\u6709\u7528\u7684"
     artNote: 
-  - cardId: rusted_blade
+  - cardId: id037
     displayName: "\u9508\u8680\u5200\u7247"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -494,7 +494,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u5176\u5B9E\u662F\u7834\u4F24\u98CE\u4E4B\u5203"
     artNote: 
-  - cardId: compound
+  - cardId: id038
     displayName: "\u6CFC\u6E85\u5E9F\u6DB2"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -507,7 +507,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u5C0F\u5FC3\u4E2D\u6BD2"
     artNote: 
-  - cardId: torch
+  - cardId: id039
     displayName: "\u753B\u4E2D\u706B\u70AC"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -520,7 +520,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u5E94\u8BE5\u4F1A\u4E00\u76F4\u4EAE\u4E0B\u53BB"
     artNote: 
-  - cardId: catalyst
+  - cardId: id040
     displayName: "\u94F6\u76D0"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -533,7 +533,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u52A0\u4E00\u70B9\u603B\u4F1A\u6709\u7528"
     artNote: 
-  - cardId: placeholder_1
+  - cardId: id041
     displayName: "\u8840\u65CF\u8759\u8760"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -546,7 +546,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u6765\u81EA\u5F02\u65CF\u7684\u795E\u79D8\u529B\u91CF"
     artNote: 
-  - cardId: placeholder_2
+  - cardId: id042
     displayName: "\u5916\u7F6E\u5251\u6A0B"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -559,7 +559,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u7C98\u4E0A\u5C31\u80FD\u7528\u7684\u8840\u69FD"
     artNote: 
-  - cardId: placeholder_3
+  - cardId: id043
     displayName: "\u8FBE\u6469\u514B\u91CC\u65AF\u4E4B\u5251"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -572,7 +572,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u795E\u79D8\u5B66\u7684\u529B\u91CF"
     artNote: 
-  - cardId: placeholder_4
+  - cardId: id044
     displayName: "\u62C9\u666E\u62C9\u65AF\u5996"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -585,7 +585,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u4EE4\u4EBA\u7422\u78E8\u4E0D\u900F"
     artNote: 
-  - cardId: chainsaw
+  - cardId: id045
     displayName: "\u65E7\u6CB9\u952F"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -598,7 +598,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u6211\u5DF2\u542F\u52A8 \u6211\u5DF2\u542F"
     artNote: 
-  - cardId: nail_gun
+  - cardId: id046
     displayName: "\u5341\u5B57\u67B6\u94C1\u9489"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -611,7 +611,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u9489\u4F4F\u8FC7\u4E00\u4E9B\u8457\u540D\u4EBA\u7269"
     artNote: 
-  - cardId: placeholder_5
+  - cardId: id047
     displayName: "\u7C73\u65AF\u7279\u62C9\u4E4B\u76FE"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -624,7 +624,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u9F99\u7684\u6B66\u5668"
     artNote: 
-  - cardId: titan
+  - cardId: id048
     displayName: "\u62C9\u5965\u5B54\u5DE8\u50CF"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -637,7 +637,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u5F53\u5FC3\u5DE8\u86C7"
     artNote: 
-  - cardId: fruit_knife
+  - cardId: id049
     displayName: "\u9ED1\u8272\u5149\u5203"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -650,7 +650,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u7EC6\u5C0F\u5374\u9510\u5229"
     artNote: 
-  - cardId: food_poisoning
+  - cardId: id050
     displayName: 
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -663,7 +663,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u5E38\u6709\u7684\u4E8B"
     artNote: 
-  - cardId: mystery_drink
+  - cardId: id051
     displayName: "\u65E0\u540D\u7279\u8C03"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -676,7 +676,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u5176\u5B9E\u4E0D\u597D\u559D"
     artNote: 
-  - cardId: murder_weapon
+  - cardId: id052
     displayName: "\u539F\u70B9\u51F6\u5668"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -689,7 +689,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u827A\u672F\u7684\u5BF9\u51B3"
     artNote: 
-  - cardId: biovirus
+  - cardId: id053
     displayName: "\u761F\u75AB\u8868\u5F81"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -702,7 +702,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u7981\u5FCC\u529B\u91CF\u7684\u4F53\u73B0"
     artNote: 
-  - cardId: mother
+  - cardId: id054
     displayName: "\u761F\u75AB\u4E4B\u6E90"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -715,7 +715,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u7981\u5FCC\u529B\u91CF\u7684\u6E90\u70B9"
     artNote: 
-  - cardId: offroad_vehicle
+  - cardId: id055
     displayName: 
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -728,7 +728,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u4E3A\u4EC0\u4E48\u8FD9\u91CC\u4F1A\u6709\u4E00\u8F86\u8D8A\u91CE\u8F66\uFF1F"
     artNote: 
-  - cardId: shattered_blade
+  - cardId: id056
     displayName: "\u8D2A\u5A6A\u4E4B\u5203"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -741,7 +741,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u6253\u4EBA\u8FD8\u80FD\u7ED9\u94B1?"
     artNote: 
-  - cardId: lucky_die
+  - cardId: id057
     displayName: "7\u53F7\u9AB0\u5B50"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -754,7 +754,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u53E6\u4E00\u4E2A\u9AB0\u5B50\uFF1F"
     artNote: 
-  - cardId: battle_die
+  - cardId: id058
     displayName: "9\u53F7\u9AB0\u5B50"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -767,7 +767,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u53C8\u4E00\u4E2A\u9AB0\u5B50\uFF1F"
     artNote: 
-  - cardId: production_line
+  - cardId: id059
     displayName: "\u94F6\u8272\u5DE5\u5382"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -780,7 +780,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u6CE2\u666E\u827A\u672F\u6E90\u81EA\u4E1D\u7F51\u5DE5\u574A"
     artNote: 
-  - cardId: black_market
+  - cardId: id060
     displayName: "\u65E5\u5185\u74E6\u81EA\u7531\u6E2F"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -793,7 +793,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u5E87\u62A4\u4E0E\u67B7\u9501\u5E76\u5B58"
     artNote: 
-  - cardId: points_card
+  - cardId: id061
     displayName: "\u5546\u5E97\u79EF\u5206\u5361"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -806,7 +806,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u8001\u677F\u5A18\u7684\u8BA4\u53EF"
     artNote: 
-  - cardId: member_card
+  - cardId: id062
     displayName: "\u5546\u5E97\u4F1A\u5458\u5361"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -819,7 +819,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u8001\u677F\u5A18\u7684\u53E6\u4E00\u4EFD\u8BA4\u53EF"
     artNote: 
-  - cardId: piggy_bank
+  - cardId: id063
     displayName: "\u8D4E\u7F6A\u94B1\u5323"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -832,7 +832,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u4EBA\u7C7B\u5411\u4E0A\u5E1D\u8D4E\u4E70\u62EF\u6551"
     artNote: 
-  - cardId: loose_change
+  - cardId: id064
     displayName: "\u9540\u91D1\u94DC\u94B1"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -845,7 +845,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u4E0A\u5E1D\u5411\u4EBA\u7C7B\u4FDD\u6301\u6C89\u9ED8"
     artNote: 
-  - cardId: pay_to_win_arcade
+  - cardId: id065
     displayName: "\u85CF\u54C1\u5323\u5B50"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -858,7 +858,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u76F4\u63A5\u6254\u51FA\u53BB\u4E5F\u5F88\u5F3A"
     artNote: 
-  - cardId: savings_fund
+  - cardId: id066
     displayName: "\u9540\u94F6\u950C\u5E01"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -871,7 +871,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u8282\u7EA6\u6210\u672C\u7684\u505A\u6CD5\uFF0C\u4F46\u662F\u4F9D\u65E7\u6709\u6548"
     artNote: 
-  - cardId: placeholder_6
+  - cardId: id067
     displayName: "\u4E8C\u91CD\u594F"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -884,7 +884,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u53EF\u4EE5\u518D\u7528\u4E00\u6B21"
     artNote: 
-  - cardId: placeholder_7_tool
+  - cardId: id068
     displayName: "\u8FBE\u5229\u7684\u94C3\u94DB"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -897,7 +897,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u8BB0\u5FC6\u8FC8\u5165\u6C38\u6052"
     artNote: 
-  - cardId: placeholder_8
+  - cardId: id069
     displayName: "\u8D1D\u5C3C\u6D85\u94C1\u9762"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -910,7 +910,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u6234\u4E0A\u53EF\u4E0D\u597D\u53D7"
     artNote: 
-  - cardId: placeholder_9
+  - cardId: id070
     displayName: "\u786B\u78FA\u6212\u6307"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -923,7 +923,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u706B\u7130\u7684\u52A9\u71C3\u5242"
     artNote: 
-  - cardId: placeholder_a1
+  - cardId: id071
     displayName: "\u91D1\u8272\u4F11\u6B62\u7B26"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -936,7 +936,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u5728\u6B64\u505C\u7559"
     artNote: 
-  - cardId: placeholder_a2
+  - cardId: id072
     displayName: "\u7EA2\u8272\u4F11\u6B62\u7B26"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -949,7 +949,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u4E0B\u6B21\u505C\u7559"
     artNote: 
-  - cardId: placeholder_a3
+  - cardId: id073
     displayName: "\u84DD\u8272\u4F11\u6B62\u7B26"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -962,7 +962,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u8FD9\u6B21\u505C\u7559"
     artNote: 
-  - cardId: boss_echo_ring
+  - cardId: id1001
     displayName: 
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -975,7 +975,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u201C\u590D\u82CF\u201D"
     artNote: 
-  - cardId: boss_primal_black_staff
+  - cardId: id1002
     displayName: 
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -988,7 +988,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u201C\u529B\u91CF\u201D"
     artNote: 
-  - cardId: boss_page_left_wing
+  - cardId: id1003
     displayName: 
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -1001,7 +1001,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u201C\u77E5\u8BC6\u201D"
     artNote: 
-  - cardId: boss_thorns_crown
+  - cardId: id1004
     displayName: 
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -1014,7 +1014,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u201C\u65E7\u7F6A\u201D"
     artNote: 
-  - cardId: boss_external_brain
+  - cardId: id1005
     displayName: 
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -1027,7 +1027,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u201C\u601D\u8003\u201D"
     artNote: 
-  - cardId: boss_leaf_right_wing
+  - cardId: id1006
     displayName: 
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -1040,7 +1040,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u201C\u81EA\u7136\u201D"
     artNote: 
-  - cardId: boss_white_codex
+  - cardId: id1007
     displayName: 
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -1053,7 +1053,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u201C\u903B\u8F91\u201D"
     artNote: 
-  - cardId: boss_king_ring
+  - cardId: id1008
     displayName: 
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -1066,7 +1066,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u201C\u81E3\u670D\u201D"
     artNote: 
-  - cardId: private_territory
+  - cardId: id074
     displayName: "\u5708\u5730\u516C\u6587"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -1079,7 +1079,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u4E00\u5F20\u79C1\u6709\u5316\u7684\u8BC1\u660E\u4E66"
     artNote: 
-  - cardId: dragon
+  - cardId: id075
     displayName: "\u9ED1\u9F99\u5E7C\u5D3D"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -1092,7 +1092,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u8D2A\u5A6A\u7684\u5929\u6027"
     artNote: 
-  - cardId: luckydie
+  - cardId: id076
     displayName: "13\u53F7\u9AB0\u5B50"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -1105,7 +1105,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u8FD8\u6709\u591A\u5C11\u9AB0\u5B50?"
     artNote: 
-  - cardId: aegis_system
+  - cardId: id077
     displayName: A.T.Filed
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -1118,7 +1118,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u4E5F\u88AB\u53EB\u505A\u5FC3\u4E4B\u58C1"
     artNote: 
-  - cardId: million_pounds
+  - cardId: id078
     displayName: 
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -1131,7 +1131,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u6709\u94B1\u7684\u597D\u5904"
     artNote: 
-  - cardId: unyielding_token
+  - cardId: id079
     displayName: "\u4E0D\u5C48\u5370\u7AE0"
     upgradedDisplayName: 
     artSprite: {fileID: 0}
@@ -1144,7 +1144,7 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u4E0A\u9762\u96D5\u523B\u7740\u4F60\u770B\u4E0D\u61C2\u7684\u7B26\u53F7"
     artNote: 
-  - cardId: super_repair
+  - cardId: id080
     displayName: 
     upgradedDisplayName: 
     artSprite: {fileID: 0}

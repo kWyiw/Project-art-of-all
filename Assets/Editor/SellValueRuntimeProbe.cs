@@ -115,12 +115,12 @@ namespace ProjectArtOfAll.Editor
                 typeof(MatchState).GetProperty("CurrentPlayerIndex")
                     .SetValue(match.State, 1);
                 gameplay.SetDeveloperPlayerStats(0, shards: 10);
-                gameplay.GrantDeveloperCard("crowbar");
+                gameplay.GrantDeveloperCard("id004");
                 CardInstance card = gameplay.HumanPlayer.OwnedCards
                     .FirstOrDefault(item =>
                         string.Equals(
                             item.Definition.BaseId,
-                            "crowbar",
+                            "id004",
                             StringComparison.Ordinal));
                 if (card == null)
                 {
