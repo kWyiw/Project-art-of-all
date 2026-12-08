@@ -231,7 +231,7 @@ namespace ProjectArtOfAll.Board
             y = AddEventEntry(
                 y,
                 "终局遭遇战 · 直面「???」",
-                "激活终局异变并立即进入空牌组「???」战斗（准备时长 ∞，20 秒后按总伤害强制结算）",
+                "激活终局异变并立即进入「???」Boss 战（准备时长 ∞，最大战斗时长 40 秒）",
                 "立即开战",
                 isEndgame: true,
                 () =>

@@ -18,7 +18,10 @@ namespace ProjectArtOfAll.Core.Combat
             int wins = 0,
             int shards = 0,
             int bagMascotCount = 0,
-            bool isUnknownHealth = false)
+            bool isUnknownHealth = false,
+            int initialShield = 0,
+            bool isEndgameAnomaly = false,
+            int ownedTotalCardValue = -1)
             : this(
                 playerId,
                 level,
@@ -29,7 +32,10 @@ namespace ProjectArtOfAll.Core.Combat
                 wins,
                 shards,
                 bagMascotCount,
-                isUnknownHealth)
+                isUnknownHealth,
+                initialShield,
+                isEndgameAnomaly,
+                ownedTotalCardValue)
         {
         }
 
@@ -46,7 +52,10 @@ namespace ProjectArtOfAll.Core.Combat
             int wins = 0,
             int shards = 0,
             int bagMascotCount = 0,
-            bool isUnknownHealth = false)
+            bool isUnknownHealth = false,
+            int initialShield = 0,
+            bool isEndgameAnomaly = false,
+            int ownedTotalCardValue = -1)
         {
             if (playerId < 0)
             {
@@ -115,12 +124,17 @@ namespace ProjectArtOfAll.Core.Combat
             Shards = Math.Max(0, shards);
             BagMascotCount = Math.Max(0, bagMascotCount);
             IsUnknownHealth = isUnknownHealth;
+            InitialShield = Math.Max(0, initialShield);
+            IsEndgameAnomaly = isEndgameAnomaly || isUnknownHealth;
             BattleSlots = Array.AsReadOnly(
                 slots.OrderBy(slot => slot.Column).ToArray());
             BattleCards = Array.AsReadOnly(
                 slots.OrderBy(slot => slot.Column)
                     .Select(slot => slot.Card)
                     .ToArray());
+            OwnedTotalCardValue = ownedTotalCardValue >= 0
+                ? ownedTotalCardValue
+                : slots.Sum(slot => Math.Max(0, slot.Card.Value));
         }
 
         public int PlayerId { get; }
@@ -144,8 +158,17 @@ namespace ProjectArtOfAll.Core.Combat
         /// <summary>背包中带有藏品词条的牌数量（氪金游戏机开战减冷却）。</summary>
         public int BagMascotCount { get; }
 
-        /// <summary>生命值显示为 ???/??? 且受击仅掉血跳字、不缩短血条（终局异象单位）。</summary>
+        /// <summary>持有的全部珍宝价值之和（百万英镑开战减冷却，含战斗栏与背包）。</summary>
+        public int OwnedTotalCardValue { get; }
+
+        /// <summary>生命值显示为 ???/??? 且受击仅掉血跳字、不缩短血条。</summary>
         public bool IsUnknownHealth { get; }
+
+        /// <summary>开战自带的初始护盾（如终局 Boss 的 200 护盾）。</summary>
+        public int InitialShield { get; }
+
+        /// <summary>是否为终局 Boss 遭遇战。</summary>
+        public bool IsEndgameAnomaly { get; }
 
         /// <summary>战斗栏的占位（按列排序，中间可能有空列）。</summary>
         public IReadOnlyList<CardSlot> BattleSlots { get; }

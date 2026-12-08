@@ -54,7 +54,7 @@ public static class CombatLabLibraryProbe
         CombatLabView view = labObject.AddComponent<CombatLabView>();
         view.Bind();
 
-        int expected = CardDatabase.Instance.AllDefinitions.Count;
+        int expected = CardCatalogMetadata.All.Count;
         Transform library = labObject.transform.Find("CardLibrary");
         if (library == null)
         {

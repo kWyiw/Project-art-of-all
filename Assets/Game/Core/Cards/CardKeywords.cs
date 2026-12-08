@@ -54,6 +54,7 @@ namespace ProjectArtOfAll.Core.Cards
                 { "载具", DiceColor },
                 { "疾病", DiseaseColor },
                 { "吸血", HealColor },
+                { "修复", HealColor },
                 { "伤害", DamageColor }
             };
 

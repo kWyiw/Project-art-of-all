@@ -643,13 +643,13 @@ namespace ProjectArtOfAll.Core.Match
             return new MatchEventDefinition(
                 MatchEventKind.Biovirus,
                 "biovirus",
-                "生化病毒",
+                "瘟疫表征",
                 "实验室的封条已经破裂。拿走样本，或者用碎片喂饱看守。",
                 new[]
                 {
                     new MatchEventOption(
                         "带走样本",
-                        "获得「生化病毒」与「母体」。",
+                        "获得「瘟疫表征」与「母体」。",
                         0,
                         EventEffectType.GainSpecificCards,
                         slotSize: 3,

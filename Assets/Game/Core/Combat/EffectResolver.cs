@@ -63,10 +63,21 @@ namespace ProjectArtOfAll.Core.Combat
                     DestroySelf(simulation, owner, card);
                     return;
                 case EffectOp.ModifyValue:
-                    card.Instance.ModifyValue(RollFlat(effect));
+                {
+                    int valueDelta = RollFlat(effect);
+                    if (card != null && valueDelta != 0)
+                    {
+                        card.BattleValueGain += valueDelta;
+                        card.Instance.ModifyValue(valueDelta);
+                    }
+
                     return;
+                }
                 case EffectOp.ModifyDiceCount:
                     ApplyDiceCount(card, effect);
+                    return;
+                case EffectOp.DoubleDiceCount:
+                    card?.DoubleBattleDiceMultiplier();
                     return;
                 case EffectOp.ModifyShieldBonus:
                     // 提升"每次获得护盾时的增量"（特种橡胶），本身不给盾。
@@ -74,6 +85,13 @@ namespace ProjectArtOfAll.Core.Combat
                     return;
                 case EffectOp.ModifyDiceModifier:
                     card.BattleDiceModifier += RollFlat(effect);
+                    return;
+                case EffectOp.ModifyDamageDiceModifier:
+                    if (card != null)
+                    {
+                        card.BattleDamageDiceModifier += RollFlat(effect);
+                    }
+
                     return;
                 case EffectOp.ModifyCardShieldBonus:
                     card.BattleShieldBonus += RollFlat(effect);
@@ -95,6 +113,12 @@ namespace ProjectArtOfAll.Core.Combat
                     return;
                 case EffectOp.ReduceCooldownPerBagTag:
                     ReduceBattleCooldownPerBagTag(simulation, owner, card, effect);
+                    return;
+                case EffectOp.ReduceCooldownPerOwnedValue:
+                    ReduceBattleCooldownPerOwnedValue(simulation, owner, card, effect);
+                    return;
+                case EffectOp.RepairCard:
+                    RepairOwnDestroyedCard(simulation, owner, effect);
                     return;
                 case EffectOp.MultiCast:
                     ApplyMultiCast(simulation, owner, card, effect);
@@ -121,6 +145,7 @@ namespace ProjectArtOfAll.Core.Combat
             switch (effect.Operation)
             {
                 case EffectOp.DealDamage:
+                case EffectOp.DealTrueDamage:
                     // 事件增益（R-EVT-003）：本场战斗的伤害加成只加在牌造成的伤害上，
                     // 中毒/灼烧的周期结算不加。
                     int dealtDamage = amount + owner.DamageBonus;
@@ -128,7 +153,8 @@ namespace ProjectArtOfAll.Core.Combat
                         owner.PlayerId,
                         target,
                         dealtDamage,
-                        ignoresShield: false);
+                        ignoresShield: effect.Operation == EffectOp.DealTrueDamage,
+                        isCardAttack: true);
                     if (auraResolver.HasLifesteal(owner, card))
                     {
                         simulation.ApplyHealing(owner, dealtDamage);
@@ -151,33 +177,34 @@ namespace ProjectArtOfAll.Core.Combat
                     break;
 
                 case EffectOp.ApplyPoison:
-                    int poisonAmount = amount + owner.PoisonBonus;
-                    simulation.ApplyPoison(target, poisonAmount);
-                    simulation.Publish(new StatusAppliedEvent(
-                        target.PlayerId,
-                        StatusKind.Poison,
-                        poisonAmount));
-                    simulation.TriggerPassives(
-                        owner,
-                        card,
-                        PassiveTrigger.PoisonApplied,
-                        CardTag.None,
-                        triggerAmount: poisonAmount);
+                    ApplyPoisonLayers(simulation, owner, card, target, amount + owner.PoisonBonus);
                     break;
 
                 case EffectOp.ApplyBurn:
-                    int burnAmount = amount + owner.BurnBonus;
-                    target.Burn += burnAmount;
-                    simulation.Publish(new StatusAppliedEvent(
-                        target.PlayerId,
-                        StatusKind.Burn,
-                        burnAmount));
-                    simulation.TriggerPassives(
-                        owner,
-                        card,
-                        PassiveTrigger.BurnApplied,
-                        CardTag.None,
-                        triggerAmount: burnAmount);
+                    ApplyBurnLayers(simulation, owner, card, target, amount + owner.BurnBonus);
+                    break;
+
+                case EffectOp.ApplyRandomDebuff:
+                    if (simulation.Rng.NextInt(2) == 0)
+                    {
+                        ApplyPoisonLayers(simulation, owner, card, target, amount + owner.PoisonBonus);
+                    }
+                    else
+                    {
+                        ApplyBurnLayers(simulation, owner, card, target, amount + owner.BurnBonus);
+                    }
+
+                    break;
+
+                case EffectOp.DoubleRandomDebuff:
+                    DoubleRandomImplementedDebuff(simulation, owner, card, target);
+                    break;
+
+                case EffectOp.DoubleAllDebuffs:
+                    DoubleAllImplementedDebuffs(simulation, owner, card, target);
+                    break;
+
+                case EffectOp.ReviveAndTransform:
                     break;
 
                 case EffectOp.ApplyRegeneration:
@@ -214,6 +241,22 @@ namespace ProjectArtOfAll.Core.Combat
             int count = Math.Max(1, (int)effect.Amount.Constant);
             int duration = Math.Max(0, effect.DurationTicks);
 
+            if (effect.Target == EffectTarget.AllEnemyCards)
+            {
+                for (int i = 0; i < enemy.Cards.Count; i++)
+                {
+                    CombatCardRuntime target = enemy.Cards[i];
+                    if (target.IsDestroyed)
+                    {
+                        continue;
+                    }
+
+                    ApplySlowToCard(simulation, owner, enemy, card, target, duration);
+                }
+
+                return;
+            }
+
             List<CombatCardRuntime> candidates = RentCandidateList(enemy.Cards.Count);
             try
             {
@@ -236,17 +279,7 @@ namespace ProjectArtOfAll.Core.Combat
                         return;
                     }
 
-                    target.Cooldown.ApplySlow(duration);
-                    simulation.Publish(new SlowAppliedEvent(
-                        enemy.PlayerId,
-                        target.Instance.Uid,
-                        duration,
-                        card?.Instance.Uid ?? -1));
-                    simulation.TriggerPassives(
-                        owner,
-                        card,
-                        PassiveTrigger.SlowApplied,
-                        CardTag.None);
+                    ApplySlowToCard(simulation, owner, enemy, card, target, duration);
 
                     if (fromPassive)
                     {
@@ -258,6 +291,28 @@ namespace ProjectArtOfAll.Core.Combat
             {
                 ReturnCandidateList(candidates);
             }
+        }
+
+        private void ApplySlowToCard(
+            CombatSimulation simulation,
+            CombatantRuntime owner,
+            CombatantRuntime enemy,
+            CombatCardRuntime sourceCard,
+            CombatCardRuntime target,
+            int duration)
+        {
+            target.Cooldown.ApplySlow(duration);
+            simulation.Publish(new SlowAppliedEvent(
+                enemy.PlayerId,
+                target.Instance.Uid,
+                duration,
+                sourceCard?.Instance.Uid ?? -1));
+            simulation.TriggerPassives(
+                owner,
+                sourceCard,
+                PassiveTrigger.SlowApplied,
+                CardTag.None,
+                triggerAmount: duration);
         }
 
         private void ApplyHaste(
@@ -351,10 +406,12 @@ namespace ProjectArtOfAll.Core.Combat
                     break;
 
                 case EffectTarget.Self:
+                case EffectTarget.AllOwnActiveCards:
                     for (int index = 0; index < owner.Cards.Count; index++)
                     {
                         CombatCardRuntime own = owner.Cards[index];
-                        if (!own.IsDestroyed)
+                        if (!own.IsDestroyed &&
+                            (effect.Target != EffectTarget.AllOwnActiveCards || own.Definition.IsActive))
                         {
                             ChargeCard(simulation, owner, own, ticks, card);
                         }
@@ -368,6 +425,21 @@ namespace ProjectArtOfAll.Core.Combat
                         CombatCardRuntime neighbour = owner.Cards[index];
                         if (!neighbour.IsDestroyed &&
                             neighbour.IsAdjacentTo(card) &&
+                            (effect.RequiredTag == CardTag.None ||
+                             neighbour.Definition.HasTag(effect.RequiredTag)))
+                        {
+                            ChargeCard(simulation, owner, neighbour, ticks, card);
+                        }
+                    }
+
+                    break;
+
+                case EffectTarget.AdjacentRightOwnCard:
+                    for (int index = 0; index < owner.Cards.Count; index++)
+                    {
+                        CombatCardRuntime neighbour = owner.Cards[index];
+                        if (!neighbour.IsDestroyed &&
+                            neighbour.IsImmediatelyRightOf(card) &&
                             (effect.RequiredTag == CardTag.None ||
                              neighbour.Definition.HasTag(effect.RequiredTag)))
                         {
@@ -413,6 +485,7 @@ namespace ProjectArtOfAll.Core.Combat
             simulation.Publish(new CardDestroyedEvent(
                 owner.PlayerId,
                 card.Instance.Uid));
+            simulation.NotifyCardDestroyed(owner, card);
         }
 
         private static void ReduceBattleCooldownPerBagTag(
@@ -442,6 +515,80 @@ namespace ProjectArtOfAll.Core.Combat
                     owner.PlayerId,
                     card.Instance.Uid,
                     card.BattleCooldownTicks));
+            }
+        }
+
+        private static void ReduceBattleCooldownPerOwnedValue(
+            CombatSimulation simulation,
+            CombatantRuntime owner,
+            CombatCardRuntime card,
+            CardEffect effect)
+        {
+            if (owner == null || card == null || card.IsDestroyed || effect.DurationTicks <= 0)
+            {
+                return;
+            }
+
+            int stepValue = Math.Max(1, RollFlat(effect));
+            int steps = Math.Max(0, owner.OwnedTotalCardValue) / stepValue;
+            if (steps <= 0)
+            {
+                return;
+            }
+
+            int previousCooldown = card.BattleCooldownTicks;
+            card.ReduceBattleCooldown(
+                steps * effect.DurationTicks,
+                CombatSimulation.TicksPerSecond);
+            if (card.BattleCooldownTicks != previousCooldown)
+            {
+                simulation.Publish(new CooldownChangedEvent(
+                    owner.PlayerId,
+                    card.Instance.Uid,
+                    card.BattleCooldownTicks));
+            }
+        }
+
+        private void RepairOwnDestroyedCard(
+            CombatSimulation simulation,
+            CombatantRuntime owner,
+            CardEffect effect)
+        {
+            if (owner == null)
+            {
+                return;
+            }
+
+            int count = Math.Max(1, Math.Max((int)effect.Amount.Constant, effect.CardCount));
+            List<CombatCardRuntime> candidates = RentCandidateList(owner.Cards.Count);
+            try
+            {
+                for (int i = 0; i < owner.Cards.Count; i++)
+                {
+                    CombatCardRuntime target = owner.Cards[i];
+                    if (target.IsDestroyed)
+                    {
+                        candidates.Add(target);
+                    }
+                }
+
+                for (int index = 0; index < count; index++)
+                {
+                    CombatCardRuntime target = PickRandomAndRemove(candidates, simulation.Rng);
+                    if (target == null)
+                    {
+                        return;
+                    }
+
+                    target.Repair();
+                    simulation.Publish(new CardRepairedEvent(
+                        owner.PlayerId,
+                        target.Instance.Uid));
+                }
+            }
+            finally
+            {
+                ReturnCandidateList(candidates);
             }
         }
 
@@ -518,6 +665,99 @@ namespace ProjectArtOfAll.Core.Combat
             }
         }
 
+        private static void ApplyPoisonLayers(
+            CombatSimulation simulation,
+            CombatantRuntime owner,
+            CombatCardRuntime card,
+            CombatantRuntime target,
+            int layers)
+        {
+            int added = Math.Max(0, Math.Min(CombatSimulation.MaxStatusLayers - target.Poison, layers));
+            if (added <= 0)
+            {
+                return;
+            }
+
+            simulation.ApplyPoison(target, added);
+            simulation.Publish(new StatusAppliedEvent(
+                target.PlayerId,
+                StatusKind.Poison,
+                added));
+            simulation.TriggerPassives(
+                owner,
+                card,
+                PassiveTrigger.PoisonApplied,
+                CardTag.None,
+                triggerAmount: added);
+        }
+
+        private static void ApplyBurnLayers(
+            CombatSimulation simulation,
+            CombatantRuntime owner,
+            CombatCardRuntime card,
+            CombatantRuntime target,
+            int layers)
+        {
+            int added = Math.Max(0, Math.Min(CombatSimulation.MaxStatusLayers - target.Burn, layers));
+            if (added <= 0)
+            {
+                return;
+            }
+
+            simulation.ApplyBurn(target, added);
+            simulation.Publish(new StatusAppliedEvent(
+                target.PlayerId,
+                StatusKind.Burn,
+                added));
+            simulation.TriggerPassives(
+                owner,
+                card,
+                PassiveTrigger.BurnApplied,
+                CardTag.None,
+                triggerAmount: added);
+        }
+
+        private static void DoubleRandomImplementedDebuff(
+            CombatSimulation simulation,
+            CombatantRuntime owner,
+            CombatCardRuntime card,
+            CombatantRuntime target)
+        {
+            bool hasPoison = target.Poison > 0;
+            bool hasBurn = target.Burn > 0;
+            if (!hasPoison && !hasBurn)
+            {
+                return;
+            }
+
+            bool doublePoison = hasPoison && (!hasBurn || simulation.Rng.NextInt(2) == 0);
+            if (doublePoison)
+            {
+                ApplyPoisonLayers(simulation, owner, card, target, target.Poison);
+            }
+            else
+            {
+                ApplyBurnLayers(simulation, owner, card, target, target.Burn);
+            }
+        }
+
+        private static void DoubleAllImplementedDebuffs(
+            CombatSimulation simulation,
+            CombatantRuntime owner,
+            CombatCardRuntime card,
+            CombatantRuntime target)
+        {
+            if (target.Poison > 0)
+            {
+                ApplyPoisonLayers(simulation, owner, card, target, target.Poison);
+            }
+
+            if (target.Burn > 0)
+            {
+                ApplyBurnLayers(simulation, owner, card, target, target.Burn);
+            }
+        }
+
         private static bool HasActiveOperation(CardDefinition definition, EffectOp operation)
         {
             if (definition == null || definition.ActiveEffects == null)
@@ -565,12 +805,16 @@ namespace ProjectArtOfAll.Core.Combat
                 card.BattleDiceModifier +
                 card.Instance.PermanentDiceModifier +
                 (effect.Operation == EffectOp.DealDamage
-                    ? auraResolver.GetDamageDiceModifier(owner, card)
+                    ? card.BattleDamageDiceModifier + auraResolver.GetDamageDiceModifier(owner, card)
                     : 0) +
                 (effect.Operation == EffectOp.Heal
                     ? card.Instance.PermanentHealingModifier
                     : 0);
+            int scaledBaseDice = effect.Amount.Kind == AmountKind.Dice && card.BattleDiceCountMultiplier > 1
+                ? Math.Max(0, effect.Amount.Count * (card.BattleDiceCountMultiplier - 1))
+                : 0;
             int extraDice =
+                scaledBaseDice +
                 card.TotalDiceCountBonus +
                 auraResolver.GetBonusDiceCount(owner, card);
             bool forceMaximum = auraResolver.HasMaxRoll(owner, card);

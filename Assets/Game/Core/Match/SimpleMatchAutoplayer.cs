@@ -233,12 +233,6 @@ namespace ProjectArtOfAll.Core.Match
                 }
             }
 
-            if (selectedIndex < 0)
-            {
-                throw new System.InvalidOperationException(
-                    "Reward phase has no selectable card.");
-            }
-
             controller.Submit(
                 new ChooseRewardCommand(player.Id, selectedIndex));
         }

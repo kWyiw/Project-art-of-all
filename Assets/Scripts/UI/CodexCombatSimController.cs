@@ -651,6 +651,17 @@ namespace ProjectArtOfAll.UI
                 return;
             }
 
+            if (gameEvent is CardRepairedEvent repaired)
+            {
+                BoardCombatCardRuntime card = FindCard(SideOf(repaired.PlayerId), repaired.CardUid);
+                if (card != null)
+                {
+                    card.Destroyed = false;
+                    card.AnchorTick = (int)repaired.Tick;
+                }
+                return;
+            }
+
             if (gameEvent is DamageDealtEvent damage)
             {
                 SideState target = SideOf(damage.TargetPlayerId);

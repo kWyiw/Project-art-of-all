@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using ProjectArtOfAll.Core.Combat;
 using ProjectArtOfAll.Core.Match;
+using ProjectArtOfAll.Flow;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -113,6 +114,7 @@ namespace ProjectArtOfAll.Board
         private string pendingRightLabel = string.Empty;
         private bool pendingRightIsBoss;
         private bool pendingRightIsUnknown;
+        private bool pendingAllowSkip = true;
 
         private Action onPromptAccepted;
         private Action onPromptIgnored;
@@ -286,7 +288,8 @@ namespace ProjectArtOfAll.Board
             string opponentDisplayName,
             bool isBoss,
             Action onCompleted,
-            bool isUnknownEnemy = false)
+            bool isUnknownEnemy = false,
+            bool allowSkip = true)
         {
             pendingLeftPlayerId = leftPlayerId;
             pendingRightPlayerId = rightPlayerId;
@@ -295,6 +298,7 @@ namespace ProjectArtOfAll.Board
                 : opponentDisplayName;
             pendingRightIsBoss = isBoss;
             pendingRightIsUnknown = isUnknownEnemy;
+            pendingAllowSkip = allowSkip;
 
             onPromptAccepted = null;
             onPromptIgnored = null;
@@ -366,22 +370,23 @@ namespace ProjectArtOfAll.Board
             float speed,
             bool countdownMode = false)
         {
+            float maxSeconds = totalSeconds > 0f ? totalSeconds : CombatDisplayMaxSeconds;
             if (combatClockText != null)
             {
                 if (countdownMode)
                 {
-                    float remaining = Mathf.Max(0f, CombatDisplayMaxSeconds - elapsedSeconds);
+                    float remaining = Mathf.Max(0f, maxSeconds - elapsedSeconds);
                     combatClockText.text = string.Concat("剩余 ", remaining.ToString("0.0"), "s");
                     combatClockText.color = remaining <= 3f ? CombatCrimson : InkBlack;
                 }
                 else
                 {
-                    bool isOvertime = elapsedSeconds >= CombatDisplayMaxSeconds;
-                    float shownElapsed = Mathf.Min(elapsedSeconds, CombatDisplayMaxSeconds);
+                    bool isOvertime = elapsedSeconds >= maxSeconds;
+                    float shownElapsed = Mathf.Min(elapsedSeconds, maxSeconds);
                     combatClockText.text = string.Concat(
                         shownElapsed.ToString("0.0"),
                         "s / ",
-                        CombatDisplayMaxSeconds.ToString("0.0"),
+                        maxSeconds.ToString("0.0"),
                         "s");
                     combatClockText.color = isOvertime ? CombatCrimson : InkBlack;
                 }
@@ -484,14 +489,15 @@ namespace ProjectArtOfAll.Board
             if (countdownHintText != null)
             {
                 countdownHintText.text = pendingRightIsUnknown
-                    ? "无限准备时间 · 点击 Skip 开始战斗"
+                    ? (pendingAllowSkip ? "无限准备时间 · 点击 Skip 开始战斗" : "正在观战 · 等待挑战者开启最终 Boss 战")
                     : "可调整卡牌 · 最后 2 秒锁定";
                 countdownHintText.color = MutedSlate;
             }
 
             if (countdownSkipButton != null)
             {
-                countdownSkipButton.interactable = true;
+                countdownSkipButton.gameObject.SetActive(pendingAllowSkip);
+                countdownSkipButton.interactable = pendingAllowSkip;
             }
 
             ApplyCountdownVisual(CountdownDuration);
@@ -502,7 +508,7 @@ namespace ProjectArtOfAll.Board
             float hudWidth = rootRect != null && rootRect.rect.width > 1f ? rootRect.rect.width : 1920f;
             float sideSpace = Mathf.Max(220f, (hudWidth - CardBandController.BaseBandWidth) * 0.5f);
             float midline = sideSpace * 0.5f;
-            float faceNormX = pendingLeftPlayerId == 0 ? RedHoodFaceNormX : AstronautFaceNormX;
+            float faceNormX = CharacterCatalog.Get(LobbyState.GetCharacterId(pendingLeftPlayerId)).FaceNormX;
             float faceOffset = (0.5f - faceNormX) * PortraitWidth;
             return midline + faceOffset;
         }
@@ -512,7 +518,7 @@ namespace ProjectArtOfAll.Board
             float hudWidth = rootRect != null && rootRect.rect.width > 1f ? rootRect.rect.width : 1920f;
             float sideSpace = Mathf.Max(220f, (hudWidth - CardBandController.BaseBandWidth) * 0.5f);
             float midline = sideSpace * 0.5f;
-            float faceNormX = pendingRightPlayerId == 0 ? RedHoodFaceNormX : AstronautFaceNormX;
+            float faceNormX = CharacterCatalog.Get(LobbyState.GetCharacterId(pendingRightPlayerId)).FaceNormX;
             float faceOffset = (0.5f - faceNormX) * PortraitWidth;
             return -midline + faceOffset;
         }
@@ -692,7 +698,9 @@ namespace ProjectArtOfAll.Board
 
                 if (countdownHintText != null)
                 {
-                    countdownHintText.text = "无限准备时间 · 点击 Skip 开始战斗";
+                    countdownHintText.text = pendingAllowSkip
+                        ? "无限准备时间 · 点击 Skip 开始战斗"
+                        : "正在观战 · 等待挑战者开启最终 Boss 战";
                     countdownHintText.color = MutedSlate;
                 }
 
@@ -1353,36 +1361,7 @@ namespace ProjectArtOfAll.Board
 
         private static Sprite ResolvePlayerIllustration(int playerId)
         {
-            string resourcePath = playerId == 0
-                ? RedHoodIllustrationPath
-                : AstronautIllustrationPath;
-
-            if (CachedIllustrationSprites.TryGetValue(resourcePath, out Sprite cached) && cached != null)
-            {
-                return cached;
-            }
-
-            Sprite sprite = Resources.Load<Sprite>(resourcePath);
-            if (sprite == null)
-            {
-                Texture2D tex = Resources.Load<Texture2D>(resourcePath);
-                if (tex != null)
-                {
-                    sprite = Sprite.Create(
-                        tex,
-                        new Rect(0f, 0f, tex.width, tex.height),
-                        new Vector2(0.5f, 0.5f),
-                        100f);
-                    sprite.hideFlags = HideFlags.DontUnloadUnusedAsset;
-                }
-            }
-
-            if (sprite != null)
-            {
-                CachedIllustrationSprites[resourcePath] = sprite;
-            }
-
-            return sprite;
+            return CharacterCatalog.LoadIllustration(LobbyState.GetCharacterId(playerId));
         }
 
         private static Font GetNumericFont(Font fallback)

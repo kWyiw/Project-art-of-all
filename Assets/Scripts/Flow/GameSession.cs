@@ -38,8 +38,17 @@ namespace ProjectArtOfAll.Flow
         /// <summary>是否已经在准备房间门口选择了开局模式。</summary>
         public static bool ModeSelected { get; private set; }
 
+        /// <summary>当前是否处于 Steam 好友联机对局模式。</summary>
+        public static bool IsOnlineMatch { get; private set; }
+
+        /// <summary>联机模式对局根种子（全员一致）。</summary>
+        public static ulong OnlineMatchSeed { get; private set; }
+
+        /// <summary>联机模式先手座位号（0~3）。</summary>
+        public static int OnlineStartingPlayer { get; private set; }
+
         /// <summary>
-        /// 真人席位。正常模式由准备房间决定（房主坐 0 号席）；
+        /// 真人席位。正常模式由准备房间决定；
         /// 无 CPU 测试模式返回 -1，表示"轮到谁就是谁，四个座位都手动"。
         /// </summary>
         public static int HumanSeat => Mode == GameMode.NoCpuTest
@@ -62,9 +71,24 @@ namespace ProjectArtOfAll.Flow
         public static void PrepareLobby()
         {
             GameSaveSystem.ClearPendingLoad();
+            IsOnlineMatch = false;
+            OnlineMatchSeed = 0;
+            OnlineStartingPlayer = 0;
             Mode = GameMode.Normal;
             ModeSelected = false;
             LobbyState.Reset();
+        }
+
+        /// <summary>联机开局前由大厅服务写入统一参数，固定进入 Map2。</summary>
+        public static void PrepareOnlineMatch(ulong seed, int startingPlayer, string mapId)
+        {
+            GameSaveSystem.ClearPendingLoad();
+            IsOnlineMatch = true;
+            OnlineMatchSeed = seed;
+            OnlineStartingPlayer = ((startingPlayer % 4) + 4) % 4;
+            Mode = GameMode.Normal;
+            ModeSelected = true;
+            SelectedMapId = string.IsNullOrEmpty(mapId) ? MapCatalog.SweetRingId : mapId;
         }
 
         /// <summary>从存档恢复会话上下文（模式、地图与席位），用于主页面「继续游戏」。</summary>
@@ -73,6 +97,9 @@ namespace ProjectArtOfAll.Flow
             string mapId,
             IReadOnlyList<LobbySeatSaveData> seats)
         {
+            IsOnlineMatch = false;
+            OnlineMatchSeed = 0;
+            OnlineStartingPlayer = 0;
             Mode = mode;
             ModeSelected = true;
             if (!string.IsNullOrEmpty(mapId) && MapCatalog.Get(mapId) != null)
@@ -112,6 +139,9 @@ namespace ProjectArtOfAll.Flow
         /// <summary>在准备房间门口选择模式，不切换场景。</summary>
         public static void SelectMode(GameMode mode)
         {
+            IsOnlineMatch = false;
+            OnlineMatchSeed = 0;
+            OnlineStartingPlayer = 0;
             Mode = mode;
             ModeSelected = true;
             if (mode == GameMode.Normal)
@@ -148,6 +178,10 @@ namespace ProjectArtOfAll.Flow
         public static void BackToMenu()
         {
             GameSaveSystem.ClearPendingLoad();
+            ProjectArtOfAll.Net.SteamLobbyService.LeaveActiveLobbyIfAny();
+            IsOnlineMatch = false;
+            OnlineMatchSeed = 0;
+            OnlineStartingPlayer = 0;
             Mode = GameMode.Normal;
             ModeSelected = false;
             LobbyState.Reset();
@@ -167,6 +201,9 @@ namespace ProjectArtOfAll.Flow
         public static void Reset()
         {
             GameSaveSystem.ClearPendingLoad();
+            IsOnlineMatch = false;
+            OnlineMatchSeed = 0;
+            OnlineStartingPlayer = 0;
             Mode = GameMode.Normal;
             ModeSelected = false;
             LobbyState.Reset();

@@ -18,10 +18,57 @@ namespace ProjectArtOfAll.UI
         private static readonly Color HoverGray = new Color(0.89f, 0.91f, 0.94f, 1f);
         private static readonly Color DividerGray = new Color(0.84f, 0.86f, 0.89f, 1f);
 
-        private Button windowedButton;
-        private Text windowedLabel;
-        private Button fullscreenButton;
-        private Text fullscreenLabel;
+        [SerializeField] private Button windowedButton;
+        [SerializeField] private Text windowedLabel;
+        [SerializeField] private Button fullscreenButton;
+        [SerializeField] private Text fullscreenLabel;
+
+        private void Awake()
+        {
+            Bind();
+        }
+
+        public void Bind()
+        {
+            if (windowedButton == null)
+            {
+                windowedButton = GetComponent<Button>();
+            }
+
+            if (windowedLabel == null && windowedButton != null)
+            {
+                windowedLabel = windowedButton.GetComponentInChildren<Text>(true);
+            }
+
+            Transform panelParent = transform.parent;
+            if (fullscreenButton == null && panelParent != null)
+            {
+                Transform fsTf = panelParent.Find("Button_Fullscreen");
+                if (fsTf != null)
+                {
+                    fullscreenButton = fsTf.GetComponent<Button>();
+                }
+            }
+
+            if (fullscreenLabel == null && fullscreenButton != null)
+            {
+                fullscreenLabel = fullscreenButton.GetComponentInChildren<Text>(true);
+            }
+
+            if (windowedButton != null)
+            {
+                windowedButton.onClick.RemoveAllListeners();
+                windowedButton.onClick.AddListener(() => SetFullscreen(false));
+            }
+
+            if (fullscreenButton != null)
+            {
+                fullscreenButton.onClick.RemoveAllListeners();
+                fullscreenButton.onClick.AddListener(() => SetFullscreen(true));
+            }
+
+            Refresh();
+        }
 
         public static DisplayModeControl Create(
             Transform panelParent,

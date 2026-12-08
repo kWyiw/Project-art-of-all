@@ -268,7 +268,7 @@ namespace ProjectArtOfAll.Board
                 return entry.intro.Trim();
             }
 
-            return string.Empty;
+            return CardDesignText.Intro(card);
         }
     }
 }

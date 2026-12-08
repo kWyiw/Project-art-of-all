@@ -35,7 +35,7 @@ namespace ProjectArtOfAll.Core.Cards
         };
 
         public static IReadOnlyList<CardDefinition> All =>
-            CardDatabase.Instance.AllDefinitions;
+            CardDatabase.Instance.CodexDefinitions;
 
         public static IReadOnlyList<CardTag> TypeFilters => TypeFilterOrder;
 

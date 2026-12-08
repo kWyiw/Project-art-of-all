@@ -13,9 +13,10 @@ namespace ProjectArtOfAll.Core.Match
             new Dictionary<int, int>();
         private readonly List<BoardTrap> traps = new List<BoardTrap>();
 
-        internal MatchState(MapGraph graph, ulong seed)
+        internal MatchState(MapGraph graph, ulong seed, bool immediateEndgameBossOnFirstLevelSix = false)
         {
             Seed = seed;
+            ImmediateEndgameBossOnFirstLevelSix = immediateEndgameBossOnFirstLevelSix;
             Players = new ReadOnlyCollection<MatchPlayerState>(players = new List<MatchPlayerState>());
             Map = graph;
             CurrentPlayerIndex = 0;
@@ -37,6 +38,7 @@ namespace ProjectArtOfAll.Core.Match
         }
 
         public ulong Seed { get; }
+        public bool ImmediateEndgameBossOnFirstLevelSix { get; internal set; }
         public MapGraph Map { get; }
         public IReadOnlyList<MatchPlayerState> Players { get; }
         public int CurrentPlayerIndex { get; internal set; }
@@ -91,9 +93,21 @@ namespace ProjectArtOfAll.Core.Match
             return found;
         }
 
-        internal BoardTrap AddTrap(int nodeId, BoardTrapKind kind, int ownerPlayerId, int charges)
+        internal BoardTrap AddTrap(
+            int nodeId,
+            BoardTrapKind kind,
+            int ownerPlayerId,
+            int charges,
+            int amount = 0,
+            int expiresAtRound = -1)
         {
-            BoardTrap trap = new BoardTrap(nodeId, kind, ownerPlayerId, charges);
+            BoardTrap trap = new BoardTrap(
+                nodeId,
+                kind,
+                ownerPlayerId,
+                charges,
+                amount,
+                expiresAtRound);
             traps.Add(trap);
             return trap;
         }
@@ -101,6 +115,28 @@ namespace ProjectArtOfAll.Core.Match
         internal void RemoveTrap(BoardTrap trap)
         {
             traps.Remove(trap);
+        }
+
+        internal void SyncTimedTrapsForRound(int roundNumber)
+        {
+            for (int index = traps.Count - 1; index >= 0; index--)
+            {
+                BoardTrap trap = traps[index];
+                if (trap.ExpiresAtRound <= 0)
+                {
+                    continue;
+                }
+
+                int remaining = trap.ExpiresAtRound - roundNumber;
+                if (remaining <= 0)
+                {
+                    traps.RemoveAt(index);
+                }
+                else
+                {
+                    trap.Charges = remaining;
+                }
+            }
         }
 
         internal IReadOnlyDictionary<int, int> RawMonsterPools => monsterPools;
@@ -233,6 +269,7 @@ namespace ProjectArtOfAll.Core.Match
             hash = StableHash.Add(hash, TurnNumber);
             hash = StableHash.Add(hash, (long)Phase);
             hash = StableHash.Add(hash, WinnerPlayerId);
+            hash = StableHash.Add(hash, ImmediateEndgameBossOnFirstLevelSix ? 1L : 0L);
             hash = StableHash.Add(hash, IsEndgameActive ? 1L : 0L);
             hash = StableHash.Add(hash, EndgameTriggerPlayerId);
             hash = StableHash.Add(hash, LastRoll);
@@ -254,6 +291,8 @@ namespace ProjectArtOfAll.Core.Match
                 hash = StableHash.Add(hash, (long)trap.Kind);
                 hash = StableHash.Add(hash, trap.OwnerPlayerId);
                 hash = StableHash.Add(hash, trap.Charges);
+                hash = StableHash.Add(hash, trap.Amount);
+                hash = StableHash.Add(hash, trap.ExpiresAtRound);
             }
 
             foreach (MatchPlayerState player in Players)

@@ -78,7 +78,7 @@ namespace ProjectArtOfAll.Board
         }
 
         /// <summary>每次状态刷新都调；只改文本，不重建对象。</summary>
-        public void Refresh(MatchState state, string mapName, int humanPlayerId)
+        public void Refresh(MatchState state, string mapName, int humanPlayerId, int? humanWinsOverride = null)
         {
             if (state == null)
             {
@@ -100,7 +100,7 @@ namespace ProjectArtOfAll.Board
             if (ruleLabel != null)
             {
                 ruleLabel.text = state.IsEndgameActive
-                    ? "怪物阶段：?\n全棋盘已异变为「?」地块\n6 级玩家踏入「?」将直面「???」（20 秒限时结算）"
+                    ? "怪物阶段：?\n全棋盘已异变为「?」地块\n6 级玩家踏入「?」将直面「???」（40 秒限时战斗）"
                     : "怪物阶段：" + MonsterPhaseLabel(state.MonsterPhase) + "\n" +
                       "每 " + MatchController.GlobalGrantInterval + " 轮：全员各得 " +
                       MatchController.GlobalShardGrant + " 碎片\n" +
@@ -124,9 +124,10 @@ namespace ProjectArtOfAll.Board
                     else
                     {
                         int target = NormaRules.GetThreshold(human.Level, human.Norma);
+                        int wins = humanWinsOverride ?? human.Wins;
                         int current = human.Norma == NormaType.Shard
                             ? human.Shards
-                            : human.Wins;
+                            : wins;
                         normaLabel.text = string.Concat(
                             "升级条件：",
                             human.Norma == NormaType.Shard ? "碎片 " : "胜场 ",
@@ -552,7 +553,7 @@ namespace ProjectArtOfAll.Board
                     tile.OwnerPlayerId,
                     bossEncounter);
             string body = isEndgame
-                ? "终局异变地块：踩上后将与「???」作战，20 秒倒计时结束后按总伤害强制结算。"
+                ? "终局异变地块：踩上后将与「???」作战，最大战斗时长 40 秒。"
                 : BodyOf(tile.TileType, bossEncounter);
             bool textChanged = false;
             if (titleLabel.text != title)

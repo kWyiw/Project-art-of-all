@@ -172,6 +172,18 @@ namespace ProjectArtOfAll.Core.Events
         public int CardUid { get; }
     }
 
+    public sealed class CardRepairedEvent : GameEvent
+    {
+        public CardRepairedEvent(int playerId, int cardUid)
+        {
+            PlayerId = playerId;
+            CardUid = cardUid;
+        }
+
+        public int PlayerId { get; }
+        public int CardUid { get; }
+    }
+
     public sealed class CombatEndedEvent : GameEvent
     {
         public CombatEndedEvent(int winnerPlayerId, CombatEndReason reason)
@@ -230,5 +242,58 @@ namespace ProjectArtOfAll.Core.Events
         public int CardUid { get; }
         public int Modifier { get; }
         public int Charges { get; }
+    }
+
+    /// <summary>荆棘冠首次降至0生命触发复活暂停。</summary>
+    public sealed class CombatReviveStartedEvent : GameEvent
+    {
+        public CombatReviveStartedEvent(int playerId, int cardUid, int durationTicks)
+        {
+            PlayerId = playerId;
+            CardUid = cardUid;
+            DurationTicks = durationTicks;
+        }
+
+        public int PlayerId { get; }
+        public int CardUid { get; }
+        public int DurationTicks { get; }
+    }
+
+    /// <summary>复活结束：清空异常、回满生命、所有技能冷却重算，并将触发牌替换为关联珍宝。</summary>
+    public sealed class CombatReviveCompletedEvent : GameEvent
+    {
+        public CombatReviveCompletedEvent(
+            int playerId,
+            int oldCardUid,
+            int newCardUid,
+            string newCardId,
+            int column,
+            int restoredHealth)
+        {
+            PlayerId = playerId;
+            OldCardUid = oldCardUid;
+            NewCardUid = newCardUid;
+            NewCardId = newCardId;
+            Column = column;
+            RestoredHealth = restoredHealth;
+        }
+
+        public int PlayerId { get; }
+        public int OldCardUid { get; }
+        public int NewCardUid { get; }
+        public string NewCardId { get; }
+        public int Column { get; }
+        public int RestoredHealth { get; }
+    }
+
+    /// <summary>战斗内某一方的中毒/灼烧异常被清空（如复活时）。</summary>
+    public sealed class CombatDebuffsClearedEvent : GameEvent
+    {
+        public CombatDebuffsClearedEvent(int playerId)
+        {
+            PlayerId = playerId;
+        }
+
+        public int PlayerId { get; }
     }
 }

@@ -102,6 +102,8 @@ namespace ProjectArtOfAll.Board
         private Action<HomeUpgradeChoice> homeStopHandler;
         private Button homeUpgradeWinsButton;
         private Text homeUpgradeWinsLabel;
+        private Button rewardSkipButton;
+        private Text rewardSkipLabel;
         private Action<NormaType> normaChoiceHandler;
         private Action<int> shopBuyHandler;
         private Action shopRerollHandler;
@@ -164,6 +166,43 @@ namespace ProjectArtOfAll.Board
         private int humanPlayerId = -1;
         private int bannerRound = -1;
         private int eventCursor = -1;
+        private readonly Dictionary<int, int> deferredWinDeltas = new Dictionary<int, int>();
+
+        public void AddDeferredWinDelta(int playerId, int delta)
+        {
+            if (delta == 0)
+            {
+                return;
+            }
+
+            deferredWinDeltas.TryGetValue(playerId, out int current);
+            int next = current + delta;
+            if (next == 0)
+            {
+                deferredWinDeltas.Remove(playerId);
+            }
+            else
+            {
+                deferredWinDeltas[playerId] = next;
+            }
+        }
+
+        public void ClearDeferredWinDeltas()
+        {
+            deferredWinDeltas.Clear();
+        }
+
+        public int GetDisplayedWins(MatchPlayerState player)
+        {
+            if (player == null)
+            {
+                return 0;
+            }
+
+            return deferredWinDeltas.TryGetValue(player.Id, out int deferred)
+                ? Mathf.Max(0, player.Wins - deferred)
+                : player.Wins;
+        }
 
         private void Awake()
         {
@@ -1231,6 +1270,7 @@ namespace ProjectArtOfAll.Board
             const float width = 780f;
             float top = 0f;
 
+            int ownedTotalValue = cachedPlayer.OwnedTotalCardValue();
             top = AddCardSection(
                 content,
                 font,
@@ -1243,7 +1283,8 @@ namespace ProjectArtOfAll.Board
                     battleCapacity.ToString(),
                     "c"),
                 battle,
-                "装配区还是空的。");
+                "装配区还是空的。",
+                ownedTotalValue);
 
             top = AddCardSection(
                 content,
@@ -1257,7 +1298,8 @@ namespace ProjectArtOfAll.Board
                     LoadoutRules.BagCapacity.ToString(),
                     "c"),
                 bag,
-                "背包是空的。");
+                "背包是空的。",
+                ownedTotalValue);
 
             FitCardContent(top);
         }
@@ -1286,7 +1328,8 @@ namespace ProjectArtOfAll.Board
             float top,
             string label,
             IReadOnlyList<CardInstance> cards,
-            string emptyLabel)
+            string emptyLabel,
+            int? ownedTotalValue = null)
         {
             BoardHudOverlayFactory.CreateCardSectionHeader(
                 content,
@@ -1320,7 +1363,7 @@ namespace ProjectArtOfAll.Board
                     out Text detail);
                 name.text = card.Definition.DisplayName;
                 meta.text = CardText.Meta(card.Definition);
-                detail.text = CardText.DescriptionWithActivation(card.Definition);
+                detail.text = CardText.DescriptionWithActivation(card.Definition, ownedTotalValue: ownedTotalValue);
                 top += 74f;
             }
 
@@ -1845,6 +1888,7 @@ namespace ProjectArtOfAll.Board
 
             if (homeStopView.ContinueButton != null)
             {
+                homeStopView.ContinueButton.gameObject.SetActive(true);
                 StyleHomeUpgradeButton(
                     homeStopView.ContinueButton,
                     homeStopView.ContinueLabel,
@@ -1947,6 +1991,7 @@ namespace ProjectArtOfAll.Board
 
             if (homeStopView.ContinueButton != null)
             {
+                homeStopView.ContinueButton.gameObject.SetActive(true);
                 StyleHomeUpgradeButton(
                     homeStopView.ContinueButton,
                     homeStopView.ContinueLabel,
@@ -1970,6 +2015,81 @@ namespace ProjectArtOfAll.Board
             homeStopView.ContinueButton.onClick.RemoveAllListeners();
             homeStopView.ContinueButton.onClick.AddListener(
                 () => ResolveHomeStop(HomeUpgradeChoice.Decline));
+            return true;
+        }
+
+        /// <summary>
+        /// 路障拦截等单按钮确认浮层（复用 homeStopView 面板，仅保留居中的「确定」按钮）。
+        /// </summary>
+        public bool ShowRoadblockPrompt(
+            Action onConfirmed,
+            string title = "被拦住去路",
+            string body = "前方路障阻挡了去路，只能停在此处。",
+            string confirmLabel = "确定")
+        {
+            BindOverlayViews();
+            if (homeStopView == null ||
+                homeStopView.Overlay == null ||
+                homeStopView.StopButton == null)
+            {
+                return false;
+            }
+
+            homeStopHandler = _ => onConfirmed?.Invoke();
+
+            Color inkBlack = new Color(0.07f, 0.08f, 0.10f, 1f);
+            Color tacticalYellow = new Color(0.97f, 0.78f, 0.06f, 1f);
+            ApplyMap2UpgradeModalChrome(
+                homeStopView.Overlay,
+                homeStopView.Panel,
+                homeStopView.Title,
+                homeStopView.Body,
+                "TRAP // ROADBLOCK",
+                "BLOCKED",
+                620f,
+                312f,
+                210f);
+
+            if (homeStopView.Title != null)
+            {
+                homeStopView.Title.text = string.IsNullOrEmpty(title) ? "被拦住去路" : title;
+            }
+
+            if (homeStopView.Body != null)
+            {
+                homeStopView.Body.text = string.IsNullOrEmpty(body) ? "前方路障阻挡了去路，只能停在此处。" : body;
+            }
+
+            if (homeUpgradeWinsButton != null)
+            {
+                homeUpgradeWinsButton.gameObject.SetActive(false);
+            }
+
+            if (homeStopView.ContinueButton != null)
+            {
+                homeStopView.ContinueButton.gameObject.SetActive(false);
+            }
+
+            const float btnW = 262f;
+            homeStopView.StopButton.gameObject.SetActive(true);
+            StyleHomeUpgradeButton(
+                homeStopView.StopButton,
+                homeStopView.StopLabel,
+                string.IsNullOrEmpty(confirmLabel) ? "确定" : confirmLabel,
+                true,
+                tacticalYellow,
+                inkBlack,
+                inkBlack,
+                new Vector2((620f - btnW) * 0.5f, -228f),
+                btnW);
+
+            homeStopView.Overlay.SetActive(true);
+            FitModalAboveCardBand(homeStopView.Overlay);
+            homeStopView.Overlay.transform.SetAsLastSibling();
+
+            homeStopView.StopButton.onClick.RemoveAllListeners();
+            homeStopView.StopButton.onClick.AddListener(
+                () => ResolveHomeStop(HomeUpgradeChoice.SpendShards));
             return true;
         }
 
@@ -2903,7 +3023,9 @@ namespace ProjectArtOfAll.Board
             bool isBoss,
             IReadOnlyList<CardSlot> enemySlots,
             Action onCompleted,
-            bool isUnknownEnemy = false)
+            bool isUnknownEnemy = false,
+            bool allowSkip = true,
+            bool infinitePrep = false)
         {
             if (!Application.isPlaying)
             {
@@ -2949,7 +3071,8 @@ namespace ProjectArtOfAll.Board
                 {
                     onCompleted?.Invoke();
                 },
-                isUnknownEnemy);
+                isUnknownEnemy || infinitePrep,
+                allowSkip);
             ArrangeCombatIntroLayering();
         }
 
@@ -3051,14 +3174,14 @@ namespace ProjectArtOfAll.Board
 
             if (leftPlayer != null)
             {
-                ResolveTopLeftPlayerCard()?.Refresh(leftPlayer);
+                ResolveTopLeftPlayerCard()?.Refresh(leftPlayer, GetDisplayedWins(leftPlayer));
             }
 
             if (topRightEnemyCard != null)
             {
                 if (rightPlayer != null)
                 {
-                    topRightEnemyCard.ShowPlayer(rightPlayer);
+                    topRightEnemyCard.ShowPlayer(rightPlayer, GetDisplayedWins(rightPlayer));
                 }
                 else
                 {
@@ -3111,7 +3234,9 @@ namespace ProjectArtOfAll.Board
 
             if (cachedState != null)
             {
-                ResolveTopLeftPlayerCard()?.Refresh(cachedState.CurrentPlayer);
+                ResolveTopLeftPlayerCard()?.Refresh(
+                    cachedState.CurrentPlayer,
+                    GetDisplayedWins(cachedState.CurrentPlayer));
             }
 
             RestoreNormalHudLayering();
@@ -4469,7 +4594,7 @@ namespace ProjectArtOfAll.Board
         /// 把内核新产生的事件逐条翻译成播报。第一次调用只记游标不回溯历史，
         /// 之后每次把游标之后的 GameEvent 全部入队（由 BoardEventFeed 串行播放）。
         /// </summary>
-        public void PumpEvents(MatchController match)
+        public void PumpEvents(MatchController match, int maxEventCount = -1)
         {
             if (match == null || eventFeed == null)
             {
@@ -4477,13 +4602,16 @@ namespace ProjectArtOfAll.Board
             }
 
             System.Collections.Generic.IReadOnlyList<GameEvent> history = match.Events.History;
+            int limit = maxEventCount >= 0 && maxEventCount < history.Count
+                ? maxEventCount
+                : history.Count;
             if (eventCursor < 0 || eventCursor > history.Count)
             {
-                eventCursor = history.Count;
+                eventCursor = limit;
                 return;
             }
 
-            for (int i = eventCursor; i < history.Count; i++)
+            for (int i = eventCursor; i < limit; i++)
             {
                 GameEvent gameEvent = history[i];
                 string text = BoardEventText.Describe(gameEvent, match);
@@ -4495,7 +4623,10 @@ namespace ProjectArtOfAll.Board
                 eventFeed.Enqueue(text, BoardEventFeed.ColorOf(gameEvent));
             }
 
-            eventCursor = history.Count;
+            if (eventCursor < limit)
+            {
+                eventCursor = limit;
+            }
         }
 
         /// <summary>
@@ -4511,7 +4642,10 @@ namespace ProjectArtOfAll.Board
 
             if (fieldInfo != null)
             {
-                fieldInfo.Refresh(state, mapName, humanPlayerId);
+                MatchPlayerState human = state.Players.FirstOrDefault(
+                    player => player.Id == humanPlayerId);
+                int? displayedWins = human != null ? GetDisplayedWins(human) : (int?)null;
+                fieldInfo.Refresh(state, mapName, humanPlayerId, displayedWins);
             }
 
             if (tileTooltip != null)
@@ -4575,7 +4709,7 @@ namespace ProjectArtOfAll.Board
                 MatchPlayerState shownPlayer = combatCornerActive && combatLeftPlayer != null
                     ? combatLeftPlayer
                     : localPlayer ?? state.CurrentPlayer;
-                topLeftCard.Refresh(shownPlayer);
+                topLeftCard.Refresh(shownPlayer, GetDisplayedWins(shownPlayer));
             }
             standeeClickPopup?.RefreshIfOpen(state);
 
@@ -4585,7 +4719,7 @@ namespace ProjectArtOfAll.Board
                     player => player.Id == dossierPlayerId);
                 if (shown != null)
                 {
-                    dossier.Show(shown);
+                    dossier.Show(shown, GetDisplayedWins(shown));
                 }
             }
         }
@@ -4647,7 +4781,7 @@ namespace ProjectArtOfAll.Board
             }
 
             dossierPlayerId = playerId;
-            dossier.Show(player);
+            dossier.Show(player, GetDisplayedWins(player));
         }
 
         public void HideDossier()
@@ -4669,20 +4803,41 @@ namespace ProjectArtOfAll.Board
 
             BoardHudOverlayFactory.ApplyRewardChoiceStyle(rewardView);
             rewardChoiceHandler = onChosen;
-            rewardView.Title.text = "奖励 · 选一张";
+            bool anyFits = false;
+            for (int i = 0; i < choices.Count; i++)
+            {
+                if (player.CanAcquireCard(choices[i]))
+                {
+                    anyFits = true;
+                    break;
+                }
+            }
+
+            rewardView.Title.text = anyFits ? "奖励 · 选一张" : "奖励 · 空位不足";
             int battleCap = player.Level <= 5
                 ? LoadoutRules.GetBattleCapacity(player.Level)
                 : LoadoutRules.BagCapacity;
-            rewardView.Subtitle.text = string.Concat(
-                "免费获得 · 手牌 ",
-                player.BattleCardWidth.ToString(),
-                "/",
-                battleCap.ToString(),
-                "c · 背包 ",
-                player.BagCardWidth.ToString(),
-                "/",
-                LoadoutRules.BagCapacity.ToString(),
-                "c · 装不下的牌会置灰");
+            rewardView.Subtitle.text = anyFits
+                ? string.Concat(
+                    "免费获得 · 手牌 ",
+                    player.BattleCardWidth.ToString(),
+                    "/",
+                    battleCap.ToString(),
+                    "c · 背包 ",
+                    player.BagCardWidth.ToString(),
+                    "/",
+                    LoadoutRules.BagCapacity.ToString(),
+                    "c · 装不下的牌会置灰")
+                : string.Concat(
+                    "两张牌都无法装入（手牌 ",
+                    player.BattleCardWidth.ToString(),
+                    "/",
+                    battleCap.ToString(),
+                    "c · 背包 ",
+                    player.BagCardWidth.ToString(),
+                    "/",
+                    LoadoutRules.BagCapacity.ToString(),
+                    "c）· 可先出售下方卡牌，或点击放弃");
 
             for (int index = 0; index < rewardView.Buttons.Length; index++)
             {
@@ -4711,7 +4866,9 @@ namespace ProjectArtOfAll.Board
                     : canFuse
                         ? new Color(0.12f, 0.56f, 0.28f, 1f)
                         : new Color(0.42f, 0.46f, 0.52f, 1f);
-                rewardView.Details[index].text = CardText.DescriptionWithActivation(definition);
+                rewardView.Details[index].text = CardText.DescriptionWithActivation(
+                    definition,
+                    ownedTotalValue: player.OwnedTotalCardValue());
                 rewardView.Buttons[index].interactable = fits;
                 UnityEngine.UI.Text take = rewardView.Buttons[index].transform.Find("Take")?.GetComponent<UnityEngine.UI.Text>();
                 if (take != null)
@@ -4720,12 +4877,94 @@ namespace ProjectArtOfAll.Board
                         ? new Color(0.76f, 0.49f, 0.02f, 1f)
                         : new Color(0.55f, 0.58f, 0.62f, 1f);
                 }
-                BindHover(rewardView.Buttons[index].gameObject, definition);
+                BindHover(rewardView.Buttons[index].gameObject, definition, player.OwnedTotalCardValue());
             }
 
+            EnsureRewardSkipButton(anyFits);
             rewardView.Overlay.SetActive(true);
             FitModalAboveCardBand(rewardView.Overlay);
             rewardView.Overlay.transform.SetAsLastSibling();
+        }
+
+        private void EnsureRewardSkipButton(bool anyFits)
+        {
+            if (rewardView == null || rewardView.Overlay == null)
+            {
+                return;
+            }
+
+            RectTransform panel = rewardView.Overlay.transform.Find("RewardChoicePanel") as RectTransform;
+            if (panel == null)
+            {
+                return;
+            }
+
+            if (rewardSkipButton == null)
+            {
+                Transform existing = panel.Find("SkipRewardButton");
+                if (existing != null)
+                {
+                    rewardSkipButton = existing.GetComponent<Button>();
+                    rewardSkipLabel = existing.Find("Label")?.GetComponent<Text>();
+                }
+            }
+
+            if (rewardSkipButton == null)
+            {
+                Font useFont = HudFont ?? BoardHudOverlayFactory.CreateFont();
+                GameObject btnObj = BoardHudOverlayFactory.CreateBar(
+                    panel,
+                    "SkipRewardButton",
+                    new Vector2(0.5f, 0f),
+                    new Vector2(0.5f, 0f),
+                    new Vector2(-140f, 18f),
+                    new Vector2(140f, 62f),
+                    new Color(0.07f, 0.08f, 0.10f, 1f));
+                Image bg = btnObj.GetComponent<Image>();
+                bg.raycastTarget = true;
+
+                Outline outline = btnObj.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
+                outline.effectColor = new Color(0.97f, 0.78f, 0.06f, 1f);
+                outline.effectDistance = new Vector2(1.5f, -1.5f);
+
+                rewardSkipButton = btnObj.AddComponent<Button>();
+                rewardSkipButton.targetGraphic = bg;
+                ColorBlock colors = rewardSkipButton.colors;
+                colors.normalColor = new Color(0.07f, 0.08f, 0.10f, 1f);
+                colors.highlightedColor = new Color(0.18f, 0.21f, 0.26f, 1f);
+                colors.pressedColor = new Color(0.04f, 0.05f, 0.07f, 1f);
+                rewardSkipButton.colors = colors;
+
+                rewardSkipLabel = BoardHudOverlayFactory.CreateText(
+                    btnObj.transform,
+                    "Label",
+                    "放弃本次奖励",
+                    useFont,
+                    16,
+                    FontStyle.Bold,
+                    Vector2.zero,
+                    new Vector2(280f, 44f),
+                    TextAnchor.MiddleCenter);
+                rewardSkipLabel.rectTransform.anchorMin = Vector2.zero;
+                rewardSkipLabel.rectTransform.anchorMax = Vector2.one;
+                rewardSkipLabel.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+                rewardSkipLabel.rectTransform.offsetMin = Vector2.zero;
+                rewardSkipLabel.rectTransform.offsetMax = Vector2.zero;
+                rewardSkipLabel.color = new Color(0.97f, 0.78f, 0.06f, 1f);
+            }
+
+            panel.sizeDelta = new Vector2(860f, anyFits ? 520f : 576f);
+            rewardSkipButton.gameObject.SetActive(!anyFits);
+            if (!anyFits)
+            {
+                if (rewardSkipLabel != null)
+                {
+                    rewardSkipLabel.text = "放弃本次奖励";
+                }
+
+                rewardSkipButton.onClick.RemoveAllListeners();
+                rewardSkipButton.onClick.AddListener(() => OnRewardChosen(-1));
+            }
         }
 
         /// <summary>
@@ -4850,6 +5089,29 @@ namespace ProjectArtOfAll.Board
             victoryView.Show(elapsedSeconds, roundNumber, onReturnToStartMenu, endgameDamageDealt);
         }
 
+        /// <summary>联机模式终局 Boss 战播完后展示的全员统计结算弹窗。</summary>
+        public void ShowOnlineVictory(
+            OnlineVictorySummary summary,
+            Action onReturnToStartMenu)
+        {
+            if (!Application.isPlaying)
+            {
+                return;
+            }
+
+            if (victoryView == null)
+            {
+                victoryView = BoardVictoryView.Create(
+                    (RectTransform)transform,
+                    HudFont ?? BoardHudOverlayFactory.CreateFont());
+            }
+
+            SetDiceInteractable(false);
+            CardTooltipHost.Hide();
+            standeeClickPopup?.ClosePopup();
+            victoryView.ShowOnline(summary, onReturnToStartMenu);
+        }
+
         /// <summary>选项 -1 表示「走开」。</summary>
         private void OnEventOptionChosen(int index)
         {
@@ -4913,7 +5175,7 @@ namespace ProjectArtOfAll.Board
                         option.Amount.ToString(),
                         " 碎片");
                 case EventEffectType.GainSpecificCards:
-                    return "获得生化病毒与母体";
+                    return "获得瘟疫表征与母体";
                 case EventEffectType.LoseShardsByLevel:
                     return "失去当前等级 ×10 碎片";
                 case EventEffectType.HonorWallRoll:
@@ -4938,7 +5200,7 @@ namespace ProjectArtOfAll.Board
                 case EventEffectType.HighStakesRoll:
                     return option.Amount > 1
                         ? "1D6 豪赌（奖励翻倍，1 跳过 2 回合）"
-                        : "1D6 豪赌（1 跳过下回合 / 2 零钱 / 3~6 碎片胜场）";
+                        : "1D6 豪赌（1 跳过下回合 / 2 镀金铜钱 / 3~6 碎片胜场）";
                 default:
                     return string.Empty;
             }
@@ -5001,7 +5263,7 @@ namespace ProjectArtOfAll.Board
             diceResult != null ? diceResult.font : null;
 
         /// <summary>给商店/奖励的整行挂上悬停详情（复用同一块画布上的工具提示）。</summary>
-        private void BindHover(GameObject row, CardDefinition definition)
+        private void BindHover(GameObject row, CardDefinition definition, int? ownedTotalValue = null)
         {
             if (row == null || definition == null)
             {
@@ -5015,7 +5277,7 @@ namespace ProjectArtOfAll.Board
             }
 
             // 商店/奖励行是整块列表行，不放大（放大只会糊住相邻行），只出详情。
-            hover.Bind(definition, CardTooltipHost.CanvasRect(transform), HudFont, false);
+            hover.Bind(definition, CardTooltipHost.CanvasRect(transform), HudFont, false, ownedTotalValue);
         }
 
         private void RenderShop(MatchPlayerState player, ShopSession shop)
@@ -5040,7 +5302,9 @@ namespace ProjectArtOfAll.Board
                 bool purchasable = offer.IsAvailable && fits && canPay;
 
                 shopView.Names[index].text = definition.DisplayName;
-                shopView.Details[index].text = CardText.DescriptionWithActivation(definition);
+                shopView.Details[index].text = CardText.DescriptionWithActivation(
+                    definition,
+                    ownedTotalValue: player.OwnedTotalCardValue());
 
                 string meta = CardText.Meta(definition);
                 if (offer.IsAvailable && !fits)
@@ -5072,7 +5336,7 @@ namespace ProjectArtOfAll.Board
                     ? new Color(0.76f, 0.49f, 0.02f, 1f)
                     : new Color(0.55f, 0.58f, 0.62f, 1f);
                 shopView.Buttons[index].interactable = purchasable;
-                BindHover(shopView.Buttons[index].gameObject, definition);
+                BindHover(shopView.Buttons[index].gameObject, definition, player.OwnedTotalCardValue());
             }
 
             int remainingRerolls = Mathf.Max(0, shop.RemainingRerolls);
@@ -5134,11 +5398,11 @@ namespace ProjectArtOfAll.Board
             handler?.Invoke(index);
         }
 
-        private static string FormatStats(MatchPlayerState player)
+        private string FormatStats(MatchPlayerState player)
         {
             return
                 $"Lv.{player.Level}  ·  装配 {player.BattleCardWidth}c  ·  " +
-                $"碎片 {player.Shards}  ·  胜场 {player.Wins}";
+                $"碎片 {player.Shards}  ·  胜场 {GetDisplayedWins(player)}";
         }
 
         private static string FormatLoadout(MatchPlayerState player)

@@ -962,6 +962,201 @@ MonoBehaviour:
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u8FD9\u6B21\u505C\u7559"
     artNote: 
+  - cardId: boss_echo_ring
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    intro: "\u201C\u590D\u82CF\u201D"
+    artNote: 
+  - cardId: boss_primal_black_staff
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    intro: "\u201C\u529B\u91CF\u201D"
+    artNote: 
+  - cardId: boss_page_left_wing
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    intro: "\u201C\u77E5\u8BC6\u201D"
+    artNote: 
+  - cardId: boss_thorns_crown
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    intro: "\u201C\u65E7\u7F6A\u201D"
+    artNote: 
+  - cardId: boss_external_brain
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    intro: "\u201C\u601D\u8003\u201D"
+    artNote: 
+  - cardId: boss_leaf_right_wing
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    intro: "\u201C\u81EA\u7136\u201D"
+    artNote: 
+  - cardId: boss_white_codex
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    intro: "\u201C\u903B\u8F91\u201D"
+    artNote: 
+  - cardId: boss_king_ring
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    intro: "\u201C\u81E3\u670D\u201D"
+    artNote: 
+  - cardId: private_territory
+    displayName: "\u5708\u5730\u516C\u6587"
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    intro: "\u4E00\u5F20\u79C1\u6709\u5316\u7684\u8BC1\u660E\u4E66"
+    artNote: 
+  - cardId: dragon
+    displayName: "\u9ED1\u9F99\u5E7C\u5D3D"
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    intro: "\u8D2A\u5A6A\u7684\u5929\u6027"
+    artNote: 
+  - cardId: luckydie
+    displayName: "13\u53F7\u9AB0\u5B50"
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    intro: "\u8FD8\u6709\u591A\u5C11\u9AB0\u5B50?"
+    artNote: 
+  - cardId: aegis_system
+    displayName: A.T.Filed
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    intro: "\u4E5F\u88AB\u53EB\u505A\u5FC3\u4E4B\u58C1"
+    artNote: 
+  - cardId: million_pounds
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    intro: "\u6709\u94B1\u7684\u597D\u5904"
+    artNote: 
+  - cardId: unyielding_token
+    displayName: "\u4E0D\u5C48\u5370\u7AE0"
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    intro: "\u4E0A\u9762\u96D5\u523B\u7740\u4F60\u770B\u4E0D\u61C2\u7684\u7B26\u53F7"
+    artNote: 
+  - cardId: super_repair
+    displayName: 
+    upgradedDisplayName: 
+    artSprite: {fileID: 0}
+    upgradedArtSprite: {fileID: 0}
+    artTint: {r: 1, g: 1, b: 1, a: 1}
+    preserveAspect: 0
+    overrideScrimAlpha: 0
+    scrimAlpha: 0.58
+    overrideFrameColor: 0
+    frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
+    intro: 
+    artNote: 
   tagOverlays:
   - tag: 1
     enabled: 1

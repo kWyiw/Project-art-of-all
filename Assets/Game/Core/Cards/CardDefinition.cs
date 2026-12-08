@@ -21,7 +21,8 @@ namespace ProjectArtOfAll.Core.Cards
         Disease = 1 << 10,
         Event = 1 << 11,
         Vehicle = 1 << 12,
-        Apparel = 1 << 13
+        Apparel = 1 << 13,
+        LegendaryWeapon = 1 << 14
     }
 
     public enum CardScope
@@ -66,7 +67,16 @@ namespace ProjectArtOfAll.Core.Cards
         DamageDiceModifier = 7,
 
         /// <summary>母体: maximum health increases per poison layer.</summary>
-        MaxHealthPerPoison = 8
+        MaxHealthPerPoison = 8,
+
+        /// <summary>君王之戒: immune to HP damage during first N ticks (shields & debuffs still apply).</summary>
+        OpeningDamageImmunityTicks = 9,
+
+        /// <summary>君王之戒: reduce incoming damage by Amount% while owner health is below MinimumSlotSize threshold.</summary>
+        LowHealthDamageReductionPercent = 10,
+
+        /// <summary>恶龙: temporary value bonus during combat equal to adjacent cards' values.</summary>
+        CombatCardValue = 11
     }
 
     public enum AuraScaling
@@ -77,7 +87,13 @@ namespace ProjectArtOfAll.Core.Cards
         SelfAndAdjacentValue = 3,
         PerOwnerRegeneration = 4,
         PerOwnerWins = 5,
-        PerOwnerShards = 6
+        PerOwnerShards = 6,
+
+        /// <summary>恶龙: sums adjacent non-destroyed cards' Value.</summary>
+        AdjacentCardValue = 7,
+
+        /// <summary>恶龙: floor(effectiveCombatValue / 5).</summary>
+        PerFiveCombatValue = 8
     }
 
     public sealed class AuraDefinition
@@ -88,7 +104,8 @@ namespace ProjectArtOfAll.Core.Cards
             int amount,
             CardTag requiredTag = CardTag.None,
             AuraScaling scaling = AuraScaling.Flat,
-            int minimumSlotSize = 0)
+            int minimumSlotSize = 0,
+            int healthThreshold = 0)
         {
             if (amount < 0)
             {
@@ -100,12 +117,18 @@ namespace ProjectArtOfAll.Core.Cards
                 throw new ArgumentOutOfRangeException(nameof(minimumSlotSize));
             }
 
+            if (healthThreshold < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(healthThreshold));
+            }
+
             Target = target;
             Stat = stat;
             Amount = amount;
             RequiredTag = requiredTag;
             Scaling = scaling;
             MinimumSlotSize = minimumSlotSize;
+            HealthThreshold = healthThreshold;
         }
 
         public AuraTarget Target { get; }
@@ -116,6 +139,9 @@ namespace ProjectArtOfAll.Core.Cards
 
         /// <summary>0 = any size. 双持 only buffs 1c weapons.</summary>
         public int MinimumSlotSize { get; }
+
+        /// <summary>Optional HP threshold (e.g. &lt; 100 for 君王之戒).</summary>
+        public int HealthThreshold { get; }
     }
 
     public sealed class CardDefinition
@@ -135,7 +161,8 @@ namespace ProjectArtOfAll.Core.Cards
             bool isUpgraded = false,
             bool cannotSell = false,
             bool allowNoEffects = false,
-            bool isTokenOnly = false)
+            bool isTokenOnly = false,
+            bool isHiddenFromCodex = false)
         {
             if (string.IsNullOrWhiteSpace(id))
             {
@@ -201,6 +228,7 @@ namespace ProjectArtOfAll.Core.Cards
                 : id;
             CannotSell = cannotSell;
             IsTokenOnly = isTokenOnly;
+            IsHiddenFromCodex = isHiddenFromCodex;
             if (isUpgraded && BaseId == id)
             {
                 throw new ArgumentException(
@@ -249,6 +277,9 @@ namespace ProjectArtOfAll.Core.Cards
 
         /// <summary>纯衍生物卡牌（如「零钱」）：仅由特定卡牌生成，不进入商店/奖励随机池。</summary>
         public bool IsTokenOnly { get; }
+
+        /// <summary>Boss 专属牌等不在珍宝图鉴中展示。</summary>
+        public bool IsHiddenFromCodex { get; }
 
         /// <summary>
         /// 基础牌对应的升级版；已经升级的牌、以及没有设计升级版的牌都是 null。

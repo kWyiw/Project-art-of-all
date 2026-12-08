@@ -339,6 +339,25 @@ namespace ProjectArtOfAll.Core.Cards
                     return Math.Max(0, ownerWins);
                 case AuraScaling.PerOwnerShards:
                     return 0;
+                case AuraScaling.AdjacentCardValue:
+                {
+                    int total = 0;
+                    for (int i = 0; i < row.Count; i++)
+                    {
+                        if (i != targetIndex && row[i].IsAdjacentTo(row[targetIndex]))
+                        {
+                            total += Math.Max(0, row[i].Card.Value);
+                        }
+                    }
+
+                    return total;
+                }
+                case AuraScaling.PerFiveCombatValue:
+                {
+                    int combatValue = Math.Max(0, row[targetIndex].Card.Value) +
+                                      SumAura(row, targetIndex, AuraStat.CombatCardValue, ownerWins, ownerRegeneration);
+                    return combatValue / 5;
+                }
                 case AuraScaling.Flat:
                     return 1;
                 default:

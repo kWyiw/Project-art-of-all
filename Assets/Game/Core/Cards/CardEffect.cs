@@ -47,7 +47,37 @@ namespace ProjectArtOfAll.Core.Cards
         ReduceCooldownPerBagTag = 19,
 
         /// <summary>占位符A2: grant +1 modifier to the owner's next out-of-combat dice roll.</summary>
-        GrantNextNonCombatRollBonus = 20
+        GrantNextNonCombatRollBonus = 20,
+
+        /// <summary>原初黑仗: direct damage to health, ignoring shield.</summary>
+        DealTrueDamage = 21,
+
+        /// <summary>书页左翼: randomly apply one implemented debuff (Poison or Burn).</summary>
+        ApplyRandomDebuff = 22,
+
+        /// <summary>树叶右翼: randomly double one active implemented debuff on enemy.</summary>
+        DoubleRandomDebuff = 23,
+
+        /// <summary>洁白法典: double all implemented debuffs currently on enemy.</summary>
+        DoubleAllDebuffs = 24,
+
+        /// <summary>荆棘冠: revive at 0 HP after pause animation and transform into another card.</summary>
+        ReviveAndTransform = 25,
+
+        /// <summary>圣盾系统: double this card's dice count for the rest of this battle.</summary>
+        DoubleDiceCount = 26,
+
+        /// <summary>百万英镑: reduce cooldown ticks per X value of all owned cards.</summary>
+        ReduceCooldownPerOwnedValue = 27,
+
+        /// <summary>不屈之证: on lethal damage, destroy this card and restore % of max health.</summary>
+        DestroySelfAndHealPercent = 28,
+
+        /// <summary>超级修复: repair one destroyed own card in battle.</summary>
+        RepairCard = 29,
+
+        /// <summary>超级修复: add per-die damage modifier to this card for the rest of battle.</summary>
+        ModifyDamageDiceModifier = 30
     }
 
     /// <summary>Who or what an effect lands on.</summary>
@@ -60,7 +90,16 @@ namespace ProjectArtOfAll.Core.Cards
         RandomEnemyCard = 4,
 
         /// <summary>Both neighbours of the source card (发电机).</summary>
-        AdjacentOwnCards = 5
+        AdjacentOwnCards = 5,
+
+        /// <summary>All non-destroyed enemy battle cards.</summary>
+        AllEnemyCards = 6,
+
+        /// <summary>All non-destroyed own active battle cards.</summary>
+        AllOwnActiveCards = 7,
+
+        /// <summary>The card immediately to the right of the source card (百万英镑).</summary>
+        AdjacentRightOwnCard = 8
     }
 
     public enum AmountKind
@@ -211,7 +250,8 @@ namespace ProjectArtOfAll.Core.Cards
             CardTag requiredTag = CardTag.None,
             int cardCount = 1,
             int durationTicks = 0,
-            EffectOp? requiredActiveOp = null)
+            EffectOp? requiredActiveOp = null,
+            string replacementCardId = null)
         {
             if (cardCount < 0)
             {
@@ -230,6 +270,7 @@ namespace ProjectArtOfAll.Core.Cards
             CardCount = cardCount;
             DurationTicks = durationTicks;
             RequiredActiveOp = requiredActiveOp;
+            ReplacementCardId = replacementCardId;
         }
 
         public EffectOp Operation { get; }
@@ -239,6 +280,7 @@ namespace ProjectArtOfAll.Core.Cards
         public int CardCount { get; }
         public int DurationTicks { get; }
         public EffectOp? RequiredActiveOp { get; }
+        public string ReplacementCardId { get; }
 
         public override string ToString()
         {
@@ -265,7 +307,16 @@ namespace ProjectArtOfAll.Core.Cards
         /// <summary>棋盘层事件；战斗中不会触发（幸运饼干）。</summary>
         CardSold = 10,
         PoisonApplied = 11,
-        EnemyCardCast = 12
+        EnemyCardCast = 12,
+
+        /// <summary>敌人每次攻击（造成伤害结算）时触发。</summary>
+        EnemyAttack = 13,
+
+        /// <summary>生命值首次降至 0 时触发复活。</summary>
+        FirstLethal = 14,
+
+        /// <summary>战斗中任一珍宝被摧毁时触发（超级修复）。</summary>
+        CardDestroyed = 15
     }
 
     /// <summary>
@@ -284,8 +335,17 @@ namespace ProjectArtOfAll.Core.Cards
             bool sourceCardOnly = false,
             bool targetCardOnly = false,
             bool oncePerBattle = false,
-            bool requiresRightAdjacentSource = false)
+            bool requiresRightAdjacentSource = false,
+            int? minOwnerHealthExclusive = null,
+            int? maxOwnerHealthExclusive = null,
+            int? minOwnerShieldExclusive = null,
+            int requiredAccumulatedTicks = 0)
         {
+            if (requiredAccumulatedTicks < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(requiredAccumulatedTicks));
+            }
+
             Trigger = trigger;
             Effect = effect ?? throw new ArgumentNullException(nameof(effect));
             CastTag = castTag;
@@ -296,6 +356,10 @@ namespace ProjectArtOfAll.Core.Cards
             TargetCardOnly = targetCardOnly;
             OncePerBattle = oncePerBattle;
             RequiresRightAdjacentSource = requiresRightAdjacentSource;
+            MinOwnerHealthExclusive = minOwnerHealthExclusive;
+            MaxOwnerHealthExclusive = maxOwnerHealthExclusive;
+            MinOwnerShieldExclusive = minOwnerShieldExclusive;
+            RequiredAccumulatedTicks = requiredAccumulatedTicks;
         }
 
         public PassiveTrigger Trigger { get; }
@@ -318,5 +382,17 @@ namespace ProjectArtOfAll.Core.Cards
 
         /// <summary>占位符8: only triggered by the card immediately to the right.</summary>
         public bool RequiresRightAdjacentSource { get; }
+
+        /// <summary>Optional owner HP > threshold guard.</summary>
+        public int? MinOwnerHealthExclusive { get; }
+
+        /// <summary>Optional owner HP &lt; threshold guard.</summary>
+        public int? MaxOwnerHealthExclusive { get; }
+
+        /// <summary>Optional owner Shield > threshold guard.</summary>
+        public int? MinOwnerShieldExclusive { get; }
+
+        /// <summary>Optional tick threshold (e.g. 180 ticks = 3s accumulated slow) before firing.</summary>
+        public int RequiredAccumulatedTicks { get; }
     }
 }

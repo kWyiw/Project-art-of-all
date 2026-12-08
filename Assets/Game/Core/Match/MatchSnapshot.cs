@@ -24,6 +24,7 @@ namespace ProjectArtOfAll.Core.Match
         public int TurnNumber = 1;
         public int Phase;
         public int WinnerPlayerId = -1;
+        public bool ImmediateEndgameBossOnFirstLevelSix;
         public bool IsEndgameActive;
         public int EndgameTriggerPlayerId = -1;
         public int LastRoll;
@@ -49,6 +50,8 @@ namespace ProjectArtOfAll.Core.Match
         public int Kind;
         public int OwnerPlayerId;
         public int Charges;
+        public int Amount;
+        public int ExpiresAtRound = -1;
     }
 
     [Serializable]
@@ -56,12 +59,14 @@ namespace ProjectArtOfAll.Core.Match
     {
         public int Id;
         public string Name;
+        public string CharacterId = string.Empty;
         public int HomeNode;
         public int CurrentNode;
         public int LastArrivalNode = -1;
         public bool HasMoved;
         public int ImmobileRounds;
         public int PendingNonCombatRollBonusCharges;
+        public int PendingNextNonCombatRollFlatBonus;
         public int SkipTurns;
         public int Level = 1;
         public int Shards;

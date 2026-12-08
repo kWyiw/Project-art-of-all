@@ -6,6 +6,7 @@
     <LangVersion>9.0</LangVersion>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <AssemblyName>UICompileCheck</AssemblyName>
+    <DefineConstants>UNITY_2022_3_OR_NEWER;UNITY_STANDALONE;UNITY_STANDALONE_WIN</DefineConstants>
     <NoWarn>CS0649;CS0414;CS0169;CS0618</NoWarn>
   </PropertyGroup>
 

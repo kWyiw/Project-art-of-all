@@ -1,5 +1,6 @@
 using System.Collections;
 using ProjectArtOfAll.Flow;
+using ProjectArtOfAll.Net;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
@@ -52,6 +53,7 @@ namespace ProjectArtOfAll.UI
         private AudioClip hoverClip;
         private RectTransform transitionMask;
         private bool transitionPlaying;
+        private OnlineRoomOverlayView onlineRoomOverlay;
 
         private void Awake()
         {
@@ -79,6 +81,13 @@ namespace ProjectArtOfAll.UI
 
             ApplyMenuFont();
             ApplyTitleFont();
+            SubscribeOnlineLobbyEvents();
+            CheckPendingOnlineOverlay();
+        }
+
+        private void OnDestroy()
+        {
+            UnsubscribeOnlineLobbyEvents();
         }
 
         private void Start()
@@ -163,6 +172,7 @@ namespace ProjectArtOfAll.UI
             {
                 new MenuEntry("继续游戏", ContinueGame),
                 new MenuEntry("新游戏", StartGame),
+                new MenuEntry("联机模式", OpenOnlineMode),
                 new MenuEntry("图鉴", OpenCodex),
                 new MenuEntry("设置", OpenSettings),
                 new MenuEntry("退出游戏", QuitGame)
@@ -837,6 +847,100 @@ namespace ProjectArtOfAll.UI
         {
             GameSaveSystem.ClearPendingLoad();
             BeginAvgStoryTransition();
+        }
+
+        /// <summary>主菜单「联机模式」：直接弹出内联等待大厅并创建 4 人好友房。</summary>
+        public void OpenOnlineMode()
+        {
+            GameSaveSystem.ClearPendingLoad();
+            EnsureOnlineRoomOverlay();
+            onlineRoomOverlay.Show();
+            SteamLobbyService.Instance.CreateFriendsLobby();
+        }
+
+        private void EnsureOnlineRoomOverlay()
+        {
+            if (onlineRoomOverlay != null || canvasRect == null)
+            {
+                return;
+            }
+
+            Transform existing = canvasRect.Find("OnlineRoomOverlay");
+            if (existing != null)
+            {
+                onlineRoomOverlay = existing.GetComponent<OnlineRoomOverlayView>();
+            }
+
+            if (onlineRoomOverlay == null)
+            {
+                onlineRoomOverlay = OnlineRoomOverlayView.Create(
+                    canvasRect,
+                    GetMenuFont());
+            }
+        }
+
+        private void SubscribeOnlineLobbyEvents()
+        {
+            SteamLobbyService service = SteamLobbyService.EnsureInstance();
+            service.JoinedOrCreatedLobby -= OnOnlineLobbyJoinedOrCreated;
+            service.JoinedOrCreatedLobby += OnOnlineLobbyJoinedOrCreated;
+            service.MatchStartRequested -= OnOnlineMatchStartRequested;
+            service.MatchStartRequested += OnOnlineMatchStartRequested;
+        }
+
+        private void UnsubscribeOnlineLobbyEvents()
+        {
+            SteamLobbyService service = SteamLobbyService.InstanceOrNull;
+            if (service == null)
+            {
+                return;
+            }
+
+            service.JoinedOrCreatedLobby -= OnOnlineLobbyJoinedOrCreated;
+            service.MatchStartRequested -= OnOnlineMatchStartRequested;
+        }
+
+        private void CheckPendingOnlineOverlay()
+        {
+            SteamLobbyService service = SteamLobbyService.InstanceOrNull;
+            if (service != null && (service.HasPendingOpenOverlay || service.IsOnlineLobbyActive))
+            {
+                service.HasPendingOpenOverlay = false;
+                EnsureOnlineRoomOverlay();
+                onlineRoomOverlay.Show();
+            }
+        }
+
+        private void OnOnlineLobbyJoinedOrCreated()
+        {
+            if (this == null || canvasRect == null)
+            {
+                return;
+            }
+
+            SteamLobbyService service = SteamLobbyService.InstanceOrNull;
+            if (service != null)
+            {
+                service.HasPendingOpenOverlay = false;
+            }
+
+            EnsureOnlineRoomOverlay();
+            onlineRoomOverlay.Show();
+        }
+
+        private void OnOnlineMatchStartRequested(ulong seed, int startingPlayer, string mapId)
+        {
+            if (transitionPlaying)
+            {
+                return;
+            }
+
+            transitionPlaying = true;
+            if (!SceneTransitionOverlay.Play(GameSession.Map2SceneName, null))
+            {
+                transitionPlaying = false;
+                SceneManager.LoadScene(GameSession.Map2SceneName);
+            }
         }
 
         public void OpenSettings()

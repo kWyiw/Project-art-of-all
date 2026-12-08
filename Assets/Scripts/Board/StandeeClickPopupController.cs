@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using ProjectArtOfAll.Core.Match;
+using ProjectArtOfAll.Flow;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
@@ -565,21 +566,7 @@ namespace ProjectArtOfAll.Board
                 mat.EnableKeyword("_EMISSION");
             }
 
-            switch (playerId)
-            {
-                case 1:
-                    focusedGlowColor = new Color(1.0f, 0.82f, 0.20f, 1f);
-                    break;
-                case 2:
-                    focusedGlowColor = new Color(0.68f, 0.42f, 1.0f, 1f);
-                    break;
-                case 3:
-                    focusedGlowColor = new Color(0.28f, 0.88f, 0.50f, 1f);
-                    break;
-                default:
-                    focusedGlowColor = new Color(0.30f, 0.82f, 0.90f, 1f);
-                    break;
-            }
+            focusedGlowColor = CharacterCatalog.Get(LobbyState.GetCharacterId(playerId)).GlowColor;
         }
 
         private void ClearFocusedBase()

@@ -25,6 +25,7 @@ namespace ProjectArtOfAll.Core.Match
         public const string ValuePlaceholder7Id = "placeholder_7";
         public const string DamageCompanionId = "placeholder_1";
         public const string LuckyDieId = "lucky_die";
+        public const string NewLuckyDieId = "luckydie";
         public const string ProductionLineId = "production_line";
         public const string BlackMarketId = "black_market";
         public const string PointsCardId = "points_card";
@@ -133,6 +134,12 @@ namespace ProjectArtOfAll.Core.Match
                 // 黄金战车自己被卖掉就不再成长；这一条留给别的牌。
             }
 
+            int nextRollFlatBonus = OnCardSoldRollFlatBonus(sold.Definition);
+            if (nextRollFlatBonus > 0)
+            {
+                seller.AddPendingNextNonCombatRollFlatBonus(nextRollFlatBonus);
+            }
+
             foreach (CardInstance owned in seller.OwnedCards)
             {
                 if (ReferenceEquals(owned, sold))
@@ -147,6 +154,18 @@ namespace ProjectArtOfAll.Core.Match
                     owned.ModifyValue(1);
                 }
             }
+        }
+
+        /// <summary>新藏品 luckydie：出售后下 1 次战斗外掷骰获得 +5 修正。</summary>
+        public static int OnCardSoldRollFlatBonus(CardDefinition sold)
+        {
+            if (sold != null &&
+                string.Equals(sold.BaseId, NewLuckyDieId, StringComparison.Ordinal))
+            {
+                return 5;
+            }
+
+            return 0;
         }
 
         /// <summary>好运骰：战斗外掷骰总修正（含背包与战斗栏）。</summary>
@@ -299,6 +318,23 @@ namespace ProjectArtOfAll.Core.Match
                     owned.ModifyValue(owned.IsUpgraded ? 2 : 1);
                 }
             }
+        }
+
+        /// <summary>百万英镑：统计玩家持有的全部珍宝（含战斗栏与背包）当前价值之和。</summary>
+        public static int OwnedTotalCardValue(MatchPlayerState player)
+        {
+            if (player == null)
+            {
+                return 0;
+            }
+
+            int total = 0;
+            foreach (CardInstance owned in player.OwnedCards)
+            {
+                total += EffectiveValue(player, owned);
+            }
+
+            return total;
         }
 
         /// <summary>统计背包中拥有指定标签的牌数量（氪金游戏机减冷却等）。</summary>

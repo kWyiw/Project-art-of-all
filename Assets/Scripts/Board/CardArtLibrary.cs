@@ -61,6 +61,11 @@ namespace ProjectArtOfAll.Board
                 return entry.frameColor;
             }
 
+            if (card.HasTag(CardTag.LegendaryWeapon))
+            {
+                return Color.white;
+            }
+
             return defaultColor;
         }
 

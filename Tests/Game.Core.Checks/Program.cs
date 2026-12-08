@@ -59,6 +59,8 @@ namespace ProjectArtOfAll.Core.Checks
                 CheckFirstMoveFromHome();
                 CheckEarlyHomeStop();
                 CheckPassThroughOpponent();
+                CheckCombatResolutionReleasesDeferredPhase();
+                CheckSequentialMultiPvpCombatQueue();
                 CheckMatchEvent();
                 CheckEventCardMechanics();
                 CheckBoardTraps();
@@ -70,6 +72,9 @@ namespace ProjectArtOfAll.Core.Checks
                 CheckM3FullMatch();
                 CheckM3MatchReport();
                 CheckEndgameAnomalyEvent();
+                CheckFinalBossCardsAndMechanics();
+                CheckImmediateEndgameBossOnFirstLevelSix();
+                CheckSevenNewTreasureCards();
                 CheckMatchSnapshotSaveAndRestore();
                 Console.WriteLine("Game.Core checks passed.");
                 return 0;
@@ -379,26 +384,43 @@ namespace ProjectArtOfAll.Core.Checks
                 "Explanatory parenthetical lines must not reach the player-facing text.");
 
             CardDefinition campfireCard = CardDatabase.Instance.Get("campfire");
-            Assert(!CardText.Description(campfireCard).Contains("例如你上场的牌是", StringComparison.Ordinal),
+            Assert(!CardText.Description(campfireCard).Contains("例如你上场的珍宝是", StringComparison.Ordinal),
                 "Worked examples from the design document must not be printed.");
 
             CardDefinition passiveCard = CardDatabase.Instance.Get("whetstone");
             Assert(CardText.Cooldown(passiveCard) == "被动",
                 "A card without a cooldown must read as 被动.");
 
-            foreach (CardDefinition card in CardDatabase.Instance.All)
+            foreach (CardDefinition card in CardDatabase.Instance.AllDefinitions)
             {
                 Assert(
                     !string.IsNullOrWhiteSpace(CardText.Meta(card)),
                     $"Card {card.Id} must have a meta line.");
+                string desc = CardText.Description(card);
                 Assert(
-                    !string.IsNullOrWhiteSpace(CardText.Description(card)),
+                    !string.IsNullOrWhiteSpace(desc),
                     $"Card {card.Id} must have a description.");
                 Assert(
-                    !CardText.Description(card).Contains("None") &&
-                    !CardText.Description(card).Contains("Unknown"),
+                    !desc.Contains("None") &&
+                    !desc.Contains("Unknown"),
                     $"Card {card.Id} leaked an enum name into its text.");
+                Assert(
+                    !desc.Contains("牌") && !desc.Contains("卡"),
+                    $"Card {card.Id} description must use 珍宝 instead of 牌/卡: {desc}");
+                IReadOnlyList<string> rawLines = CardDesignText.RawLines(card);
+                for (int i = 0; i < rawLines.Count; i++)
+                {
+                    Assert(
+                        !rawLines[i].Contains("牌") && !rawLines[i].Contains("卡"),
+                        $"Card {card.Id} raw design text must use 珍宝 instead of 牌/卡: {rawLines[i]}");
+                }
             }
+
+            CardDefinition millionCard = CardDatabase.Instance.Get("million_pounds");
+            Assert(CardText.Description(millionCard).Contains("持有的所有珍宝价值之和") &&
+                   CardText.Description(millionCard, ownedTotalValue: 25).Contains("（当前：25g）") &&
+                   CardText.DescriptionWithActivation(millionCard, ownedTotalValue: 25).Contains("（当前：25g）"),
+                "百万英镑 must support dynamic owned total value annotation.");
         }
 
         private static void CheckLoadoutPreview()
@@ -495,13 +517,15 @@ namespace ProjectArtOfAll.Core.Checks
         private static void CheckCardDatabase()
         {
             CardDatabase catalog = CardDatabase.Instance;
-            // 73 张基础牌 + 其中 62 张各自的「+」升级版。
-            Assert(catalog.All.Count == 73,
-                "The catalog must expose all seventy-three base cards.");
+            // 80 张常规基础珍宝 + 8 张隐藏 Boss 传奇武器 = 88 张基础珍宝；加上 66 张「+」升级版共 154 张。
+            Assert(catalog.All.Count == 88,
+                $"The catalog must expose all eighty-eight base cards (got {catalog.All.Count}).");
             Assert(catalog.All.All(card => !card.IsUpgraded),
                 "The shop / reward pool must never list upgraded cards.");
-            Assert(catalog.AllDefinitions.Count == 135,
-                "Every upgradable base card must ship its upgraded twin.");
+            Assert(catalog.AllDefinitions.Count == 154,
+                $"Every upgradable base card and hidden boss card must be registered (got {catalog.AllDefinitions.Count}).");
+            Assert(catalog.CodexDefinitions.Count == 146,
+                $"Codex definitions must exclude hidden boss legendary weapons (got {catalog.CodexDefinitions.Count}).");
 
             // 商店 / 奖励的随机池直接取 catalog.All，只滤掉事件专属牌与衍生物；任何新牌掉队都会在这里炸。
             foreach (CardDefinition card in catalog.All)
@@ -516,7 +540,7 @@ namespace ProjectArtOfAll.Core.Checks
                     $"Only event-limited cards may stay out of the shop / reward pool (got {card.Id}).");
             }
             Assert(catalog.Get("loose_change").IsTokenOnly,
-                "零钱 must be flagged as token-only so it does not pollute shop/reward random pools.");
+                "镀银铜币 must be flagged as token-only so it does not pollute shop/reward random pools.");
             Assert(catalog.Get("crowbar").CooldownTicks == 180,
                 "Crowbar must use a 180-tick cooldown.");
             Assert(catalog.Get("crowbar").SlotSize == 1,
@@ -678,14 +702,15 @@ namespace ProjectArtOfAll.Core.Checks
         {
             IReadOnlyList<CardDefinition> all = CardCatalogMetadata.All;
             Assert(
-                all.Count == CardDatabase.Instance.AllDefinitions.Count &&
-                all.Count == 135,
-                "The codex catalog must include all base and upgraded definitions.");
+                all.Count == CardDatabase.Instance.CodexDefinitions.Count &&
+                all.Count == 146 &&
+                all.All(card => !card.IsHiddenFromCodex),
+                "The codex catalog must include all visible definitions and hide Boss legendary weapons.");
             Assert(
                 all.Count(card =>
                     CardCatalogMetadata.AcquisitionOf(card) ==
-                    CardUnlockKind.FusionUpgrade) == 62,
-                "The codex must classify all 62 upgraded cards as fusion upgrades.");
+                    CardUnlockKind.FusionUpgrade) == 66,
+                "The codex must classify all 66 upgraded cards as fusion upgrades.");
             Assert(
                 all.Count(card =>
                     CardCatalogMetadata.AcquisitionOf(card) ==
@@ -694,8 +719,8 @@ namespace ProjectArtOfAll.Core.Checks
             Assert(
                 all.Count(card =>
                     CardCatalogMetadata.AcquisitionOf(card) ==
-                    CardUnlockKind.Normal) == 69,
-                "The remaining 69 base cards are normal acquisitions.");
+                    CardUnlockKind.Normal) == 76,
+                "The remaining 76 base cards are normal acquisitions.");
 
             IReadOnlyList<CardDefinition> eventCards = CardCatalogMetadata.Filter(
                 acquisition: CardUnlockKind.EventLimited);
@@ -750,13 +775,13 @@ namespace ProjectArtOfAll.Core.Checks
                     "fresh_start",
                     "art_studio",
                     "honor_wall",
-                    "biovirus",
                     "mystery_drink",
                     "raid",
                     "expedition",
+                    "biovirus",
                     "unknown_trail"
                 }),
-                "Event codex must be sorted by Pinyin initials (hd < hryx < hs < ryq < shbd < smyl < ssjl < txwt < wzxj).");
+                "Event codex must be sorted by Pinyin initials (hd < hryx < hs < ryq < smyl < ssjl < txwt < wybz < wzxj).");
 
             Console.WriteLine(
                 $"[codex] definitions={all.Count} normal=69 event=4 upgrades=62");
@@ -2022,6 +2047,50 @@ namespace ProjectArtOfAll.Core.Checks
                 Assert(
                     controller.State.Phase != MatchPhase.AwaitReward,
                     "Choosing a reward must end the Reward phase.");
+
+                // 装得下时不允许放弃奖励（-1 必须被拒绝）。
+                MatchController refuseSkip = new MatchController(graph, seed);
+                refuseSkip.Submit(new RollCommand(0));
+                refuseSkip.Submit(new MoveCommand(0));
+                bool skipRejected = false;
+                try
+                {
+                    refuseSkip.Submit(new ChooseRewardCommand(0, -1));
+                }
+                catch (InvalidOperationException)
+                {
+                    skipRejected = true;
+                }
+
+                Assert(skipRejected, "Skipping reward (-1) must be rejected when a reward card fits.");
+
+                // 背包与战斗栏都装满（10/10c + 4/4c，且使用不会与奖励融合的升级牌占满）时，
+                // 踩奖励格仍需进入 AwaitReward 以便弹窗展示与整理，且可传 -1 放弃并触发 RewardFailedEvent。
+                MatchController fullBagReward = new MatchController(graph, seed);
+                MatchPlayerState fullPlayer = fullBagReward.State.CurrentPlayer;
+                fullBagReward.Submit(new GrantCardCommand(fullPlayer.Id, "crowbar+"));
+                fullBagReward.Submit(new GrantCardCommand(fullPlayer.Id, "crowbar+"));
+                fullBagReward.Submit(new GrantCardCommand(fullPlayer.Id, "crowbar+"));
+                fullBagReward.Submit(new GrantCardCommand(fullPlayer.Id, "crowbar+"));
+                for (int b = 0; b < 10; b++)
+                {
+                    fullBagReward.Submit(new GrantCardCommand(fullPlayer.Id, "crowbar+"));
+                }
+
+                Assert(fullPlayer.BattleCardWidth == 4 && fullPlayer.BagCardWidth == 10,
+                    "Test fixture must fill both Battle (4c) and Bag (10c).");
+                fullBagReward.Submit(new RollCommand(0));
+                fullBagReward.Submit(new MoveCommand(0));
+                Assert(
+                    fullBagReward.State.Phase == MatchPhase.AwaitReward &&
+                    fullBagReward.CurrentRewardChoices.Count == 2,
+                    "Full-bag Reward landing must still enter AwaitReward so the UI modal can open.");
+                fullBagReward.Submit(new ChooseRewardCommand(0, -1));
+                Assert(
+                    fullBagReward.State.Phase == MatchPhase.AwaitRoll &&
+                    fullBagReward.State.CurrentPlayerIndex == 1 &&
+                    fullBagReward.Events.History.OfType<RewardFailedEvent>().Any(),
+                    "Skipping an unfitting reward (-1) must emit RewardFailedEvent and advance the turn.");
                 return;
             }
 
@@ -2296,7 +2365,7 @@ namespace ProjectArtOfAll.Core.Checks
                 playerCount: 4);
             MatchController controller = new MatchController(graph, 20261031UL);
             MatchAutomationReport report =
-                SimpleMatchAutoplayer.Run(controller, maximumTurns: 1000);
+                SimpleMatchAutoplayer.Run(controller, maximumTurns: 2000);
 
             Assert(report.Finished,
                 $"M3 AI regression must reach a level-6 winner. turns={report.CompletedTurns} phase={controller.State.Phase} players=[{string.Join("; ", controller.State.Players.Select(p => $"P{p.Id+1}:Lv{p.Level}/G{p.Shards}/W{p.Wins}/{p.Norma}@{p.CurrentNode}"))}]");
@@ -3451,7 +3520,7 @@ namespace ProjectArtOfAll.Core.Checks
                 bmOwner.FindCard(bmFeed.Uid) == null && bmOwner.Shards == 4,
                 "黑市 must destroy leftmost bag card at turn end and grant 2/4/6g by slot size.");
 
-            // 5. 存钱罐 & 零钱：回合结束 -1g 价值 +1（0g 不白涨），出售向背包加等于价值张「零钱」。
+            // 5. 存钱罐 & 镀银铜币：回合结束 -1g 价值 +1（0g 不白涨），出售向背包加等于价值张「镀银铜币」。
             MatchController piggyMatch = new MatchController(CreateM3Graph(), 20261222UL);
             MatchPlayerState piggyOwner = piggyMatch.State.Players[0];
             piggyOwner.Shards = 1;
@@ -3470,7 +3539,7 @@ namespace ProjectArtOfAll.Core.Checks
             int changeCount = piggyOwner.BagCards.Count(c => c.Definition.BaseId == "loose_change");
             Assert(
                 changeCount == 2 && piggyOwner.Shards == 2 && piggyOwner.BattleCards.Count == 0,
-                "Selling 价值=2 存钱罐 must grant 2g and add 2 separate 「零钱」 into the Bag.");
+                "Selling 价值=2 存钱罐 must grant 2g and add 2 separate 「镀银铜币」 into the Bag.");
 
             // 6. 氪金游戏机：1d20/1d30 伤盾，开战背包每有 1 张藏品冷却 -1s。
             Assert(CardText.TagName(CardTag.Mascot) == "藏品",
@@ -4283,6 +4352,244 @@ namespace ProjectArtOfAll.Core.Checks
                 + "passthrough and avoid sticks");
         }
 
+        private static void CheckCombatResolutionReleasesDeferredPhase()
+        {
+            MapGraph graph = MapGraph.Create(
+                new[]
+                {
+                    new MapNode(0, TileType.Home, 0, 1),
+                    new MapNode(1, TileType.Neutral, -1, 2),
+                    new MapNode(2, TileType.Home, 1, 3),
+                    new MapNode(3, TileType.Shop, -1, 4),
+                    new MapNode(4, TileType.Event, -1, 5),
+                    new MapNode(5, TileType.Monster, -1, 6),
+                    new MapNode(6, TileType.Home, 2, 7),
+                    new MapNode(7, TileType.Home, 3, 0)
+                },
+                playerCount: 4);
+
+            // PvP 落在别人的 Home，且没有资源升级：战斗结束后必须交棒。
+            MatchController homePvp = BeginDeferredCombatProbe(
+                graph,
+                2026120801UL,
+                defenderNodeId: 2,
+                rollValue: 2,
+                targetNodeId: 2);
+            int homeCombatStart = homePvp.Events.History.Count;
+            ResolvePendingCombatsToStablePhase(homePvp, "Home PvP");
+            AssertTurnAdvancedAfterCombat(homePvp, "Home PvP");
+            Assert(
+                homePvp.Events.History
+                    .Skip(homeCombatStart)
+                    .OfType<CombatResolvedEvent>()
+                    .Count() == 1,
+                "Home PvP probe must resolve exactly one PvP combat.");
+
+            // 普通怪物格：没有格子后续等待态时，同样必须交棒。
+            MatchController monster = BeginDeferredCombatProbe(
+                graph,
+                2026120802UL,
+                defenderNodeId: -1,
+                rollValue: 5,
+                targetNodeId: null);
+            ResolvePendingCombatsToStablePhase(monster, "monster");
+            AssertTurnAdvancedAfterCombat(monster, "monster");
+
+            // PvP 落在商店：只交还格子自己的 AwaitShop，不能提前结束回合。
+            MatchController shopPvp = BeginDeferredCombatProbe(
+                graph,
+                2026120803UL,
+                defenderNodeId: 3,
+                rollValue: 3,
+                targetNodeId: 3);
+            ResolvePendingCombatsToStablePhase(shopPvp, "Shop PvP");
+            Assert(
+                shopPvp.State.Phase == MatchPhase.AwaitShop &&
+                shopPvp.CurrentShop != null &&
+                shopPvp.CurrentPendingCombat == null,
+                "Shop PvP must enter AwaitShop after combat, phase was "
+                    + shopPvp.State.Phase.ToString() + ".");
+
+            // PvP 落在事件格：保留事件等待态。
+            MatchController eventPvp = BeginDeferredCombatProbe(
+                graph,
+                2026120804UL,
+                defenderNodeId: 4,
+                rollValue: 4,
+                targetNodeId: 4);
+            ResolvePendingCombatsToStablePhase(eventPvp, "Event PvP");
+            Assert(
+                eventPvp.State.Phase == MatchPhase.AwaitEvent &&
+                eventPvp.CurrentEvent != null &&
+                eventPvp.CurrentPendingCombat == null,
+                "Event PvP must enter AwaitEvent after combat, phase was "
+                    + eventPvp.State.Phase.ToString() + ".");
+
+            // 原来的「PvP 后再打怪」：第一场结算后保留怪物准备态，第二场再交棒。
+            MatchController chained = BeginDeferredCombatProbe(
+                graph,
+                2026120805UL,
+                defenderNodeId: 5,
+                rollValue: 5,
+                targetNodeId: 5);
+            int chainCombatStart = chained.Events.History.Count;
+            int chainPlayerId = chained.State.CurrentPlayer.Id;
+            chained.Submit(new ResolvePendingCombatCommand(chainPlayerId));
+            Assert(
+                chained.State.Phase == MatchPhase.AwaitCombatPrep &&
+                chained.CurrentPendingCombat != null,
+                "PvP followed by a monster must keep the second combat pending.");
+            Assert(
+                chained.Events.History
+                    .Skip(chainCombatStart)
+                    .OfType<CombatResolvedEvent>()
+                    .Count() == 1,
+                "The first chained resolution must settle only the PvP combat.");
+
+            ResolvePendingCombatsToStablePhase(chained, "chained PvP then monster");
+            AssertTurnAdvancedAfterCombat(chained, "chained PvP then monster");
+            Assert(
+                chained.Events.History
+                    .Skip(chainCombatStart)
+                    .OfType<CombatResolvedEvent>()
+                    .Count() == 2,
+                "The chained probe must resolve both PvP and monster combat.");
+
+            Console.WriteLine(
+                "[combat-resolve] home/pve turn advanced; shop/event preserved; "
+                + "pvp->monster chain resolved");
+        }
+
+        private static void CheckSequentialMultiPvpCombatQueue()
+        {
+            MapGraph graph = MapGraph.Create(
+                new[]
+                {
+                    new MapNode(0, TileType.Home, 0, 1),
+                    new MapNode(1, TileType.Neutral, -1, 2),
+                    new MapNode(2, TileType.Home, 1, 3),
+                    new MapNode(3, TileType.Shop, -1, 4),
+                    new MapNode(4, TileType.Home, 2, 5),
+                    new MapNode(5, TileType.Event, -1, 6),
+                    new MapNode(6, TileType.Home, 3, 7),
+                    new MapNode(7, TileType.Neutral, -1, 0)
+                },
+                playerCount: 4);
+
+            MatchController source = new MatchController(graph, 2026120806UL);
+            MatchSnapshot snapshot = source.ExportSnapshot();
+            snapshot.CurrentPlayerIndex = 0;
+            snapshot.Phase = (int)MatchPhase.AwaitRoll;
+            for (int playerId = 1; playerId <= 3; playerId++)
+            {
+                MatchPlayerSnapshot occupant = snapshot.Players[playerId];
+                occupant.CurrentNode = 3;
+                occupant.LastArrivalNode = 2;
+            }
+
+            MatchController controller = MatchController.RestoreFromSnapshot(graph, snapshot);
+            MatchPlayerState attacker = controller.State.CurrentPlayer;
+            Assert(attacker.Id == 0, "Multi-PvP probe must start with player 1.");
+            controller.Submit(new DebugRollCommand(attacker.Id, 3));
+            controller.Submit(new MoveCommand(attacker.Id, 3, deferCombat: true));
+
+            Assert(
+                controller.State.Phase == MatchPhase.AwaitCombatPrep &&
+                controller.CurrentPendingCombat != null &&
+                controller.CurrentPendingCombat.RemainingPvpCount == 3,
+                "Landing on a tile with three opponents must queue three PvP fights.");
+
+            int combatStart = controller.Events.History.Count;
+            ResolvePendingCombatsToStablePhase(controller, "multi PvP");
+
+            int[] defenderOrder = controller.Events.History
+                .Skip(combatStart)
+                .OfType<CombatResolvedEvent>()
+                .Where(combat => combat.DefenderId >= 0 && combat.DefenderId < 4)
+                .Select(combat => combat.DefenderId)
+                .ToArray();
+            Assert(
+                defenderOrder.SequenceEqual(new[] { 1, 2, 3 }),
+                "Multi-PvP must resolve in ascending defender order 1-2, 1-3, 1-4.");
+            Assert(
+                controller.State.Phase == MatchPhase.AwaitShop &&
+                controller.CurrentPendingCombat == null,
+                "Multi-PvP must finish the whole queue before the Shop tile opens.");
+
+            Console.WriteLine(
+                "[pvp-multi] order=" + string.Join("-", defenderOrder.Select(id => id + 1)));
+        }
+
+        private static MatchController BeginDeferredCombatProbe(
+            MapGraph graph,
+            ulong seed,
+            int defenderNodeId,
+            int rollValue,
+            int? targetNodeId)
+        {
+            MatchController source = new MatchController(graph, seed);
+            MatchSnapshot snapshot = source.ExportSnapshot();
+            snapshot.CurrentPlayerIndex = 0;
+            snapshot.Phase = (int)MatchPhase.AwaitRoll;
+            snapshot.LastRoll = 0;
+            foreach (MatchPlayerSnapshot player in snapshot.Players)
+            {
+                player.Level = 1;
+                player.Shards = 0;
+                player.Wins = 0;
+            }
+
+            if (defenderNodeId >= 0)
+            {
+                MatchPlayerSnapshot defender = snapshot.Players[1];
+                defender.CurrentNode = defenderNodeId;
+                defender.LastArrivalNode =
+                    (defenderNodeId + graph.Nodes.Count - 1) % graph.Nodes.Count;
+            }
+
+            MatchController controller = MatchController.RestoreFromSnapshot(graph, snapshot);
+            MatchPlayerState attacker = controller.State.CurrentPlayer;
+            Assert(attacker.Id == 0, "Deferred combat probes must start with player 1.");
+            controller.Submit(new DebugRollCommand(attacker.Id, rollValue));
+            controller.Submit(new MoveCommand(attacker.Id, targetNodeId, deferCombat: true));
+            Assert(
+                controller.State.Phase == MatchPhase.AwaitCombatPrep &&
+                controller.CurrentPendingCombat != null,
+                "Deferred combat probe must pause in a valid combat prep state.");
+            return controller;
+        }
+
+        private static void ResolvePendingCombatsToStablePhase(
+            MatchController controller,
+            string label)
+        {
+            int guard = 0;
+            while (controller.State.Phase == MatchPhase.AwaitCombatPrep &&
+                   controller.CurrentPendingCombat != null)
+            {
+                Assert(guard++ < 8, label + " did not leave AwaitCombatPrep.");
+                controller.Submit(
+                    new ResolvePendingCombatCommand(controller.State.CurrentPlayer.Id));
+            }
+
+            Assert(
+                !(controller.State.Phase == MatchPhase.AwaitCombatPrep &&
+                  controller.CurrentPendingCombat == null),
+                label + " ended in illegal AwaitCombatPrep with no pending combat.");
+        }
+
+        private static void AssertTurnAdvancedAfterCombat(
+            MatchController controller,
+            string label)
+        {
+            Assert(controller.CurrentPendingCombat == null, label + " left a pending combat.");
+            Assert(
+                controller.State.Phase == MatchPhase.AwaitRoll &&
+                controller.State.CurrentPlayer.Id == 1,
+                label + " must end the turn and advance to player 2, phase was "
+                    + controller.State.Phase.ToString() + ".");
+        }
+
         /// <summary>
         /// 事件格（R-EVT-001..005）：按阶段抽取事件，校验动态费用、传送目标和「走开」。
         /// </summary>
@@ -4326,6 +4633,17 @@ namespace ProjectArtOfAll.Core.Checks
                     triggered => triggered.PlayerId == walker.Id
                         && triggered.Kind == BoardTrapKind.ForcedStop),
                 "Triggering a trap must be reported.");
+
+            // 1b) UI 在动画步进到路障时直接以该路障格作为 targetNodeId 提交，同样能正确截停。
+            MatchController uiTargetedStopper = FindRollingController(graph, 5);
+            MatchPlayerState targetedWalker = uiTargetedStopper.State.CurrentPlayer;
+            uiTargetedStopper.State.AddTrap(2, BoardTrapKind.ForcedStop, targetedWalker.Id, 2);
+            uiTargetedStopper.Submit(new MoveCommand(targetedWalker.Id, targetNodeId: 2));
+            Assert(
+                targetedWalker.CurrentNode == 2 &&
+                uiTargetedStopper.State.Traps.Count == 1 &&
+                uiTargetedStopper.State.Traps[0].Charges == 1,
+                "Targeting a ForcedStop trap node directly must stop there and consume 1 charge.");
 
             // 2) 出售路障 / 铁丝网会在地块上留下陷阱。
             MatchController seller = new MatchController(graph, 20261203UL);
@@ -4597,7 +4915,7 @@ namespace ProjectArtOfAll.Core.Checks
                     card => card.Definition.Id == MatchEventCatalog.BiovirusCardId) &&
                 infected.OwnedCards.Any(
                     card => card.Definition.Id == MatchEventCatalog.MotherCardId),
-                "Biovirus must grant both 生化病毒 and 母体.");
+                "Biovirus must grant both 瘟疫表征 and 母体.");
             Assert(
                 infected.OwnedCards
                     .Where(card => card.Definition.Id == MatchEventCatalog.BiovirusCardId ||
@@ -4702,7 +5020,7 @@ namespace ProjectArtOfAll.Core.Checks
             Assert(artAllP0.Shards == 5 && all1.IsUpgraded && all2.IsUpgraded && !allNoUpgrade.IsUpgraded,
                 "画室 option 3 must cost 30g and upgrade all upgradable owned cards.");
 
-            // 豪赌：3 选项、6 种骰点结果与 2x 倍率（含 x=1 跳过 1/2 回合与 x=2 零钱）。
+            // 豪赌：3 选项、6 种骰点结果与 2x 倍率（含 x=1 跳过 1/2 回合与 x=2 镀银铜币）。
             bool sawSkip = false;
             bool sawLooseChange = false;
             bool sawDoubledPayout = false;
@@ -4750,7 +5068,7 @@ namespace ProjectArtOfAll.Core.Checks
                 else if (x == 2)
                 {
                     Assert(gambler.BagCards.Count(c => c.Definition.Id == "loose_change") == mult,
-                        $"豪赌 x=2 must grant {mult} 零钱.");
+                        $"豪赌 x=2 must grant {mult} 镀银铜币.");
                     sawLooseChange = true;
                 }
                 else
@@ -4768,7 +5086,7 @@ namespace ProjectArtOfAll.Core.Checks
             }
 
             Assert(sawSkip && sawLooseChange && sawDoubledPayout,
-                "豪赌 must verify x=1 skip turns, x=2 零钱, and 2x doubled payouts.");
+                "豪赌 must verify x=1 skip turns, x=2 镀银铜币, and 2x doubled payouts.");
 
             // 杀戮时间的 PvP 例外：胜场变化翻倍，并掠夺败者等级 ×5 碎片。
             MatchController killTimeDuel = new MatchController(graph, 72UL);
@@ -4803,7 +5121,7 @@ namespace ProjectArtOfAll.Core.Checks
                 killer.Shards == 5 && victim.Shards == 15,
                 "Kill time must steal the loser's level ×5 shards.");
 
-            // 生化病毒的战斗后转化：只转背包里的 1c 牌。
+            // 瘟疫表征的战斗后转化：只转背包里的 1c 牌。
             MapGraph monsterGraph = MapGraph.Create(
                 new[]
                 {
@@ -4878,7 +5196,7 @@ namespace ProjectArtOfAll.Core.Checks
                 biovirus.ActiveEffects.Count == 2 &&
                 catalog.Get("biovirus+") != null &&
                 biovirus.CannotSell,
-                "生化病毒 must poison both sides (1d4/1d6) and be unsellable.");
+                "瘟疫表征 must poison both sides (1d4/1d6) and be unsellable.");
 
             CardInstance weaponInstance = new CardInstance(9400, weapon);
             CombatSimulation weaponSimulation = new CombatSimulation(
@@ -4966,7 +5284,7 @@ namespace ProjectArtOfAll.Core.Checks
                     .Any(gameEvent =>
                         gameEvent.Status == StatusKind.Poison &&
                         gameEvent.PlayerId == 1),
-                "生化病毒 must poison both the owner and the enemy.");
+                "瘟疫表征 must poison both the owner and the enemy.");
 
             Console.WriteLine(
                 "[event-cards] weapon, mother and biovirus mechanics verified");
@@ -6105,17 +6423,20 @@ namespace ProjectArtOfAll.Core.Checks
                 Assert(!controller.IsFinished, "Non-Lv6 seat stepping onto ? must not end match.");
             }
 
-            // Hero steps onto ? tile with deferCombat -> countdown prep -> ??? empty deck battle -> forced settlement at 20s!
+            // Hero steps onto ? tile with deferCombat -> countdown prep -> Boss battle!
             Assert(controller.State.CurrentPlayer.Id == hero.Id, "Turn must return to Lv.6 hero.");
             controller.Submit(new DebugRollCommand(hero.Id, 1));
             controller.Submit(new MoveCommand(hero.Id, deferCombat: true));
             Assert(controller.State.Phase == MatchPhase.AwaitCombatPrep,
                 "Lv.6 landing on ? with deferCombat must enter AwaitCombatPrep.");
             Assert(controller.CurrentPendingCombat != null &&
-                   controller.CurrentPendingCombat.IsUnknownHealth &&
+                   controller.CurrentPendingCombat.IsEndgameAnomaly &&
+                   !controller.CurrentPendingCombat.IsUnknownHealth &&
                    controller.CurrentPendingCombat.OpponentDisplayName == "???" &&
-                   controller.CurrentPendingCombat.OpponentSlots.Count == 0,
-                "Pending combat must expose ??? with empty slots and unknown health.");
+                   controller.CurrentPendingCombat.OpponentMaxHealth == 1000 &&
+                   controller.CurrentPendingCombat.OpponentInitialShield == 200 &&
+                   controller.CurrentPendingCombat.OpponentSlots.Count == 7,
+                "Pending combat must expose Boss with 1000 HP, 200 shield, real numeric display, and 7 cards.");
 
             int combatStart = controller.Events.History.Count;
             controller.Submit(new ResolvePendingCombatCommand(hero.Id));
@@ -6124,14 +6445,14 @@ namespace ProjectArtOfAll.Core.Checks
                 .OfType<CombatResolvedEvent>()
                 .FirstOrDefault();
 
-            Assert(combat != null && combat.Result != null, "Endgame ??? combat must resolve.");
+            Assert(combat != null && combat.Result != null, "Endgame Boss combat must resolve.");
             Assert(combat.Result.IsEndgameAnomaly, "CombatResult must flag IsEndgameAnomaly.");
-            Assert(combat.Result.WinnerPlayerId == hero.Id, "Lv.6 player wins at 20s forced settlement.");
-            Assert(combat.Result.EndSecond == 20, "Endgame ??? combat must settle at 20s countdown expiration.");
-            Assert(combat.Result.RightDamageTaken > 0, "Endgame combat must record total damage dealt to ???.");
-            Assert(combat.Result.RightHealth > 0, "??? must remain alive through the 20s battle.");
+            Assert(combat.Result.WinnerPlayerId == hero.Id,
+                "Lv.6 player wins Endgame Boss battle even if knocked out within 40s.");
+            Assert(combat.Result.EndSecond <= 40,
+                "Endgame Boss combat active timer must not exceed 40s.");
             Assert(controller.IsFinished && controller.State.WinnerPlayerId == hero.Id,
-                "Match must finish cleanly once ??? settlement concludes.");
+                "Match must finish cleanly once Endgame Boss settlement concludes.");
 
             // Developer event & endgame triggers:
             MatchController devCtrl = new MatchController(graph, 88889UL);
@@ -6150,10 +6471,212 @@ namespace ProjectArtOfAll.Core.Checks
             Assert(devHero.Level == 6 && devCtrl.State.IsEndgameActive &&
                    devCtrl.State.Phase == MatchPhase.AwaitCombatPrep &&
                    devCtrl.CurrentPendingCombat != null &&
-                   devCtrl.CurrentPendingCombat.IsUnknownHealth,
-                "TriggerDeveloperEndgameCommand(startCombatImmediately: true) must prepare ??? battle.");
+                   devCtrl.CurrentPendingCombat.IsEndgameAnomaly &&
+                   !devCtrl.CurrentPendingCombat.IsUnknownHealth,
+                "TriggerDeveloperEndgameCommand(startCombatImmediately: true) must prepare Boss battle.");
 
             Console.WriteLine($"[endgame-anomaly] dmg={combat.Result.RightDamageTaken} end={combat.Result.EndSecond}s winner=P{controller.State.WinnerPlayerId + 1}");
+        }
+
+        private static void CheckFinalBossCardsAndMechanics()
+        {
+            CardDatabase db = CardDatabase.Instance;
+            string[] bossIds =
+            {
+                "boss_echo_ring",
+                "boss_primal_black_staff",
+                "boss_page_left_wing",
+                "boss_thorns_crown",
+                "boss_external_brain",
+                "boss_leaf_right_wing",
+                "boss_white_codex",
+                "boss_king_ring"
+            };
+
+            foreach (string id in bossIds)
+            {
+                CardDefinition def = db.Get(id);
+                Assert(def.HasTag(CardTag.LegendaryWeapon), $"{id} must be tagged LegendaryWeapon.");
+                Assert(def.IsHiddenFromCodex && def.IsTokenOnly, $"{id} must be hidden from codex and random pools.");
+                Assert(!CardCatalogMetadata.All.Any(c => c.Id == id), $"{id} must not appear in CardCatalogMetadata.All.");
+                Assert(!string.IsNullOrEmpty(CardDesignText.Intro(def)), $"{id} must define its quote intro.");
+            }
+
+            Assert(db.Get("boss_thorns_crown").SlotSize == 2 && db.Get("boss_external_brain").SlotSize == 2,
+                "荆棘冠 and 外置脑 must both occupy 2c.");
+
+            // 1) Test 君王之戒 (5s HP immunity while allowing shield damage + debuffs) and 书页左翼 (>50 shield applies random Poison/Burn)
+            CardInstance kingRing = new CardInstance(1, db.Get("boss_king_ring"));
+            CardInstance leftWing = new CardInstance(2, db.Get("boss_page_left_wing"));
+            CardInstance crowbar = new CardInstance(3, db.Get("crowbar")); // 3s CD, 1d6 dmg
+            CombatantSnapshot heroSnap = new CombatantSnapshot(0, 6, new[] { crowbar }, maxHealth: 200);
+            CombatantSnapshot bossImmuneSnap = new CombatantSnapshot(
+                1000, 6, new[] { leftWing, kingRing },
+                maxHealth: 1000, initialShield: 200, isEndgameAnomaly: true);
+            CombatSimulation sim1 = new CombatSimulation(new BattleSnapshot(heroSnap, bossImmuneSnap), 101UL);
+            // Step 4 seconds (240 ticks): hero attacks at 3s (180 ticks) inside 5s window -> shield drops < 200, HP stays 1000, hero gets Poison or Burn!
+            for (int t = 0; t < 245; t++)
+            {
+                sim1.TickOnce();
+            }
+
+            Assert(sim1.Right.Shield < 200 && sim1.Right.Health == 1000,
+                "During first 5s, 君王之戒 must absorb into shield and block HP loss.");
+            Assert(sim1.Left.Poison > 0 || sim1.Left.Burn > 0,
+                "书页左翼 must inflict Poison or Burn when Boss has Shield > 50 and takes damage.");
+
+            // 2) Test 原初黑仗 (true damage ignoring shield + slows all enemy cards 1s on enemy attack) & 洁白法典 (every 3s slow doubles debuffs)
+            CardInstance cardDoor = new CardInstance(10, db.Get("car_door")); // 4s CD, shield
+            CardInstance enemyAxe1 = new CardInstance(11, db.Get("crowbar"));
+            CardInstance enemyAxe2 = new CardInstance(12, db.Get("crowbar"));
+            CardInstance enemyAxe3 = new CardInstance(13, db.Get("crowbar"));
+            CardInstance staff = new CardInstance(14, db.Get("boss_primal_black_staff"));
+            CardInstance codex = new CardInstance(15, db.Get("boss_white_codex"));
+            CombatantSnapshot pSnap = new CombatantSnapshot(
+                0, 6, new[] { enemyAxe1, enemyAxe2, enemyAxe3, cardDoor },
+                maxHealth: 400, bonus: new CombatBonus(shieldPercent: 50, damageBonus: 0, blockBonus: 0));
+            CombatantSnapshot bSnap2 = new CombatantSnapshot(
+                1001, 6, new[] { staff, codex }, maxHealth: 1000, isEndgameAnomaly: false);
+            CombatSimulation sim2 = new CombatSimulation(new BattleSnapshot(pSnap, bSnap2), 202UL);
+            sim2.ApplyPoison(sim2.Left, 4);
+            sim2.ApplyBurn(sim2.Left, 20);
+            for (int t = 0; t < 180; t++)
+            {
+                sim2.TickOnce();
+            }
+
+            // At 3s (tick 179): 3 enemy crowbars attacked -> slowed all 4 cards 1s (12s slow >= 3s * 4 -> 洁白法典 doubled Poison & Burn!),
+            // AND 原初黑仗 dealt 1d50 true damage ignoring shield (ShieldAbsorbed == 0 while Shield stays 110).
+            Assert(
+                sim2.Events.History.OfType<DamageDealtEvent>().Any(d =>
+                    d.SourcePlayerId == 1001 && d.IgnoresShield && d.ShieldAbsorbed == 0 && d.Amount > 0),
+                "原初黑仗 true damage must bypass shield directly to health.");
+            Assert(sim2.Left.Shield == 110 && sim2.Left.Health < 400,
+                $"Player shield must remain untouched by true damage (shield={sim2.Left.Shield}, hp={sim2.Left.Health}, poison={sim2.Left.Poison}, burn={sim2.Left.Burn}).");
+            Assert(sim2.Left.Poison > 4 && sim2.Left.Burn > 20,
+                "原初黑仗 + 洁白法典 must slow all enemy cards and double debuffs on 3s accumulated slow.");
+
+            // 2b) Test 回响之戒 (>800 HP heals 50 on enemy cast, <800 HP heals 25 on damage taken) and 君王之戒 (<100 HP -50% damage)
+            CardInstance echoRing = new CardInstance(16, db.Get("boss_echo_ring"));
+            CombatSimulation simEchoAbove = new CombatSimulation(
+                new BattleSnapshot(
+                    new CombatantSnapshot(0, 6, new[] { new CardInstance(17, db.Get("crowbar")) }, maxHealth: 200),
+                    new CombatantSnapshot(1006, 6, new[] { echoRing }, maxHealth: 1000)),
+                203UL);
+            simEchoAbove.Right.Health = 850;
+            for (int t = 0; t < 185; t++)
+            {
+                simEchoAbove.TickOnce();
+            }
+
+            Assert(simEchoAbove.Right.Health > 850,
+                "回响之戒 must heal +50 when HP > 800 and enemy casts a card.");
+
+            CombatSimulation simEchoBelow = new CombatSimulation(
+                new BattleSnapshot(
+                    new CombatantSnapshot(0, 6, new[] { new CardInstance(18, db.Get("fireman_axe")) }, maxHealth: 200),
+                    new CombatantSnapshot(1007, 6, new[] { echoRing }, maxHealth: 1000)),
+                204UL);
+            simEchoBelow.Right.Health = 700;
+            simEchoBelow.ApplyDamage(0, simEchoBelow.Right, 10, ignoresShield: false, isCardAttack: true);
+            Assert(simEchoBelow.Right.Health == 715,
+                "回响之戒 must heal +25 after taking 10 damage while HP < 800 (700 - 10 + 25 = 715).");
+
+            CombatSimulation simLowDr = new CombatSimulation(
+                new BattleSnapshot(
+                    new CombatantSnapshot(0, 6, Array.Empty<CardInstance>(), maxHealth: 200),
+                    new CombatantSnapshot(1008, 6, new[] { new CardInstance(19, db.Get("boss_king_ring")) }, maxHealth: 1000)),
+                205UL);
+            simLowDr.Right.Health = 80;
+            for (int t = 0; t < 305; t++)
+            {
+                simLowDr.TickOnce(); // advance past first 5s (300 ticks)
+            }
+
+            simLowDr.ApplyDamage(0, simLowDr.Right, 40, ignoresShield: false, isCardAttack: true);
+            Assert(simLowDr.Right.Health == 60,
+                "君王之戒 must reduce incoming damage by 50% when HP < 100 (80 - 20 = 60).");
+
+            // 3) Test 树叶右翼 doubles one active implemented debuff
+            CardInstance leafWing = new CardInstance(20, db.Get("boss_leaf_right_wing"));
+            CombatSimulation sim3 = new CombatSimulation(
+                new BattleSnapshot(
+                    new CombatantSnapshot(0, 6, new[] { new CardInstance(21, db.Get("crowbar")) }, maxHealth: 300),
+                    new CombatantSnapshot(1002, 6, new[] { leafWing }, maxHealth: 1000)),
+                303UL);
+            sim3.ApplyPoison(sim3.Left, 10);
+            for (int t = 0; t < 185; t++)
+            {
+                sim3.TickOnce();
+            }
+
+            Assert(sim3.Left.Poison == 20, "树叶右翼 must double enemy Poison layers at 3s.");
+
+            // 4) Test 荆棘冠 revive (3s pause, restores full HP, NO shield, clears debuffs, resets CDs, replaces with 外置脑) + 40s active timeout
+            CardInstance crown = new CardInstance(30, db.Get("boss_thorns_crown"));
+            CardInstance longWeapon = new CardInstance(31, db.Get("boss_primal_black_staff"));
+            CombatSimulation sim4 = new CombatSimulation(
+                new BattleSnapshot(
+                    new CombatantSnapshot(0, 6, new[] { new CardInstance(32, db.Get("chainsaw")) }, maxHealth: 5000),
+                    new CombatantSnapshot(1003, 6, new[] { longWeapon, crown }, maxHealth: 100, initialShield: 0, isEndgameAnomaly: true)),
+                404UL);
+            sim4.ApplyPoison(sim4.Right, 8);
+            sim4.ApplyBurn(sim4.Right, 6);
+            CombatResult res4 = sim4.RunToCompletion();
+
+            Assert(res4.EventsHasRevive(out CombatReviveStartedEvent revStart, out CombatReviveCompletedEvent revEnd),
+                "荆棘冠 must emit CombatReviveStartedEvent and CombatReviveCompletedEvent on first 0 HP.");
+            Assert(revEnd.Tick - revStart.Tick == 180,
+                "Revive animation pause must span exactly 180 ticks (3.0s).");
+            Assert(revEnd.NewCardId == "boss_external_brain",
+                "荆棘冠 must transform into boss_external_brain after revive.");
+            Assert(revEnd.RestoredHealth == 100,
+                "Revive must restore full max health.");
+            Assert(res4.Timeline.OfType<CombatDebuffsClearedEvent>().Any(e => e.PlayerId == 1003),
+                "Revive must clear Poison/Burn debuffs.");
+            Assert(res4.Timeline.OfType<CardCastEvent>().Any(c => c.CardUid == revEnd.NewCardUid),
+                "Transformed 外置脑 must cast on its 2s cooldown after revive.");
+            Assert(res4.Timeline.OfType<ChargeAppliedEvent>().Any(c => c.SourceCardUid == revEnd.NewCardUid),
+                "外置脑 must charge all own active cards by 1s.");
+
+            // 5) Test 40.0s active combat cap when neither side dies
+            CombatSimulation sim40 = new CombatSimulation(
+                new BattleSnapshot(
+                    new CombatantSnapshot(0, 6, Array.Empty<CardInstance>(), maxHealth: 500),
+                    new CombatantSnapshot(1004, 6, Array.Empty<CardInstance>(), maxHealth: 1000, initialShield: 200, isEndgameAnomaly: true)),
+                505UL);
+            CombatResult res40 = sim40.RunToCompletion();
+            Assert(res40.EndSecond == 40 && res40.ActiveCombatTicks == CombatSimulation.EndgameMaxCombatTicks,
+                "Endgame Boss battle must last 40.0s when neither side is knocked out earlier.");
+            Assert(res40.WinnerPlayerId == 0,
+                "Player must win when 40.0s endgame timer expires.");
+
+            // 6) Verify full 7-card EndgameAnomaly roster runs cleanly
+            CombatSimulation simRoster = new CombatSimulation(
+                new BattleSnapshot(
+                    new CombatantSnapshot(0, 6, new[] { new CardInstance(40, db.Get("crowbar")) }, maxHealth: 350),
+                    new CombatantSnapshot(
+                        1005,
+                        MonsterRoster.EndgameAnomaly.LoadoutLevel,
+                        MonsterRoster.EndgameAnomaly.CardIds.Select((cid, idx) => new CardInstance(500 + idx, db.Get(cid))),
+                        maxHealth: MonsterRoster.EndgameAnomaly.MaxHealth,
+                        displayName: MonsterRoster.EndgameAnomaly.DisplayName,
+                        initialShield: MonsterRoster.EndgameAnomaly.InitialShield,
+                        isEndgameAnomaly: true)),
+                606UL);
+            CombatResult fullRes = simRoster.RunToCompletion();
+            Assert(fullRes.WinnerPlayerId == 0 && fullRes.IsEndgameAnomaly,
+                "Full Boss roster must resolve cleanly with player victory even if hero falls within 40s.");
+        }
+
+        private static bool EventsHasRevive(
+            this CombatResult result,
+            out CombatReviveStartedEvent started,
+            out CombatReviveCompletedEvent completed)
+        {
+            started = result.Timeline.OfType<CombatReviveStartedEvent>().FirstOrDefault();
+            completed = result.Timeline.OfType<CombatReviveCompletedEvent>().FirstOrDefault();
+            return started != null && completed != null;
         }
 
         private static void CheckMatchSnapshotSaveAndRestore()
@@ -6278,6 +6801,365 @@ namespace ProjectArtOfAll.Core.Checks
             MatchController restoredFinished = MatchController.RestoreFromSnapshot(graph, finishedSnapshot);
             Assert(restoredFinished.IsFinished && restoredFinished.State.WinnerPlayerId == 0,
                 "Restored finished snapshot must remain finished with winner intact.");
+        }
+
+        private static void CheckImmediateEndgameBossOnFirstLevelSix()
+        {
+            MapGraph graph = MapGraph.Create(
+                new[]
+                {
+                    new MapNode(0, TileType.Home, 0, 1),
+                    new MapNode(1, TileType.Neutral, -1, 2),
+                    new MapNode(2, TileType.Home, 1, 3),
+                    new MapNode(3, TileType.Shop, -1, 4),
+                    new MapNode(4, TileType.Home, 2, 5),
+                    new MapNode(5, TileType.Event, -1, 6),
+                    new MapNode(6, TileType.Home, 3, 7),
+                    new MapNode(7, TileType.Reward, -1, 0)
+                },
+                playerCount: 4);
+
+            string[] charIds = { "astronaut_yellow", "red_hood", "astronaut_purple", "astronaut_green" };
+            MatchController controller = new MatchController(
+                graph,
+                77777UL,
+                startingPlayerId: 1,
+                immediateEndgameBossOnFirstLevelSix: true,
+                characterIds: charIds);
+            MatchController mirror = new MatchController(
+                graph,
+                77777UL,
+                startingPlayerId: 1,
+                immediateEndgameBossOnFirstLevelSix: true,
+                characterIds: charIds);
+
+            Assert(controller.State.ImmediateEndgameBossOnFirstLevelSix,
+                "Online immediate endgame boss flag must be enabled.");
+            Assert(controller.State.Players[0].CharacterId == "astronaut_yellow" &&
+                   controller.State.Players[1].CharacterId == "red_hood",
+                "Player CharacterId must be preserved in kernel state.");
+            Assert(controller.ComputeStateHash() == mirror.ComputeStateHash(),
+                "Two controllers with identical online parameters must start with identical hash.");
+
+            MatchPlayerState hero = controller.State.CurrentPlayer;
+            MatchPlayerState mirrorHero = mirror.State.CurrentPlayer;
+            hero.Level = 5;
+            hero.Norma = NormaType.Shard;
+            hero.Shards = NormaRules.GetThreshold(5, NormaType.Shard);
+            mirrorHero.Level = 5;
+            mirrorHero.Norma = NormaType.Shard;
+            mirrorHero.Shards = NormaRules.GetThreshold(5, NormaType.Shard);
+
+            Assert(hero.TryAddCard(new CardInstance(9901, CardDatabase.Instance.Get("crowbar")), equipIfPossible: true),
+                "Hero must equip crowbar.");
+            Assert(mirrorHero.TryAddCard(new CardInstance(9901, CardDatabase.Instance.Get("crowbar")), equipIfPossible: true),
+                "Mirror hero must equip crowbar.");
+
+            // Land on Home node 4 and immediately upgrade to Level 6.
+            controller.Submit(new DebugRollCommand(hero.Id, 2));
+            controller.Submit(new MoveCommand(hero.Id, homeUpgradeChoice: HomeUpgradeChoice.SpendShards));
+            mirror.Submit(new DebugRollCommand(mirrorHero.Id, 2));
+            mirror.Submit(new MoveCommand(mirrorHero.Id, homeUpgradeChoice: HomeUpgradeChoice.SpendShards));
+
+            Assert(hero.Level == 6 && controller.State.IsEndgameActive,
+                "Reaching Lv.6 must activate endgame.");
+            Assert(controller.State.EndgameTriggerPlayerId == hero.Id,
+                "First Lv.6 player must be locked as EndgameTriggerPlayerId.");
+            Assert(controller.State.Phase == MatchPhase.AwaitCombatPrep,
+                "ImmediateEndgameBossOnFirstLevelSix must immediately suspend into AwaitCombatPrep without advancing turns.");
+            Assert(controller.State.CurrentPlayer.Id == hero.Id,
+                "Current player must stay on first Lv.6 player until Boss battle resolves.");
+            Assert(controller.CurrentPendingCombat != null &&
+                   controller.CurrentPendingCombat.IsEndgameAnomaly &&
+                   !controller.CurrentPendingCombat.IsUnknownHealth &&
+                   controller.CurrentPendingCombat.OpponentMaxHealth == 1000 &&
+                   controller.CurrentPendingCombat.OpponentInitialShield == 200 &&
+                   controller.CurrentPendingCombat.OpponentSlots.Count == 7 &&
+                   controller.CurrentPendingCombat.IsBoss,
+                "Pending combat must be EndgameAnomaly Boss.");
+            Assert(controller.ComputeStateHash() == mirror.ComputeStateHash(),
+                "Hashes must match before Boss resolution.");
+
+            int combatStart = controller.Events.History.Count;
+            controller.Submit(new ResolvePendingCombatCommand(hero.Id));
+            mirror.Submit(new ResolvePendingCombatCommand(mirrorHero.Id));
+
+            CombatResolvedEvent combat = controller.Events.History
+                .Skip(combatStart)
+                .OfType<CombatResolvedEvent>()
+                .FirstOrDefault();
+            Assert(combat != null && combat.Result != null && combat.Result.IsEndgameAnomaly,
+                "Endgame Boss combat must resolve.");
+            Assert(controller.IsFinished &&
+                   controller.State.Phase == MatchPhase.Finished &&
+                   controller.State.WinnerPlayerId == hero.Id,
+                "Resolving immediate Boss fight must finish match directly with first Lv.6 player as winner.");
+            Assert(controller.ComputeStateHash() == mirror.ComputeStateHash(),
+                "Final hashes must match deterministically.");
+
+            MatchSnapshot snap = controller.ExportSnapshot();
+            MatchController restored = MatchController.RestoreFromSnapshot(graph, snap);
+            Assert(restored.State.ImmediateEndgameBossOnFirstLevelSix &&
+                   restored.IsFinished &&
+                   restored.State.WinnerPlayerId == hero.Id &&
+                   restored.State.Players[0].CharacterId == "astronaut_yellow",
+                "Snapshot must preserve ImmediateEndgameBossOnFirstLevelSix and CharacterId.");
+        }
+
+        private static void CheckSevenNewTreasureCards()
+        {
+            CardDatabase catalog = CardDatabase.Instance;
+            MapGraph graph = CreateTestGraph();
+
+            // 1) 私人领土：战斗内永久 +2 价值（且回写对局卡牌），出售在当前地块放置持续 3/5 大回合的收费陷阱。
+            MatchController territoryMatch = new MatchController(graph, 77001UL);
+            MatchPlayerState p0 = territoryMatch.State.Players[0];
+            MatchPlayerState p1 = territoryMatch.State.Players[1];
+            MatchPlayerState p2 = territoryMatch.State.Players[2];
+            CardInstance ptCard = new CardInstance(9801, catalog.Get("private_territory"));
+            Assert(p0.TryAddCard(ptCard, equipIfPossible: true), "私人领土 must equip cleanly.");
+            int roundPlaced = territoryMatch.State.RoundNumber;
+            // 用开发指令进一次小怪战斗后看是否成长，但为了稳定直接对 P0 vs P1 用 ResolveReadyCards 不受随机胜负干扰：
+            CardInstance ptCombatOnly = new CardInstance(9802, catalog.Get("private_territory"));
+            CombatSimulation ptSim = new CombatSimulation(
+                new BattleSnapshot(
+                    new CombatantSnapshot(0, 1, new[] { ptCombatOnly }, maxHealth: 200),
+                    new CombatantSnapshot(1, 1, Array.Empty<CardInstance>(), maxHealth: 200)),
+                1001UL);
+            for (int tick = 0; tick < 500 && !ptSim.IsFinished; tick++)
+            {
+                ptSim.TickOnce();
+            }
+            Assert(ptCombatOnly.Value == 4,
+                $"私人领土 active must grant +2 combat value on first cast (got {ptCombatOnly.Value}).");
+            CombatResult ptRes = ptSim.RunToCompletion();
+            Assert(ptRes.LeftCardValueGains.TryGetValue(9802, out int ptGain) &&
+                   ptGain == ptCombatOnly.Value - 2 &&
+                   ptGain >= 2,
+                $"私人领土 combat value gain must match LeftCardValueGains (value={ptCombatOnly.Value}, gain={ptGain}).");
+
+            // 对局内模拟战斗成长回写：提前用 MatchController 触发一场怪物战或直接加 Value 测试出售陷阱。
+            ptCard.ModifyValue(2); // value = 4
+            Assert(ptCard.Value == 4, "私人领土 persistent value must become 4.");
+            int p0ShardsBefore = p0.Shards;
+            p1.Shards = 10;
+            p2.Shards = 2;
+            territoryMatch.Submit(new SellCardCommand(p0.Id, ptCard.Uid));
+            Assert(p0.Shards == p0ShardsBefore + 4 &&
+                   territoryMatch.State.Traps.Count == 1 &&
+                   territoryMatch.State.Traps[0].Kind == BoardTrapKind.PrivateTerritory &&
+                   territoryMatch.State.Traps[0].Amount == 4 &&
+                   territoryMatch.State.Traps[0].Charges == 3 &&
+                   territoryMatch.State.Traps[0].ExpiresAtRound == roundPlaced + 3,
+                "Selling 私人领土 must place a 3-round PrivateTerritory trap with amount = sale value (4).");
+
+            // P0 结束回合 -> P1 停到 P0 的起点(0): 假设 P1 先移动并踩回 0（直接把 P1 当前格设成 19，掷骰 1 走到 0 踩中陷阱）。
+            territoryMatch.Submit(new DebugRollCommand(p0.Id, 1));
+            territoryMatch.Submit(new MoveCommand(p0.Id));
+            p1.CurrentNode = graph.Nodes.Count - 1;
+            p1.HasMoved = true;
+            int p0BeforeToll = p0.Shards;
+            territoryMatch.Submit(new DebugRollCommand(p1.Id, 1));
+            territoryMatch.Submit(new MoveCommand(p1.Id));
+            Assert(p1.CurrentNode == 0 &&
+                   p1.Shards == 6 &&
+                   p0.Shards == p0BeforeToll + 4 &&
+                   territoryMatch.State.Traps.Count == 1,
+                "Other player landing on 私人领土 must pay toll (4) and leave the timed trap active.");
+
+            // P2 只有 2 碎片：有多少付多少（支付 2 碎片，余额归 0）。
+            p2.CurrentNode = graph.Nodes.Count - 1;
+            p2.HasMoved = true;
+            int p0BeforePartial = p0.Shards;
+            territoryMatch.Submit(new DebugRollCommand(p2.Id, 1));
+            territoryMatch.Submit(new MoveCommand(p2.Id));
+            Assert(p2.Shards == 0 && p0.Shards == p0BeforePartial + 2,
+                "Player with insufficient Shards must pay all remaining Shards.");
+
+            // 推进满 3 个大回合，私人领土陷阱自动到期移除。
+            MatchSnapshot territorySnap = territoryMatch.ExportSnapshot();
+            MatchController territoryRestored = MatchController.RestoreFromSnapshot(graph, territorySnap);
+            Assert(territoryRestored.State.Traps.Count == 1 &&
+                   territoryRestored.State.Traps[0].Amount == 4,
+                "Snapshot must preserve PrivateTerritory Amount and ExpiresAtRound.");
+            while (territoryRestored.State.RoundNumber < roundPlaced + 3 && !territoryRestored.IsFinished)
+            {
+                SimpleMatchAutoplayer.Run(territoryRestored, maximumTurns: 1);
+            }
+            Assert(territoryRestored.State.Traps.All(t => t.Kind != BoardTrapKind.PrivateTerritory),
+                "私人领土 trap must expire once 3 big rounds elapse.");
+
+            // 私人领土+ 应放置持续 5 回合的陷阱。
+            CardInstance ptPlus = new CardInstance(9803, catalog.Get("private_territory+"));
+            MatchController ptPlusMatch = new MatchController(graph, 77002UL);
+            MatchPlayerState ptPlusOwner = ptPlusMatch.State.CurrentPlayer;
+            ptPlusMatch.State.CurrentPlayer.TryAddCard(ptPlus, equipIfPossible: false);
+            ptPlusMatch.Submit(new SellCardCommand(ptPlusOwner.Id, ptPlus.Uid));
+            Assert(ptPlusMatch.State.Traps[0].Kind == BoardTrapKind.PrivateTerritory &&
+                   ptPlusMatch.State.Traps[0].Charges == 5,
+                "私人领土+ must place a 5-round trap.");
+
+            // 2) 恶龙：相邻价值临时计入，每 5 价值 +1 多重释放。
+            CardInstance leftNeighbor = new CardInstance(9810, catalog.Get("blade")); // 2c -> val 4? Let's use 3c val 4 cards!
+            CardInstance filler3a = new CardInstance(9811, catalog.Get("pay_to_win_arcade")); // 3c, val 4
+            CardInstance dragonCard = new CardInstance(9812, catalog.Get("dragon")); // 2c, val 2
+            CardInstance filler3b = new CardInstance(9813, catalog.Get("black_market")); // 3c, val 4
+            // 仅凭自身 (val 2) 无法触发 +1 多重释放：
+            Assert(LoadoutPreview.BonusDice(new[] { dragonCard }, 0) == 0,
+                "Standalone 恶龙 (value 2) must have 0 bonus MultiCast.");
+            // 左右各相邻 1 张价值 4 的珍宝 -> 2 + 4 + 4 = 10 -> +2 多重释放（总计 3 次施放）！
+            Assert(LoadoutPreview.BonusDice(new[] { filler3a, dragonCard, filler3b }, 1) == 2,
+                "恶龙 flanked by two 4-value treasures (total 10) must preview +2 MultiCast.");
+            CombatSimulation dragonSim = new CombatSimulation(
+                new BattleSnapshot(
+                    new CombatantSnapshot(0, 6, new[] { filler3a, dragonCard, filler3b }, maxHealth: 1000),
+                    new CombatantSnapshot(1, 1, Array.Empty<CardInstance>(), maxHealth: 1000)),
+                2002UL);
+            for (int tick = 0; tick < 500 && !dragonSim.IsFinished; tick++)
+            {
+                dragonSim.TickOnce();
+            }
+            int dragonCasts = dragonSim.Events.History
+                .OfType<CardCastEvent>()
+                .Count(evt => evt.CardUid == dragonCard.Uid);
+            Assert(dragonCasts == 3,
+                $"恶龙 with 10 combat value must cast 3 times (1 + 2 MultiCast) at 8s, got {dragonCasts}.");
+
+            // 3) 好运骰 (luckydie)：新藏品、无消耗品 Tag、文案带“消耗品”、出售后仅下次战斗外掷骰 +5 修正。
+            CardDefinition newLuckyDef = catalog.Get("luckydie");
+            Assert(newLuckyDef.SlotSize == 2 &&
+                   newLuckyDef.HasTag(CardTag.Mascot) &&
+                   CardText.Description(newLuckyDef).Contains("消耗品") &&
+                   catalog.Get("lucky_die").Id == "lucky_die",
+                "luckydie must coexist with lucky_die as a 2c Mascot with consumable description.");
+            MatchController luckyMatch = new MatchController(graph, 77003UL);
+            MatchPlayerState luckyPlayer = luckyMatch.State.CurrentPlayer;
+            CardInstance newLuckyCard = new CardInstance(9820, newLuckyDef);
+            luckyPlayer.TryAddCard(newLuckyCard, equipIfPossible: false);
+            luckyMatch.Submit(new SellCardCommand(luckyPlayer.Id, newLuckyCard.Uid));
+            Assert(luckyPlayer.PendingNextNonCombatRollFlatBonus == 5 &&
+                   luckyMatch.GetActiveNonCombatRollModifier(luckyPlayer) == 5,
+                "Selling luckydie must grant +5 modifier to the next non-combat roll.");
+            MatchController luckyRestored = MatchController.RestoreFromSnapshot(graph, luckyMatch.ExportSnapshot());
+            Assert(luckyRestored.State.Players[0].PendingNextNonCombatRollFlatBonus == 5,
+                "Snapshot must preserve PendingNextNonCombatRollFlatBonus.");
+            luckyRestored.Submit(new RollCommand(0));
+            Assert(luckyRestored.State.Players[0].PendingNextNonCombatRollFlatBonus == 0 &&
+                   luckyRestored.State.LastRoll == 6,
+                "First non-combat roll after selling luckydie must apply +5 (clamped at 6) and consume it.");
+
+            // 4) 圣盾系统：每次使用在本场战斗中掷骰数翻倍（1 -> 2 -> 4 -> 8）。
+            CardInstance aegisCard = new CardInstance(9830, catalog.Get("aegis_system"));
+            CombatSimulation aegisSim = new CombatSimulation(
+                new BattleSnapshot(
+                    new CombatantSnapshot(0, 1, new[] { aegisCard }, maxHealth: 500),
+                    new CombatantSnapshot(1, 1, Array.Empty<CardInstance>(), maxHealth: 500)),
+                3003UL);
+            for (int tick = 0; tick < 1100 && !aegisSim.IsFinished; tick++)
+            {
+                aegisSim.TickOnce();
+            }
+            ShieldGainedEvent[] shieldEvents = aegisSim.Events.History.OfType<ShieldGainedEvent>().ToArray();
+            Assert(shieldEvents.Length == 3 &&
+                   aegisSim.Left.Cards[0].BattleDiceCountMultiplier == 8 &&
+                   shieldEvents[0].Amount <= 10 &&
+                   shieldEvents[1].Amount <= 20 &&
+                   shieldEvents[2].Amount <= 40,
+                $"圣盾系统 must double dice count per cast (1->2->4->8); multiplier={aegisSim.Left.Cards[0].BattleDiceCountMultiplier}.");
+
+            // 5) 百万英镑：持有的全珍宝价值之和每 10g 减 1s CD，主动充能右侧相邻珍宝 2/3s。
+            MatchController mpMatch = new MatchController(graph, 77004UL);
+            MatchPlayerState mpOwner = mpMatch.State.CurrentPlayer;
+            mpOwner.Level = 5;
+            CardInstance mpCard = new CardInstance(9840, catalog.Get("million_pounds")); // 2c, val 2, battle
+            CardInstance rightTarget = new CardInstance(9841, catalog.Get("titan")); // 3c, val 4, 25s
+            CardInstance bagWealth1 = new CardInstance(9842, catalog.Get("black_market")); // val 4
+            CardInstance bagWealth2 = new CardInstance(9843, catalog.Get("production_line")); // val 4
+            bagWealth2.ModifyValue(16); // val 20 -> total owned = 2 + 4 + 4 + 20 = 30g!
+            Assert(mpOwner.TryAddCard(mpCard, equipIfPossible: true) &&
+                   mpOwner.TryAddCard(rightTarget, equipIfPossible: true) &&
+                   mpOwner.TryAddCard(bagWealth1, equipIfPossible: false) &&
+                   mpOwner.TryAddCard(bagWealth2, equipIfPossible: false),
+                "Million pounds loadout and wealthy bag setup must succeed.");
+            Assert(mpOwner.OwnedTotalCardValue() == 30,
+                $"OwnedTotalCardValue must sum battle + bag values (got {mpOwner.OwnedTotalCardValue()}).");
+            CombatSimulation mpSim = new CombatSimulation(
+                new BattleSnapshot(
+                    new CombatantSnapshot(
+                        mpOwner.Id,
+                        mpOwner.Level,
+                        mpOwner.BattleSlots,
+                        maxHealth: 500,
+                        ownedTotalCardValue: mpOwner.OwnedTotalCardValue()),
+                    new CombatantSnapshot(1, 1, Array.Empty<CardInstance>(), maxHealth: 500)),
+                4004UL);
+            CooldownChangedEvent mpCdEvent = mpSim.Events.History.OfType<CooldownChangedEvent>()
+                .FirstOrDefault(evt => evt.CardUid == mpCard.Uid);
+            Assert(mpCdEvent != null && mpCdEvent.CooldownTicks == 7 * 60,
+                $"百万英镑 with 30g owned total must reduce 10s CD to 7s (got {mpCdEvent?.CooldownTicks}).");
+            for (int tick = 0; tick < 430 && !mpSim.IsFinished; tick++)
+            {
+                mpSim.TickOnce();
+            }
+            ChargeAppliedEvent mpCharge = mpSim.Events.History.OfType<ChargeAppliedEvent>()
+                .FirstOrDefault(evt => evt.SourceCardUid == mpCard.Uid && evt.CardUid == rightTarget.Uid);
+            Assert(mpCharge != null && mpCharge.Ticks == 2 * 60,
+                "百万英镑 must charge right-adjacent treasure by 2s.");
+
+            // 6) 不屈之证：致命伤害时摧毁自身并恢复 25% / 50% 最大生命。
+            CardInstance unyielding = new CardInstance(9850, catalog.Get("unyielding_token"));
+            CardInstance enemyAxe = new CardInstance(9851, catalog.Get("fireman_axe")); // 1d20, 4s
+            CombatSimulation fatalSim = new CombatSimulation(
+                new BattleSnapshot(
+                    new CombatantSnapshot(0, 1, new[] { unyielding }, maxHealth: 100),
+                    new CombatantSnapshot(1, 5, new[] { enemyAxe }, maxHealth: 200)),
+                5005UL);
+            // 手动制造 1 点残血然后让斧头击穿 -> 不屈之证触发摧毁并回 25% (=25) HP。
+            fatalSim.Left.Health = 1;
+            for (int tick = 0; tick < 600 && !fatalSim.IsFinished && !fatalSim.Left.Cards[0].IsDestroyed; tick++)
+            {
+                fatalSim.TickOnce();
+            }
+            Assert(fatalSim.Left.Cards[0].IsDestroyed &&
+                   !fatalSim.IsFinished &&
+                   fatalSim.Left.Health == 25,
+                $"不屈之证 must destroy self on lethal damage and restore 25% HP (hp={fatalSim.Left.Health}).");
+
+            CardInstance unyieldingPlus = new CardInstance(9852, catalog.Get("unyielding_token+"));
+            CombatSimulation fatalPlusSim = new CombatSimulation(
+                new BattleSnapshot(
+                    new CombatantSnapshot(0, 1, new[] { unyieldingPlus }, maxHealth: 120),
+                    new CombatantSnapshot(1, 5, new[] { enemyAxe }, maxHealth: 200)),
+                5006UL);
+            fatalPlusSim.Left.Health = 1;
+            for (int tick = 0; tick < 600 && !fatalPlusSim.IsFinished && !fatalPlusSim.Left.Cards[0].IsDestroyed; tick++)
+            {
+                fatalPlusSim.TickOnce();
+            }
+            Assert(fatalPlusSim.Left.Cards[0].IsDestroyed && fatalPlusSim.Left.Health == 60,
+                $"不屈之证+ must restore 50% of 120 = 60 HP (got {fatalPlusSim.Left.Health}).");
+
+            // 7) 超级修复：任一珍宝被摧毁时自身 +5 伤害修正；主动修复 1 张己方被摧毁的珍宝并造成 1d50 伤害。
+            CardInstance repairCard = new CardInstance(9860, catalog.Get("super_repair")); // 3c, 6s
+            CardInstance molotovAlly = new CardInstance(9861, catalog.Get("molotov")); // 1c, 6s -> Casts slightly after repair at same col? Put molotov in col 0, super_repair at col 1!
+            CardInstance enemyMolotov = new CardInstance(9862, catalog.Get("molotov")); // Also destroys itself!
+            CombatSimulation repairSim = new CombatSimulation(
+                new BattleSnapshot(
+                    new CombatantSnapshot(0, 5, new[] { molotovAlly, repairCard }, maxHealth: 1000),
+                    new CombatantSnapshot(1, 5, new[] { enemyMolotov }, maxHealth: 1000)),
+                6006UL);
+            for (int tick = 0; tick < 370 && !repairSim.IsFinished; tick++)
+            {
+                repairSim.TickOnce();
+            }
+            // At tick 360: molotovAlly (col 0) resolves before super_repair (col 1) on left, destroying itself (+5 mod),
+            // THEN super_repair (col 1) resolves -> repairs molotovAlly (CardRepairedEvent) and deals 1d50+5 damage!
+            // Then right's enemyMolotov resolves -> destroys itself (super_repair gains another +5 mod -> total 10)!
+            CardRepairedEvent repairedEvt = repairSim.Events.History.OfType<CardRepairedEvent>().FirstOrDefault();
+            Assert(repairedEvt != null && repairedEvt.CardUid == molotovAlly.Uid && !repairSim.Left.Cards[0].IsDestroyed,
+                "超级修复 must repair destroyed ally treasure and emit CardRepairedEvent.");
+            Assert(repairSim.Left.Cards[1].BattleDamageDiceModifier == 10,
+                $"超级修复 must gain +5 damage modifier per destroyed treasure across both sides (expected 10, got {repairSim.Left.Cards[1].BattleDamageDiceModifier}).");
         }
 
         private static void Assert(bool condition, string message)

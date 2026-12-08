@@ -828,9 +828,16 @@ namespace ProjectArtOfAll.Core.Match
                 case EffectOp.ModifyValue:
                     return 0.4;
                 case EffectOp.ModifyDiceCount:
+                case EffectOp.DoubleDiceCount:
                     return 2.0;
+                case EffectOp.ModifyDamageDiceModifier:
+                    return average * 1.1;
                 case EffectOp.ModifyShieldBonus:
                     return 1.0;
+                case EffectOp.RepairCard:
+                    return 1.5;
+                case EffectOp.DestroySelfAndHealPercent:
+                    return average * 0.15;
                 case EffectOp.GainShards:
                     return average * 1.5;
                 default:

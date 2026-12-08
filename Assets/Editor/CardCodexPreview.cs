@@ -67,7 +67,7 @@ public static class CardCodexPreview
         InvokeButton(view.gameObject, "Close");
         bool closed = !view.IsOpen;
 
-        int expectedAll = ProjectArtOfAll.Core.Cards.CardDatabase.Instance.AllDefinitions.Count;
+        int expectedAll = ProjectArtOfAll.Core.Cards.CardCatalogMetadata.All.Count;
         if (all != expectedAll || eventCount != 4 || size3Count <= 0 || diseaseCount != 3 || !closed)
         {
             Debug.LogError(
@@ -121,7 +121,7 @@ public static class CardCodexPreview
         CardCodexView view = CardCodexView.Create(canvasRect, font);
         view.Show();
 
-        int expectedAll = ProjectArtOfAll.Core.Cards.CardDatabase.Instance.AllDefinitions.Count;
+        int expectedAll = ProjectArtOfAll.Core.Cards.CardCatalogMetadata.All.Count;
         int allCount = CountTiles(view.gameObject);
         if (allCount != expectedAll)
         {

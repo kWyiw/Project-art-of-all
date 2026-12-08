@@ -164,23 +164,18 @@ namespace ProjectArtOfAll.Flow
         }
 
         /// <summary>
-        /// 本地开发工具：调试步数、棋盘内图鉴与直接获得卡牌。默认关闭并持久化。
+        /// 本地开发工具：调试步数、棋盘内图鉴与直接获得卡牌。编辑器默认开启，发包端默认关闭，需密码解锁后开启。
         /// </summary>
         public static bool DeveloperMode
         {
             get
             {
-#if UNITY_EDITOR
                 EnsureLoaded();
                 return developerMode;
-#else
-                return false;
-#endif
             }
 
             set
             {
-#if UNITY_EDITOR
                 EnsureLoaded();
                 if (developerMode == value)
                 {
@@ -188,10 +183,11 @@ namespace ProjectArtOfAll.Flow
                 }
 
                 developerMode = value;
+#if UNITY_EDITOR
                 PlayerPrefs.SetInt(DeveloperModeKey, developerMode ? 1 : 0);
                 PlayerPrefs.Save();
-                Changed?.Invoke(nameof(DeveloperMode));
 #endif
+                Changed?.Invoke(nameof(DeveloperMode));
             }
         }
 
@@ -330,7 +326,7 @@ namespace ProjectArtOfAll.Flow
                 ResolutionPresets.Length - 1);
             fullscreen = PlayerPrefs.GetInt(FullscreenKey, DefaultFullscreen ? 1 : 0) != 0;
 #if UNITY_EDITOR
-            developerMode = PlayerPrefs.GetInt(DeveloperModeKey, 0) != 0;
+            developerMode = PlayerPrefs.GetInt(DeveloperModeKey, 1) != 0;
 #else
             developerMode = false;
 #endif

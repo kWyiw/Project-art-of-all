@@ -326,6 +326,60 @@ namespace ProjectArtOfAll.Board
             CombatCardRuntime.TickList(combatCards, currentTick, dt, popDirectionY: -1f);
         }
 
+        public void ReplaceCardAndResetCooldowns(
+            int oldCardUid,
+            int newCardUid,
+            string newCardId,
+            int currentCombatTick)
+        {
+            CombatCardRuntime existing = null;
+            int existingIndex = -1;
+            for (int i = 0; i < combatCards.Count; i++)
+            {
+                if (combatCards[i] != null && combatCards[i].CardUid == oldCardUid)
+                {
+                    existing = combatCards[i];
+                    existingIndex = i;
+                    break;
+                }
+            }
+
+            if (existing != null &&
+                battleRow != null &&
+                !string.IsNullOrEmpty(newCardId) &&
+                ProjectArtOfAll.Core.Cards.CardDatabase.Instance.TryGet(
+                    newCardId,
+                    out ProjectArtOfAll.Core.Cards.CardDefinition newDef))
+            {
+                Vector2 oldPos = existing.BasePosition;
+                Vector2 oldSize = existing.BaseSize;
+                GameObject oldObj = existing.Rect != null ? existing.Rect.gameObject : null;
+                combatCards.RemoveAt(existingIndex);
+
+                var newCard = new CardInstance(newCardUid, newDef);
+                AddCardWidget(newCard, oldPos.x, oldSize.x, string.Empty, attachCooldownShade: true);
+
+                if (oldObj != null)
+                {
+                    spawnedObjects.Remove(oldObj);
+                    Destroy(oldObj);
+                }
+            }
+
+            for (int i = 0; i < combatCards.Count; i++)
+            {
+                CombatCardRuntime runtime = combatCards[i];
+                if (runtime == null)
+                {
+                    continue;
+                }
+
+                runtime.AnchorTick = currentCombatTick;
+                runtime.CastAnimElapsed = -1f;
+                runtime.ResetTransform();
+            }
+        }
+
         public void SlideOut()
         {
             isShowing = false;
@@ -541,6 +595,10 @@ namespace ProjectArtOfAll.Board
             }
 
             const int fontSize = 12;
+            bool multilineName = !string.IsNullOrEmpty(card.Definition.DisplayName) &&
+                                 card.Definition.DisplayName.IndexOf('\n') >= 0;
+            float nameHeight = multilineName ? (fontSize + 4f) * 2f + 2f : fontSize + 8f;
+            float metaOffsetY = multilineName ? (-11f - fontSize * 2f - 10f) : (-11f - fontSize - 12f);
             Text name = BoardHudOverlayFactory.CreateText(
                 widget.transform,
                 "Name",
@@ -549,11 +607,12 @@ namespace ProjectArtOfAll.Board
                 fontSize,
                 FontStyle.Bold,
                 new Vector2(9f, -11f),
-                new Vector2(width - 18f, fontSize + 8f),
+                new Vector2(width - 18f, nameHeight),
                 TextAnchor.UpperLeft);
             name.color = TextColor;
+            name.lineSpacing = 1.05f;
             name.resizeTextForBestFit = true;
-            name.resizeTextMinSize = 9;
+            name.resizeTextMinSize = 8;
             name.resizeTextMaxSize = fontSize;
 
             Text meta = BoardHudOverlayFactory.CreateText(
@@ -563,7 +622,7 @@ namespace ProjectArtOfAll.Board
                 font,
                 fontSize - 2,
                 FontStyle.Normal,
-                new Vector2(9f, -11f - fontSize - 12f),
+                new Vector2(9f, metaOffsetY),
                 new Vector2(width - 18f, (fontSize + 4f) * 2.4f),
                 TextAnchor.UpperLeft);
             meta.color = TextColor;

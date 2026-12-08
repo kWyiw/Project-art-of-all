@@ -14,12 +14,21 @@ namespace ProjectArtOfAll.Core.Match
         Immobilize = 0,
 
         /// <summary>路障：任何单位经过都会被强制停下，触发若干次后失效。</summary>
-        ForcedStop = 1
+        ForcedStop = 1,
+
+        /// <summary>私人领土：持续若干大回合，其他玩家停留在此处时向放置者支付等额碎银。</summary>
+        PrivateTerritory = 2
     }
 
     public sealed class BoardTrap
     {
-        internal BoardTrap(int nodeId, BoardTrapKind kind, int ownerPlayerId, int charges)
+        internal BoardTrap(
+            int nodeId,
+            BoardTrapKind kind,
+            int ownerPlayerId,
+            int charges,
+            int amount = 0,
+            int expiresAtRound = -1)
         {
             if (nodeId < 0)
             {
@@ -35,6 +44,8 @@ namespace ProjectArtOfAll.Core.Match
             Kind = kind;
             OwnerPlayerId = ownerPlayerId;
             Charges = charges;
+            Amount = Math.Max(0, amount);
+            ExpiresAtRound = expiresAtRound;
         }
 
         public int NodeId { get; }
@@ -43,8 +54,14 @@ namespace ProjectArtOfAll.Core.Match
         /// <summary>布下陷阱的人，只用于事件回放，不影响结算。</summary>
         public int OwnerPlayerId { get; }
 
-        /// <summary>剩余触发次数（铁丝网是禁止移动的回合数，路障是还能拦几次）。</summary>
+        /// <summary>剩余触发次数（铁丝网是禁止移动的回合数，路障是还能拦几次，私人领土是剩余大回合数）。</summary>
         public int Charges { get; internal set; }
+
+        /// <summary>私人领土出售时的价值（踩中者需支付的碎片上限）。</summary>
+        public int Amount { get; }
+
+        /// <summary>大回合过期阈值（大于 0 且 RoundNumber >= ExpiresAtRound 时失效）。</summary>
+        public int ExpiresAtRound { get; }
     }
 
     /// <summary>哪张牌出售时留下什么陷阱、剩几次（设计稿数值，升级版加一档）。</summary>
@@ -52,6 +69,7 @@ namespace ProjectArtOfAll.Core.Match
     {
         public const string BarbedWireId = "barbed_wire";
         public const string RoadblockId = "roadblock";
+        public const string PrivateTerritoryId = "private_territory";
 
         public static bool TryDescribe(
             string baseCardId,
@@ -68,6 +86,10 @@ namespace ProjectArtOfAll.Core.Match
                 case RoadblockId:
                     kind = BoardTrapKind.ForcedStop;
                     charges = upgraded ? 4 : 3;
+                    return true;
+                case PrivateTerritoryId:
+                    kind = BoardTrapKind.PrivateTerritory;
+                    charges = upgraded ? 5 : 3;
                     return true;
                 default:
                     kind = BoardTrapKind.Immobilize;

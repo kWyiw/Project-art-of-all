@@ -392,7 +392,7 @@ namespace ProjectArtOfAll.Core.Match
         public int ShardCost { get; }
     }
 
-    /// <summary>铁丝网 / 路障出售后在地块上留下了陷阱（R-TRAP-001）。</summary>
+    /// <summary>铁丝网 / 路障 / 私人领土出售后在地块上留下了陷阱（R-TRAP-001）。</summary>
     public sealed class BoardTrapPlacedEvent : GameEvent
     {
         public BoardTrapPlacedEvent(
@@ -400,13 +400,15 @@ namespace ProjectArtOfAll.Core.Match
             int nodeId,
             string cardId,
             BoardTrapKind kind,
-            int charges)
+            int charges,
+            int amount = 0)
         {
             PlayerId = playerId;
             NodeId = nodeId;
             CardId = cardId;
             Kind = kind;
             Charges = charges;
+            Amount = amount;
         }
 
         public int PlayerId { get; }
@@ -414,9 +416,10 @@ namespace ProjectArtOfAll.Core.Match
         public string CardId { get; }
         public BoardTrapKind Kind { get; }
         public int Charges { get; }
+        public int Amount { get; }
     }
 
-    /// <summary>陷阱被踩中：路障强制停车或铁丝网禁行。</summary>
+    /// <summary>陷阱被踩中：路障强制停车、铁丝网禁行或私人领土收取碎片。</summary>
     public sealed class BoardTrapTriggeredEvent : GameEvent
     {
         public BoardTrapTriggeredEvent(
@@ -424,13 +427,15 @@ namespace ProjectArtOfAll.Core.Match
             int playerId,
             int nodeId,
             BoardTrapKind kind,
-            int chargesLeft)
+            int chargesLeft,
+            int amount = 0)
         {
             OwnerPlayerId = ownerPlayerId;
             PlayerId = playerId;
             NodeId = nodeId;
             Kind = kind;
             ChargesLeft = chargesLeft;
+            Amount = amount;
         }
 
         public int OwnerPlayerId { get; }
@@ -438,6 +443,7 @@ namespace ProjectArtOfAll.Core.Match
         public int NodeId { get; }
         public BoardTrapKind Kind { get; }
         public int ChargesLeft { get; }
+        public int Amount { get; }
     }
 
     /// <summary>被铁丝网困住，这次回合不能移动。</summary>

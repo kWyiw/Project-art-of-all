@@ -251,9 +251,11 @@ namespace ProjectArtOfAll.UI
             vh.AddUIVertexQuad(quad);
         }
 
+#if UNITY_EDITOR
         private new void OnValidate()
         {
             MarkDirty();
         }
+#endif
     }
 }

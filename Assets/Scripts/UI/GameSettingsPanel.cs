@@ -42,6 +42,11 @@ namespace ProjectArtOfAll.UI
         [SerializeField] private Button resetButton;
         [SerializeField] private Button backButton;
         private System.Action onCloseCallback;
+#if !UNITY_EDITOR
+        private int rightClickCount;
+        private bool developerUnlocked;
+        private DeveloperModeUnlockPrompt unlockPrompt;
+#endif
 
         public bool IsOpen => gameObject.activeSelf;
 
@@ -258,11 +263,6 @@ namespace ProjectArtOfAll.UI
                 });
             onCloseCallback = onClose;
 
-            Label(panelRect, "Footer",
-                "设置会保存到 PlayerPrefs，下次启动沿用",
-                28f, 522f, PanelWidth - 56f, 22f,
-                12, FontStyle.Normal, TextAnchor.MiddleCenter).color = MutedText;
-
             RefreshControls();
         }
 
@@ -312,14 +312,33 @@ namespace ProjectArtOfAll.UI
                 panel = transform.Find("Panel");
             }
 
-            if (resolutionDropdown == null && panel != null)
+            if (panel != null)
             {
-                resolutionDropdown = panel.GetComponentInChildren<ResolutionDropdownControl>(true);
+                Transform footer = panel.Find("Footer");
+                if (footer != null)
+                {
+                    footer.gameObject.SetActive(false);
+                }
+
+                if (resolutionDropdown == null)
+                {
+                    resolutionDropdown = panel.GetComponentInChildren<ResolutionDropdownControl>(true);
+                }
+
+                if (displayModeControl == null)
+                {
+                    displayModeControl = panel.GetComponentInChildren<DisplayModeControl>(true);
+                }
             }
 
-            if (displayModeControl == null && panel != null)
+            if (resolutionDropdown != null)
             {
-                displayModeControl = panel.GetComponentInChildren<DisplayModeControl>(true);
+                resolutionDropdown.Bind();
+            }
+
+            if (displayModeControl != null)
+            {
+                displayModeControl.Bind();
             }
 
             EnsureDeveloperToggle();
@@ -367,50 +386,109 @@ namespace ProjectArtOfAll.UI
             }
 
 #if !UNITY_EDITOR
-            Transform bakedLabel = panel.Find("DeveloperModeLabel");
-            if (bakedLabel != null)
+            if (!developerUnlocked && !GameSettings.DeveloperMode)
             {
-                bakedLabel.gameObject.SetActive(false);
-            }
-
-            Transform bakedButton = panel.Find("Button_DeveloperMode");
-            if (bakedButton != null)
-            {
-                bakedButton.gameObject.SetActive(false);
-            }
-
-            return;
-#else
-            if (developerButton != null && developerLabel != null)
-            {
+                SetDeveloperRowActive(panel, false);
                 return;
             }
 
-            if (font == null)
-            {
-                font = BoardHudOverlayFactory.CreateFont();
-            }
-
-            Transform label = panel.Find("DeveloperModeLabel");
-            Transform button = panel.Find("Button_DeveloperMode");
-            if (label == null || button == null)
-            {
-                developerButton = MakeToggle(
-                    panel,
-                    "开发者模式",
-                    380f,
-                    () => GameSettings.DeveloperMode = !GameSettings.DeveloperMode,
-                    "Button_DeveloperMode");
-                developerLabel = developerButton.GetComponentInChildren<Text>();
-                return;
-            }
-
-            developerButton = button.GetComponent<Button>();
-            developerLabel = developerButton != null
-                ? developerButton.GetComponentInChildren<Text>()
-                : label.GetComponent<Text>();
+            developerUnlocked = true;
 #endif
+            if (developerButton == null || developerLabel == null)
+            {
+                if (font == null)
+                {
+                    font = BoardHudOverlayFactory.CreateFont();
+                }
+
+                Transform label = panel.Find("DeveloperModeLabel");
+                Transform button = panel.Find("Button_DeveloperMode");
+                if (label == null || button == null)
+                {
+                    developerButton = MakeToggle(
+                        panel,
+                        "开发者模式",
+                        380f,
+                        () => GameSettings.DeveloperMode = !GameSettings.DeveloperMode,
+                        "Button_DeveloperMode");
+                    developerLabel = developerButton.GetComponentInChildren<Text>();
+                }
+                else
+                {
+                    developerButton = button.GetComponent<Button>();
+                    developerLabel = developerButton != null
+                        ? developerButton.GetComponentInChildren<Text>()
+                        : label.GetComponent<Text>();
+                }
+            }
+
+            SetDeveloperRowActive(panel, true);
+            BindToggle(developerButton, () =>
+                GameSettings.DeveloperMode = !GameSettings.DeveloperMode);
         }
+
+        private static void SetDeveloperRowActive(Transform panel, bool active)
+        {
+            if (panel == null)
+            {
+                return;
+            }
+
+            foreach (string childName in new[] { "Row_开发者模式", "DeveloperModeLabel", "Button_DeveloperMode" })
+            {
+                Transform tf = panel.Find(childName);
+                if (tf != null)
+                {
+                    tf.gameObject.SetActive(active);
+                }
+            }
+        }
+
+#if !UNITY_EDITOR
+        private void Update()
+        {
+            if (!IsOpen || developerUnlocked || GameSettings.DeveloperMode)
+            {
+                return;
+            }
+
+            if (unlockPrompt != null && unlockPrompt.IsOpen)
+            {
+                return;
+            }
+
+            if (Input.GetMouseButtonDown(1))
+            {
+                rightClickCount++;
+                if (rightClickCount >= 3)
+                {
+                    rightClickCount = 0;
+                    ShowDeveloperUnlockPrompt();
+                }
+            }
+        }
+
+        private void ShowDeveloperUnlockPrompt()
+        {
+            if (unlockPrompt == null)
+            {
+                if (font == null)
+                {
+                    font = BoardHudOverlayFactory.CreateFont();
+                }
+
+                unlockPrompt = DeveloperModeUnlockPrompt.Create(transform, font, () =>
+                {
+                    developerUnlocked = true;
+                    GameSettings.DeveloperMode = true;
+                    EnsureDeveloperToggle();
+                    RefreshControls();
+                });
+            }
+
+            unlockPrompt.Show();
+        }
+#endif
 
         private static void BindToggle(Button button, System.Action action)
         {
@@ -499,6 +577,9 @@ namespace ProjectArtOfAll.UI
 
         public void Show()
         {
+#if !UNITY_EDITOR
+            rightClickCount = 0;
+#endif
             Bind();
             gameObject.SetActive(true);
             transform.SetAsLastSibling();
@@ -506,6 +587,14 @@ namespace ProjectArtOfAll.UI
 
         public void Hide()
         {
+#if !UNITY_EDITOR
+            rightClickCount = 0;
+            if (unlockPrompt != null)
+            {
+                unlockPrompt.Hide();
+            }
+#endif
+
             if (resolutionDropdown != null)
             {
                 resolutionDropdown.CloseImmediate();
@@ -633,6 +722,265 @@ namespace ProjectArtOfAll.UI
             rect.offsetMax = Vector2.zero;
             text.color = textColor;
             return button;
+        }
+    }
+
+    /// <summary>
+    /// 发包端开发者模式解锁弹窗：在设置界面连续右键三次后弹出，输入密码 183906 即可解锁开发者模式。
+    /// </summary>
+    public sealed class DeveloperModeUnlockPrompt : MonoBehaviour
+    {
+        public const string ExpectedPassword = "183906";
+
+        private static readonly Color ScrimColor = new Color(0.03f, 0.04f, 0.06f, 0.65f);
+        private static readonly Color PanelWhite = AvgUiTheme.PureWhite;
+        private static readonly Color SoftPanelGray = new Color(0.945f, 0.955f, 0.97f, 1f);
+        private static readonly Color HoverGray = new Color(0.89f, 0.91f, 0.94f, 1f);
+        private static readonly Color InkBlack = AvgUiTheme.InkBlack;
+        private static readonly Color TacticalYellow = AvgUiTheme.TacticalYellow;
+        private static readonly Color TacticalYellowHover = new Color(1f, 0.84f, 0.22f, 1f);
+        private static readonly Color ErrorCrimson = new Color(0.80f, 0.18f, 0.16f, 1f);
+
+        private InputField passwordInput;
+        private Text errorText;
+        private System.Action onUnlocked;
+
+        public bool IsOpen => gameObject.activeSelf;
+
+        public static DeveloperModeUnlockPrompt Create(Transform parent, Font font, System.Action onUnlocked)
+        {
+            if (font == null)
+            {
+                font = BoardHudOverlayFactory.CreateFont();
+            }
+
+            GameObject root = new GameObject("DeveloperModeUnlockPrompt", typeof(RectTransform), typeof(Image));
+            RectTransform rootRect = root.GetComponent<RectTransform>();
+            rootRect.SetParent(parent, false);
+            rootRect.anchorMin = Vector2.zero;
+            rootRect.anchorMax = Vector2.one;
+            rootRect.offsetMin = Vector2.zero;
+            rootRect.offsetMax = Vector2.zero;
+
+            Image scrim = root.GetComponent<Image>();
+            scrim.color = ScrimColor;
+            scrim.raycastTarget = true;
+
+            GameObject card = new GameObject("ModalCard", typeof(RectTransform));
+            RectTransform cardRect = card.GetComponent<RectTransform>();
+            cardRect.SetParent(rootRect, false);
+            cardRect.anchorMin = new Vector2(0.5f, 0.5f);
+            cardRect.anchorMax = new Vector2(0.5f, 0.5f);
+            cardRect.pivot = new Vector2(0.5f, 0.5f);
+            cardRect.anchoredPosition = Vector2.zero;
+            cardRect.sizeDelta = new Vector2(360f, 224f);
+            AvgUiTheme.ApplyWhiteCardStyle(card, PanelWhite, raycastTarget: true);
+
+            GameObject header = BoardHudOverlayFactory.CreateBar(
+                cardRect,
+                "HeaderBar",
+                new Vector2(0f, 1f),
+                new Vector2(1f, 1f),
+                new Vector2(0f, -36f),
+                Vector2.zero,
+                InkBlack);
+
+            Text headerTitle = BoardHudOverlayFactory.CreateText(
+                header.transform,
+                "Title",
+                "开发者模式验证",
+                font,
+                14,
+                FontStyle.Bold,
+                new Vector2(16f, 0f),
+                new Vector2(240f, 36f),
+                TextAnchor.MiddleLeft);
+            headerTitle.color = PanelWhite;
+
+            Text promptLabel = BoardHudOverlayFactory.CreateText(
+                cardRect,
+                "Prompt",
+                "请输入开发者模式密码：",
+                font,
+                14,
+                FontStyle.Bold,
+                new Vector2(24f, -52f),
+                new Vector2(312f, 24f),
+                TextAnchor.MiddleLeft);
+            promptLabel.color = InkBlack;
+
+            GameObject inputObj = BoardHudOverlayFactory.CreateBar(
+                cardRect,
+                "PasswordInput",
+                new Vector2(0f, 1f),
+                new Vector2(1f, 1f),
+                new Vector2(24f, -124f),
+                new Vector2(-24f, -84f),
+                SoftPanelGray);
+            Image inputBg = inputObj.GetComponent<Image>();
+            inputBg.raycastTarget = true;
+            Outline inputOutline = inputObj.AddComponent<PixelOutline>();
+            inputOutline.effectColor = InkBlack;
+            inputOutline.effectDistance = new Vector2(1.5f, -1.5f);
+
+            Text inputText = BoardHudOverlayFactory.CreateText(
+                inputObj.transform,
+                "Text",
+                string.Empty,
+                font,
+                16,
+                FontStyle.Bold,
+                Vector2.zero,
+                Vector2.zero,
+                TextAnchor.MiddleLeft);
+            inputText.color = InkBlack;
+            inputText.supportRichText = false;
+            StretchWithPadding(inputText.rectTransform, 12f, 4f);
+
+            Text placeholderText = BoardHudOverlayFactory.CreateText(
+                inputObj.transform,
+                "Placeholder",
+                "输入密码",
+                font,
+                14,
+                FontStyle.Normal,
+                Vector2.zero,
+                Vector2.zero,
+                TextAnchor.MiddleLeft);
+            placeholderText.color = AvgUiTheme.MutedGray;
+            StretchWithPadding(placeholderText.rectTransform, 12f, 4f);
+
+            InputField input = inputObj.AddComponent<InputField>();
+            input.targetGraphic = inputBg;
+            input.textComponent = inputText;
+            input.placeholder = placeholderText;
+            input.contentType = InputField.ContentType.Password;
+            input.characterLimit = 16;
+
+            Text err = BoardHudOverlayFactory.CreateText(
+                cardRect,
+                "Error",
+                string.Empty,
+                font,
+                12,
+                FontStyle.Bold,
+                new Vector2(24f, -130f),
+                new Vector2(312f, 20f),
+                TextAnchor.MiddleLeft);
+            err.color = ErrorCrimson;
+
+            DeveloperModeUnlockPrompt prompt = root.AddComponent<DeveloperModeUnlockPrompt>();
+            prompt.passwordInput = input;
+            prompt.errorText = err;
+            prompt.onUnlocked = onUnlocked;
+
+            Button cancelBtn = ResolutionDropdownControl.CreateStyledButton(
+                cardRect,
+                "Button_Cancel",
+                "取消",
+                font,
+                14,
+                FontStyle.Bold,
+                24f,
+                160f,
+                148f,
+                38f,
+                SoftPanelGray,
+                HoverGray,
+                InkBlack,
+                addOutline: true);
+            cancelBtn.onClick.AddListener(prompt.Hide);
+
+            Button confirmBtn = ResolutionDropdownControl.CreateStyledButton(
+                cardRect,
+                "Button_Confirm",
+                "确认",
+                font,
+                14,
+                FontStyle.Bold,
+                188f,
+                160f,
+                148f,
+                38f,
+                TacticalYellow,
+                TacticalYellowHover,
+                InkBlack,
+                addOutline: true);
+            confirmBtn.onClick.AddListener(prompt.Submit);
+
+            root.SetActive(false);
+            return prompt;
+        }
+
+        public void Show()
+        {
+            gameObject.SetActive(true);
+            transform.SetAsLastSibling();
+            if (errorText != null)
+            {
+                errorText.text = string.Empty;
+            }
+
+            if (passwordInput != null)
+            {
+                passwordInput.text = string.Empty;
+                passwordInput.Select();
+                passwordInput.ActivateInputField();
+            }
+        }
+
+        public void Hide()
+        {
+            gameObject.SetActive(false);
+        }
+
+        private void Update()
+        {
+            if (!IsOpen)
+            {
+                return;
+            }
+
+            if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
+            {
+                Submit();
+            }
+            else if (Input.GetKeyDown(KeyCode.Escape))
+            {
+                Hide();
+            }
+        }
+
+        private void Submit()
+        {
+            string entered = passwordInput != null ? passwordInput.text.Trim() : string.Empty;
+            if (entered == ExpectedPassword)
+            {
+                Hide();
+                onUnlocked?.Invoke();
+                return;
+            }
+
+            if (errorText != null)
+            {
+                errorText.text = "密码错误，请重试";
+            }
+
+            if (passwordInput != null)
+            {
+                passwordInput.text = string.Empty;
+                passwordInput.Select();
+                passwordInput.ActivateInputField();
+            }
+        }
+
+        private static void StretchWithPadding(RectTransform rect, float padX, float padY)
+        {
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.offsetMin = new Vector2(padX, padY);
+            rect.offsetMax = new Vector2(-padX, -padY);
         }
     }
 }

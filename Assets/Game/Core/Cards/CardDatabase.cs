@@ -58,6 +58,7 @@ namespace ProjectArtOfAll.Core.Cards
             allDefinitions = all;
             byId = all.ToDictionary(card => card.Id, StringComparer.Ordinal);
             All = all.Where(card => !card.IsUpgraded).ToList().AsReadOnly();
+            CodexDefinitions = all.Where(card => !card.IsHiddenFromCodex).ToList().AsReadOnly();
         }
 
         /// <summary>可以出现在商店 / 奖励里的基础牌（升级版不在池子里）。</summary>
@@ -65,6 +66,9 @@ namespace ProjectArtOfAll.Core.Cards
 
         /// <summary>基础牌 + 升级版，含 id 查找。</summary>
         public IReadOnlyList<CardDefinition> AllDefinitions => allDefinitions.AsReadOnly();
+
+        /// <summary>可在珍宝图鉴与自定义对战面板展示的卡牌（排除隐藏 Boss 传奇武器）。</summary>
+        public IReadOnlyList<CardDefinition> CodexDefinitions { get; }
 
         public CardDefinition Get(string id)
         {
@@ -877,7 +881,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "biovirus", "生化病毒", 1, 3,
+                    "biovirus", "瘟疫表征", 1, 3,
                     CardTag.Disease | CardTag.Event, 1, both,
                     effects: new[]
                     {
@@ -1032,7 +1036,7 @@ namespace ProjectArtOfAll.Core.Cards
 
             all.Add(
                 Card(
-                    "loose_change", "零钱", 1, 0, CardTag.Mascot, 1, both,
+                    "loose_change", "镀金铜钱", 1, 0, CardTag.Mascot, 1, both,
                     allowNoEffects: true,
                     isTokenOnly: true));
 
@@ -1184,6 +1188,279 @@ namespace ProjectArtOfAll.Core.Cards
                     allowNoEffects: true),
                 new Upgrade());
 
+            // ── 九、新增实装珍宝 ─────────────────────────────────────────────────
+            Add(
+                all,
+                Card(
+                    "private_territory", "私人领土", 2, 8,
+                    CardTag.Trap | CardTag.Estate, 2, both,
+                    effects: new[]
+                    {
+                        new CardEffect(
+                            EffectOp.ModifyValue,
+                            EffectAmount.Flat(2),
+                            EffectTarget.SelfCard)
+                    }),
+                new Upgrade());
+
+            Add(
+                all,
+                Card(
+                    "dragon", "恶龙", 2, 8,
+                    CardTag.Companion | CardTag.Weapon, 2, battle,
+                    effects: new[] { Damage(1, 20) },
+                    auras: new[]
+                    {
+                        new AuraDefinition(
+                            AuraTarget.Self,
+                            AuraStat.CombatCardValue,
+                            1,
+                            scaling: AuraScaling.AdjacentCardValue),
+                        new AuraDefinition(
+                            AuraTarget.Self,
+                            AuraStat.MultiCast,
+                            1,
+                            scaling: AuraScaling.PerFiveCombatValue)
+                    }),
+                new Upgrade(cooldownSeconds: 6));
+
+            Add(
+                all,
+                Card(
+                    "luckydie", "好运骰", 2, 0, CardTag.Mascot, 2, both,
+                    allowNoEffects: true));
+
+            Add(
+                all,
+                Card(
+                    "aegis_system", "圣盾系统", 2, 6, CardTag.Estate, 2, battle,
+                    effects: new[] { Shield(1, 10) },
+                    passives: new[]
+                    {
+                        new PassiveDefinition(
+                            PassiveTrigger.OwnCardCast,
+                            new CardEffect(
+                                EffectOp.DoubleDiceCount,
+                                EffectAmount.Flat(1),
+                                EffectTarget.SelfCard),
+                            sourceCardOnly: true)
+                    }));
+
+            Add(
+                all,
+                Card(
+                    "million_pounds", "百万英镑", 2, 10, CardTag.Mascot, 2, battle,
+                    effects: new[] { Charge(2, EffectTarget.AdjacentRightOwnCard) },
+                    passives: new[]
+                    {
+                        new PassiveDefinition(
+                            PassiveTrigger.BattleStart,
+                            new CardEffect(
+                                EffectOp.ReduceCooldownPerOwnedValue,
+                                EffectAmount.Flat(10),
+                                EffectTarget.SelfCard,
+                                durationTicks: TicksPerSecond))
+                    }),
+                new Upgrade(effects: new[] { Charge(3, EffectTarget.AdjacentRightOwnCard) }));
+
+            Add(
+                all,
+                Card(
+                    "unyielding_token", "不屈之证", 2, 0, CardTag.Apparel, 2, battle,
+                    passives: new[]
+                    {
+                        new PassiveDefinition(
+                            PassiveTrigger.FirstLethal,
+                            new CardEffect(
+                                EffectOp.DestroySelfAndHealPercent,
+                                EffectAmount.Flat(25),
+                                EffectTarget.SelfCard))
+                    }),
+                new Upgrade(passives: new[]
+                {
+                    new PassiveDefinition(
+                        PassiveTrigger.FirstLethal,
+                        new CardEffect(
+                            EffectOp.DestroySelfAndHealPercent,
+                            EffectAmount.Flat(50),
+                            EffectTarget.SelfCard))
+                }));
+
+            Add(
+                all,
+                Card(
+                    "super_repair", "超级修复", 3, 6,
+                    CardTag.Weapon | CardTag.Tool, 4, battle,
+                    effects: new[]
+                    {
+                        new CardEffect(
+                            EffectOp.RepairCard,
+                            EffectAmount.Flat(1),
+                            EffectTarget.RandomOwnCard),
+                        Damage(1, 50)
+                    },
+                    passives: new[]
+                    {
+                        new PassiveDefinition(
+                            PassiveTrigger.CardDestroyed,
+                            new CardEffect(
+                                EffectOp.ModifyDamageDiceModifier,
+                                EffectAmount.Flat(5),
+                                EffectTarget.SelfCard),
+                            ownSideOnly: false)
+                    }));
+
+            // ── 八、终局 Boss 传奇武器（不在珍宝图鉴与随机池中展示） ─────────────────
+            Add(
+                all,
+                Card(
+                    "boss_echo_ring", "右手尾指的\n回响之戒", 1, 0, CardTag.LegendaryWeapon, 0, battle,
+                    passives: new[]
+                    {
+                        new PassiveDefinition(
+                            PassiveTrigger.EnemyCardCast,
+                            HealFlat(50),
+                            minOwnerHealthExclusive: 800),
+                        new PassiveDefinition(
+                            PassiveTrigger.DamageTaken,
+                            HealFlat(25),
+                            maxOwnerHealthExclusive: 800)
+                    },
+                    cannotSell: true,
+                    isTokenOnly: true,
+                    isHiddenFromCodex: true));
+
+            Add(
+                all,
+                Card(
+                    "boss_primal_black_staff", "原初黑仗", 1, 3, CardTag.LegendaryWeapon, 0, battle,
+                    effects: new[]
+                    {
+                        new CardEffect(
+                            EffectOp.DealTrueDamage,
+                            EffectAmount.Dice(1, 50),
+                            EffectTarget.Enemy)
+                    },
+                    passives: new[]
+                    {
+                        new PassiveDefinition(
+                            PassiveTrigger.EnemyAttack,
+                            new CardEffect(
+                                EffectOp.Slow,
+                                EffectAmount.Flat(1),
+                                EffectTarget.AllEnemyCards,
+                                durationTicks: 1 * TicksPerSecond))
+                    },
+                    cannotSell: true,
+                    isTokenOnly: true,
+                    isHiddenFromCodex: true));
+
+            Add(
+                all,
+                Card(
+                    "boss_page_left_wing", "书页左翼", 2, 0, CardTag.LegendaryWeapon, 0, battle,
+                    passives: new[]
+                    {
+                        new PassiveDefinition(
+                            PassiveTrigger.DamageTaken,
+                            new CardEffect(
+                                EffectOp.ApplyRandomDebuff,
+                                EffectAmount.Dice(1, 6),
+                                EffectTarget.Enemy),
+                            minOwnerShieldExclusive: 50)
+                    },
+                    cannotSell: true,
+                    isTokenOnly: true,
+                    isHiddenFromCodex: true));
+
+            Add(
+                all,
+                Card(
+                    "boss_thorns_crown", "荆棘冠", 2, 0, CardTag.LegendaryWeapon, 0, battle,
+                    passives: new[]
+                    {
+                        new PassiveDefinition(
+                            PassiveTrigger.FirstLethal,
+                            new CardEffect(
+                                EffectOp.ReviveAndTransform,
+                                EffectAmount.Flat(1),
+                                EffectTarget.SelfCard,
+                                durationTicks: 3 * TicksPerSecond,
+                                replacementCardId: "boss_external_brain"),
+                            oncePerBattle: true)
+                    },
+                    cannotSell: true,
+                    isTokenOnly: true,
+                    isHiddenFromCodex: true));
+
+            Add(
+                all,
+                Card(
+                    "boss_external_brain", "外置脑", 2, 2, CardTag.LegendaryWeapon, 0, battle,
+                    effects: new[]
+                    {
+                        new CardEffect(
+                            EffectOp.Charge,
+                            EffectAmount.Flat(1 * TicksPerSecond),
+                            EffectTarget.AllOwnActiveCards)
+                    },
+                    cannotSell: true,
+                    isTokenOnly: true,
+                    isHiddenFromCodex: true));
+
+            Add(
+                all,
+                Card(
+                    "boss_leaf_right_wing", "树叶右翼", 2, 3, CardTag.LegendaryWeapon, 0, battle,
+                    effects: new[]
+                    {
+                        new CardEffect(
+                            EffectOp.DoubleRandomDebuff,
+                            EffectAmount.Flat(1),
+                            EffectTarget.Enemy)
+                    },
+                    cannotSell: true,
+                    isTokenOnly: true,
+                    isHiddenFromCodex: true));
+
+            Add(
+                all,
+                Card(
+                    "boss_white_codex", "洁白法典", 1, 0, CardTag.LegendaryWeapon, 0, battle,
+                    passives: new[]
+                    {
+                        new PassiveDefinition(
+                            PassiveTrigger.SlowApplied,
+                            new CardEffect(
+                                EffectOp.DoubleAllDebuffs,
+                                EffectAmount.Flat(1),
+                                EffectTarget.Enemy),
+                            requiredAccumulatedTicks: 3 * TicksPerSecond)
+                    },
+                    cannotSell: true,
+                    isTokenOnly: true,
+                    isHiddenFromCodex: true));
+
+            Add(
+                all,
+                Card(
+                    "boss_king_ring", "左手无名指的\n君王之戒", 1, 0, CardTag.LegendaryWeapon, 0, battle,
+                    auras: new[]
+                    {
+                        new AuraDefinition(
+                            AuraTarget.Self,
+                            AuraStat.OpeningDamageImmunityTicks,
+                            5 * TicksPerSecond),
+                        new AuraDefinition(
+                            AuraTarget.Self,
+                            AuraStat.LowHealthDamageReductionPercent,
+                            50,
+                            healthThreshold: 100)
+                    },
+                    cannotSell: true,
+                    isTokenOnly: true,
+                    isHiddenFromCodex: true));
+
             return all;
         }
 
@@ -1243,7 +1520,8 @@ namespace ProjectArtOfAll.Core.Cards
                                 (upgrade.Effects == null || upgrade.Effects.Length == 0) &&
                                 (upgrade.Auras == null || upgrade.Auras.Length == 0) &&
                                 (upgrade.Passives == null || upgrade.Passives.Length == 0),
-                isTokenOnly: baseCard.IsTokenOnly);
+                isTokenOnly: baseCard.IsTokenOnly,
+                isHiddenFromCodex: baseCard.IsHiddenFromCodex);
             baseCard.LinkUpgrade(upgraded);
             all.Add(upgraded);
         }
@@ -1261,7 +1539,8 @@ namespace ProjectArtOfAll.Core.Cards
             PassiveDefinition[] passives = null,
             bool cannotSell = false,
             bool allowNoEffects = false,
-            bool isTokenOnly = false)
+            bool isTokenOnly = false,
+            bool isHiddenFromCodex = false)
         {
             return new CardDefinition(
                 id,
@@ -1276,7 +1555,16 @@ namespace ProjectArtOfAll.Core.Cards
                 passives,
                 cannotSell: cannotSell,
                 allowNoEffects: allowNoEffects,
-                isTokenOnly: isTokenOnly);
+                isTokenOnly: isTokenOnly,
+                isHiddenFromCodex: isHiddenFromCodex);
+        }
+
+        private static CardEffect HealFlat(int amount)
+        {
+            return new CardEffect(
+                EffectOp.Heal,
+                EffectAmount.Flat(amount),
+                EffectTarget.Self);
         }
 
         private static CardEffect GainShards(int amount)

@@ -69,6 +69,7 @@ namespace ProjectArtOfAll.Core.Match
 
         public int Id { get; }
         public string Name { get; }
+        public string CharacterId { get; internal set; } = string.Empty;
         public int HomeNode { get; }
         public int CurrentNode { get; internal set; }
 
@@ -90,6 +91,9 @@ namespace ProjectArtOfAll.Core.Match
 
         /// <summary>占位符A2：战斗内主动触发后，后续几次战斗外掷骰获得 +1 修正。</summary>
         public int PendingNonCombatRollBonusCharges { get; internal set; }
+
+        /// <summary>luckydie（好运骰）：出售后下 1 次战斗外掷骰获得的附加修正。</summary>
+        public int PendingNextNonCombatRollFlatBonus { get; internal set; }
 
         /// <summary>豪赌等效果触发的整回合跳过次数。</summary>
         public int SkipTurns { get; internal set; }
@@ -135,6 +139,11 @@ namespace ProjectArtOfAll.Core.Match
         public int SaleValue(CardInstance card)
         {
             return BoardCardEconomy.SaleValue(this, card);
+        }
+
+        public int OwnedTotalCardValue()
+        {
+            return BoardCardEconomy.OwnedTotalCardValue(this);
         }
 
         public bool MeetsCurrentNorma()
@@ -220,6 +229,26 @@ namespace ProjectArtOfAll.Core.Match
             return true;
         }
 
+        internal void AddPendingNextNonCombatRollFlatBonus(int amount)
+        {
+            if (amount > 0)
+            {
+                PendingNextNonCombatRollFlatBonus += amount;
+            }
+        }
+
+        internal int ConsumePendingNextNonCombatRollFlatBonus()
+        {
+            if (PendingNextNonCombatRollFlatBonus <= 0)
+            {
+                return 0;
+            }
+
+            int amount = PendingNextNonCombatRollFlatBonus;
+            PendingNextNonCombatRollFlatBonus = 0;
+            return amount;
+        }
+
         /// <summary>每打完一场战斗，所有增益的剩余场次各减一，归零的丢掉。</summary>
         internal void ConsumeBattleModifiers()
         {
@@ -241,6 +270,7 @@ namespace ProjectArtOfAll.Core.Match
         {
             hash = StableHash.Add(hash, Id);
             hash = StableHash.Add(hash, Name);
+            hash = StableHash.Add(hash, CharacterId ?? string.Empty);
             hash = StableHash.Add(hash, CurrentNode);
             hash = StableHash.Add(hash, HomeNode);
             hash = StableHash.Add(hash, Level);
@@ -249,6 +279,7 @@ namespace ProjectArtOfAll.Core.Match
             hash = StableHash.Add(hash, (long)Norma);
             hash = StableHash.Add(hash, ImmobileRounds);
             hash = StableHash.Add(hash, PendingNonCombatRollBonusCharges);
+            hash = StableHash.Add(hash, PendingNextNonCombatRollFlatBonus);
             hash = StableHash.Add(hash, SkipTurns);
 
             foreach (BattleModifier modifier in battleModifiers)

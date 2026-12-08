@@ -4,6 +4,7 @@ using ProjectArtOfAll.Board;
 using ProjectArtOfAll.Core.Board;
 using ProjectArtOfAll.Environment;
 using ProjectArtOfAll.Flow;
+using ProjectArtOfAll.Net;
 using ProjectArtOfAll.Player;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -409,6 +410,21 @@ namespace ProjectArtOfAll.UI
             MakeButton(holder, "BackButton", "返回主页面", ReferenceWidth - 300f, 612f, 240f, 52f, GameSession.BackToMenu,
                 ButtonColor, 18);
 
+            if (SteamLobbyService.InstanceOrNull != null && SteamLobbyService.InstanceOrNull.IsOnlineLobbyActive)
+            {
+                MakeButton(
+                    holder,
+                    "InviteFriendsButton",
+                    "邀请 Steam 好友",
+                    60f,
+                    612f,
+                    260f,
+                    52f,
+                    () => SteamLobbyService.InstanceOrNull.OpenInviteDialog(),
+                    Accent,
+                    18);
+            }
+
             Label(holder, "Hint",
                 "CPU 席位的风格与难度可以逐个调整；把四个空位都留给 CPU 也能直接开始（未来联机时客机玩家会占据这些席位）",
                 0f, 706f, ReferenceWidth, 24f,
@@ -494,21 +510,64 @@ namespace ProjectArtOfAll.UI
                         "ReadyButton",
                         seat.Ready ? "已准备（点击取消）" : "准备（点击准备）",
                         buttonX,
-                        156f,
+                        152f,
                         buttonWidth,
-                        52f,
+                        46f,
                         () => LobbyState.ToggleReady(seatIndex),
                         seat.Ready ? ReadyGreen : ButtonColor,
-                        19);
+                        18);
                     ready.interactable = true;
+
+                    IReadOnlyList<CharacterSpec> chars = CharacterCatalog.All;
+                    float chipGap = 6f;
+                    float chipWidth = (buttonWidth - chipGap) * 0.5f;
+                    for (int c = 0; c < chars.Count && c < 4; c++)
+                    {
+                        CharacterSpec spec = chars[c];
+                        bool isCurrent = string.Equals(seat.CharacterId, spec.Id, StringComparison.Ordinal);
+                        bool taken = LobbyState.IsCharacterTaken(spec.Id, excludeSeat: seatIndex);
+                        int col = c % 2;
+                        int row = c / 2;
+                        float cx = buttonX + col * (chipWidth + chipGap);
+                        float cy = 206f + row * 40f;
+                        string chipLabel = isCurrent
+                            ? ("✓ " + spec.DisplayName)
+                            : (taken ? (spec.DisplayName + " (已选)") : spec.DisplayName);
+                        Color chipBg = isCurrent
+                            ? Brass
+                            : (taken ? new Color(0.11f, 0.13f, 0.14f, 1f) : ButtonColor);
+                        Button charBtn = MakeButton(
+                            card,
+                            "CharBtn_" + spec.Id,
+                            chipLabel,
+                            cx,
+                            cy,
+                            chipWidth,
+                            34f,
+                            () =>
+                            {
+                                if (SteamLobbyService.InstanceOrNull != null &&
+                                    SteamLobbyService.InstanceOrNull.IsOnlineLobbyActive)
+                                {
+                                    SteamLobbyService.InstanceOrNull.RequestCharacter(seatIndex, spec.Id);
+                                }
+                                else
+                                {
+                                    LobbyState.TrySetCharacter(seatIndex, spec.Id);
+                                }
+                            },
+                            chipBg,
+                            13);
+                        charBtn.interactable = !taken || isCurrent;
+                    }
 
                     Label(card, "HostNote",
                         seatIndex == LobbyState.HostSeat ? "你是房主：开始游戏由你决定" : "等待房主开始",
                         buttonX,
-                        222f,
+                        290f,
                         buttonWidth,
-                        46f,
-                        15,
+                        26f,
+                        14,
                         FontStyle.Normal,
                         TextAnchor.UpperLeft,
                         MutedText);

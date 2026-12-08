@@ -202,9 +202,11 @@ namespace ProjectArtOfAll.UI
             vh.AddVert(vertex);
         }
 
+#if UNITY_EDITOR
         private new void OnValidate()
         {
             SetVerticesDirty();
         }
+#endif
     }
 }

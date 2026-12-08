@@ -264,12 +264,27 @@ namespace ProjectArtOfAll.Board
                 case GlobalShardsGrantedEvent granted:
                     return "全员 +" + granted.Amount + " 碎片";
                 case BoardTrapPlacedEvent trap:
+                    if (trap.Kind == BoardTrapKind.PrivateTerritory)
+                    {
+                        return "玩家 " + (trap.PlayerId + 1) + " 在 R"
+                            + (trap.NodeId + 1).ToString("D2") + " 布下私人领土"
+                            + "（" + trap.Charges + " 回合 · 过路费 " + trap.Amount + " 碎片）";
+                    }
+
                     return "玩家 " + (trap.PlayerId + 1) + " 在 R"
                         + (trap.NodeId + 1).ToString("D2") + " 布下"
                         + (trap.Kind == BoardTrapKind.ForcedStop ? "路障" : "铁丝网")
                         + "（" + trap.Charges
                         + (trap.Kind == BoardTrapKind.ForcedStop ? " 次" : " 回合") + "）";
                 case BoardTrapTriggeredEvent triggered:
+                    if (triggered.Kind == BoardTrapKind.PrivateTerritory)
+                    {
+                        return "玩家 " + (triggered.PlayerId + 1) + " 停在玩家 "
+                            + (triggered.OwnerPlayerId + 1) + " 的私人领土（R"
+                            + (triggered.NodeId + 1).ToString("D2") + "），支付 "
+                            + triggered.Amount + " 碎片";
+                    }
+
                     return triggered.Kind == BoardTrapKind.ForcedStop
                         ? "玩家 " + (triggered.PlayerId + 1) + " 被路障拦在 R"
                             + (triggered.NodeId + 1).ToString("D2")

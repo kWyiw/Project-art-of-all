@@ -16,6 +16,7 @@ namespace ProjectArtOfAll.Flow
         public int Archetype;
         public int Difficulty;
         public bool Ready;
+        public string CharacterId = string.Empty;
     }
 
     [Serializable]

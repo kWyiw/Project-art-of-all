@@ -24,18 +24,111 @@ namespace ProjectArtOfAll.UI
         private static readonly Color HoverGray = new Color(0.89f, 0.91f, 0.94f, 1f);
         private static readonly Color DividerGray = new Color(0.84f, 0.86f, 0.89f, 1f);
 
-        private Button triggerButton;
-        private Text triggerLabel;
-        private GameObject blockerObject;
-        private RectTransform listRect;
-        private Button[] optionButtons;
-        private Text[] optionLabels;
+        [SerializeField] private Button triggerButton;
+        [SerializeField] private Text triggerLabel;
+        [SerializeField] private GameObject blockerObject;
+        [SerializeField] private RectTransform listRect;
+        [SerializeField] private Button[] optionButtons;
+        [SerializeField] private Text[] optionLabels;
 
         private bool isExpanded;
         private bool isAnimating;
         private float animElapsed;
 
         public bool IsExpanded => isExpanded;
+
+        private void Awake()
+        {
+            Bind();
+        }
+
+        public void Bind()
+        {
+            if (triggerButton == null)
+            {
+                triggerButton = GetComponent<Button>();
+            }
+
+            if (triggerLabel == null && triggerButton != null)
+            {
+                triggerLabel = triggerButton.GetComponentInChildren<Text>(true);
+            }
+
+            Transform panelParent = transform.parent;
+            if (panelParent != null)
+            {
+                if (blockerObject == null)
+                {
+                    Transform blockerTf = panelParent.Find("ResolutionDropdownBlocker");
+                    if (blockerTf != null)
+                    {
+                        blockerObject = blockerTf.gameObject;
+                    }
+                }
+
+                if (listRect == null)
+                {
+                    Transform listTf = panelParent.Find("ResolutionDropdownList");
+                    if (listTf != null)
+                    {
+                        listRect = listTf as RectTransform;
+                    }
+                }
+            }
+
+            if (blockerObject != null)
+            {
+                Button blockerButton = blockerObject.GetComponent<Button>();
+                if (blockerButton != null)
+                {
+                    blockerButton.onClick.RemoveAllListeners();
+                    blockerButton.onClick.AddListener(Close);
+                }
+            }
+
+            ResolutionPreset[] presets = GameSettings.ResolutionPresets;
+            if (listRect != null)
+            {
+                if (optionButtons == null || optionButtons.Length != presets.Length)
+                {
+                    optionButtons = new Button[presets.Length];
+                    optionLabels = new Text[presets.Length];
+                }
+
+                for (int index = 0; index < presets.Length; index++)
+                {
+                    int presetIndex = index;
+                    if (optionButtons[index] == null)
+                    {
+                        Transform optionTf = listRect.Find("Option_" + presets[index].Name);
+                        if (optionTf != null)
+                        {
+                            optionButtons[index] = optionTf.GetComponent<Button>();
+                        }
+                    }
+
+                    Button optionButton = optionButtons[index];
+                    if (optionButton != null)
+                    {
+                        if (optionLabels[index] == null)
+                        {
+                            optionLabels[index] = optionButton.GetComponentInChildren<Text>(true);
+                        }
+
+                        optionButton.onClick.RemoveAllListeners();
+                        optionButton.onClick.AddListener(() => SelectPreset(presetIndex));
+                    }
+                }
+            }
+
+            if (triggerButton != null)
+            {
+                triggerButton.onClick.RemoveAllListeners();
+                triggerButton.onClick.AddListener(Toggle);
+            }
+
+            Refresh();
+        }
 
         public static ResolutionDropdownControl Create(
             Transform panelParent,

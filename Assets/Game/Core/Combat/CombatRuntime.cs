@@ -13,7 +13,7 @@ namespace ProjectArtOfAll.Core.Combat
             MaximumHealth = BaseMaximumHealth;
             Health = MaximumHealth;
             // 事件给的增益（R-EVT-003）：开战先按最大生命值百分比给盾，之后每张牌伤害/格挡各加点。
-            Shield = snapshot.Bonus.ShieldFor(MaximumHealth);
+            Shield = Math.Max(0, snapshot.InitialShield) + snapshot.Bonus.ShieldFor(MaximumHealth);
             DamageBonus = snapshot.Bonus.DamageBonus;
             BlockBonus = snapshot.Bonus.BlockBonus;
             HealBonus = snapshot.Bonus.HealBonus;
@@ -36,6 +36,7 @@ namespace ProjectArtOfAll.Core.Combat
         public int Wins => Snapshot.Wins;
         public int Shards => Snapshot.Shards;
         public int BagMascotCount => Snapshot.BagMascotCount;
+        public int OwnedTotalCardValue => Snapshot.OwnedTotalCardValue;
         public int BaseMaximumHealth { get; }
         public int BattleMaxHealthBonus { get; private set; }
         public int MaximumHealth { get; private set; }
@@ -70,7 +71,40 @@ namespace ProjectArtOfAll.Core.Combat
         /// <summary>占位符A2: +1 out-of-combat roll charges earned during this battle.</summary>
         public int NonCombatRollBonusCharges { get; set; }
 
+        private int nextReplacementUid = 900000;
+
         public List<CombatCardRuntime> Cards { get; }
+
+        internal int AllocateReplacementUid()
+        {
+            return nextReplacementUid++;
+        }
+
+        internal void ReplaceCard(CombatCardRuntime oldCard, CombatCardRuntime replacement)
+        {
+            if (oldCard == null || replacement == null)
+            {
+                return;
+            }
+
+            int index = Cards.IndexOf(oldCard);
+            if (index >= 0)
+            {
+                Cards[index] = replacement;
+            }
+        }
+
+        internal void ResetAllCardCooldowns()
+        {
+            for (int index = 0; index < Cards.Count; index++)
+            {
+                CombatCardRuntime card = Cards[index];
+                if (card != null && !card.IsDestroyed)
+                {
+                    card.ResetCooldownForBattle();
+                }
+            }
+        }
 
         public bool IsKnockedOut => Health <= 0;
 
@@ -182,6 +216,18 @@ namespace ProjectArtOfAll.Core.Combat
         /// <summary>Placeholder 5 / 六六大顺: shield modifier gained or evaluated per card.</summary>
         public int BattleShieldBonus { get; set; }
 
+        /// <summary>超级修复: per-die damage modifier gained inside this battle.</summary>
+        public int BattleDamageDiceModifier { get; set; }
+
+        /// <summary>圣盾系统: exponential multiplier for this card's dice count (1, 2, 4, 8...).</summary>
+        public int BattleDiceCountMultiplier { get; private set; } = 1;
+
+        /// <summary>私人领土: permanent value growth earned during this battle to sync back.</summary>
+        public int BattleValueGain { get; set; }
+
+        /// <summary>洁白法典等按累计值（如缓速 tick）触发的计数器。</summary>
+        public int AccumulatedTriggerTicks { get; set; }
+
         public int TotalDiceCountBonus =>
             BattleDiceBonus + Instance.PermanentDiceCountBonus;
 
@@ -190,9 +236,25 @@ namespace ProjectArtOfAll.Core.Combat
             return triggeredOncePassives.Add(passiveIndex);
         }
 
+        public void DoubleBattleDiceMultiplier()
+        {
+            BattleDiceCountMultiplier = Math.Min(1024, Math.Max(1, BattleDiceCountMultiplier * 2));
+        }
+
+        public void ResetCooldownForBattle()
+        {
+            Cooldown.Reset(BattleCooldownTicks);
+        }
+
         public void Destroy()
         {
             IsDestroyed = true;
+        }
+
+        public void Repair()
+        {
+            IsDestroyed = false;
+            Cooldown.Reset(BattleCooldownTicks);
         }
 
         public void HalveBattleCooldown()

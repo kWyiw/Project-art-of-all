@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using ProjectArtOfAll.Board;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace ProjectArtOfAll.UI
@@ -262,6 +264,171 @@ namespace ProjectArtOfAll.UI
                 font.RequestCharactersInTexture(AsciiPrewarmChars, size, FontStyle.Normal);
                 font.RequestCharactersInTexture(AsciiPrewarmChars, size, FontStyle.Bold);
             }
+        }
+    }
+
+    /// <summary>
+    /// 全局 UI 点击音效分发器：复刻主界面聚焦音效（SFX/paper_hover，音量 0.65），
+    /// 自动应用于所有可交互 UI 点击，但排除主界面五个选项按钮、卡牌点击看详情以及卡槽内部调整。
+    /// </summary>
+    [DisallowMultipleComponent]
+    public sealed class UiClickSfx : MonoBehaviour
+    {
+        private const string ClipResourcePath = "SFX/paper_hover";
+        private const float SfxVolume = 0.65f;
+
+        private static UiClickSfx instance;
+        private static AudioClip sharedClip;
+
+        private AudioSource audioSource;
+        private readonly List<RaycastResult> raycastResults = new List<RaycastResult>(16);
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            instance = null;
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void Bootstrap()
+        {
+            EnsureInstance();
+        }
+
+        public static void Play()
+        {
+            EnsureInstance();
+            if (instance != null && instance.audioSource != null && sharedClip != null)
+            {
+                instance.audioSource.PlayOneShot(sharedClip, SfxVolume);
+            }
+        }
+
+        private static void EnsureInstance()
+        {
+            if (!Application.isPlaying)
+            {
+                return;
+            }
+
+            if (sharedClip == null)
+            {
+                sharedClip = Resources.Load<AudioClip>(ClipResourcePath);
+            }
+
+            if (instance != null)
+            {
+                return;
+            }
+
+            GameObject go = new GameObject("UiClickSfx");
+            DontDestroyOnLoad(go);
+            instance = go.AddComponent<UiClickSfx>();
+        }
+
+        private void Awake()
+        {
+            if (instance != null && instance != this)
+            {
+                Destroy(gameObject);
+                return;
+            }
+
+            instance = this;
+            audioSource = GetComponent<AudioSource>();
+            if (audioSource == null)
+            {
+                audioSource = gameObject.AddComponent<AudioSource>();
+            }
+
+            audioSource.playOnAwake = false;
+            audioSource.loop = false;
+            audioSource.spatialBlend = 0f;
+            audioSource.volume = 1f;
+
+            if (sharedClip == null)
+            {
+                sharedClip = Resources.Load<AudioClip>(ClipResourcePath);
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (instance == this)
+            {
+                instance = null;
+            }
+        }
+
+        private void Update()
+        {
+            if (!Input.GetMouseButtonDown(0))
+            {
+                return;
+            }
+
+            EventSystem eventSystem = EventSystem.current;
+            if (eventSystem == null)
+            {
+                return;
+            }
+
+            PointerEventData pointerData = new PointerEventData(eventSystem)
+            {
+                position = Input.mousePosition
+            };
+
+            raycastResults.Clear();
+            eventSystem.RaycastAll(pointerData, raycastResults);
+            if (raycastResults.Count == 0)
+            {
+                return;
+            }
+
+            GameObject hit = raycastResults[0].gameObject;
+            if (hit == null || IsExcludedUiTarget(hit))
+            {
+                return;
+            }
+
+            GameObject clickHandler = ExecuteEvents.GetEventHandler<IPointerClickHandler>(hit);
+            if (clickHandler == null || IsExcludedClickHandler(clickHandler))
+            {
+                return;
+            }
+
+            Selectable selectable = clickHandler.GetComponent<Selectable>();
+            if (selectable != null && (!selectable.IsActive() || !selectable.IsInteractable()))
+            {
+                return;
+            }
+
+            Play();
+        }
+
+        private static bool IsExcludedUiTarget(GameObject hit)
+        {
+            if (hit.GetComponentInParent<StartMenuOptionView>() != null ||
+                hit.GetComponentInParent<StartMenuOptionHitArea>() != null)
+            {
+                return true;
+            }
+
+            if (hit.GetComponentInParent<CardBandSceneView>() != null ||
+                hit.GetComponentInParent<CardBandLayoutDriver>() != null ||
+                hit.GetComponentInParent<CardBandDragHandler>() != null ||
+                hit.GetComponentInParent<TopEnemyCardBandView>() != null ||
+                hit.GetComponentInParent<CodexSimCardBandView>() != null)
+            {
+                return true;
+            }
+
+            return false;
+        }
+
+        private static bool IsExcludedClickHandler(GameObject clickHandler)
+        {
+            return clickHandler.GetComponent<CardHoverTarget>() != null;
         }
     }
 }

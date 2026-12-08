@@ -1,26 +1,17 @@
 using System.Collections.Generic;
+using ProjectArtOfAll.Flow;
 using UnityEngine;
 using UnityEngine.Rendering;
 
 namespace ProjectArtOfAll.Board
 {
     /// <summary>
-    /// Replaces player 1's block mesh with the authored acrylic standee while
-    /// keeping the existing BoardPlayerToken root, scale animation and movement.
+    /// Replaces player block meshes with authored acrylic standees resolved from
+    /// <see cref="CharacterCatalog"/> while keeping BoardPlayerToken movement intact.
     /// </summary>
     public static class BoardStandeeVisual
     {
-        private const int MainCharacterId = 0;
         public const float GameplayHeight = 3.375f;
-        private const string VisualObjectName = "RedHoodStandee";
-        private const string PrefabResourcePath =
-            "Standees/RedHood/PF_RedHoodStandee";
-        private static readonly (int PlayerId, string VisualName, string ModelName, string PrefabPath)[] ExtraStandees =
-        {
-            (1, "AstronautGirlStandee", "AstronautGirlStandee_Model", "Standees/AstronautGirl/PF_AstronautGirlStandee_Yellow"),
-            (2, "AstronautGirlStandee", "AstronautGirlStandee_Model", "Standees/AstronautGirl/PF_AstronautGirlStandee_Purple"),
-            (3, "AstronautGirlStandee", "AstronautGirlStandee_Model", "Standees/AstronautGirl/PF_AstronautGirlStandee_Green"),
-        };
         private static bool resourcesWarningLogged;
 
         public static void ApplyMainCharacter(
@@ -32,31 +23,31 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
-            ApplyStandeeForPlayer(
-                tokensByPlayer,
-                boardCamera,
-                MainCharacterId,
-                VisualObjectName,
-                "RedHoodStandee_Model",
-                PrefabResourcePath);
-
-            for (int index = 0; index < ExtraStandees.Length; index++)
+            for (int playerId = 0; playerId < LobbyState.SeatCount; playerId++)
             {
-                var spec = ExtraStandees[index];
-                if (!tokensByPlayer.TryGetValue(spec.PlayerId, out BoardPlayerToken extraToken) ||
-                    extraToken == null ||
-                    !string.Equals(extraToken.gameObject.scene.name, "Map2", System.StringComparison.OrdinalIgnoreCase))
+                if (!tokensByPlayer.TryGetValue(playerId, out BoardPlayerToken token) ||
+                    token == null)
                 {
                     continue;
                 }
 
+                bool isMap2 = string.Equals(
+                    token.gameObject.scene.name,
+                    "Map2",
+                    System.StringComparison.OrdinalIgnoreCase);
+                if (!isMap2 && playerId != 0)
+                {
+                    continue;
+                }
+
+                CharacterSpec spec = CharacterCatalog.Get(LobbyState.GetCharacterId(playerId));
                 ApplyStandeeForPlayer(
                     tokensByPlayer,
                     boardCamera,
-                    spec.PlayerId,
-                    spec.VisualName,
-                    spec.ModelName,
-                    spec.PrefabPath);
+                    playerId,
+                    spec.VisualObjectName,
+                    spec.ModelObjectName,
+                    spec.StandeePrefabPath);
             }
         }
 
@@ -84,12 +75,11 @@ namespace ProjectArtOfAll.Board
             GameObject prefab = Resources.Load<GameObject>(prefabResourcePath);
             if (prefab == null)
             {
-                if (playerId == MainCharacterId && !resourcesWarningLogged)
+                if (playerId == 0 && !resourcesWarningLogged)
                 {
                     resourcesWarningLogged = true;
                     Debug.LogWarning(
-                        "[Board] Red-hood standee prefab has not imported yet. Run " +
-                        "Tools/Project Art of All/Build Red Hood Standee Assets.");
+                        "[Board] Standee prefab has not imported yet: " + prefabResourcePath);
                 }
 
                 return;

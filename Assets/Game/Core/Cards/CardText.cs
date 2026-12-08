@@ -31,7 +31,8 @@ namespace ProjectArtOfAll.Core.Cards
             CardTag.Vehicle,
             CardTag.Apparel,
             CardTag.Disease,
-            CardTag.Event
+            CardTag.Event,
+            CardTag.LegendaryWeapon
         };
 
         public static string TagName(CardTag tag)
@@ -66,6 +67,8 @@ namespace ProjectArtOfAll.Core.Cards
                     return "载具";
                 case CardTag.Apparel:
                     return "服饰";
+                case CardTag.LegendaryWeapon:
+                    return "传奇武器";
                 default:
                     return "无";
             }
@@ -147,11 +150,17 @@ namespace ProjectArtOfAll.Core.Cards
                 case EffectTarget.SelfCard:
                     return "自身 ";
                 case EffectTarget.RandomOwnCard:
-                    return "随机我方牌 ";
+                    return "随机我方珍宝 ";
                 case EffectTarget.RandomEnemyCard:
-                    return "随机敌方牌 ";
+                    return "随机敌方珍宝 ";
                 case EffectTarget.AdjacentOwnCards:
-                    return "相邻我方牌 ";
+                    return "相邻我方珍宝 ";
+                case EffectTarget.AdjacentRightOwnCard:
+                    return "右侧相邻我方珍宝 ";
+                case EffectTarget.AllEnemyCards:
+                    return "敌方所有珍宝 ";
+                case EffectTarget.AllOwnActiveCards:
+                    return "己方所有珍宝 ";
                 default:
                     return string.Empty;
             }
@@ -170,6 +179,9 @@ namespace ProjectArtOfAll.Core.Cards
             {
                 case EffectOp.DealDamage:
                     body = string.Concat(amount, " 伤害");
+                    break;
+                case EffectOp.DealTrueDamage:
+                    body = string.Concat(amount, " 真实伤害");
                     break;
                 case EffectOp.GainShield:
                     body = string.Concat(amount, " 护盾");
@@ -210,7 +222,7 @@ namespace ProjectArtOfAll.Core.Cards
                             filter = string.Concat(filter, "灼烧");
                         }
 
-                        return string.Concat("随机己方", filter, "牌 多重释放 +", amount);
+                        return string.Concat("随机己方", filter, "珍宝 多重释放 +", amount);
                     }
 
                     body = string.Concat(
@@ -234,14 +246,20 @@ namespace ProjectArtOfAll.Core.Cards
                 case EffectOp.ModifyDiceCount:
                     body = string.Concat("骰数 +", amount);
                     break;
+                case EffectOp.DoubleDiceCount:
+                    body = "本场战斗掷骰数翻倍";
+                    break;
                 case EffectOp.ModifyShieldBonus:
                     body = string.Concat("护盾获得 +", amount);
                     break;
                 case EffectOp.ModifyDiceModifier:
                     body = string.Concat("骰值修正 +", amount);
                     break;
+                case EffectOp.ModifyDamageDiceModifier:
+                    body = string.Concat("伤害骰值修正 +", amount);
+                    break;
                 case EffectOp.ModifyCardShieldBonus:
-                    body = string.Concat("本牌护盾修正 +", amount);
+                    body = string.Concat("本珍宝护盾修正 +", amount);
                     break;
                 case EffectOp.HalveCurrentCooldownOnce:
                     body = "首次使用后冷却减半";
@@ -256,8 +274,33 @@ namespace ProjectArtOfAll.Core.Cards
                     body = string.Concat(
                         "背包每有1张",
                         effect.RequiredTag == CardTag.None ? string.Empty : TagName(effect.RequiredTag),
-                        "牌冷却 -",
+                        "珍宝冷却 -",
                         Seconds(effect.DurationTicks));
+                    break;
+                case EffectOp.ReduceCooldownPerOwnedValue:
+                    body = string.Concat(
+                        "持有的所有珍宝价值之和每有",
+                        amount,
+                        "g冷却 -",
+                        Seconds(effect.DurationTicks));
+                    break;
+                case EffectOp.DestroySelfAndHealPercent:
+                    body = string.Concat("摧毁此珍宝并恢复 ", amount, "% 最大生命");
+                    break;
+                case EffectOp.RepairCard:
+                    body = string.Concat("修复 ", amount, " 张被摧毁的珍宝");
+                    break;
+                case EffectOp.ApplyRandomDebuff:
+                    body = string.Concat("随机施加 ", amount, " 层减益效果");
+                    break;
+                case EffectOp.DoubleRandomDebuff:
+                    body = "随机使1种减益效果层数翻倍";
+                    break;
+                case EffectOp.DoubleAllDebuffs:
+                    body = "使持有的减益效果层数翻倍";
+                    break;
+                case EffectOp.ReviveAndTransform:
+                    body = string.Concat("复活（", Seconds(effect.DurationTicks), "）并替换为关联珍宝");
                     break;
                 default:
                     body = effect.Operation.ToString();
@@ -303,6 +346,17 @@ namespace ProjectArtOfAll.Core.Cards
                 case AuraStat.MaxHealthPerPoison:
                     stat = "每层中毒最大生命";
                     break;
+                case AuraStat.OpeningDamageImmunityTicks:
+                    return string.Concat("战斗开始后 ", Seconds(aura.Amount), " 内不会受到生命伤害");
+                case AuraStat.LowHealthDamageReductionPercent:
+                    return string.Concat(
+                        "生命低于 ",
+                        aura.HealthThreshold.ToString(),
+                        " 时受到伤害 -",
+                        aura.Amount.ToString(),
+                        "%");
+                case AuraStat.CombatCardValue:
+                    return string.Concat(AuraTargetName(aura), "战斗中价值提升相邻珍宝价值之和");
                 default:
                     stat = "骰值";
                     break;
@@ -364,7 +418,13 @@ namespace ProjectArtOfAll.Core.Cards
                 case PassiveTrigger.PoisonApplied:
                     return "中毒命中时";
                 case PassiveTrigger.EnemyCardCast:
-                    return "敌人使用卡牌时";
+                    return "敌人使用珍宝时";
+                case PassiveTrigger.EnemyAttack:
+                    return "敌人攻击时";
+                case PassiveTrigger.FirstLethal:
+                    return "生命首次降至0时";
+                case PassiveTrigger.CardDestroyed:
+                    return "珍宝被摧毁时";
                 default:
                     return "触发时";
             }
@@ -441,8 +501,8 @@ namespace ProjectArtOfAll.Core.Cards
                         : "棋盘层：出售废料时按尺寸多卖碎片。";
                 case "fresh_water":
                     return card.IsUpgraded
-                        ? "棋盘层：出售时给最左侧的恢复牌 +2 永久修正。"
-                        : "棋盘层：出售时给最左侧的恢复牌 +1 永久修正。";
+                        ? "棋盘层：出售时给最左侧的恢复珍宝 +2 永久修正。"
+                        : "棋盘层：出售时给最左侧的恢复珍宝 +1 永久修正。";
                 case "fortune_cookie":
                     return card.IsUpgraded
                         ? "棋盘层：出售时给最左侧的食物 +2 永久修正。"
@@ -450,11 +510,11 @@ namespace ProjectArtOfAll.Core.Cards
                 case "dorayaki":
                     return "棋盘层：每回合结束价值 +1，恢复的骰数跟着涨。";
                 case "golden_chariot":
-                    return "棋盘层：你每卖掉一张牌，它的价值 +1。";
+                    return "棋盘层：你每卖掉一张珍宝，它的价值 +1。";
                 case "six_six_streak":
-                    return "棋盘层：你每次移动骰掷出 6，此牌价值 +2。";
+                    return "棋盘层：你每次移动骰掷出 6，此珍宝价值 +2。";
                 case "placeholder_7":
-                    return "棋盘层：每次停在奖励地块，此牌价值 +1。";
+                    return "棋盘层：每次停在奖励地块，此珍宝价值 +1。";
                 case "placeholder_1":
                     return "棋盘层：每轮结束永久 +1 伤害修正。";
                 case "barbed_wire":
@@ -465,38 +525,44 @@ namespace ProjectArtOfAll.Core.Cards
                     return card.IsUpgraded
                         ? "棋盘层：出售时在当前地块留下陷阱，经过者强制停下（触发 4 次后失效）。"
                         : "棋盘层：出售时在当前地块留下陷阱，经过者强制停下（触发 3 次后失效）。";
+                case "private_territory":
+                    return card.IsUpgraded
+                        ? "棋盘层：出售时在当前地块放置持续 5 回合的陷阱，其他玩家停留时须支付等于出售价值的碎片。"
+                        : "棋盘层：出售时在当前地块放置持续 3 回合的陷阱，其他玩家停留时须支付等于出售价值的碎片。";
                 case "mystery_drink":
-                    return "事件牌：在商店出售额外获得 6 碎片。";
+                    return "事件珍宝：在商店出售额外获得 6 碎片。";
                 case "biovirus":
-                    return "棋盘层：每次战斗后，将双方背包中一张 1c 牌转化为瘟疫表征；无法出售。";
+                    return "棋盘层：每次战斗后，将双方背包中一张 1c 珍宝转化为瘟疫表征；无法出售。";
                 case "mother":
-                    return "棋盘层：此牌无法出售。";
+                    return "棋盘层：此珍宝无法出售。";
                 case "lucky_die":
                     return card.IsUpgraded
                         ? "棋盘层：战斗外的所有掷骰获得 +2 修正。"
                         : "棋盘层：战斗外的所有掷骰获得 +1 修正。";
+                case "luckydie":
+                    return "消耗品：出售时下 1 次战斗外掷骰 +5 修正，触发后消耗此珍宝。";
                 case "production_line":
                     return card.IsUpgraded
-                        ? "棋盘层：每当你的回合开始时，随机生成 1 张 1c 牌，其价值 +2。"
-                        : "棋盘层：每当你的回合开始时，随机生成 1 张 1c 牌，其价值 +1。";
+                        ? "棋盘层：每当你的回合开始时，随机生成 1 张 1c 珍宝，其价值 +2。"
+                        : "棋盘层：每当你的回合开始时，随机生成 1 张 1c 珍宝，其价值 +1。";
                 case "black_market":
-                    return "棋盘层：每当你的回合结束时，永久摧毁背包最左侧的卡牌，根据其大小获得 2/4/6 碎片。";
+                    return "棋盘层：每当你的回合结束时，永久摧毁背包最左侧的珍宝，根据其大小获得 2/4/6 碎片。";
                 case "points_card":
                     return card.IsUpgraded
                         ? "棋盘层：每次在商店消费，其价值 +2。"
                         : "棋盘层：每次在商店消费，其价值 +1。";
                 case "member_card":
                     return card.IsUpgraded
-                        ? "棋盘层：商店中随机一张卡牌售价 -3。"
-                        : "棋盘层：商店中随机一张卡牌售价 -2。";
+                        ? "棋盘层：商店中随机一张珍宝售价 -3。"
+                        : "棋盘层：商店中随机一张珍宝售价 -2。";
                 case "piggy_bank":
-                    return "棋盘层：回合结束失去 1g 使此牌价值 +1；出售时向手中加入等于其价值张「零钱」。";
+                    return "棋盘层：回合结束失去 1g 使此珍宝价值 +1；出售时向手中加入等于其价值张「镀金铜钱」。";
                 case "loose_change":
                     return "无额外被动。";
                 case "pay_to_win_arcade":
-                    return "棋盘层：背包中每有一张藏品牌，战斗开始时冷却时间 -1 秒。";
+                    return "棋盘层：背包中每有一张藏品珍宝，战斗开始时冷却时间 -1 秒。";
                 case "savings_fund":
-                    return "棋盘层：每次出售卡牌时，此牌价值 +1。";
+                    return "棋盘层：每次出售珍宝时，此珍宝价值 +1。";
                 case "placeholder_a1":
                     return card.IsUpgraded
                         ? "棋盘层：经过事件地块时可选择停在该地块，每次停在事件地块获得 6g。"
@@ -513,13 +579,52 @@ namespace ProjectArtOfAll.Core.Cards
         }
 
         /// <summary>
-        /// 效果正文：优先用设计稿原文（<see cref="CardDesignText"/>，多行）；表里没有的牌
-        /// （事件专属牌）退回按效果数据拼出来的单行文案。
+        /// 按运行时上下文补充动态括号数值（例如百万英镑显示「当前：Xg」）。
         /// </summary>
-        public static string Description(CardDefinition card)
+        public static string FormatDynamicLine(
+            CardDefinition card,
+            string line,
+            int? ownedTotalValue = null)
         {
-            string design = CardDesignText.Description(card);
-            return design.Length > 0 ? design : GeneratedDescription(card);
+            if (card == null || string.IsNullOrEmpty(line) || !ownedTotalValue.HasValue)
+            {
+                return line;
+            }
+
+            if (string.Equals(card.BaseId, "million_pounds", StringComparison.Ordinal) &&
+                line.Contains("持有的所有珍宝价值之和"))
+            {
+                int total = Math.Max(0, ownedTotalValue.Value);
+                return string.Concat(line, "（当前：", total.ToString(), "g）");
+            }
+
+            return line;
+        }
+
+        /// <summary>
+        /// 效果正文：优先用设计稿原文（<see cref="CardDesignText"/>，多行）；表里没有的珍宝
+        /// （事件专属珍宝）退回按效果数据拼出来的单行文案。
+        /// </summary>
+        public static string Description(CardDefinition card, int? ownedTotalValue = null)
+        {
+            IReadOnlyList<string> designLines = CardDesignText.Lines(card);
+            if (designLines.Count == 0)
+            {
+                return GeneratedDescription(card);
+            }
+
+            if (!ownedTotalValue.HasValue)
+            {
+                return string.Join("\n", designLines);
+            }
+
+            List<string> formatted = new List<string>(designLines.Count);
+            for (int index = 0; index < designLines.Count; index++)
+            {
+                formatted.Add(FormatDynamicLine(card, designLines[index], ownedTotalValue));
+            }
+
+            return string.Join("\n", formatted);
         }
 
         /// <summary>按效果数据拼出来的一行正文，只用于兜底。</summary>
@@ -572,6 +677,8 @@ namespace ProjectArtOfAll.Core.Cards
             if (string.Equals(card.BaseId, "loose_change", StringComparison.Ordinal) ||
                 string.Equals(trimmed, "无法出售。", StringComparison.Ordinal) ||
                 string.Equals(trimmed, "无法出售", StringComparison.Ordinal) ||
+                trimmed.StartsWith("消耗品：", StringComparison.Ordinal) ||
+                trimmed.StartsWith("消耗品:", StringComparison.Ordinal) ||
                 IsActiveOnlyLine(card, trimmed))
             {
                 return EffectActivationScope.None;
@@ -632,7 +739,10 @@ namespace ProjectArtOfAll.Core.Cards
             return string.Concat(line, ActivationSuffix(card, line, bold));
         }
 
-        public static string DescriptionWithActivation(CardDefinition card, bool bold = true)
+        public static string DescriptionWithActivation(
+            CardDefinition card,
+            bool bold = true,
+            int? ownedTotalValue = null)
         {
             IReadOnlyList<string> designLines = CardDesignText.Lines(card);
             if (designLines.Count > 0)
@@ -640,7 +750,8 @@ namespace ProjectArtOfAll.Core.Cards
                 List<string> formatted = new List<string>(designLines.Count);
                 for (int index = 0; index < designLines.Count; index++)
                 {
-                    formatted.Add(AppendActivationHint(card, designLines[index], bold));
+                    string dynamicLine = FormatDynamicLine(card, designLines[index], ownedTotalValue);
+                    formatted.Add(AppendActivationHint(card, dynamicLine, bold));
                 }
 
                 return string.Join("\n", formatted);
@@ -724,6 +835,7 @@ namespace ProjectArtOfAll.Core.Cards
                 line.Contains("出售时") ||
                 line.Contains("被出售") ||
                 line.Contains("出售废料") ||
+                line.Contains("出售珍宝") ||
                 line.Contains("出售卡牌") ||
                 line.Contains("卖掉") ||
                 line.Contains("商店出售");

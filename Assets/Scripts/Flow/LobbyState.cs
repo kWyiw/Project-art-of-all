@@ -12,10 +12,22 @@ namespace ProjectArtOfAll.Flow
         /// <summary>The player sitting at this machine.</summary>
         LocalHuman = 1,
 
-        /// <summary>A human on another client — reserved for the online build (M6).</summary>
+        /// <summary>A human on another client.</summary>
         RemoteHuman = 2,
 
         Cpu = 3
+    }
+
+    public sealed class LobbySeatSnapshot
+    {
+        public int SeatIndex;
+        public LobbySeatKind Kind;
+        public ulong SteamId;
+        public string DisplayName = string.Empty;
+        public string CharacterId = string.Empty;
+        public CpuArchetype Archetype = CpuArchetype.Aggressive;
+        public CpuDifficulty Difficulty = CpuDifficulty.Normal;
+        public bool Ready;
     }
 
     /// <summary>One seat of the ready room. Mutable only through <see cref="LobbyState"/>.</summary>
@@ -27,11 +39,19 @@ namespace ProjectArtOfAll.Flow
             Kind = LobbySeatKind.Empty;
             Archetype = CpuArchetype.Aggressive;
             Difficulty = CpuDifficulty.Normal;
+            CharacterId = CharacterCatalog.DefaultForSeat(index).Id;
+            DisplayName = string.Empty;
         }
 
         public int Index { get; }
 
         public LobbySeatKind Kind { get; internal set; }
+
+        public ulong SteamId { get; internal set; }
+
+        public string DisplayName { get; internal set; }
+
+        public string CharacterId { get; internal set; }
 
         public CpuArchetype Archetype { get; internal set; }
 
@@ -56,9 +76,16 @@ namespace ProjectArtOfAll.Flow
                 switch (Kind)
                 {
                     case LobbySeatKind.LocalHuman:
+                        if (!string.IsNullOrEmpty(DisplayName))
+                        {
+                            return DisplayName;
+                        }
+
                         return Index == LobbyState.HostSeat ? "你 · 房主" : "你";
                     case LobbySeatKind.RemoteHuman:
-                        return "远程玩家 等待加入";
+                        return !string.IsNullOrEmpty(DisplayName)
+                            ? DisplayName
+                            : "远程玩家";
                     case LobbySeatKind.Cpu:
                         return LobbyState.ArchetypeLabel(Archetype)
                                + " · " + LobbyState.DifficultyLabel(Difficulty);
@@ -70,9 +97,7 @@ namespace ProjectArtOfAll.Flow
     }
 
     /// <summary>
-    /// Ready-room state: four seats, the local player owns seat 0 and hosts the room.
-    /// Online play (M6) only has to call <see cref="SetRemoteHuman"/> and mirror
-    /// <see cref="ToggleReady"/> — nothing here touches the kernel.
+    /// Ready-room state: four seats, each carrying a unique character and seat index (1P~4P).
     /// </summary>
     public static class LobbyState
     {
@@ -130,6 +155,7 @@ namespace ProjectArtOfAll.Flow
 
             seats[HostSeat].Kind = LobbySeatKind.LocalHuman;
             seats[HostSeat].Ready = true;
+            seats[HostSeat].CharacterId = CharacterCatalog.RedHoodId;
             Notify();
         }
 
@@ -161,13 +187,183 @@ namespace ProjectArtOfAll.Flow
                     ? (CpuDifficulty)saved.Difficulty
                     : CpuDifficulty.Normal;
                 seat.Ready = saved.Ready;
+                seat.CharacterId = CharacterCatalog.Find(saved.CharacterId) != null
+                    ? saved.CharacterId
+                    : CharacterCatalog.DefaultForSeat(index).Id;
+                seat.SteamId = 0;
+                seat.DisplayName = string.Empty;
             }
 
             Notify();
         }
 
-        /// <summary>Put a CPU on an empty seat with a default (rotating) personality.</summary>
+        /// <summary>Applies an authoritative host snapshot, allowing LocalHuman to sit on any seat 0..3.</summary>
+        public static void ApplyRemoteLobbySnapshot(
+            int localSeatIndex,
+            IReadOnlyList<LobbySeatSnapshot> remoteSeats)
+        {
+            EnsureCreated();
+            if (remoteSeats == null || remoteSeats.Count != SeatCount)
+            {
+                return;
+            }
+
+            for (int index = 0; index < SeatCount; index++)
+            {
+                LobbySeatSnapshot src = remoteSeats[index];
+                LobbySeat dst = seats[index];
+                if (src == null)
+                {
+                    dst.Kind = LobbySeatKind.Empty;
+                    dst.SteamId = 0;
+                    dst.DisplayName = string.Empty;
+                    dst.Ready = false;
+                    dst.CharacterId = CharacterCatalog.DefaultForSeat(index).Id;
+                    continue;
+                }
+
+                LobbySeatKind resolvedKind = src.Kind;
+                if (resolvedKind == LobbySeatKind.LocalHuman || resolvedKind == LobbySeatKind.RemoteHuman)
+                {
+                    resolvedKind = index == localSeatIndex
+                        ? LobbySeatKind.LocalHuman
+                        : LobbySeatKind.RemoteHuman;
+                }
+
+                dst.Kind = resolvedKind;
+                dst.SteamId = src.SteamId;
+                dst.DisplayName = src.DisplayName ?? string.Empty;
+                dst.CharacterId = CharacterCatalog.Find(src.CharacterId) != null
+                    ? src.CharacterId
+                    : CharacterCatalog.DefaultForSeat(index).Id;
+                dst.Archetype = src.Archetype;
+                dst.Difficulty = src.Difficulty;
+                dst.Ready = src.Ready;
+            }
+
+            Notify();
+        }
+
+        public static bool IsCharacterTaken(string characterId, int excludeSeat = -1)
+        {
+            EnsureCreated();
+            if (string.IsNullOrEmpty(characterId))
+            {
+                return false;
+            }
+
+            for (int index = 0; index < SeatCount; index++)
+            {
+                if (index == excludeSeat)
+                {
+                    continue;
+                }
+
+                LobbySeat seat = seats[index];
+                if (seat.IsEmpty)
+                {
+                    continue;
+                }
+
+                if (string.Equals(seat.CharacterId, characterId, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public static bool TrySetCharacter(int seatIndex, string characterId)
+        {
+            EnsureCreated();
+            if (seatIndex < 0 || seatIndex >= SeatCount)
+            {
+                return false;
+            }
+
+            if (CharacterCatalog.Find(characterId) == null)
+            {
+                return false;
+            }
+
+            LobbySeat seat = seats[seatIndex];
+            if (seat.IsEmpty)
+            {
+                return false;
+            }
+
+            if (string.Equals(seat.CharacterId, characterId, StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            if (IsCharacterTaken(characterId, excludeSeat: seatIndex))
+            {
+                return false;
+            }
+
+            seat.CharacterId = characterId;
+            Notify();
+            return true;
+        }
+
+        public static string PickFirstAvailableCharacter()
+        {
+            IReadOnlyList<CharacterSpec> all = CharacterCatalog.All;
+            for (int index = 0; index < all.Count; index++)
+            {
+                if (!IsCharacterTaken(all[index].Id))
+                {
+                    return all[index].Id;
+                }
+            }
+
+            return all[0].Id;
+        }
+
+        public static bool AreAllCharactersUnique()
+        {
+            EnsureCreated();
+            HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
+            for (int index = 0; index < SeatCount; index++)
+            {
+                LobbySeat seat = seats[index];
+                if (seat.IsEmpty)
+                {
+                    continue;
+                }
+
+                string charId = string.IsNullOrEmpty(seat.CharacterId)
+                    ? CharacterCatalog.DefaultForSeat(index).Id
+                    : seat.CharacterId;
+                if (!seen.Add(charId))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        public static string GetCharacterId(int playerId)
+        {
+            if (playerId < 0 || playerId >= SeatCount)
+            {
+                return CharacterCatalog.RedHoodId;
+            }
+
+            LobbySeat seat = Get(playerId);
+            return CharacterCatalog.Get(seat.CharacterId).Id;
+        }
+
+        /// <summary>Put a CPU on an empty seat with a default (rotating) personality and unique character.</summary>
         public static bool AddCpu(int index)
+        {
+            return AddCpu(index, Archetypes[index % Archetypes.Length], GameSettings.CpuDifficultyTier);
+        }
+
+        public static bool AddCpu(int index, CpuArchetype archetype, CpuDifficulty difficulty)
         {
             LobbySeat seat = Get(index);
             if (!seat.IsEmpty)
@@ -176,9 +372,12 @@ namespace ProjectArtOfAll.Flow
             }
 
             seat.Kind = LobbySeatKind.Cpu;
-            seat.Archetype = Archetypes[index % Archetypes.Length];
-            seat.Difficulty = GameSettings.CpuDifficultyTier;
+            seat.SteamId = 0;
+            seat.DisplayName = string.Empty;
+            seat.Archetype = archetype;
+            seat.Difficulty = difficulty;
             seat.Ready = true;
+            seat.CharacterId = PickFirstAvailableCharacter();
             Notify();
             return true;
         }
@@ -197,7 +396,7 @@ namespace ProjectArtOfAll.Flow
             return true;
         }
 
-        /// <summary>Clear a seat. The local human seat can never be removed.</summary>
+        /// <summary>Clear a seat. The local human seat can never be removed in offline mode.</summary>
         public static bool Remove(int index)
         {
             LobbySeat seat = Get(index);
@@ -207,9 +406,12 @@ namespace ProjectArtOfAll.Flow
             }
 
             seat.Kind = LobbySeatKind.Empty;
+            seat.SteamId = 0;
+            seat.DisplayName = string.Empty;
             seat.Ready = false;
             seat.Archetype = Archetypes[index % Archetypes.Length];
             seat.Difficulty = CpuDifficulty.Normal;
+            seat.CharacterId = CharacterCatalog.DefaultForSeat(index).Id;
             Notify();
             return true;
         }
@@ -254,7 +456,7 @@ namespace ProjectArtOfAll.Flow
             return true;
         }
 
-        /// <summary>Reserve a seat for a remote client (M6); keeps the room shape intact.</summary>
+        /// <summary>Reserve a seat for a remote client; keeps the room shape intact.</summary>
         public static bool SetRemoteHuman(int index)
         {
             LobbySeat seat = Get(index);
@@ -265,6 +467,11 @@ namespace ProjectArtOfAll.Flow
 
             seat.Kind = LobbySeatKind.RemoteHuman;
             seat.Ready = false;
+            if (IsCharacterTaken(seat.CharacterId, excludeSeat: index))
+            {
+                seat.CharacterId = PickFirstAvailableCharacter();
+            }
+
             Notify();
             return true;
         }
@@ -337,8 +544,8 @@ namespace ProjectArtOfAll.Flow
             }
         }
 
-        /// <summary>Host may start once every seat is occupied and every human is ready.</summary>
-        public static bool CanStart => AllSeatsFilled && AllHumansReady;
+        /// <summary>Host may start once every seat is occupied, every human is ready, and characters are unique.</summary>
+        public static bool CanStart => AllSeatsFilled && AllHumansReady && AreAllCharactersUnique();
 
         public static int LocalHumanSeat
         {
@@ -355,6 +562,18 @@ namespace ProjectArtOfAll.Flow
 
                 return HostSeat;
             }
+        }
+
+        public static string[] ExportCharacterIds()
+        {
+            EnsureCreated();
+            string[] ids = new string[SeatCount];
+            for (int index = 0; index < SeatCount; index++)
+            {
+                ids[index] = GetCharacterId(index);
+            }
+
+            return ids;
         }
 
         /// <summary>Kernel personality for a seat; empty seats fall back to the seat mapping.</summary>
@@ -378,7 +597,7 @@ namespace ProjectArtOfAll.Flow
                 case CpuArchetype.Economist:
                     return "理财";
                 case CpuArchetype.Guardian:
-                    return "保守";
+                    return "守护";
                 case CpuArchetype.Hunter:
                     return "狩猎";
                 default:
@@ -411,6 +630,7 @@ namespace ProjectArtOfAll.Flow
 
                 seats[HostSeat].Kind = LobbySeatKind.LocalHuman;
                 seats[HostSeat].Ready = true;
+                seats[HostSeat].CharacterId = CharacterCatalog.RedHoodId;
             }
         }
 

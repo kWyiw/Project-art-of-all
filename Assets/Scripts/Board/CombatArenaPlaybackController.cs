@@ -53,6 +53,8 @@ namespace ProjectArtOfAll.Board
 
         private float speed = 2f;
         private bool skipped;
+        private int revivePauseStartTick = -1;
+        private int totalPausedTicks;
         private Coroutine runningRoutine;
 
         public void Play(
@@ -88,6 +90,8 @@ namespace ProjectArtOfAll.Board
             introOverlay = combatIntro;
             onFinished = onComplete;
             skipped = false;
+            revivePauseStartTick = -1;
+            totalPausedTicks = 0;
 
             CombatantSnapshot selfSnap = selfIsLeftInBattle ? battle.Left : battle.Right;
             CombatantSnapshot foeSnap = selfIsLeftInBattle ? battle.Right : battle.Left;
@@ -171,11 +175,14 @@ namespace ProjectArtOfAll.Board
             float duration = Mathf.Max(0.5f, appliedResult.EndTick / (float)TicksPerSecond);
             bool countdownMode = appliedResult.IsEndgameAnomaly ||
                                  (foeSide != null && foeSide.IsUnknownHealth);
+            float totalDisplaySeconds = appliedResult.IsEndgameAnomaly
+                ? CombatSimulation.EndgameMaxCombatTicks / (float)TicksPerSecond
+                : DisplayTotalSeconds;
 
             if (introOverlay != null)
             {
                 introOverlay.ShowCombatStrip(ToggleSpeed, () => skipped = true, countdownMode);
-                introOverlay.UpdateCombatStrip(0f, DisplayTotalSeconds, speed, countdownMode);
+                introOverlay.UpdateCombatStrip(0f, totalDisplaySeconds, speed, countdownMode);
             }
 
             // 等待双方把手滑动露出血条与撕毁块收拢
@@ -190,6 +197,7 @@ namespace ProjectArtOfAll.Board
 
             int cursor = 0;
             float clock = 0f;
+            int endEffectiveTick = 0;
 
             while (true)
             {
@@ -202,14 +210,18 @@ namespace ProjectArtOfAll.Board
                 {
                     bool allowPopups = !skipped;
                     clock = duration;
+                    int finalTimelineTick = Mathf.FloorToInt(duration * TicksPerSecond);
                     while (cursor < timeline.Count)
                     {
                         ApplyEvent(
                             timeline[cursor++],
-                            Mathf.FloorToInt(duration * TicksPerSecond),
+                            finalTimelineTick,
                             allowPopups);
                     }
 
+                    endEffectiveTick = revivePauseStartTick >= 0
+                        ? revivePauseStartTick - totalPausedTicks
+                        : Math.Max(0, finalTimelineTick - totalPausedTicks);
                     break;
                 }
 
@@ -219,20 +231,32 @@ namespace ProjectArtOfAll.Board
                     ApplyEvent(timeline[cursor++], currentTick);
                 }
 
+                int effectiveCombatTick = revivePauseStartTick >= 0
+                    ? revivePauseStartTick - totalPausedTicks
+                    : Math.Max(0, currentTick - totalPausedTicks);
+
                 RefreshStrip(selfSide);
                 RefreshStrip(foeSide);
-                introOverlay?.UpdateCombatStrip(clock, DisplayTotalSeconds, speed, countdownMode);
-                cardBand?.TickCombatCards(currentTick, Time.unscaledDeltaTime);
-                enemyBand?.TickCombatCards(currentTick, Time.unscaledDeltaTime);
+                introOverlay?.UpdateCombatStrip(
+                    effectiveCombatTick / (float)TicksPerSecond,
+                    totalDisplaySeconds,
+                    speed,
+                    countdownMode);
+                cardBand?.TickCombatCards(effectiveCombatTick, Time.unscaledDeltaTime);
+                enemyBand?.TickCombatCards(effectiveCombatTick, Time.unscaledDeltaTime);
                 yield return null;
             }
 
             ApplyFinalSnapshot(selfIsLeftInBattle);
             RefreshStrip(selfSide);
             RefreshStrip(foeSide);
-            introOverlay?.UpdateCombatStrip(duration, DisplayTotalSeconds, speed, countdownMode);
+            introOverlay?.UpdateCombatStrip(
+                endEffectiveTick / (float)TicksPerSecond,
+                totalDisplaySeconds,
+                speed,
+                countdownMode);
 
-            int endTick = Mathf.FloorToInt(duration * TicksPerSecond);
+            int endTick = endEffectiveTick;
             float hold = 0f;
             while (hold < EndHoldSeconds)
             {
@@ -299,7 +323,64 @@ namespace ProjectArtOfAll.Board
             {
                 SideState side = SideOf(cast.PlayerId);
                 CombatCardRuntime card = FindCard(side, cast.CardUid);
-                card?.TriggerCast((int)cast.Tick);
+                card?.TriggerCast(Math.Max(0, (int)cast.Tick - totalPausedTicks));
+                return;
+            }
+
+            if (gameEvent is CombatReviveStartedEvent reviveStarted)
+            {
+                revivePauseStartTick = (int)reviveStarted.Tick;
+                SideState side = SideOf(reviveStarted.PlayerId);
+                if (side != null && spawnPopups)
+                {
+                    side.Strip?.SpawnPopup(
+                        "复活中...",
+                        new Color(1f, 0.86f, 0.28f, 1f),
+                        side.FloatPopupUp,
+                        rowOffset: 1);
+                }
+
+                return;
+            }
+
+            if (gameEvent is CombatReviveCompletedEvent reviveCompleted)
+            {
+                if (revivePauseStartTick >= 0)
+                {
+                    totalPausedTicks += Math.Max(0, (int)reviveCompleted.Tick - revivePauseStartTick);
+                    revivePauseStartTick = -1;
+                }
+
+                int effectiveTick = Math.Max(0, (int)reviveCompleted.Tick - totalPausedTicks);
+                SideState side = SideOf(reviveCompleted.PlayerId);
+                if (side != null)
+                {
+                    side.Health = Mathf.Clamp(reviveCompleted.RestoredHealth, 0, side.MaxHealth);
+                    RefreshStrip(side);
+                    if (spawnPopups)
+                    {
+                        side.Strip?.SpawnPopup(
+                            "复活",
+                            new Color(1f, 0.86f, 0.28f, 1f),
+                            side.FloatPopupUp,
+                            rowOffset: 0);
+                    }
+                }
+
+                if (foeSide != null && reviveCompleted.PlayerId == foeSide.PlayerId)
+                {
+                    enemyBand?.ReplaceCardAndResetCooldowns(
+                        reviveCompleted.OldCardUid,
+                        reviveCompleted.NewCardUid,
+                        reviveCompleted.NewCardId,
+                        effectiveTick);
+                }
+
+                return;
+            }
+
+            if (gameEvent is CombatDebuffsClearedEvent)
+            {
                 return;
             }
 
@@ -352,6 +433,19 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
+            if (gameEvent is CardRepairedEvent repaired)
+            {
+                SideState side = SideOf(repaired.PlayerId);
+                CombatCardRuntime card = FindCard(side, repaired.CardUid);
+                if (card != null)
+                {
+                    card.Destroyed = false;
+                    card.AnchorTick = Math.Max(0, (int)repaired.Tick - totalPausedTicks);
+                }
+
+                return;
+            }
+
             if (gameEvent is DamageDealtEvent damage)
             {
                 SideState target = SideOf(damage.TargetPlayerId);
@@ -368,7 +462,7 @@ namespace ProjectArtOfAll.Board
                 }
 
                 RefreshStrip(target);
-                if (spawnPopups)
+                if (spawnPopups && damage.Amount > 0)
                 {
                     target.Strip?.SpawnPopup(string.Concat("-", damage.Amount.ToString()), DamageColor, target.FloatPopupUp);
                 }

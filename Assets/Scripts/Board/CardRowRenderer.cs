@@ -156,6 +156,10 @@ namespace ProjectArtOfAll.Board
             }
 
             int fontSize = Mathf.RoundToInt(12f * Mathf.Min(Scale, 1.25f));
+            bool multilineName = !string.IsNullOrEmpty(card.Definition.DisplayName) &&
+                                 card.Definition.DisplayName.IndexOf('\n') >= 0;
+            float nameHeight = multilineName ? (fontSize + 4f) * 2f + 2f : fontSize + 8f;
+            float metaOffsetY = multilineName ? (-11f - fontSize * 2f - 10f) : (-11f - fontSize - 12f);
             Text name = BoardHudOverlayFactory.CreateText(
                 widget.transform,
                 "Name",
@@ -164,11 +168,12 @@ namespace ProjectArtOfAll.Board
                 fontSize,
                 FontStyle.Bold,
                 new Vector2(9f, -11f),
-                new Vector2(width - 18f, fontSize + 8f),
+                new Vector2(width - 18f, nameHeight),
                 TextAnchor.UpperLeft);
             name.color = TextColor;
+            name.lineSpacing = 1.05f;
             name.resizeTextForBestFit = true;
-            name.resizeTextMinSize = 9;
+            name.resizeTextMinSize = 8;
             name.resizeTextMaxSize = fontSize;
 
             Text meta = BoardHudOverlayFactory.CreateText(
@@ -178,7 +183,7 @@ namespace ProjectArtOfAll.Board
                 font,
                 Mathf.Max(9, fontSize - 2),
                 FontStyle.Normal,
-                new Vector2(9f, -11f - fontSize - 12f),
+                new Vector2(9f, metaOffsetY),
                 new Vector2(width - 18f, (fontSize + 4f) * 2.4f),
                 TextAnchor.UpperLeft);
             meta.color = TextColor;

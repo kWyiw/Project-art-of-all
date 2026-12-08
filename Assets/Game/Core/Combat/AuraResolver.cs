@@ -52,6 +52,66 @@ namespace ProjectArtOfAll.Core.Combat
             return GetAuraValue(side, target, AuraStat.MaxRoll) > 0;
         }
 
+        /// <summary>君王之戒：战斗开始后前 N tick 不扣生命（可扣护盾/上减益）。</summary>
+        public int GetOpeningDamageImmunityTicks(CombatantRuntime side)
+        {
+            if (side == null)
+            {
+                return 0;
+            }
+
+            int best = 0;
+            foreach (CombatCardRuntime source in side.ActiveCards())
+            {
+                foreach (AuraDefinition aura in source.Definition.Auras)
+                {
+                    if (aura.Stat == AuraStat.OpeningDamageImmunityTicks &&
+                        aura.Amount > best)
+                    {
+                        best = aura.Amount;
+                    }
+                }
+            }
+
+            return best;
+        }
+
+        /// <summary>君王之戒：生命值低于阈值时受到的伤害按百分比减免。</summary>
+        public int GetLowHealthDamageReductionPercent(CombatantRuntime side)
+        {
+            if (side == null)
+            {
+                return 0;
+            }
+
+            int reduction = 0;
+            foreach (CombatCardRuntime source in side.ActiveCards())
+            {
+                foreach (AuraDefinition aura in source.Definition.Auras)
+                {
+                    if (aura.Stat == AuraStat.LowHealthDamageReductionPercent &&
+                        (aura.HealthThreshold <= 0 || side.Health < aura.HealthThreshold))
+                    {
+                        reduction += aura.Amount;
+                    }
+                }
+            }
+
+            return Math.Max(0, Math.Min(100, reduction));
+        }
+
+        /// <summary>恶龙：战斗中此珍宝的有效价值（自身价值 + 临时战斗价值光环）。</summary>
+        public static int GetCombatCardValue(CombatantRuntime side, CombatCardRuntime target)
+        {
+            if (target == null || target.IsDestroyed)
+            {
+                return 0;
+            }
+
+            return Math.Max(0, target.Instance.Value) +
+                   GetAuraValue(side, target, AuraStat.CombatCardValue);
+        }
+
         /// <summary>母体：每层中毒提供的最大生命加成。</summary>
         public int GetMaxHealthBonus(CombatantRuntime side)
         {
@@ -145,6 +205,15 @@ namespace ProjectArtOfAll.Core.Combat
                             break;
                         case AuraScaling.PerOwnerShards:
                             total += aura.Amount * Math.Max(0, side.Shards);
+                            break;
+                        case AuraScaling.AdjacentCardValue:
+                            total += aura.Amount * SumAdjacentCardValue(
+                                source,
+                                target,
+                                activeCards);
+                            break;
+                        case AuraScaling.PerFiveCombatValue:
+                            total += aura.Amount * (GetCombatCardValue(side, target) / 5);
                             break;
                         default:
                             total += aura.Amount;
@@ -250,6 +319,29 @@ namespace ProjectArtOfAll.Core.Combat
             }
 
             int total = Math.Max(0, target.Instance.Value);
+            for (int index = 0; index < activeCards.Count; index++)
+            {
+                CombatCardRuntime candidate = activeCards[index];
+                if (!candidate.IsDestroyed && candidate.IsAdjacentTo(target))
+                {
+                    total += Math.Max(0, candidate.Instance.Value);
+                }
+            }
+
+            return total;
+        }
+
+        private static int SumAdjacentCardValue(
+            CombatCardRuntime source,
+            CombatCardRuntime target,
+            IReadOnlyList<CombatCardRuntime> activeCards)
+        {
+            if (!ReferenceEquals(source, target))
+            {
+                return 0;
+            }
+
+            int total = 0;
             for (int index = 0; index < activeCards.Count; index++)
             {
                 CombatCardRuntime candidate = activeCards[index];

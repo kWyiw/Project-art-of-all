@@ -283,4 +283,5 @@ namespace ProjectArtOfAll.Core.Match
 
         public int PlayerId { get; }
     }
+
 }

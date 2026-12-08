@@ -1,4 +1,5 @@
 using ProjectArtOfAll.Core.Match;
+using ProjectArtOfAll.Flow;
 using ProjectArtOfAll.UI;
 using UnityEngine;
 using UnityEngine.UI;
@@ -221,7 +222,7 @@ namespace ProjectArtOfAll.Board
             return view;
         }
 
-        public void ShowPlayer(MatchPlayerState player)
+        public void ShowPlayer(MatchPlayerState player, int? displayedWinsOverride = null)
         {
             if (player == null)
             {
@@ -266,7 +267,7 @@ namespace ProjectArtOfAll.Board
                 currencyDotImage.color = TacticalYellow;
             }
 
-            int wins = player.Wins;
+            int wins = displayedWinsOverride ?? player.Wins;
             int target = player.Level >= 6
                 ? NormaRules.GetThreshold(5, NormaType.Wins)
                 : Mathf.Max(1, NormaRules.GetThreshold(player.Level, NormaType.Wins));
@@ -465,38 +466,16 @@ namespace ProjectArtOfAll.Board
 
         private void ApplyPlayerTheme(int playerId)
         {
-            Color stripColor;
-            Sprite targetPortrait;
-            string seatLabel;
-            string footerLabel;
-
-            switch (playerId)
+            CharacterSpec spec = CharacterCatalog.Get(LobbyState.GetCharacterId(playerId));
+            Color stripColor = spec.AccentColor;
+            Sprite targetPortrait = CharacterCatalog.LoadPortrait(spec.Id);
+            if (targetPortrait == null)
             {
-                case 1:
-                    stripColor = YellowBaseColor;
-                    targetPortrait = astronautGirlPortrait != null ? astronautGirlPortrait : redHoodPortrait;
-                    seatLabel = "P2";
-                    footerLabel = "IEx-A//Astro";
-                    break;
-                case 2:
-                    stripColor = PurpleBaseColor;
-                    targetPortrait = astronautGirlPortrait != null ? astronautGirlPortrait : redHoodPortrait;
-                    seatLabel = "P3";
-                    footerLabel = "IEx-A//Astro";
-                    break;
-                case 3:
-                    stripColor = GreenBaseColor;
-                    targetPortrait = astronautGirlPortrait != null ? astronautGirlPortrait : redHoodPortrait;
-                    seatLabel = "P4";
-                    footerLabel = "IEx-A//Astro";
-                    break;
-                default:
-                    stripColor = CyanBaseColor;
-                    targetPortrait = redHoodPortrait;
-                    seatLabel = "P1";
-                    footerLabel = "IEx-A//Red";
-                    break;
+                targetPortrait = playerId == 0 ? redHoodPortrait : astronautGirlPortrait;
             }
+
+            string seatLabel = "P" + (playerId + 1).ToString();
+            string footerLabel = spec.FooterTag;
 
             if (rightStripImage != null)
             {

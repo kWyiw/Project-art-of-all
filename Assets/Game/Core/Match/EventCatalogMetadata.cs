@@ -278,7 +278,7 @@ namespace ProjectArtOfAll.Core.Match
                 case EventEffectType.HighStakesRoll:
                     return option.Amount > 1
                         ? "进行 1D6 掷骰，按点数获得翻倍奖励（掷出 1 跳过下 2 回合）"
-                        : "进行 1D6 掷骰，按点数获得碎片/胜场/零钱（掷出 1 跳过下 1 回合）";
+                        : "进行 1D6 掷骰，按点数获得碎片/胜场/镀金铜钱（掷出 1 跳过下 1 回合）";
                 default:
                     return option.Description;
             }

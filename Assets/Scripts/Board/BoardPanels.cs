@@ -120,7 +120,7 @@ namespace ProjectArtOfAll.Board
         {
         }
 
-        public void Refresh(MatchState state, int humanPlayerId)
+        public void Refresh(MatchState state, int humanPlayerId, System.Func<MatchPlayerState, int> winsSelector = null)
         {
             if (state == null)
             {
@@ -146,8 +146,9 @@ namespace ProjectArtOfAll.Board
                     "P", (player.Id + 1).ToString(), "  ", who, "  Lv.", player.Level.ToString());
                 slot.Title.color = active ? Brass : TextColor;
 
+                int displayedWins = winsSelector != null ? winsSelector(player) : player.Wins;
                 slot.Economy.text = string.Concat(
-                    BuildNormaProgress(player));
+                    BuildNormaProgress(player, displayedWins));
 
                 int capacity = player.Level >= 6 ? 10 : LoadoutRules.GetBattleCapacity(player.Level);
                 slot.Loadout.text = string.Concat(
@@ -157,14 +158,14 @@ namespace ProjectArtOfAll.Board
             }
         }
 
-        private static string BuildNormaProgress(MatchPlayerState player)
+        private static string BuildNormaProgress(MatchPlayerState player, int displayedWins)
         {
             const string Highlight = "#F2C14E";
             if (player.Level >= 6)
             {
                 return string.Concat(
                     "满级  ·  碎片 ", player.Shards.ToString(),
-                    "  ·  胜场 ", player.Wins.ToString());
+                    "  ·  胜场 ", displayedWins.ToString());
             }
 
             if (player.Norma == NormaType.Shard)
@@ -173,12 +174,12 @@ namespace ProjectArtOfAll.Board
                     "目标 碎片 <color=", Highlight, ">",
                     player.Shards.ToString(), "/",
                     NormaRules.GetThreshold(player.Level, NormaType.Shard).ToString(),
-                    "</color>  ·  胜场 ", player.Wins.ToString());
+                    "</color>  ·  胜场 ", displayedWins.ToString());
             }
 
             return string.Concat(
                 "目标 胜场 <color=", Highlight, ">",
-                player.Wins.ToString(), "/",
+                displayedWins.ToString(), "/",
                 NormaRules.GetThreshold(player.Level, NormaType.Wins).ToString(),
                 "</color>  ·  碎片 ", player.Shards.ToString());
         }
@@ -327,7 +328,7 @@ namespace ProjectArtOfAll.Board
             closeLabel.color = TextColor;
         }
 
-        public void Show(MatchPlayerState player)
+        public void Show(MatchPlayerState player, int? displayedWinsOverride = null)
         {
             if (player == null)
             {
@@ -337,24 +338,25 @@ namespace ProjectArtOfAll.Board
 
             gameObject.SetActive(true);
             title.text = string.Concat("P", (player.Id + 1).ToString(), "  ", player.Name);
+            int displayedWins = displayedWinsOverride ?? player.Wins;
             if (player.Level >= 6)
             {
                 subtitle.text = string.Concat(
                     "Lv.6 已满级    碎片 ", player.Shards.ToString(),
-                    "    胜场 ", player.Wins.ToString());
+                    "    胜场 ", displayedWins.ToString());
             }
             else
             {
                 int target = NormaRules.GetThreshold(player.Level, player.Norma);
                 int current = player.Norma == NormaType.Shard
                     ? player.Shards
-                    : player.Wins;
+                    : displayedWins;
                 subtitle.text = string.Concat(
                     "Lv.", player.Level.ToString(),
                     "    目标", player.Norma == NormaType.Shard ? "碎片 " : "胜场 ",
                     current.ToString(), "/", target.ToString(),
                     "    碎片 ", player.Shards.ToString(),
-                    "    胜场 ", player.Wins.ToString());
+                    "    胜场 ", displayedWins.ToString());
             }
 
             int capacity = player.Level >= 6 ? 10 : LoadoutRules.GetBattleCapacity(player.Level);
@@ -478,6 +480,11 @@ namespace ProjectArtOfAll.Board
 
         private ProjectArtOfAll.UI.ResolutionDropdownControl resolutionDropdown;
         private ProjectArtOfAll.UI.DisplayModeControl displayModeControl;
+#if !UNITY_EDITOR
+        private int devRightClickCount;
+        private bool developerUnlocked;
+        private ProjectArtOfAll.UI.DeveloperModeUnlockPrompt unlockPrompt;
+#endif
         private Button followButton;
         private Text followLabel;
         private Button autoButton;
@@ -531,7 +538,39 @@ namespace ProjectArtOfAll.Board
                 panel.Find("DisplayModeLabel") == null)
             {
                 RebuildUnifiedPanel();
+                panel = transform.Find("Panel");
             }
+
+            if (panel != null)
+            {
+                Transform footerHint = panel.Find("SettingsFooterHint");
+                if (footerHint != null)
+                {
+                    footerHint.gameObject.SetActive(false);
+                }
+
+                if (resolutionDropdown == null)
+                {
+                    resolutionDropdown = panel.GetComponentInChildren<ProjectArtOfAll.UI.ResolutionDropdownControl>(true);
+                }
+
+                if (displayModeControl == null)
+                {
+                    displayModeControl = panel.GetComponentInChildren<ProjectArtOfAll.UI.DisplayModeControl>(true);
+                }
+            }
+
+            if (resolutionDropdown != null)
+            {
+                resolutionDropdown.Bind();
+            }
+
+            if (displayModeControl != null)
+            {
+                displayModeControl.Bind();
+            }
+
+            EnsureDeveloperToggle(panel);
         }
 
         private void RebuildUnifiedPanel()
@@ -772,9 +811,6 @@ namespace ProjectArtOfAll.Board
                 "Button_DeveloperMode");
 #endif
 
-            Label(panel, "SettingsFooterHint", "设置会自动保存到 PlayerPrefs，下次启动沿用",
-                330f, 446f, 502f, 32f, 12, FontStyle.Normal, TextAnchor.MiddleLeft).color = MutedSlate;
-
             // 底部全宽分割线 + 本局种子信息
             BoardHudOverlayFactory.CreateBar(
                 panel,
@@ -1009,6 +1045,9 @@ namespace ProjectArtOfAll.Board
 
         public void Show()
         {
+#if !UNITY_EDITOR
+            devRightClickCount = 0;
+#endif
             ApplyArknightsStyle();
             RefreshSettingsControls();
             if (seedText != null)
@@ -1025,6 +1064,14 @@ namespace ProjectArtOfAll.Board
 
         public void Hide()
         {
+#if !UNITY_EDITOR
+            devRightClickCount = 0;
+            if (unlockPrompt != null)
+            {
+                unlockPrompt.Hide();
+            }
+#endif
+
             if (resolutionDropdown != null)
             {
                 resolutionDropdown.CloseImmediate();
@@ -1032,6 +1079,116 @@ namespace ProjectArtOfAll.Board
 
             gameObject.SetActive(false);
         }
+
+        private void EnsureDeveloperToggle(Transform panel)
+        {
+            if (panel == null)
+            {
+                return;
+            }
+
+#if !UNITY_EDITOR
+            if (!developerUnlocked && !ProjectArtOfAll.Flow.GameSettings.DeveloperMode)
+            {
+                SetDeveloperRowActive(panel, false);
+                return;
+            }
+
+            developerUnlocked = true;
+#endif
+            if (developerButton == null || developerLabel == null)
+            {
+                if (font == null)
+                {
+                    font = BoardHudOverlayFactory.CreateFont();
+                }
+
+                Transform existingBtn = panel.Find("Button_DeveloperMode");
+                if (existingBtn == null)
+                {
+                    developerButton = MakeSettingRow(panel, "开发者模式", 386f, () =>
+                        ProjectArtOfAll.Flow.GameSettings.DeveloperMode = !ProjectArtOfAll.Flow.GameSettings.DeveloperMode,
+                        out developerLabel,
+                        "Button_DeveloperMode");
+                }
+                else
+                {
+                    developerButton = existingBtn.GetComponent<Button>();
+                    developerLabel = developerButton != null ? developerButton.GetComponentInChildren<Text>(true) : null;
+                }
+            }
+
+            SetDeveloperRowActive(panel, true);
+            if (developerButton != null)
+            {
+                developerButton.onClick.RemoveAllListeners();
+                developerButton.onClick.AddListener(() =>
+                    ProjectArtOfAll.Flow.GameSettings.DeveloperMode = !ProjectArtOfAll.Flow.GameSettings.DeveloperMode);
+            }
+        }
+
+        private static void SetDeveloperRowActive(Transform panel, bool active)
+        {
+            if (panel == null)
+            {
+                return;
+            }
+
+            foreach (string childName in new[] { "Row_开发者模式", "开发者模式Label", "Button_DeveloperMode" })
+            {
+                Transform tf = panel.Find(childName);
+                if (tf != null)
+                {
+                    tf.gameObject.SetActive(active);
+                }
+            }
+        }
+
+#if !UNITY_EDITOR
+        private void Update()
+        {
+            if (!gameObject.activeInHierarchy || developerUnlocked || ProjectArtOfAll.Flow.GameSettings.DeveloperMode)
+            {
+                return;
+            }
+
+            if (unlockPrompt != null && unlockPrompt.IsOpen)
+            {
+                return;
+            }
+
+            if (Input.GetMouseButtonDown(1))
+            {
+                devRightClickCount++;
+                if (devRightClickCount >= 3)
+                {
+                    devRightClickCount = 0;
+                    ShowDeveloperUnlockPrompt();
+                }
+            }
+        }
+
+        private void ShowDeveloperUnlockPrompt()
+        {
+            if (unlockPrompt == null)
+            {
+                if (font == null)
+                {
+                    font = BoardHudOverlayFactory.CreateFont();
+                }
+
+                unlockPrompt = ProjectArtOfAll.UI.DeveloperModeUnlockPrompt.Create(transform, font, () =>
+                {
+                    developerUnlocked = true;
+                    ProjectArtOfAll.Flow.GameSettings.DeveloperMode = true;
+                    EnsureDeveloperToggle(transform.Find("Panel"));
+                    RefreshSettingsControls();
+                });
+            }
+
+            unlockPrompt.Show();
+        }
+#endif
 
         public void Bind(System.Action onResume)
         {

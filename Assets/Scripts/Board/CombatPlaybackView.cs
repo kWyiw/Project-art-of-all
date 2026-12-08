@@ -945,6 +945,37 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
+            if (gameEvent is CardRepairedEvent repaired)
+            {
+                SideRuntime side = SideOf(repaired.PlayerId);
+                if (side == null)
+                {
+                    return;
+                }
+
+                foreach (Chip chip in side.Chips)
+                {
+                    if (chip.CardUid != repaired.CardUid)
+                    {
+                        continue;
+                    }
+
+                    chip.Destroyed = false;
+                    if (chip.Group != null)
+                    {
+                        chip.Group.alpha = 1f;
+                    }
+                }
+
+                Flash(side, repaired.CardUid);
+                logLabel.text = string.Concat(
+                    SidePrefix(side),
+                    " 的 ",
+                    CardNameOf(side, repaired.CardUid),
+                    " 被修复");
+                return;
+            }
+
             if (gameEvent is ChargeAppliedEvent charge)
             {
                 SideRuntime side = SideOf(charge.PlayerId);

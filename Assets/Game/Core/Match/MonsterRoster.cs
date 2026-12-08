@@ -20,7 +20,7 @@ namespace ProjectArtOfAll.Core.Match
             int maxHealth,
             int loadoutLevel,
             params string[] cardIds)
-            : this(id, displayName, maxHealth, loadoutLevel, isEndgameAnomaly: false, cardIds)
+            : this(id, displayName, maxHealth, loadoutLevel, isEndgameAnomaly: false, initialShield: 0, cardIds)
         {
         }
 
@@ -30,6 +30,7 @@ namespace ProjectArtOfAll.Core.Match
             int maxHealth,
             int loadoutLevel,
             bool isEndgameAnomaly,
+            int initialShield = 0,
             params string[] cardIds)
         {
             if (string.IsNullOrWhiteSpace(id))
@@ -62,6 +63,7 @@ namespace ProjectArtOfAll.Core.Match
             MaxHealth = maxHealth;
             LoadoutLevel = loadoutLevel;
             IsEndgameAnomaly = isEndgameAnomaly;
+            InitialShield = Math.Max(0, initialShield);
             CardIds = cardIds == null
                 ? Array.AsReadOnly(Array.Empty<string>())
                 : Array.AsReadOnly((string[])cardIds.Clone());
@@ -78,6 +80,7 @@ namespace ProjectArtOfAll.Core.Match
         public int LoadoutLevel { get; }
 
         public bool IsEndgameAnomaly { get; }
+        public int InitialShield { get; }
 
         public IReadOnlyList<string> CardIds { get; }
     }
@@ -94,9 +97,17 @@ namespace ProjectArtOfAll.Core.Match
             new MonsterDefinition(
                 "endgame_anomaly",
                 "???",
-                999999,
-                5,
-                isEndgameAnomaly: true);
+                1000,
+                6,
+                isEndgameAnomaly: true,
+                initialShield: 200,
+                "boss_echo_ring",
+                "boss_primal_black_staff",
+                "boss_page_left_wing",
+                "boss_thorns_crown",
+                "boss_leaf_right_wing",
+                "boss_white_codex",
+                "boss_king_ring");
 
         private static readonly IReadOnlyList<MonsterDefinition> Early =
             Array.AsReadOnly(new[]

@@ -136,7 +136,8 @@ namespace ProjectArtOfAll.Board
             RectTransform canvas,
             Camera screenCamera = null,
             int? currentValue = null,
-            GameObject anchor = null)
+            GameObject anchor = null,
+            int? ownedTotalValue = null)
         {
             if (card == null || canvas == null)
             {
@@ -161,7 +162,9 @@ namespace ProjectArtOfAll.Board
             cursorY = PaddingTop;
 
             Color tierColor = CardArtLibrary.ResolveFrameColor(card, CardRowRenderer.FrameColor(card.SlotSize));
-            Color accentColor = Color.Lerp(tierColor, InkBlack, 0.28f);
+            Color accentColor = card.HasTag(CardTag.LegendaryWeapon)
+                ? BodyColor
+                : Color.Lerp(tierColor, InkBlack, 0.28f);
 
             AddSwatch(tierColor);
             AddText("Title", card.DisplayName, 17, InkBlack, FontStyle.Bold, 2f,
@@ -171,7 +174,7 @@ namespace ProjectArtOfAll.Board
 
             string intro = CardPresentationRuntime.Catalog != null
                 ? CardPresentationRuntime.Catalog.ResolveIntro(card)
-                : string.Empty;
+                : CardDesignText.Intro(card);
             if (!string.IsNullOrEmpty(intro))
             {
                 AddText("Intro", intro, 11, IntroColor, FontStyle.Normal, 3f,
@@ -194,7 +197,7 @@ namespace ProjectArtOfAll.Board
                 {
                     if (!string.IsNullOrEmpty(line))
                     {
-                        bodyRows.Add(line);
+                        bodyRows.Add(CardText.FormatDynamicLine(card, line, ownedTotalValue));
                     }
                 }
             }
@@ -429,6 +432,13 @@ namespace ProjectArtOfAll.Board
                 new Vector2(PaddingX, -(PaddingTop + (TitleHeight - SwatchSize) * 0.5f + SwatchSize)),
                 new Vector2(PaddingX + SwatchSize, -(PaddingTop + (TitleHeight - SwatchSize) * 0.5f)),
                 swatchColor);
+            if (swatchColor.r > 0.9f && swatchColor.g > 0.9f && swatchColor.b > 0.9f)
+            {
+                Outline swatchOutline = swatch.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
+                swatchOutline.effectColor = InkBlack;
+                swatchOutline.effectDistance = new Vector2(1f, -1f);
+            }
+
             generated.Add(swatch);
         }
 
@@ -662,7 +672,7 @@ namespace ProjectArtOfAll.Board
 
             if (text.Contains("吸血"))
             {
-                lines.Add("吸血：这张牌造成主动攻击伤害时，回复等量生命。");
+                lines.Add("吸血：此珍宝造成主动攻击伤害时，回复等量生命。");
             }
 
             return lines;
@@ -676,6 +686,7 @@ namespace ProjectArtOfAll.Board
         private static RectTransform hostedCanvas;
         private static CardDefinition visibleCard;
         private static int? visibleValue;
+        private static int? visibleOwnedTotalValue;
         private static GameObject visibleAnchor;
         private static bool sceneHookInstalled;
 
@@ -697,6 +708,7 @@ namespace ProjectArtOfAll.Board
                 : null;
             visibleCard = null;
             visibleValue = null;
+            visibleOwnedTotalValue = null;
             visibleAnchor = null;
         }
 
@@ -728,7 +740,8 @@ namespace ProjectArtOfAll.Board
             Vector2 screenPosition,
             Camera screenCamera = null,
             int? currentValue = null,
-            GameObject anchor = null)
+            GameObject anchor = null,
+            int? ownedTotalValue = null)
         {
             if (canvas == null || card == null)
             {
@@ -740,13 +753,14 @@ namespace ProjectArtOfAll.Board
                 hostedCanvas == canvas &&
                 visibleCard == card &&
                 visibleValue == currentValue &&
+                visibleOwnedTotalValue == ownedTotalValue &&
                 (anchor == null || ReferenceEquals(visibleAnchor, anchor)))
             {
                 Hide();
                 return;
             }
 
-            Show(canvas, font, card, screenPosition, screenCamera, currentValue, anchor);
+            Show(canvas, font, card, screenPosition, screenCamera, currentValue, anchor, ownedTotalValue);
         }
 
         public static void Show(
@@ -756,7 +770,8 @@ namespace ProjectArtOfAll.Board
             Vector2 screenPosition,
             Camera screenCamera = null,
             int? currentValue = null,
-            GameObject anchor = null)
+            GameObject anchor = null,
+            int? ownedTotalValue = null)
         {
             if (canvas == null || card == null)
             {
@@ -770,6 +785,7 @@ namespace ProjectArtOfAll.Board
                 view = null;
                 visibleCard = null;
                 visibleValue = null;
+                visibleOwnedTotalValue = null;
                 visibleAnchor = null;
             }
 
@@ -787,14 +803,16 @@ namespace ProjectArtOfAll.Board
 
             visibleCard = card;
             visibleValue = currentValue;
+            visibleOwnedTotalValue = ownedTotalValue;
             visibleAnchor = anchor;
-            view.Show(card, screenPosition, canvas, screenCamera, currentValue, anchor);
+            view.Show(card, screenPosition, canvas, screenCamera, currentValue, anchor, ownedTotalValue);
         }
 
         public static void Hide()
         {
             visibleCard = null;
             visibleValue = null;
+            visibleOwnedTotalValue = null;
             visibleAnchor = null;
 
             if (view != null)
@@ -828,6 +846,7 @@ namespace ProjectArtOfAll.Board
             hostedCanvas = null;
             visibleCard = null;
             visibleValue = null;
+            visibleOwnedTotalValue = null;
             visibleAnchor = null;
             CardHoverLift.ReleaseAll();
         }
@@ -978,6 +997,7 @@ namespace ProjectArtOfAll.Board
         IPointerClickHandler
     {
         private CardDefinition card;
+        private int? ownedTotalValue;
         [SerializeField] private RectTransform canvas;
         [SerializeField] private Font font;
         [SerializeField] private bool liftCard = true;
@@ -987,9 +1007,11 @@ namespace ProjectArtOfAll.Board
             CardDefinition definition,
             RectTransform tooltipCanvas,
             Font tooltipFont,
-            bool lift = true)
+            bool lift = true,
+            int? cardOwnedTotalValue = null)
         {
             card = definition;
+            ownedTotalValue = cardOwnedTotalValue;
             canvas = tooltipCanvas;
             font = tooltipFont;
             liftCard = lift;
@@ -1038,7 +1060,8 @@ namespace ProjectArtOfAll.Board
                 eventData.position,
                 eventData.pressEventCamera,
                 null,
-                gameObject);
+                gameObject,
+                ownedTotalValue);
         }
 
         private void OnDisable()

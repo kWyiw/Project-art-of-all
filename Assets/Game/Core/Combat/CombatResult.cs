@@ -1,11 +1,15 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using ProjectArtOfAll.Core.Events;
 
 namespace ProjectArtOfAll.Core.Combat
 {
     public sealed class CombatResult
     {
+        private static readonly IReadOnlyDictionary<int, int> EmptyCardValueGains =
+            new ReadOnlyDictionary<int, int>(new Dictionary<int, int>());
+
         public CombatResult(
             int winnerPlayerId,
             CombatEndReason reason,
@@ -19,11 +23,15 @@ namespace ProjectArtOfAll.Core.Combat
             int rightDamageTaken = 0,
             bool isEndgameAnomaly = false,
             int leftNonCombatRollBonusCharges = 0,
-            int rightNonCombatRollBonusCharges = 0)
+            int rightNonCombatRollBonusCharges = 0,
+            int activeCombatTicks = -1,
+            IReadOnlyDictionary<int, int> leftCardValueGains = null,
+            IReadOnlyDictionary<int, int> rightCardValueGains = null)
         {
             WinnerPlayerId = winnerPlayerId;
             Reason = reason;
             EndTick = endTick;
+            ActiveCombatTicks = activeCombatTicks >= 0 ? activeCombatTicks : endTick;
             LeftHealth = leftHealth;
             RightHealth = rightHealth;
             LeftShield = leftShield;
@@ -34,6 +42,8 @@ namespace ProjectArtOfAll.Core.Combat
             IsEndgameAnomaly = isEndgameAnomaly;
             LeftNonCombatRollBonusCharges = leftNonCombatRollBonusCharges;
             RightNonCombatRollBonusCharges = rightNonCombatRollBonusCharges;
+            LeftCardValueGains = leftCardValueGains ?? EmptyCardValueGains;
+            RightCardValueGains = rightCardValueGains ?? EmptyCardValueGains;
         }
 
         private string releasedRightDisplayName;
@@ -41,6 +51,7 @@ namespace ProjectArtOfAll.Core.Combat
         public int WinnerPlayerId { get; }
         public CombatEndReason Reason { get; }
         public int EndTick { get; }
+        public int ActiveCombatTicks { get; }
         public int LeftHealth { get; }
         public int RightHealth { get; }
         public int LeftShield { get; }
@@ -51,6 +62,8 @@ namespace ProjectArtOfAll.Core.Combat
         public bool IsEndgameAnomaly { get; }
         public int LeftNonCombatRollBonusCharges { get; }
         public int RightNonCombatRollBonusCharges { get; }
+        public IReadOnlyDictionary<int, int> LeftCardValueGains { get; }
+        public IReadOnlyDictionary<int, int> RightCardValueGains { get; }
         /// <summary>战前快照：表现层据此画出双方的战斗栏。</summary>
         public BattleSnapshot Battle { get; internal set; }
 
@@ -58,7 +71,7 @@ namespace ProjectArtOfAll.Core.Combat
         public IReadOnlyList<GameEvent> Timeline { get; internal set; } =
             Array.Empty<GameEvent>();
 
-        public int EndSecond => EndTick / 60;
+        public int EndSecond => ActiveCombatTicks / 60;
         public bool IsDraw => WinnerPlayerId < 0;
         public string RightDisplayName =>
             Battle != null && Battle.Right != null

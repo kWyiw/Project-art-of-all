@@ -22,7 +22,10 @@ namespace ProjectArtOfAll.Core.Match
             int opponentMaxHealth,
             bool isBoss,
             IReadOnlyList<CardSlot> opponentSlots,
-            bool isUnknownHealth = false)
+            bool isUnknownHealth = false,
+            bool isEndgameAnomaly = false,
+            int opponentInitialShield = 0,
+            int remainingPvpCount = 0)
         {
             AttackerId = attackerId;
             DefenderPlayerId = defenderPlayerId;
@@ -32,6 +35,9 @@ namespace ProjectArtOfAll.Core.Match
             IsBoss = isBoss;
             OpponentSlots = opponentSlots;
             IsUnknownHealth = isUnknownHealth;
+            IsEndgameAnomaly = isEndgameAnomaly;
+            OpponentInitialShield = opponentInitialShield;
+            RemainingPvpCount = remainingPvpCount;
         }
 
         public int AttackerId { get; }
@@ -42,6 +48,9 @@ namespace ProjectArtOfAll.Core.Match
         public bool IsBoss { get; }
         public IReadOnlyList<CardSlot> OpponentSlots { get; }
         public bool IsUnknownHealth { get; }
+        public bool IsEndgameAnomaly { get; }
+        public int OpponentInitialShield { get; }
+        public int RemainingPvpCount { get; }
     }
 
     /// <summary>
@@ -107,8 +116,7 @@ namespace ProjectArtOfAll.Core.Match
         {
             public int AttackerId;
             public int ArrivalNodeId;
-            public bool HasPendingPvp;
-            public int PvpDefenderId;
+            public List<int> PvpDefenderIds = new List<int>();
             public bool HasPendingMonster;
             public bool HasPendingEndgame;
             public MonsterDefinition Monster;
@@ -116,6 +124,9 @@ namespace ProjectArtOfAll.Core.Match
             public bool MonsterBoss;
             public HomeUpgradeChoice UpgradeChoice;
             public bool DeferHomeUpgrade;
+
+            public bool HasPendingPvp => PvpDefenderIds != null && PvpDefenderIds.Count > 0;
+            public int PvpDefenderId => HasPendingPvp ? PvpDefenderIds[0] : -1;
         }
 
         public PendingCombatInfo CurrentPendingCombat { get; private set; }
@@ -125,7 +136,11 @@ namespace ProjectArtOfAll.Core.Match
         /// </summary>
         public event Action TurnInitialStateReady;
 
-        private MatchController(MapGraph graph, ulong seed, bool restored)
+        private MatchController(
+            MapGraph graph,
+            ulong seed,
+            bool restored,
+            bool immediateEndgameBossOnFirstLevelSix = false)
         {
             this.graph = graph ?? throw new ArgumentNullException(nameof(graph));
             if (graph.PlayerCount != 4)
@@ -142,10 +157,15 @@ namespace ProjectArtOfAll.Core.Match
             combatRandom = new Pcg32(seed, CombatStream);
             eventRandom = new Pcg32(seed, EventStream);
             monsterRandom = new Pcg32(seed, MonsterStream);
-            State = new MatchState(graph, seed);
+            State = new MatchState(graph, seed, immediateEndgameBossOnFirstLevelSix);
         }
 
-        public MatchController(MapGraph graph, ulong seed, int startingPlayerId = 0)
+        public MatchController(
+            MapGraph graph,
+            ulong seed,
+            int startingPlayerId = 0,
+            bool immediateEndgameBossOnFirstLevelSix = false,
+            IReadOnlyList<string> characterIds = null)
         {
             this.graph = graph ?? throw new ArgumentNullException(nameof(graph));
             if (graph.PlayerCount != 4)
@@ -162,9 +182,9 @@ namespace ProjectArtOfAll.Core.Match
             combatRandom = new Pcg32(seed, CombatStream);
             eventRandom = new Pcg32(seed, EventStream);
             monsterRandom = new Pcg32(seed, MonsterStream);
-            State = new MatchState(graph, seed);
+            State = new MatchState(graph, seed, immediateEndgameBossOnFirstLevelSix);
             State.CurrentPlayerIndex = ((startingPlayerId % 4) + 4) % 4;
-            CreatePlayers();
+            CreatePlayers(characterIds);
 
             eventBus.Publish(
                 State.TurnNumber,
@@ -210,7 +230,8 @@ namespace ProjectArtOfAll.Core.Match
 
             int permanent = BoardCardEconomy.NonCombatRollModifier(player);
             int chargeBonus = player.PendingNonCombatRollBonusCharges > 0 ? 1 : 0;
-            return Math.Max(0, permanent + chargeBonus);
+            int flatBonus = Math.Max(0, player.PendingNextNonCombatRollFlatBonus);
+            return Math.Max(0, permanent + chargeBonus + flatBonus);
         }
 
         public void Submit(IMatchCommand command)
@@ -329,8 +350,14 @@ namespace ProjectArtOfAll.Core.Match
             {
                 hash = Util.StableHash.Add(hash, pendingCombat.AttackerId);
                 hash = Util.StableHash.Add(hash, pendingCombat.ArrivalNodeId);
-                hash = Util.StableHash.Add(hash, pendingCombat.HasPendingPvp ? pendingCombat.PvpDefenderId : -1);
+                hash = Util.StableHash.Add(hash, pendingCombat.PvpDefenderIds.Count);
+                foreach (int defenderId in pendingCombat.PvpDefenderIds)
+                {
+                    hash = Util.StableHash.Add(hash, defenderId);
+                }
+
                 hash = Util.StableHash.Add(hash, pendingCombat.HasPendingMonster ? 1L : 0L);
+                hash = Util.StableHash.Add(hash, pendingCombat.HasPendingEndgame ? 1L : 0L);
             }
 
             return hash;
@@ -381,6 +408,7 @@ namespace ProjectArtOfAll.Core.Match
                 appliedModifier += 1;
             }
 
+            appliedModifier += roller.ConsumePendingNextNonCombatRollFlatBonus();
             return Math.Max(1, Math.Min(6, rawValue + appliedModifier));
         }
 
@@ -502,16 +530,16 @@ namespace ProjectArtOfAll.Core.Match
                 command.TargetNodeId.HasValue &&
                 player.CurrentNode == command.TargetNodeId.Value &&
                 !command.AvoidEncounter;
-            MatchPlayerState pvpDefender = shouldTriggerPvp
-                ? FindPlayerEncounterDefender(player.Id, player.CurrentNode)
-                : null;
+            List<MatchPlayerState> pvpDefenders = shouldTriggerPvp
+                ? FindPlayerEncounterDefenders(player.Id, player.CurrentNode)
+                : new List<MatchPlayerState>();
             bool shouldTriggerEndgameCombat =
                 State.IsEndgameActive && player.Level >= 6;
             bool shouldTriggerMonster = State.IsEndgameActive
                 ? shouldTriggerEndgameCombat
                 : (!isWarpDestination && MatchState.IsMonsterTile(arrival.TileType));
 
-            if (command.DeferCombat && (pvpDefender != null || shouldTriggerMonster))
+            if (command.DeferCombat && (pvpDefenders.Count > 0 || shouldTriggerMonster))
             {
                 MonsterDefinition preparedMonster = null;
                 List<CardInstance> preparedEnemyCards = null;
@@ -519,7 +547,9 @@ namespace ProjectArtOfAll.Core.Match
                 if (shouldTriggerEndgameCombat)
                 {
                     preparedMonster = MonsterRoster.EndgameAnomaly;
-                    preparedEnemyCards = new List<CardInstance>();
+                    preparedEnemyCards = CreateEnemyDeck(
+                        preparedMonster,
+                        5000 + arrival.Id * 10);
                     isBoss = true;
                 }
                 else if (shouldTriggerMonster)
@@ -537,8 +567,7 @@ namespace ProjectArtOfAll.Core.Match
                 {
                     AttackerId = player.Id,
                     ArrivalNodeId = arrival.Id,
-                    HasPendingPvp = pvpDefender != null,
-                    PvpDefenderId = pvpDefender != null ? pvpDefender.Id : -1,
+                    PvpDefenderIds = pvpDefenders.Select(defender => defender.Id).ToList(),
                     HasPendingMonster = shouldTriggerMonster,
                     HasPendingEndgame = shouldTriggerEndgameCombat,
                     Monster = preparedMonster,
@@ -552,9 +581,12 @@ namespace ProjectArtOfAll.Core.Match
                 return;
             }
 
-            if (pvpDefender != null)
+            if (pvpDefenders.Count > 0)
             {
-                ResolvePlayerEncounterWithDefender(player, pvpDefender);
+                foreach (MatchPlayerState pvpDefender in pvpDefenders)
+                {
+                    ResolvePlayerEncounterWithDefender(player, pvpDefender);
+                }
             }
 
             ResolveArrivalEffect(
@@ -569,6 +601,7 @@ namespace ProjectArtOfAll.Core.Match
                 State.Phase != MatchPhase.AwaitShop &&
                 State.Phase != MatchPhase.AwaitEvent &&
                 State.Phase != MatchPhase.AwaitHomeUpgrade &&
+                State.Phase != MatchPhase.AwaitCombatPrep &&
                 State.Phase != MatchPhase.Finished)
             {
                 EndCurrentTurn();
@@ -595,6 +628,22 @@ namespace ProjectArtOfAll.Core.Match
             {
                 throw new InvalidOperationException(
                     $"ChooseRewardCommand is invalid during phase {State.Phase}.");
+            }
+
+            if (command.ChoiceIndex == -1)
+            {
+                bool anyFits = currentRewardChoices.Any(
+                    definition => State.CurrentPlayer.CanAcquireCard(definition));
+                if (anyFits)
+                {
+                    throw new InvalidOperationException(
+                        "Cannot skip reward while at least one reward card fits.");
+                }
+
+                currentRewardChoices.Clear();
+                Publish(new RewardFailedEvent(State.CurrentPlayer.Id, "Bag is full."));
+                EndCurrentTurn();
+                return;
             }
 
             if (command.ChoiceIndex < 0 ||
@@ -673,7 +722,7 @@ namespace ProjectArtOfAll.Core.Match
                     removed.Definition.Id,
                     refund));
             BoardCardEconomy.OnCardSold(actor, removed);
-            PlaceTrap(actor, removed);
+            PlaceTrap(actor, removed, refund);
 
             if (string.Equals(
                     removed.Definition.BaseId,
@@ -823,12 +872,13 @@ namespace ProjectArtOfAll.Core.Match
             {
                 AttackerId = player.Id,
                 ArrivalNodeId = player.CurrentNode,
-                HasPendingPvp = false,
-                PvpDefenderId = -1,
+                PvpDefenderIds = new List<int>(),
                 HasPendingMonster = true,
                 HasPendingEndgame = true,
                 Monster = MonsterRoster.EndgameAnomaly,
-                MonsterCards = new List<CardInstance>(),
+                MonsterCards = CreateEnemyDeck(
+                    MonsterRoster.EndgameAnomaly,
+                    5000 + player.CurrentNode * 10),
                 MonsterBoss = true,
                 UpgradeChoice = HomeUpgradeChoice.Decline,
                 DeferHomeUpgrade = false
@@ -887,6 +937,47 @@ namespace ProjectArtOfAll.Core.Match
             return path;
         }
 
+        private void TriggerArrivalTraps(MatchPlayerState player, int nodeId)
+        {
+            TriggerImmobilizeTrap(player, nodeId);
+            TriggerPrivateTerritoryTraps(player, nodeId);
+        }
+
+        private void TriggerPrivateTerritoryTraps(MatchPlayerState player, int nodeId)
+        {
+            BoardTrap[] traps = State.TrapsAt(nodeId)
+                .Where(trap => trap.Kind == BoardTrapKind.PrivateTerritory &&
+                               trap.OwnerPlayerId != player.Id)
+                .ToArray();
+            if (traps.Length == 0)
+            {
+                return;
+            }
+
+            foreach (BoardTrap trap in traps)
+            {
+                int due = Math.Max(0, trap.Amount);
+                int paid = Math.Min(player.Shards, due);
+                if (paid > 0)
+                {
+                    AddShards(player, -paid);
+                    if (trap.OwnerPlayerId >= 0 && trap.OwnerPlayerId < State.Players.Count)
+                    {
+                        AddShards(State.Players[trap.OwnerPlayerId], paid);
+                    }
+                }
+
+                Publish(
+                    new BoardTrapTriggeredEvent(
+                        trap.OwnerPlayerId,
+                        player.Id,
+                        trap.NodeId,
+                        trap.Kind,
+                        trap.Charges,
+                        paid));
+            }
+        }
+
         /// <summary>铁丝网：停在被布下陷阱的地块上的单位禁行若干回合（一次性）。</summary>
         private void TriggerImmobilizeTrap(MatchPlayerState player, int nodeId)
         {
@@ -914,8 +1005,8 @@ namespace ProjectArtOfAll.Core.Match
             }
         }
 
-        /// <summary>R-TRAP-001：铁丝网 / 路障出售时在当前地块留下陷阱。</summary>
-        private void PlaceTrap(MatchPlayerState seller, CardInstance sold)
+        /// <summary>R-TRAP-001：铁丝网 / 路障 / 私人领土出售时在当前地块留下陷阱。</summary>
+        private void PlaceTrap(MatchPlayerState seller, CardInstance sold, int saleValue)
         {
             if (!BoardTrapCatalog.TryDescribe(
                     sold.Definition.BaseId,
@@ -927,14 +1018,19 @@ namespace ProjectArtOfAll.Core.Match
             }
 
             int nodeId = seller.CurrentNode;
-            State.AddTrap(nodeId, kind, seller.Id, charges);
+            int amount = kind == BoardTrapKind.PrivateTerritory ? Math.Max(0, saleValue) : 0;
+            int expiresAtRound = kind == BoardTrapKind.PrivateTerritory
+                ? State.RoundNumber + charges
+                : -1;
+            State.AddTrap(nodeId, kind, seller.Id, charges, amount, expiresAtRound);
             Publish(
                 new BoardTrapPlacedEvent(
                     seller.Id,
                     nodeId,
                     sold.Definition.Id,
                     kind,
-                    charges));
+                    charges,
+                    amount));
         }
 
         private void HandleMoveCard(MoveCardCommand command)
@@ -1138,6 +1234,12 @@ namespace ProjectArtOfAll.Core.Match
                     .Where(candidate => candidate.TargetNodeId == command.TargetNodeId.Value)
                     .Select(candidate => candidate.Path)
                     .ToArray();
+                if (paths.Count == 0 &&
+                    State.TrapsAt(command.TargetNodeId.Value)
+                        .Any(trap => trap.Kind == BoardTrapKind.ForcedStop))
+                {
+                    paths = FindForcedStopPrefixes(command.TargetNodeId.Value);
+                }
             }
             else
             {
@@ -1172,6 +1274,45 @@ namespace ProjectArtOfAll.Core.Match
             }
 
             return selected;
+        }
+
+        private IReadOnlyList<IReadOnlyList<int>> FindForcedStopPrefixes(int trapNodeId)
+        {
+            IReadOnlyList<IReadOnlyList<int>> fullPaths = MovementSolver.FindPaths(
+                graph,
+                State.CurrentPlayer.CurrentNode,
+                State.CurrentPlayer.LastArrivalNode,
+                State.LastRoll,
+                ForcedFirstStepNodeId());
+            List<IReadOnlyList<int>> prefixes = new List<IReadOnlyList<int>>();
+            HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
+
+            foreach (IReadOnlyList<int> path in fullPaths)
+            {
+                for (int index = 0; index < path.Count; index++)
+                {
+                    if (path[index] != trapNodeId)
+                    {
+                        continue;
+                    }
+
+                    int[] prefix = new int[index + 1];
+                    for (int k = 0; k <= index; k++)
+                    {
+                        prefix[k] = path[k];
+                    }
+
+                    string key = string.Join(",", prefix);
+                    if (seen.Add(key))
+                    {
+                        prefixes.Add(Array.AsReadOnly(prefix));
+                    }
+
+                    break;
+                }
+            }
+
+            return prefixes;
         }
 
         private bool MatchesForkChoices(
@@ -1259,13 +1400,15 @@ namespace ProjectArtOfAll.Core.Match
                         player,
                         arrival,
                         MonsterRoster.EndgameAnomaly,
-                        new List<CardInstance>());
+                        CreateEnemyDeck(
+                            MonsterRoster.EndgameAnomaly,
+                            5000 + arrival.Id * 10));
                 }
 
                 return;
             }
 
-            TriggerImmobilizeTrap(player, arrival.Id);
+            TriggerArrivalTraps(player, arrival.Id);
             switch (arrival.TileType)
             {
                 case TileType.Home:
@@ -1323,11 +1466,8 @@ namespace ProjectArtOfAll.Core.Match
             currentRewardChoices.AddRange(
                 CreateRandomDefinitions(RewardChoiceCount, rewardRandom));
 
-            bool canTakeAtLeastOne = currentRewardChoices.Any(
-                definition => player.CanAcquireCard(definition));
-            if (!canTakeAtLeastOne)
+            if (currentRewardChoices.Count == 0)
             {
-                currentRewardChoices.Clear();
                 Publish(new RewardFailedEvent(player.Id, "Bag is full."));
                 return;
             }
@@ -1604,7 +1744,7 @@ namespace ProjectArtOfAll.Core.Match
                                 }
                             }
 
-                            summary = $"获得 {granted} 张「零钱」";
+                            summary = $"获得 {granted} 张「镀金铜钱」";
                             break;
                         }
                         case 3:
@@ -2002,13 +2142,13 @@ namespace ProjectArtOfAll.Core.Match
             }
         }
 
-        private MatchPlayerState FindPlayerEncounterDefender(int attackerId, int arrivalNode)
+        private List<MatchPlayerState> FindPlayerEncounterDefenders(int attackerId, int arrivalNode)
         {
             return State.Players
                 .Where(player => player.Id != attackerId &&
                                  player.CurrentNode == arrivalNode)
                 .OrderBy(player => player.Id)
-                .FirstOrDefault();
+                .ToList();
         }
 
         private void RefreshPendingCombatInfo()
@@ -2029,15 +2169,16 @@ namespace ProjectArtOfAll.Core.Match
                     defender.Level,
                     BattleConfig.GetMaxHealth(defender.Level),
                     isBoss: false,
-                    defender.BattleSlots.ToArray());
+                    defender.BattleSlots.ToArray(),
+                    remainingPvpCount: pendingCombat.PvpDefenderIds.Count);
                 return;
             }
 
             if (pendingCombat.HasPendingMonster && pendingCombat.Monster != null)
             {
-                bool isUnknownHealth =
+                bool isEndgameAnomaly =
                     pendingCombat.HasPendingEndgame || pendingCombat.Monster.IsEndgameAnomaly;
-                string title = isUnknownHealth
+                string title = isEndgameAnomaly
                     ? pendingCombat.Monster.DisplayName
                     : (pendingCombat.MonsterBoss
                         ? $"首领 · {pendingCombat.Monster.DisplayName}"
@@ -2050,7 +2191,9 @@ namespace ProjectArtOfAll.Core.Match
                     pendingCombat.Monster.MaxHealth,
                     pendingCombat.MonsterBoss,
                     CardSlotRules.Unpack(pendingCombat.MonsterCards).ToArray(),
-                    isUnknownHealth);
+                    isUnknownHealth: false,
+                    isEndgameAnomaly: isEndgameAnomaly,
+                    opponentInitialShield: pendingCombat.Monster.InitialShield);
                 return;
             }
 
@@ -2072,11 +2215,11 @@ namespace ProjectArtOfAll.Core.Match
 
             if (pending.HasPendingPvp)
             {
-                pending.HasPendingPvp = false;
                 MatchPlayerState defender = State.Players[pending.PvpDefenderId];
+                pending.PvpDefenderIds.RemoveAt(0);
                 ResolvePlayerEncounterWithDefender(attacker, defender);
 
-                if (pending.HasPendingMonster)
+                if (pending.HasPendingPvp || pending.HasPendingMonster)
                 {
                     RefreshPendingCombatInfo();
                     State.Phase = MatchPhase.AwaitCombatPrep;
@@ -2110,6 +2253,13 @@ namespace ProjectArtOfAll.Core.Match
             pendingCombat = null;
             CurrentPendingCombat = null;
 
+            // 战斗本身不拥有后续阶段。回到格子效果前先退出战斗预备态，
+            // 否则没有后续战斗的普通地块会让回合永远停在 AwaitCombatPrep。
+            if (State.Phase == MatchPhase.AwaitCombatPrep)
+            {
+                State.Phase = MatchPhase.AwaitMove;
+            }
+
             if (!skipNormalArrival &&
                 arrival.TileType != TileType.Monster &&
                 arrival.TileType != TileType.Boss)
@@ -2127,6 +2277,7 @@ namespace ProjectArtOfAll.Core.Match
                 State.Phase != MatchPhase.AwaitShop &&
                 State.Phase != MatchPhase.AwaitEvent &&
                 State.Phase != MatchPhase.AwaitHomeUpgrade &&
+                State.Phase != MatchPhase.AwaitCombatPrep &&
                 State.Phase != MatchPhase.Finished)
             {
                 EndCurrentTurn();
@@ -2238,7 +2389,9 @@ namespace ProjectArtOfAll.Core.Match
                 rightPlayer: null,
                 rightMaxHealth: anomaly.MaxHealth,
                 rightDisplayName: anomaly.DisplayName,
-                rightIsUnknownHealth: true);
+                rightIsUnknownHealth: false,
+                rightInitialShield: anomaly.InitialShield,
+                rightIsEndgameAnomaly: true);
             Publish(new CombatResolvedEvent(player.Id, enemyId, result));
 
             State.WinnerPlayerId = player.Id;
@@ -2331,7 +2484,9 @@ namespace ProjectArtOfAll.Core.Match
             MatchPlayerState rightPlayer = null,
             int? rightMaxHealth = null,
             string rightDisplayName = null,
-            bool rightIsUnknownHealth = false)
+            bool rightIsUnknownHealth = false,
+            int rightInitialShield = 0,
+            bool rightIsEndgameAnomaly = false)
         {
             PrepareShredders(left);
             PrepareShredders(rightPlayer);
@@ -2345,7 +2500,8 @@ namespace ProjectArtOfAll.Core.Match
                 left.Name,
                 left.Wins,
                 left.Shards,
-                BoardCardEconomy.BagTagCount(left, CardTag.Mascot));
+                BoardCardEconomy.BagTagCount(left, CardTag.Mascot),
+                ownedTotalCardValue: BoardCardEconomy.OwnedTotalCardValue(left));
             CombatantSnapshot rightSnapshot = rightPlayer != null
                 ? new CombatantSnapshot(
                     rightPlayerId,
@@ -2356,7 +2512,8 @@ namespace ProjectArtOfAll.Core.Match
                     rightPlayer.Name,
                     rightPlayer.Wins,
                     rightPlayer.Shards,
-                    BoardCardEconomy.BagTagCount(rightPlayer, CardTag.Mascot))
+                    BoardCardEconomy.BagTagCount(rightPlayer, CardTag.Mascot),
+                    ownedTotalCardValue: BoardCardEconomy.OwnedTotalCardValue(rightPlayer))
                 : new CombatantSnapshot(
                     rightPlayerId,
                     rightLevel,
@@ -2364,7 +2521,9 @@ namespace ProjectArtOfAll.Core.Match
                     rightMaxHealth,
                     null,
                     rightDisplayName,
-                    isUnknownHealth: rightIsUnknownHealth);
+                    isUnknownHealth: rightIsUnknownHealth,
+                    initialShield: rightInitialShield,
+                    isEndgameAnomaly: rightIsEndgameAnomaly);
             BattleSnapshot battle = new BattleSnapshot(
                 leftSnapshot,
                 rightSnapshot);
@@ -2373,6 +2532,9 @@ namespace ProjectArtOfAll.Core.Match
                 NextCombatSeed());
             CombatResult result = simulation.RunToCompletion();
             LastCombatResult = result;
+
+            ApplyCombatCardValueGains(left, result.LeftCardValueGains);
+            ApplyCombatCardValueGains(rightPlayer, result.RightCardValueGains);
 
             if (result.LeftShardsGained > 0)
             {
@@ -2398,6 +2560,24 @@ namespace ProjectArtOfAll.Core.Match
             left.ConsumeBattleModifiers();
             rightPlayer?.ConsumeBattleModifiers();
             return result;
+        }
+
+        private static void ApplyCombatCardValueGains(
+            MatchPlayerState player,
+            IReadOnlyDictionary<int, int> gains)
+        {
+            if (player == null || gains == null || gains.Count == 0)
+            {
+                return;
+            }
+
+            foreach (KeyValuePair<int, int> pair in gains)
+            {
+                if (pair.Value != 0)
+                {
+                    player.FindCard(pair.Key)?.ModifyValue(pair.Value);
+                }
+            }
         }
 
         private static IReadOnlyList<CardSlot> EffectiveBattleSlots(MatchPlayerState player)
@@ -2553,6 +2733,27 @@ namespace ProjectArtOfAll.Core.Match
                     Publish(new EndgameTriggeredEvent(player.Id));
                 }
 
+                if (State.ImmediateEndgameBossOnFirstLevelSix && pendingCombat == null)
+                {
+                    pendingCombat = new PendingCombatState
+                    {
+                        AttackerId = player.Id,
+                        ArrivalNodeId = player.CurrentNode,
+                        PvpDefenderIds = new List<int>(),
+                        HasPendingMonster = true,
+                        HasPendingEndgame = true,
+                        Monster = MonsterRoster.EndgameAnomaly,
+                        MonsterCards = CreateEnemyDeck(
+                            MonsterRoster.EndgameAnomaly,
+                            5000 + player.CurrentNode * 10),
+                        MonsterBoss = true,
+                        UpgradeChoice = HomeUpgradeChoice.Decline,
+                        DeferHomeUpgrade = false
+                    };
+                    RefreshPendingCombatInfo();
+                    State.Phase = MatchPhase.AwaitCombatPrep;
+                }
+
                 return;
             }
 
@@ -2643,6 +2844,7 @@ namespace ProjectArtOfAll.Core.Match
             if (State.CurrentPlayerIndex == 0)
             {
                 State.RoundNumber++;
+                State.SyncTimedTrapsForRound(State.RoundNumber);
                 if ((State.RoundNumber - 1) % GlobalGrantInterval == 0)
                 {
                     Publish(new GlobalShardsGrantedEvent(GlobalShardGrant));
@@ -2734,7 +2936,7 @@ namespace ProjectArtOfAll.Core.Match
             }
         }
 
-        private void CreatePlayers()
+        private void CreatePlayers(IReadOnlyList<string> characterIds = null)
         {
             List<MapNode> homes = graph.Nodes
                 .Where(node => node.TileType == TileType.Home)
@@ -2747,6 +2949,13 @@ namespace ProjectArtOfAll.Core.Match
                     $"Player {home.OwnerPlayerId + 1}",
                     home.Id,
                     CreateStarterDeck());
+                if (characterIds != null &&
+                    home.OwnerPlayerId >= 0 &&
+                    home.OwnerPlayerId < characterIds.Count &&
+                    !string.IsNullOrEmpty(characterIds[home.OwnerPlayerId]))
+                {
+                    player.CharacterId = characterIds[home.OwnerPlayerId];
+                }
                 // 开局不发牌，只发碎片：先去商店买牌（R-SHOP-001）。
                 player.Shards = StartingShards;
             }
@@ -2799,6 +3008,7 @@ namespace ProjectArtOfAll.Core.Match
                 TurnNumber = State.TurnNumber,
                 Phase = (int)State.Phase,
                 WinnerPlayerId = State.WinnerPlayerId,
+                ImmediateEndgameBossOnFirstLevelSix = State.ImmediateEndgameBossOnFirstLevelSix,
                 IsEndgameActive = State.IsEndgameActive,
                 EndgameTriggerPlayerId = State.EndgameTriggerPlayerId,
                 LastRoll = State.LastRoll,
@@ -2822,7 +3032,9 @@ namespace ProjectArtOfAll.Core.Match
                     NodeId = trap.NodeId,
                     Kind = (int)trap.Kind,
                     OwnerPlayerId = trap.OwnerPlayerId,
-                    Charges = trap.Charges
+                    Charges = trap.Charges,
+                    Amount = trap.Amount,
+                    ExpiresAtRound = trap.ExpiresAtRound
                 });
             }
 
@@ -2832,12 +3044,14 @@ namespace ProjectArtOfAll.Core.Match
                 {
                     Id = player.Id,
                     Name = player.Name,
+                    CharacterId = player.CharacterId ?? string.Empty,
                     HomeNode = player.HomeNode,
                     CurrentNode = player.CurrentNode,
                     LastArrivalNode = player.LastArrivalNode,
                     HasMoved = player.HasMoved,
                     ImmobileRounds = player.ImmobileRounds,
                     PendingNonCombatRollBonusCharges = player.PendingNonCombatRollBonusCharges,
+                    PendingNextNonCombatRollFlatBonus = player.PendingNextNonCombatRollFlatBonus,
                     SkipTurns = player.SkipTurns,
                     Level = player.Level,
                     Shards = player.Shards,
@@ -2897,7 +3111,11 @@ namespace ProjectArtOfAll.Core.Match
             }
 
             ulong parsedSeed = ParseUInt64(snapshot.Seed, nameof(snapshot.Seed));
-            MatchController controller = new MatchController(graph, parsedSeed, restored: true);
+            MatchController controller = new MatchController(
+                graph,
+                parsedSeed,
+                restored: true,
+                immediateEndgameBossOnFirstLevelSix: snapshot.ImmediateEndgameBossOnFirstLevelSix);
 
             controller.random.SetState(ParseUInt64(snapshot.RandomState, nameof(snapshot.RandomState)));
             controller.shopRandom.SetState(ParseUInt64(snapshot.ShopRandomState, nameof(snapshot.ShopRandomState)));
@@ -2941,7 +3159,9 @@ namespace ProjectArtOfAll.Core.Match
                             trap.NodeId,
                             (BoardTrapKind)trap.Kind,
                             trap.OwnerPlayerId,
-                            trap.Charges));
+                            trap.Charges,
+                            trap.Amount,
+                            trap.ExpiresAtRound));
                     }
                 }
             }
@@ -2962,10 +3182,12 @@ namespace ProjectArtOfAll.Core.Match
                     string.IsNullOrEmpty(ps.Name) ? $"Player {ps.Id + 1}" : ps.Name,
                     ps.HomeNode,
                     ps.CurrentNode);
+                player.CharacterId = ps.CharacterId ?? string.Empty;
                 player.LastArrivalNode = ps.LastArrivalNode;
                 player.HasMoved = ps.HasMoved;
                 player.ImmobileRounds = Math.Max(0, ps.ImmobileRounds);
                 player.PendingNonCombatRollBonusCharges = Math.Max(0, ps.PendingNonCombatRollBonusCharges);
+                player.PendingNextNonCombatRollFlatBonus = Math.Max(0, ps.PendingNextNonCombatRollFlatBonus);
                 player.SkipTurns = Math.Max(0, ps.SkipTurns);
                 player.Level = Math.Max(1, ps.Level);
                 player.Shards = Math.Max(0, ps.Shards);

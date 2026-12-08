@@ -351,12 +351,6 @@ namespace ProjectArtOfAll.Core.Match
                     break;
                 case MatchPhase.AwaitReward:
                     int rewardIndex = FirstFittingRewardIndex();
-                    if (rewardIndex < 0)
-                    {
-                        throw new InvalidOperationException(
-                            "No reward fits in the player's Bag.");
-                    }
-
                     controller.Submit(new ChooseRewardCommand(playerId, rewardIndex));
                     break;
                 case MatchPhase.AwaitShop:
