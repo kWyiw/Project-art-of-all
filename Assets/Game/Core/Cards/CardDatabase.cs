@@ -143,7 +143,7 @@ namespace ProjectArtOfAll.Core.Cards
             }
         }
 
-        /// <summary>Default sale value: 1c = 1g, 2c = 2g, 3c = 4g (卡牌示例.txt).</summary>
+        /// <summary>Default card value: 1c = 1, 2c = 2, 3c = 4 (卡牌示例.txt; 旧记法见原文).</summary>
         public static int DefaultValueForSize(int slotSize)
         {
             switch (slotSize)
@@ -846,7 +846,7 @@ namespace ProjectArtOfAll.Core.Cards
                     }));
 
             // ── 六、事件限定牌 ───────────────────────────────────────────────
-            // 神秘饮料：1c 食物/事件牌，商店出售时额外获得 6g。
+            // 神秘饮料：1c 食物/事件牌，商店出售时额外获得 6 碎片。
             // CardDefinition 要求每张牌至少有一个效果；CardSold 是一个永不进入战斗的棋盘标记。
             all.Add(
                 Card(

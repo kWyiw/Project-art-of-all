@@ -12,7 +12,7 @@ using UnityEngine.UI;
 namespace ProjectArtOfAll.UI
 {
     /// <summary>
-    /// 自定义战斗模拟：只有战斗页面。从全部卡牌里复制任意张塞进左右两侧战斗栏，
+    /// 自定义战斗模拟：只有战斗页面。从全部卡牌里复制任意张塞进左右两侧装配栏，
     /// 各自设定最大生命值，点开始就按真实内核打一场，并逐帧回放（1x / 2x / 4x 可调）。
     /// 版式全部由代码搭出来，不依赖场景。
     /// </summary>
@@ -22,7 +22,7 @@ namespace ProjectArtOfAll.UI
         private const float ReferenceWidth = 1920f;
         private const float ReferenceHeight = 1080f;
 
-        /// <summary>模拟模式双方都用 10c 的战斗栏上限（等于 5 级容量）。</summary>
+        /// <summary>模拟模式双方都用 10c 的装配栏上限（等于 5 级容量）。</summary>
         private const int LabLevel = 5;
         private const int BattleCapacity = 10;
         private const int DefaultHealth = 200;
@@ -30,14 +30,14 @@ namespace ProjectArtOfAll.UI
         private const int MinimumHealth = 25;
         private const int MaximumHealth = 999;
 
-        /// <summary>战斗栏整行的宽度（面板 1260 减去左右各 20 的内边距）。</summary>
+        /// <summary>装配栏整行的宽度（面板 1260 减去左右各 20 的内边距）。</summary>
         private const float DeckRowWidth = 1220f;
 
-        /// <summary>战斗栏行高上限；实际格子高度由 <see cref="lane"/> 的缩放决定。</summary>
+        /// <summary>装配栏行高上限；实际格子高度由 <see cref="lane"/> 的缩放决定。</summary>
         private const float LaneHeight = 132f;
 
         /// <summary>
-        /// 战斗栏与常驻卡槽带共用同一份绘制（格子、尺寸边框、价值角标、文字），
+        /// 装配栏与常驻卡槽带共用同一份绘制（格子、尺寸边框、价值角标、文字），
         /// 所以这里只要把宽度和缩放交给它，两边看上去就是同一条栏位。
         /// </summary>
         private CardRowRenderer lane;
@@ -334,7 +334,7 @@ namespace ProjectArtOfAll.UI
             AddText(root, "Title", "战斗模拟 · 自定义对局", 48f, 26f, 900f, 48f,
                 32, FontStyle.Bold, TextAnchor.MiddleLeft, Brass);
             AddText(root, "Hint",
-                "按住卡牌库里的任意一张拖进左边或右边的战斗栏就能放牌，栏内拖动可换顺序、拖出栏外就是移除（战斗栏上限 "
+                "按住珍宝库里的任意一张拖进左边或右边的装配栏就能放牌，栏内拖动可换顺序、拖出栏外就是移除（装配栏上限 "
                     + BattleCapacity + "c）；各自设定最大生命值，开打后可用 1x / 2x / 4x 调速。",
                 48f, 74f, 1700f, 28f, 16, FontStyle.Normal, TextAnchor.MiddleLeft, MutedText);
 
@@ -360,9 +360,9 @@ namespace ProjectArtOfAll.UI
 
             RectTransform panel = CreatePanel("CardLibrary", 40f, 118f, 560f, panelHeight);
 
-            AddText(panel, "Header", "卡牌库", 20f, 14f, 300f, 32f,
+            AddText(panel, "Header", "珍宝库", 20f, 14f, 300f, 32f,
                 24, FontStyle.Bold, TextAnchor.MiddleLeft, Brass);
-            AddText(panel, "Sub", "基础牌与融合升级牌共 98 张；拖进战斗栏或用「左」「右」快速加入",
+            AddText(panel, "Sub", "基础牌与融合升级牌共 98 张；拖进装配栏或用「左」「右」快速加入",
                 20f, 46f, 520f, 24f, 13, FontStyle.Normal, TextAnchor.MiddleLeft, MutedText);
 
             RectTransform viewport = CreateRect("Viewport", panel);
@@ -421,7 +421,7 @@ namespace ProjectArtOfAll.UI
                 CreateSmallButton(rowRect, "Right", "右", 202f, 10f, 38f, 26f, RightTint,
                     () => AddCard(captured, false));
 
-                // 整行都可以按住往战斗栏里拖。
+                // 整行都可以按住往装配栏里拖。
                 CombatLabDragHandler drag =
                     rowRect.gameObject.AddComponent<CombatLabDragHandler>();
                 drag.Bind(this, card, true, true, index);
@@ -439,7 +439,7 @@ namespace ProjectArtOfAll.UI
                 isLeft ? "LeftDeckPanel" : "RightDeckPanel",
                 620f, top, 1260f, 300f);
 
-            Text header = AddText(panel, "Header", isLeft ? "左方战斗栏" : "右方战斗栏",
+            Text header = AddText(panel, "Header", isLeft ? "左方装配栏" : "右方装配栏",
                 20f, 12f, 320f, 32f, 24, FontStyle.Bold, TextAnchor.MiddleLeft,
                 isLeft ? new Color(0.62f, 0.82f, 0.90f, 1f) : new Color(0.95f, 0.76f, 0.48f, 1f));
 
@@ -531,7 +531,7 @@ namespace ProjectArtOfAll.UI
             int used = deck.Sum(entry => entry.SlotSize);
             if (used + card.SlotSize > BattleCapacity)
             {
-                SetStatus((toLeft ? "左方" : "右方") + "战斗栏只有 " + BattleCapacity
+                SetStatus((toLeft ? "左方" : "右方") + "装配栏只有 " + BattleCapacity
                     + "c，放不下 " + card.DisplayName + "（需要 " + card.SlotSize + "c）。");
                 return;
             }
@@ -686,7 +686,7 @@ namespace ProjectArtOfAll.UI
             if (deck.Count == 0)
             {
                 Text empty = AddText(row, "Empty",
-                    isLeft ? "把卡牌库里的牌拖到这里" : "把卡牌库里的牌拖到这里",
+                    isLeft ? "把珍宝库里的珍宝拖到这里" : "把珍宝库里的珍宝拖到这里",
                     2f, 6f, 600f, 26f, 15, FontStyle.Normal, TextAnchor.MiddleLeft, MutedText);
                 chips.Add(empty.gameObject);
             }
@@ -705,7 +705,7 @@ namespace ProjectArtOfAll.UI
             int used = deck.Sum(entry => entry.SlotSize);
             if (used + card.SlotSize > BattleCapacity)
             {
-                SetStatus((toLeft ? "左方" : "右方") + "战斗栏只有 " + BattleCapacity
+                SetStatus((toLeft ? "左方" : "右方") + "装配栏只有 " + BattleCapacity
                     + "c，放不下 " + card.DisplayName + "（需要 " + card.SlotSize + "c）。");
                 return;
             }
@@ -746,7 +746,7 @@ namespace ProjectArtOfAll.UI
             int used = target.Sum(entry => entry.SlotSize);
             if (used + card.SlotSize > BattleCapacity)
             {
-                SetStatus((toLeft ? "左方" : "右方") + "战斗栏放不下 " + card.DisplayName + "。");
+                SetStatus((toLeft ? "左方" : "右方") + "装配栏放不下 " + card.DisplayName + "。");
                 return;
             }
 
@@ -864,7 +864,7 @@ namespace ProjectArtOfAll.UI
             {
                 if (!hasTarget)
                 {
-                    SetStatus("把卡牌拖进左边或右边的战斗栏才会放进去。");
+                    SetStatus("把珍宝拖进左边或右边的装配栏才会放进去。");
                     return;
                 }
 
@@ -937,7 +937,7 @@ namespace ProjectArtOfAll.UI
             }
         }
 
-        /// <summary>卡牌库的一行和战斗栏里的卡牌都挂这个，交给 <see cref="CombatLabView"/> 处理落点。</summary>
+        /// <summary>卡牌库的一行和装配栏里的卡牌都挂这个，交给 <see cref="CombatLabView"/> 处理落点。</summary>
         // ------------------------------------------------------------------ 开打
 
         private void StartBattle()

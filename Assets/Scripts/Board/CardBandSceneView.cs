@@ -85,8 +85,8 @@ namespace ProjectArtOfAll.Board
             handleObject.GetComponent<Image>().raycastTarget = true;
             handleObject.AddComponent<Button>().transition = Selectable.Transition.None;
 
-            Text bagLabel = CreateRowLabel(root, "背包", font, false);
-            Text battleLabel = CreateRowLabel(root, "战斗", font, true);
+            Text bagLabel = CreateRowLabel(root, "预备栏", font, false);
+            Text battleLabel = CreateRowLabel(root, "装配栏", font, true);
             Text battleCapacityLabel = CreateRowCaption(root, font);
             RectTransform bagRow = CreateRow(root, "Bag");
             RectTransform battleRow = CreateRow(root, "Battle");

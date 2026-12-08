@@ -8,8 +8,8 @@ namespace ProjectArtOfAll.Board
     /// <summary>
     /// 黑色圆柱上表面的世界空间指示器：
     /// 1) 贴合在圆柱水平顶面上（不悬浮于空中），绕世界 Y 轴旋转使文本基线始终与摄像机水平对齐；
-    /// 2) 居中落于圆形顶面内，上方显示「阶段 ①/②/③」，下方显示「第 x 回合」（RoundNumber）；
-    /// 3) 开场圆柱落地后整行向上浮现；后续更新时固定前后文字不动，仅让阶段数字与回合数各自在局部裁剪窗口内下沉、换字并上浮。
+    /// 2) 居中落于圆形顶面内，上方显示「阶段 ①/②/③」，下方显示「第 x 轮」（RoundNumber）；
+    /// 3) 开场圆柱落地后整行向上浮现；后续更新时固定前后文字不动，仅让阶段数字与轮数各自在局部裁剪窗口内下沉、换字并上浮。
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class BoardCenterIndicator : MonoBehaviour
@@ -425,7 +425,7 @@ namespace ProjectArtOfAll.Board
             if (uiFont != null)
             {
                 uiFont.RequestCharactersInTexture("阶段①②③", PhaseFontSize, FontStyle.Bold);
-                uiFont.RequestCharactersInTexture("第回合0123456789", RoundFontSize, FontStyle.Bold);
+                uiFont.RequestCharactersInTexture("第轮0123456789", RoundFontSize, FontStyle.Bold);
             }
 
             if (serifFont != null)
@@ -455,7 +455,7 @@ namespace ProjectArtOfAll.Board
                 RoundSpaceGap,
                 "第",
                 "1",
-                "回合",
+                "轮",
                 StaticTextColor,
                 uiFont);
 

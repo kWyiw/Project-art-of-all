@@ -44,12 +44,36 @@ namespace ProjectArtOfAll.Core.Cards
             int ownerWins = 0,
             int ownerRegeneration = 0)
         {
+            return FlatDiceModifier(slots, cardUid, ownerWins, ownerRegeneration) +
+                   DamageDiceModifier(slots, cardUid, ownerWins, ownerRegeneration);
+        }
+
+        /// <summary>所有骰子都吃到的光环修正（不看伤害专用修正）。</summary>
+        public static int FlatDiceModifier(
+            IReadOnlyList<CardSlot> slots,
+            int cardUid,
+            int ownerWins = 0,
+            int ownerRegeneration = 0)
+        {
             List<Placed> row = Place(slots);
             int index = IndexOf(row, cardUid);
             return index < 0
                 ? 0
-                : SumAura(row, index, AuraStat.DiceFlatModifier, ownerWins, ownerRegeneration) +
-                  SumAura(row, index, AuraStat.DamageDiceModifier, ownerWins, ownerRegeneration);
+                : SumAura(row, index, AuraStat.DiceFlatModifier, ownerWins, ownerRegeneration);
+        }
+
+        /// <summary>只作用于伤害骰的光环修正。</summary>
+        public static int DamageDiceModifier(
+            IReadOnlyList<CardSlot> slots,
+            int cardUid,
+            int ownerWins = 0,
+            int ownerRegeneration = 0)
+        {
+            List<Placed> row = Place(slots);
+            int index = IndexOf(row, cardUid);
+            return index < 0
+                ? 0
+                : SumAura(row, index, AuraStat.DamageDiceModifier, ownerWins, ownerRegeneration);
         }
 
         public static int BonusDice(
@@ -187,17 +211,17 @@ namespace ProjectArtOfAll.Core.Cards
             List<string> parts = new List<string>(4);
             if (dice != 0)
             {
-                parts.Add("骰值 " + (dice > 0 ? "+" + dice : dice.ToString()));
+                parts.Add("骰值" + (dice > 0 ? "+" + dice : dice.ToString()));
             }
 
             if (extra != 0)
             {
-                parts.Add("额外 " + (extra > 0 ? "+" + extra : extra.ToString()) + " 颗骰");
+                parts.Add("额外" + (extra > 0 ? "+" + extra : extra.ToString()) + "颗骰");
             }
 
             if (value != 0)
             {
-                parts.Add("数值 " + (value > 0 ? "+" + value : value.ToString()));
+                parts.Add("数值" + (value > 0 ? "+" + value : value.ToString()));
             }
 
             if (maxRoll)

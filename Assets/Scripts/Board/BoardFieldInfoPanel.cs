@@ -55,7 +55,7 @@ namespace ProjectArtOfAll.Board
             titleLabel.color = BrassColor;
 
             turnLabel = BoardHudOverlayFactory.CreateText(
-                transform, "Turn", "第 1 轮 · 第 1 手", font, 13, FontStyle.Normal,
+                transform, "Turn", "第 1 轮 · 第 1 回合", font, 13, FontStyle.Normal,
                 new Vector2(12f, -32f), new Vector2(PanelWidth - 24f, 20f), TextAnchor.UpperLeft);
             turnLabel.color = TextColor;
 
@@ -93,8 +93,8 @@ namespace ProjectArtOfAll.Board
             if (turnLabel != null)
             {
                 turnLabel.text = state.IsEndgameActive
-                    ? "第 ?? 轮 · 第 ?? 手"
-                    : ("第 " + state.RoundNumber + " 轮 · 第 " + state.TurnNumber + " 手");
+                    ? "第 ?? 轮 · 第 ?? 回合"
+                    : ("第 " + state.RoundNumber + " 轮 · 第 " + state.TurnNumber + " 回合");
             }
 
             if (ruleLabel != null)

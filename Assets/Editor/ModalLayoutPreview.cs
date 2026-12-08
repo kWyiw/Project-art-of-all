@@ -113,7 +113,7 @@ public static class ModalLayoutPreview
         BoardHudRewardChoiceView reward = BoardHudOverlayFactory.CreateRewardChoiceView(canvasRect, font);
         reward.Overlay.SetActive(true);
         reward.Title.text = "奖励 · 选一张";
-        reward.Subtitle.text = "免费获得 · 背包 9/10c · 装不下的牌会置灰";
+        reward.Subtitle.text = "免费获得 · 预备栏 9/10c · 装不下的牌会置灰";
         BoardHudOverlayFactory.FitAboveCardBand(reward.Overlay, bandHeight);
 
         camera.Render();

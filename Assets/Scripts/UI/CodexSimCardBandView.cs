@@ -771,7 +771,13 @@ namespace ProjectArtOfAll.UI
             if (canvasRect != null)
             {
                 CardHoverTargetSceneView hover = widget.AddComponent<CardHoverTargetSceneView>();
-                hover.Bind(card.Definition, canvasRect, font, false);
+                hover.Bind(
+                    card.Definition,
+                    canvasRect,
+                    font,
+                    false,
+                    modifierContext: CardText.CardModifierContext.FromLoadout(
+                        card, currentSlots, 0, currentOwnerRegeneration));
             }
 
             if (!attachCooldownShade && controller != null)

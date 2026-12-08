@@ -251,7 +251,7 @@ namespace ProjectArtOfAll.Core.Match
                 case EventEffectType.TeleportTarget:
                     return "自由选择并传送至指定地块";
                 case EventEffectType.KillTime:
-                    return $"获得「{ResolveCardName(option.CardId)}」，开启 {option.Rounds} 回合杀戮时间（PvP 胜场翻倍并掠夺碎片）";
+                    return $"获得「{ResolveCardName(option.CardId)}」，开启 {option.Rounds} 轮杀戮时间（PvP 胜场翻倍并掠夺碎片）";
                 case EventEffectType.LoseWinGainShards:
                     return $"失去 {option.WinsCost} 胜场，立即获得 {option.Amount} 碎片";
                 case EventEffectType.GainSpecificCards:
@@ -264,21 +264,21 @@ namespace ProjectArtOfAll.Core.Match
                 case EventEffectType.GainWins:
                     return $"立即获得 {option.Amount} 胜场";
                 case EventEffectType.ModifyAllCardsValue:
-                    return $"你持有的所有卡牌价值 +{option.Amount}";
+                    return $"你持有的所有珍宝价值 +{option.Amount}";
                 case EventEffectType.ModifyLeftmostBagCardValue:
-                    return $"背包最左侧卡牌价值 +{option.Amount}";
+                    return $"预备栏最左侧珍宝价值 +{option.Amount}";
                 case EventEffectType.BiovirusDiceLoss:
                     return $"进行 1D6 掷骰判定，失去 (6 - 1D6) × 当前等级 × {Math.Max(1, option.Amount)} 碎片";
                 case EventEffectType.UpgradeRandomCards:
-                    return $"随机升级 {option.Count} 张可升级的卡牌";
+                    return $"随机升级 {option.Count} 张可升级的珍宝";
                 case EventEffectType.UpgradeLeftmostBagCard:
-                    return "升级背包最左侧可升级的卡牌";
+                    return "升级预备栏最左侧可升级的珍宝";
                 case EventEffectType.UpgradeAllCards:
-                    return "升级你持有的所有可升级卡牌";
+                    return "升级你持有的所有可升级珍宝";
                 case EventEffectType.HighStakesRoll:
                     return option.Amount > 1
-                        ? "进行 1D6 掷骰，按点数获得翻倍奖励（掷出 1 跳过下 2 回合）"
-                        : "进行 1D6 掷骰，按点数获得碎片/胜场/镀金铜钱（掷出 1 跳过下 1 回合）";
+                        ? "进行 1D6 掷骰，按点数获得翻倍奖励（掷出 1 跳过你接下来的 2 个回合，分别落在接下来的两轮）"
+                        : "进行 1D6 掷骰，按点数获得碎片/胜场/镀金铜钱（掷出 1 跳过你在下一轮中的回合）";
                 default:
                     return option.Description;
             }

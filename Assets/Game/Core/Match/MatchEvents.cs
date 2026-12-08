@@ -42,7 +42,7 @@ namespace ProjectArtOfAll.Core.Match
         /// <summary>支付后进入指定地块选择。</summary>
         TeleportTarget = 5,
 
-        /// <summary>获得一张事件牌，并开启若干完整回合的杀戮时间。</summary>
+        /// <summary>获得一张事件牌，并开启若干完整轮的杀戮时间。</summary>
         KillTime = 6,
 
         /// <summary>失去胜场并获得碎片。</summary>
@@ -579,7 +579,7 @@ namespace ProjectArtOfAll.Core.Match
                         statusAmount: 1),
                     new MatchEventOption(
                         "打包带走",
-                        "塞进背包，留着慢慢喝，也可以倒手卖掉。",
+                        "塞进预备栏，留着慢慢喝，也可以倒手卖掉。",
                         0,
                         EventEffectType.GainCard,
                         slotSize: 1,
@@ -616,12 +616,12 @@ namespace ProjectArtOfAll.Core.Match
                 MatchEventKind.Raid,
                 "event004",
                 "烧杀劫掠",
-                "战火与贪婪一起点燃。接下来三回合，PvP 会变得更加凶狠。",
+                "战火与贪婪一起点燃。接下来三轮，PvP 会变得更加凶狠。",
                 new[]
                 {
                     new MatchEventOption(
                         "杀进去",
-                        "支付 10 碎片，获得「原点凶器」，开启 3 回合杀戮时间。",
+                        "支付 10 碎片，获得「原点凶器」，开启 3 轮杀戮时间。",
                         10,
                         EventEffectType.KillTime,
                         slotSize: 1,
@@ -649,7 +649,7 @@ namespace ProjectArtOfAll.Core.Match
                 {
                     new MatchEventOption(
                         "带走样本",
-                        "获得「瘟疫表征」与「母体」。",
+                        "获得「瘟疫表征」与「瘟疫之源」。",
                         0,
                         EventEffectType.GainSpecificCards,
                         slotSize: 3,
@@ -705,7 +705,7 @@ namespace ProjectArtOfAll.Core.Match
                         amount: 1),
                     new MatchEventOption(
                         "重点精修",
-                        "你背包最左侧的牌价值 +4。",
+                        "你预备栏最左侧的牌价值 +4。",
                         0,
                         EventEffectType.ModifyLeftmostBagCardValue,
                         amount: 4)
@@ -729,7 +729,7 @@ namespace ProjectArtOfAll.Core.Match
                         count: 2),
                     new MatchEventOption(
                         "精绘左幅",
-                        "支付 10 碎片，升级你背包最左侧可升级的牌。",
+                        "支付 10 碎片，升级你预备栏最左侧可升级的牌。",
                         10,
                         EventEffectType.UpgradeLeftmostBagCard),
                     new MatchEventOption(
@@ -754,20 +754,23 @@ namespace ProjectArtOfAll.Core.Match
                         "进行一次掷骰判定。",
                         0,
                         EventEffectType.HighStakesRoll,
-                        amount: 1),
+                        amount: 1,
+                        cardWidth: 1),
                     new MatchEventOption(
                         "重金加注",
-                        "支付 30 碎片进行掷骰，奖品翻倍（掷出 1 则跳过下 2 回合）。",
+                        "支付 30 碎片进行掷骰，奖品翻倍（掷出 1 则跳过你接下来的 2 个回合，分别落在接下来的两轮）。",
                         30,
                         EventEffectType.HighStakesRoll,
-                        amount: 2),
+                        amount: 2,
+                        cardWidth: 2),
                     new MatchEventOption(
                         "押上荣耀",
-                        "支付 3 胜场进行掷骰，奖品翻倍（掷出 1 则跳过下 2 回合）。",
+                        "支付 3 胜场进行掷骰，奖品翻倍（掷出 1 则跳过你接下来的 2 个回合，分别落在接下来的两轮）。",
                         0,
                         EventEffectType.HighStakesRoll,
                         amount: 2,
-                        winsCost: 3)
+                        winsCost: 3,
+                        cardWidth: 2)
                 });
         }
     }

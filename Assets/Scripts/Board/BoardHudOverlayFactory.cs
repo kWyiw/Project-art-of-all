@@ -647,7 +647,7 @@ namespace ProjectArtOfAll.Board
             Text empty = CreateText(
                 content,
                 "Empty",
-                "当前玩家还没有任何卡牌。",
+                "当前玩家还没有任何珍宝。",
                 font,
                 18,
                 FontStyle.Normal,
@@ -2627,7 +2627,7 @@ namespace ProjectArtOfAll.Board
             Text body = CreateText(
                 panel,
                 "Body",
-                "要停在这里做升级结算吗？停下会放弃这一轮剩余的点数。",
+                "要停在这里做升级结算吗？停下会放弃本回合剩余步数。",
                 font,
                 22,
                 FontStyle.Normal,

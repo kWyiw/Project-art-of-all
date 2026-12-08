@@ -1118,8 +1118,8 @@ namespace ProjectArtOfAll.Board
 
             Color hint = new Color(0.92f, 0.84f, 0.60f, 1f);
             eventFeed.Enqueue("掷骰子沿逆时针走廊前进；三岔口可以选择直行或逆时针拐弯", hint);
-            eventFeed.Enqueue("把下排卡牌拖进右侧出售区就立刻卖出——出售没有撤销", hint);
-            eventFeed.Enqueue("把牌拖进下排战斗栏即装配，相邻加成会实时亮起", hint);
+            eventFeed.Enqueue("把下排珍宝拖进右侧出售区就立刻卖出——出售没有撤销", hint);
+            eventFeed.Enqueue("把牌拖进下排装配栏即完成装配，相邻加成会实时亮起", hint);
         }
 
         public void ToggleCardView()
@@ -1193,6 +1193,12 @@ namespace ProjectArtOfAll.Board
             }
 
             BoardHudOverlayFactory.ApplyCombatResultStyle(combatResultView);
+            Image overlayImage = combatResultView.Overlay.GetComponent<Image>();
+            if (overlayImage != null)
+            {
+                overlayImage.raycastTarget = false;
+            }
+
             combatResultView.Title.text = title;
             combatResultView.Subtitle.text = subtitle;
             combatResultView.Body.text = body;
@@ -1202,10 +1208,58 @@ namespace ProjectArtOfAll.Board
             combatResultView.Overlay.transform.SetAsLastSibling();
         }
 
+        /// <summary>
+        /// 事件掷骰（当前用于空赌桌）的结构化结果弹窗；复用结算面板，但使用更大的正文区。
+        /// </summary>
+        public void ShowEventOutcome(string title, string subtitle, string body)
+        {
+            if (combatResultView == null)
+            {
+                return;
+            }
+
+            BoardHudOverlayFactory.ApplyCombatResultStyle(combatResultView);
+            combatResultView.Panel.sizeDelta = new Vector2(640f, 380f);
+            combatResultView.Title.text = title;
+            combatResultView.Title.color = new Color(0.97f, 0.78f, 0.06f, 1f);
+            combatResultView.Subtitle.text = subtitle;
+            combatResultView.Subtitle.rectTransform.sizeDelta = new Vector2(560f, 30f);
+            combatResultView.Body.text = body;
+            combatResultView.Body.fontSize = 20;
+            combatResultView.Body.lineSpacing = 1.25f;
+            combatResultView.Body.verticalOverflow = VerticalWrapMode.Overflow;
+            RectTransform bodyRect = combatResultView.Body.rectTransform;
+            bodyRect.sizeDelta = new Vector2(560f, 160f);
+
+            RectTransform closeRect = combatResultView.CloseButton != null
+                ? combatResultView.CloseButton.GetComponent<RectTransform>()
+                : null;
+            if (closeRect != null)
+            {
+                closeRect.anchoredPosition = new Vector2(220f, -318f);
+            }
+
+            Image overlayImage = combatResultView.Overlay.GetComponent<Image>();
+            if (overlayImage != null)
+            {
+                overlayImage.raycastTarget = true;
+            }
+
+            combatResultView.Overlay.SetActive(true);
+            FitModalAboveCardBand(combatResultView.Overlay);
+            combatResultView.Overlay.transform.SetAsLastSibling();
+        }
+
         public void HideCombatResult()
         {
             if (combatResultView != null)
             {
+                Image overlayImage = combatResultView.Overlay.GetComponent<Image>();
+                if (overlayImage != null)
+                {
+                    overlayImage.raycastTarget = false;
+                }
+
                 combatResultView.Overlay.SetActive(false);
             }
 
@@ -1277,13 +1331,13 @@ namespace ProjectArtOfAll.Board
                 width,
                 top,
                 string.Concat(
-                    "装配（战斗栏） ",
+                    "装配栏 ",
                     cachedPlayer.BattleCardWidth.ToString(),
                     "/",
                     battleCapacity.ToString(),
                     "c"),
                 battle,
-                "装配区还是空的。",
+                "装配栏是空的。",
                 ownedTotalValue);
 
             top = AddCardSection(
@@ -1292,13 +1346,13 @@ namespace ProjectArtOfAll.Board
                 width,
                 top,
                 string.Concat(
-                    "背包 ",
+                    "预备栏 ",
                     cachedPlayer.BagCardWidth.ToString(),
                     "/",
                     LoadoutRules.BagCapacity.ToString(),
                     "c"),
                 bag,
-                "背包是空的。",
+                "预备栏是空的。",
                 ownedTotalValue);
 
             FitCardContent(top);
@@ -1363,7 +1417,10 @@ namespace ProjectArtOfAll.Board
                     out Text detail);
                 name.text = card.Definition.DisplayName;
                 meta.text = CardText.Meta(card.Definition);
-                detail.text = CardText.DescriptionWithActivation(card.Definition, ownedTotalValue: ownedTotalValue);
+                detail.text = CardText.DescriptionWithActivation(
+                    card.Definition,
+                    ownedTotalValue: ownedTotalValue,
+                    modifiers: CardText.CardModifierContext.FromInstance(card));
                 top += 74f;
             }
 
@@ -1784,7 +1841,7 @@ namespace ProjectArtOfAll.Board
         }
 
         /// <summary>
-        /// 经过或停在 Home 格时弹出升级询问浮层（支持消耗 C 或消耗 P 任选其一升级）。
+        /// 经过或停在 Home 格时弹出升级询问浮层（支持按碎片或胜场达标任选其一升级）。
         /// 返回 false 表示浮层不可用。
         /// </summary>
         public bool ShowHomeStopPrompt(
@@ -2400,7 +2457,7 @@ namespace ProjectArtOfAll.Board
                 player.Level.ToString(),
                 " → Lv.",
                 (player.Level + 1).ToString(),
-                " 的升级路线（选定后到下次升级前不可更改，达标后在 Home 直接升级且不消耗 G/P）：\n",
+                " 的升级路线（选定后到下次升级前不可更改，达标后在 Home 直接升级且不消耗碎片/胜场）：\n",
                 "• 碎片路线 (G)：持有 ",
                 shardTarget.ToString(),
                 " 碎片（当前 ",
@@ -2611,7 +2668,7 @@ namespace ProjectArtOfAll.Board
                 encounterSubtitle.text = !string.IsNullOrEmpty(subtitle)
                     ? subtitle
                     : onIgnored != null
-                        ? $"玩家 {attacker.Id + 1} 经过玩家 {defender.Id + 1} 所在的地块。开战会停在这里结算；无视他就继续走完这一轮。"
+                        ? $"玩家 {attacker.Id + 1} 经过玩家 {defender.Id + 1} 所在的地块。开战会停在这里结算；无视他就继续走完剩余步数。"
                         : $"玩家 {attacker.Id + 1} 与玩家 {defender.Id + 1} 进入同一地块。确认迎战后，战斗立即结算。";
             }
 
@@ -3025,7 +3082,8 @@ namespace ProjectArtOfAll.Board
             Action onCompleted,
             bool isUnknownEnemy = false,
             bool allowSkip = true,
-            bool infinitePrep = false)
+            bool infinitePrep = false,
+            Action onSkipped = null)
         {
             if (!Application.isPlaying)
             {
@@ -3072,7 +3130,8 @@ namespace ProjectArtOfAll.Board
                     onCompleted?.Invoke();
                 },
                 isUnknownEnemy || infinitePrep,
-                allowSkip);
+                allowSkip,
+                onSkipped);
             ArrangeCombatIntroLayering();
         }
 
@@ -4819,25 +4878,25 @@ namespace ProjectArtOfAll.Board
                 : LoadoutRules.BagCapacity;
             rewardView.Subtitle.text = anyFits
                 ? string.Concat(
-                    "免费获得 · 手牌 ",
+                    "免费获得 · 装配栏 ",
                     player.BattleCardWidth.ToString(),
                     "/",
                     battleCap.ToString(),
-                    "c · 背包 ",
+                    "c · 预备栏 ",
                     player.BagCardWidth.ToString(),
                     "/",
                     LoadoutRules.BagCapacity.ToString(),
                     "c · 装不下的牌会置灰")
                 : string.Concat(
-                    "两张牌都无法装入（手牌 ",
+                    "两张牌都无法装入（装配栏 ",
                     player.BattleCardWidth.ToString(),
                     "/",
                     battleCap.ToString(),
-                    "c · 背包 ",
+                    "c · 预备栏 ",
                     player.BagCardWidth.ToString(),
                     "/",
                     LoadoutRules.BagCapacity.ToString(),
-                    "c）· 可先出售下方卡牌，或点击放弃");
+                    "c）· 可先出售下方珍宝，或点击放弃");
 
             for (int index = 0; index < rewardView.Buttons.Length; index++)
             {
@@ -5040,7 +5099,7 @@ namespace ProjectArtOfAll.Board
                 {
                     eventView.Metas[index].text = string.Concat(
                         option.Description,
-                        "  ·  没有可用目标卡牌");
+                        "  ·  没有可用目标珍宝");
                 }
 
                 eventView.Buttons[index].interactable = affordable && fits && hasTargets;
@@ -5136,9 +5195,9 @@ namespace ProjectArtOfAll.Board
                         option.Count.ToString(),
                         " 张 ",
                         option.SlotSize.ToString(),
-                        "c 牌（不重复）");
+                        "c 珍宝（不重复）");
                 case EventEffectType.GainCard:
-                    return "获得一张事件限定牌";
+                    return "获得一张事件限定珍宝";
                 case EventEffectType.BattleShield:
                     return string.Concat(
                         "下一场战斗开局获得",
@@ -5166,7 +5225,7 @@ namespace ProjectArtOfAll.Board
                     return string.Concat(
                         "获得「原点凶器」，开启 ",
                         option.Rounds.ToString(),
-                        " 回合杀戮时间");
+                        " 轮杀戮时间");
                 case EventEffectType.LoseWinGainShards:
                     return string.Concat(
                         "失去 ",
@@ -5175,7 +5234,7 @@ namespace ProjectArtOfAll.Board
                         option.Amount.ToString(),
                         " 碎片");
                 case EventEffectType.GainSpecificCards:
-                    return "获得瘟疫表征与母体";
+                    return "获得瘟疫表征与瘟疫之源";
                 case EventEffectType.LoseShardsByLevel:
                     return "失去当前等级 ×10 碎片";
                 case EventEffectType.HonorWallRoll:
@@ -5183,24 +5242,24 @@ namespace ProjectArtOfAll.Board
                 case EventEffectType.GainWins:
                     return string.Concat("获得 ", option.Amount.ToString(), " 胜场");
                 case EventEffectType.ModifyAllCardsValue:
-                    return string.Concat("所有卡牌价值 +", option.Amount.ToString());
+                    return string.Concat("所有珍宝价值 +", option.Amount.ToString());
                 case EventEffectType.ModifyLeftmostBagCardValue:
-                    return string.Concat("背包最左侧卡牌价值 +", option.Amount.ToString());
+                    return string.Concat("预备栏最左侧珍宝价值 +", option.Amount.ToString());
                 case EventEffectType.BiovirusDiceLoss:
                     return string.Concat(
                         "掷骰失去 (6 - 1D6) × 等级 × ",
                         Math.Max(1, option.Amount).ToString(),
                         " 碎片");
                 case EventEffectType.UpgradeRandomCards:
-                    return string.Concat("随机升级 ", option.Count.ToString(), " 张可升级的牌");
+                    return string.Concat("随机升级 ", option.Count.ToString(), " 张可升级的珍宝");
                 case EventEffectType.UpgradeLeftmostBagCard:
-                    return "升级背包最左侧可升级的牌";
+                    return "升级预备栏最左侧可升级的珍宝";
                 case EventEffectType.UpgradeAllCards:
-                    return "升级所有可升级的牌";
+                    return "升级所有可升级的珍宝";
                 case EventEffectType.HighStakesRoll:
                     return option.Amount > 1
-                        ? "1D6 豪赌（奖励翻倍，1 跳过 2 回合）"
-                        : "1D6 豪赌（1 跳过下回合 / 2 镀金铜钱 / 3~6 碎片胜场）";
+                        ? "1D6 豪赌（奖励翻倍，1 跳过你接下来 2 个自己的回合）"
+                        : "1D6 豪赌（1 跳过你在下一轮中的回合 / 2 镀金铜钱 / 3~6 碎片胜场）";
                 default:
                     return string.Empty;
             }
@@ -5409,7 +5468,7 @@ namespace ProjectArtOfAll.Board
         {
             if (player.BattleCards.Count == 0)
             {
-                return "当前没有装配战斗卡牌";
+                return "当前没有装配战斗珍宝";
             }
 
             return string.Join(

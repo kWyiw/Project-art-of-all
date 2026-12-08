@@ -227,7 +227,7 @@ namespace ProjectArtOfAll.Board
                 TacticalYellow);
             accentLine.GetComponent<Image>().raycastTarget = false;
 
-            // 2. 游戏耗时 & 回合数统计框
+            // 2. 游戏耗时 & 轮数统计框
             GameObject statsBox = BoardHudOverlayFactory.CreateBar(
                 contentRect,
                 "StatsBox",
@@ -243,7 +243,7 @@ namespace ProjectArtOfAll.Board
             Text statsLabel = BoardHudOverlayFactory.CreateText(
                 statsBox.transform,
                 "StatsText",
-                "游戏耗时 00:00    回合数 1",
+                "游戏耗时 00:00    轮数 1",
                 useFont,
                 20,
                 FontStyle.Bold,
@@ -384,7 +384,7 @@ namespace ProjectArtOfAll.Board
 
             if (statsText != null)
             {
-                statsText.text = $"游戏耗时 {FormatDuration(elapsedSeconds)}    回合数 {Mathf.Max(1, roundNumber)}";
+                statsText.text = $"游戏耗时 {FormatDuration(elapsedSeconds)}    轮数 {Mathf.Max(1, roundNumber)}";
             }
 
             if (messageText != null)
@@ -427,7 +427,7 @@ namespace ProjectArtOfAll.Board
 
             if (statsText != null)
             {
-                statsText.text = $"游戏耗时 {FormatDuration(summary.ElapsedSeconds)}    回合数 {Mathf.Max(1, summary.RoundNumber)}";
+                statsText.text = $"游戏耗时 {FormatDuration(summary.ElapsedSeconds)}    轮数 {Mathf.Max(1, summary.RoundNumber)}";
             }
 
             if (messageText != null)

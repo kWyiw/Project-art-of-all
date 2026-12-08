@@ -82,8 +82,8 @@ public static class EncounterPreview
         view.Overlay.SetActive(true);
 
         view.Subtitle.text = landing
-            ? "玩家 1 停在玩家 2 所在的地块。开战会立刻结算这场战斗；避开则两人同格，这一轮就结束。"
-            : "玩家 1 经过玩家 2 所在的地块。开战会停在这里结算；无视他就继续走完这一轮。";
+            ? "玩家 1 停在玩家 2 所在的地块。开战会立刻结算这场战斗；避开则两人同格，这一回合就结束。"
+            : "玩家 1 经过玩家 2 所在的地块。开战会停在这里结算；无视他就继续走完剩余步数。";
         view.AttackerName.text = "玩家 1";
         view.AttackerStats.text = "Lv.3 · 装配 6c · 碎片 12 · 胜场 1";
         view.AttackerLoadout.text = "撬棍 1c · 核废水 2c · 压缩饼干 1c · 汽车门板 2c";

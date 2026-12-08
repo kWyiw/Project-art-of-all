@@ -16,18 +16,26 @@ namespace ProjectArtOfAll.Board
     /// </summary>
     public sealed class CardTooltipView : MonoBehaviour
     {
-        private const float PanelWidth = 390f;
-        private const float PaddingX = 14f;
-        private const float PaddingTop = 12f;
-        private const float PaddingBottom = 12f;
-        private const float TitleHeight = 24f;
-        private const float SwatchSize = 10f;
-        private const float SwatchGap = 8f;
-        private const float BadgeWidth = 56f;
-        private const float EdgeMargin = 12f;
-        private const float CursorOffsetX = 16f;
-        private const float CursorOffsetY = 16f;
+        // 卡牌介绍整体缩放：字体、行高、内边距、面板宽高、阴影都乘这个系数。
+        private const float UiScale = 1.25f;
+        private const float PanelWidth = 390f * UiScale;
+        private const float PaddingX = 14f * UiScale;
+        private const float PaddingTop = 12f * UiScale;
+        private const float PaddingBottom = 12f * UiScale;
+        private const float TitleHeight = 24f * UiScale;
+        private const float SwatchSize = 10f * UiScale;
+        private const float SwatchGap = 8f * UiScale;
+        private const float BadgeWidth = 56f * UiScale;
+        private const float EdgeMargin = 12f * UiScale;
+        private const float CursorOffsetX = 16f * UiScale;
+        private const float CursorOffsetY = 16f * UiScale;
+        private const float MinPanelHeight = 92f * UiScale;
         private const float FadeInDuration = 0.16f;
+
+        private static int FontSize(int size)
+        {
+            return Mathf.RoundToInt(size * UiScale);
+        }
 
         private static readonly Color InkBlack = new Color(0.07f, 0.08f, 0.10f, 1f);
         private static readonly Color IntroColor = new Color(0.45f, 0.48f, 0.54f, 1f);
@@ -63,7 +71,7 @@ namespace ProjectArtOfAll.Board
             rect.anchorMin = Vector2.zero;
             rect.anchorMax = Vector2.zero;
             rect.pivot = Vector2.zero;
-            rect.sizeDelta = new Vector2(PanelWidth, 92f);
+            rect.sizeDelta = new Vector2(PanelWidth, MinPanelHeight);
 
             CardTooltipView view = rootObject.AddComponent<CardTooltipView>();
             view.root = rect;
@@ -106,7 +114,7 @@ namespace ProjectArtOfAll.Board
             }
 
             frame.effectColor = InkBlack;
-            frame.effectDistance = new Vector2(2f, -2f);
+            frame.effectDistance = new Vector2(2f * UiScale, -2f * UiScale);
 
             Shadow dropShadow = GetComponent<Shadow>();
             if (dropShadow == null)
@@ -115,7 +123,7 @@ namespace ProjectArtOfAll.Board
             }
 
             dropShadow.effectColor = DropShadowColor;
-            dropShadow.effectDistance = new Vector2(5f, -6f);
+            dropShadow.effectDistance = new Vector2(5f * UiScale, -6f * UiScale);
 
             if (canvasGroup == null)
             {
@@ -137,7 +145,8 @@ namespace ProjectArtOfAll.Board
             Camera screenCamera = null,
             int? currentValue = null,
             GameObject anchor = null,
-            int? ownedTotalValue = null)
+            int? ownedTotalValue = null,
+            CardText.CardModifierContext? modifiers = null)
         {
             if (card == null || canvas == null)
             {
@@ -160,6 +169,8 @@ namespace ProjectArtOfAll.Board
 
             contentWidth = PanelWidth - PaddingX * 2f;
             cursorY = PaddingTop;
+            CardText.CardModifierContext context = modifiers ??
+                CardText.CardModifierContext.ForDefinition(card);
 
             Color tierColor = CardArtLibrary.ResolveFrameColor(card, CardRowRenderer.FrameColor(card.SlotSize));
             Color accentColor = card.HasTag(CardTag.LegendaryWeapon)
@@ -167,9 +178,9 @@ namespace ProjectArtOfAll.Board
                 : Color.Lerp(tierColor, InkBlack, 0.28f);
 
             AddSwatch(tierColor);
-            AddText("Title", card.DisplayName, 17, InkBlack, FontStyle.Bold, 2f,
+            AddText("Title", card.DisplayName, FontSize(17), InkBlack, FontStyle.Bold, 2f * UiScale,
                 contentWidth - SwatchSize - SwatchGap - BadgeWidth,
-                SwatchSize + SwatchGap, TextAnchor.MiddleLeft, 24f);
+                SwatchSize + SwatchGap, TextAnchor.MiddleLeft, 24f * UiScale);
             AddBadge(card.SlotSize.ToString() + "c", accentColor);
 
             string intro = CardPresentationRuntime.Catalog != null
@@ -177,27 +188,28 @@ namespace ProjectArtOfAll.Board
                 : CardDesignText.Intro(card);
             if (!string.IsNullOrEmpty(intro))
             {
-                AddText("Intro", intro, 11, IntroColor, FontStyle.Normal, 3f,
-                    contentWidth, 0f, TextAnchor.UpperLeft, 15f);
+                AddText("Intro", intro, FontSize(11), IntroColor, FontStyle.Normal, 3f * UiScale,
+                    contentWidth, 0f, TextAnchor.UpperLeft, 15f * UiScale);
             }
 
             string meta = string.Concat(
                 CardText.Meta(card),
                 " · 价值 ",
                 (currentValue ?? card.Value).ToString());
-            AddText("Meta", meta, 12, MetaColor, FontStyle.Normal, 6f,
-                contentWidth, 0f, TextAnchor.UpperLeft, 16f);
+            AddText("Meta", meta, FontSize(12), MetaColor, FontStyle.Normal, 6f * UiScale,
+                contentWidth, 0f, TextAnchor.UpperLeft, 16f * UiScale);
 
             List<string> bodyRows = new List<string>();
             IReadOnlyList<string> designLines = CardDesignText.Lines(card);
             if (designLines.Count > 0)
             {
-                // 设计稿原文逐行照抄：不缩写、不改口径（斜杠前的数值是基础版、斜杠后是升级版）。
+                // 设计稿原文逐行照抄：不缩写、不改口径（斜杠前的数值是基础版、斜杠后是升级版）；
+                // 当前生效的骰值修正由 CardText.FormatDynamicLine 追加在骰子表达式后面。
                 foreach (string line in designLines)
                 {
                     if (!string.IsNullOrEmpty(line))
                     {
-                        bodyRows.Add(CardText.FormatDynamicLine(card, line, ownedTotalValue));
+                        bodyRows.Add(CardText.FormatDynamicLine(card, line, ownedTotalValue, context));
                     }
                 }
             }
@@ -211,7 +223,8 @@ namespace ProjectArtOfAll.Board
                         string text = CardText.Effect(effect);
                         if (!string.IsNullOrEmpty(text))
                         {
-                            bodyRows.Add(string.Concat("主动 · ", text));
+                            bodyRows.Add(CardText.AppendDiceModifiers(
+                                string.Concat("主动 · ", text), context));
                         }
                     }
                 }
@@ -220,7 +233,8 @@ namespace ProjectArtOfAll.Board
                 {
                     foreach (AuraDefinition aura in card.Auras)
                     {
-                        bodyRows.Add(string.Concat("光环 · ", CardText.Aura(aura)));
+                        bodyRows.Add(CardText.AppendDiceModifiers(
+                            string.Concat("光环 · ", CardText.Aura(aura)), context));
                     }
                 }
 
@@ -233,16 +247,17 @@ namespace ProjectArtOfAll.Board
                             continue;
                         }
 
-                        bodyRows.Add(string.Concat("被动 · ", CardText.Passive(passive)));
+                        bodyRows.Add(CardText.AppendDiceModifiers(
+                            string.Concat("被动 · ", CardText.Passive(passive)), context));
                     }
                 }
 
-                bodyRows.Add(CardText.BoardNote(card));
+                bodyRows.Add(CardText.AppendDiceModifiers(CardText.BoardNote(card), context));
             }
 
             bodyRows.RemoveAll(string.IsNullOrEmpty);
 
-            AddDivider(2f);
+            AddDivider(2f * UiScale);
             if (bodyRows.Count > 0)
             {
                 foreach (string row in bodyRows)
@@ -259,8 +274,8 @@ namespace ProjectArtOfAll.Board
             }
             else
             {
-                AddText("Plain", "这张牌没有触发效果。", 13, BodyColor, FontStyle.Normal, 0f,
-                    contentWidth, 0f, TextAnchor.UpperLeft, 18f);
+                AddText("Plain", "这张牌没有触发效果。", FontSize(13), BodyColor, FontStyle.Normal, 0f,
+                    contentWidth, 0f, TextAnchor.UpperLeft, 18f * UiScale);
             }
 
             // 设计稿正文里已经用括号解释过的词条不再重复解释。
@@ -281,15 +296,15 @@ namespace ProjectArtOfAll.Board
 
             if (glossary.Count > 0)
             {
-                AddDivider(6f);
+                AddDivider(6f * UiScale);
                 foreach (string line in glossary)
                 {
-                    AddText("Note", CardTooltipText.Colorize(line), 11, NoteColor, FontStyle.Normal, 3f,
-                        contentWidth, 0f, TextAnchor.UpperLeft, 15f);
+                    AddText("Note", CardTooltipText.Colorize(line), FontSize(11), NoteColor, FontStyle.Normal, 3f * UiScale,
+                        contentWidth, 0f, TextAnchor.UpperLeft, 15f * UiScale);
                 }
             }
 
-            float height = Mathf.Max(cursorY + PaddingBottom, 92f);
+            float height = Mathf.Max(cursorY + PaddingBottom, MinPanelHeight);
             root.sizeDelta = new Vector2(PanelWidth, height);
             PlaceAt(screenPosition, canvas, height, screenCamera);
 
@@ -436,7 +451,7 @@ namespace ProjectArtOfAll.Board
             {
                 Outline swatchOutline = swatch.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
                 swatchOutline.effectColor = InkBlack;
-                swatchOutline.effectDistance = new Vector2(1f, -1f);
+                swatchOutline.effectDistance = new Vector2(1f * UiScale, -1f * UiScale);
             }
 
             generated.Add(swatch);
@@ -449,7 +464,7 @@ namespace ProjectArtOfAll.Board
                 "Badge",
                 content,
                 font,
-                14,
+                FontSize(14),
                 FontStyle.Bold,
                 new Vector2(-PaddingX, -PaddingTop),
                 new Vector2(BadgeWidth, TitleHeight),
@@ -471,22 +486,22 @@ namespace ProjectArtOfAll.Board
             }
 
             float top = cursorY;
-            Text text = AddText("Row", content, 13, BodyColor, FontStyle.Normal, 5f,
-                contentWidth - 11f, 11f, TextAnchor.UpperLeft, 18f);
+            Text text = AddText("Row", content, FontSize(13), BodyColor, FontStyle.Normal, 5f * UiScale,
+                contentWidth - 11f * UiScale, 11f * UiScale, TextAnchor.UpperLeft, 18f * UiScale);
             if (text == null)
             {
                 return;
             }
 
-            float barTop = top + 3f;
-            float barBottom = Mathf.Max(barTop + 12f, cursorY - 7f);
+            float barTop = top + 3f * UiScale;
+            float barBottom = Mathf.Max(barTop + 12f * UiScale, cursorY - 7f * UiScale);
             generated.Add(BoardHudOverlayFactory.CreateBar(
                 transform,
                 "Bullet",
                 new Vector2(0f, 1f),
                 new Vector2(0f, 1f),
                 new Vector2(PaddingX, -barBottom),
-                new Vector2(PaddingX + 3f, -barTop),
+                new Vector2(PaddingX + 3f * UiScale, -barTop),
                 barColor));
         }
 
@@ -529,7 +544,7 @@ namespace ProjectArtOfAll.Board
                 return null;
             }
 
-            float textWidth = Mathf.Max(60f, width);
+            float textWidth = Mathf.Max(60f * UiScale, width);
             Text text = BoardHudOverlayFactory.CreateText(
                 transform,
                 name,
@@ -564,10 +579,10 @@ namespace ProjectArtOfAll.Board
                 "Divider",
                 new Vector2(0f, 1f),
                 new Vector2(0f, 1f),
-                new Vector2(PaddingX, -(cursorY + 1f)),
+                new Vector2(PaddingX, -(cursorY + 1f * UiScale)),
                 new Vector2(PaddingX + contentWidth, -cursorY),
                 DividerColor));
-            cursorY += 9f;
+            cursorY += 9f * UiScale;
         }
 
         private void ClearGenerated()
@@ -687,6 +702,7 @@ namespace ProjectArtOfAll.Board
         private static CardDefinition visibleCard;
         private static int? visibleValue;
         private static int? visibleOwnedTotalValue;
+        private static CardText.CardModifierContext? visibleModifiers;
         private static GameObject visibleAnchor;
         private static bool sceneHookInstalled;
 
@@ -709,6 +725,7 @@ namespace ProjectArtOfAll.Board
             visibleCard = null;
             visibleValue = null;
             visibleOwnedTotalValue = null;
+            visibleModifiers = null;
             visibleAnchor = null;
         }
 
@@ -741,7 +758,8 @@ namespace ProjectArtOfAll.Board
             Camera screenCamera = null,
             int? currentValue = null,
             GameObject anchor = null,
-            int? ownedTotalValue = null)
+            int? ownedTotalValue = null,
+            CardText.CardModifierContext? modifiers = null)
         {
             if (canvas == null || card == null)
             {
@@ -754,13 +772,23 @@ namespace ProjectArtOfAll.Board
                 visibleCard == card &&
                 visibleValue == currentValue &&
                 visibleOwnedTotalValue == ownedTotalValue &&
+                visibleModifiers.Equals(modifiers) &&
                 (anchor == null || ReferenceEquals(visibleAnchor, anchor)))
             {
                 Hide();
                 return;
             }
 
-            Show(canvas, font, card, screenPosition, screenCamera, currentValue, anchor, ownedTotalValue);
+            Show(
+                canvas,
+                font,
+                card,
+                screenPosition,
+                screenCamera,
+                currentValue,
+                anchor,
+                ownedTotalValue,
+                modifiers);
         }
 
         public static void Show(
@@ -771,7 +799,8 @@ namespace ProjectArtOfAll.Board
             Camera screenCamera = null,
             int? currentValue = null,
             GameObject anchor = null,
-            int? ownedTotalValue = null)
+            int? ownedTotalValue = null,
+            CardText.CardModifierContext? modifiers = null)
         {
             if (canvas == null || card == null)
             {
@@ -786,6 +815,7 @@ namespace ProjectArtOfAll.Board
                 visibleCard = null;
                 visibleValue = null;
                 visibleOwnedTotalValue = null;
+                visibleModifiers = null;
                 visibleAnchor = null;
             }
 
@@ -804,8 +834,17 @@ namespace ProjectArtOfAll.Board
             visibleCard = card;
             visibleValue = currentValue;
             visibleOwnedTotalValue = ownedTotalValue;
+            visibleModifiers = modifiers;
             visibleAnchor = anchor;
-            view.Show(card, screenPosition, canvas, screenCamera, currentValue, anchor, ownedTotalValue);
+            view.Show(
+                card,
+                screenPosition,
+                canvas,
+                screenCamera,
+                currentValue,
+                anchor,
+                ownedTotalValue,
+                modifiers);
         }
 
         public static void Hide()
@@ -813,6 +852,7 @@ namespace ProjectArtOfAll.Board
             visibleCard = null;
             visibleValue = null;
             visibleOwnedTotalValue = null;
+            visibleModifiers = null;
             visibleAnchor = null;
 
             if (view != null)
@@ -847,6 +887,7 @@ namespace ProjectArtOfAll.Board
             visibleCard = null;
             visibleValue = null;
             visibleOwnedTotalValue = null;
+            visibleModifiers = null;
             visibleAnchor = null;
             CardHoverLift.ReleaseAll();
         }
@@ -998,6 +1039,7 @@ namespace ProjectArtOfAll.Board
     {
         private CardDefinition card;
         private int? ownedTotalValue;
+        private CardText.CardModifierContext? modifiers;
         [SerializeField] private RectTransform canvas;
         [SerializeField] private Font font;
         [SerializeField] private bool liftCard = true;
@@ -1008,10 +1050,12 @@ namespace ProjectArtOfAll.Board
             RectTransform tooltipCanvas,
             Font tooltipFont,
             bool lift = true,
-            int? cardOwnedTotalValue = null)
+            int? cardOwnedTotalValue = null,
+            CardText.CardModifierContext? modifierContext = null)
         {
             card = definition;
             ownedTotalValue = cardOwnedTotalValue;
+            modifiers = modifierContext;
             canvas = tooltipCanvas;
             font = tooltipFont;
             liftCard = lift;
@@ -1061,7 +1105,8 @@ namespace ProjectArtOfAll.Board
                 eventData.pressEventCamera,
                 null,
                 gameObject,
-                ownedTotalValue);
+                ownedTotalValue,
+                modifiers);
         }
 
         private void OnDisable()

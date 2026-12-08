@@ -115,6 +115,7 @@ namespace ProjectArtOfAll.Board
         private bool pendingRightIsBoss;
         private bool pendingRightIsUnknown;
         private bool pendingAllowSkip = true;
+        private Action onCountdownSkipped;
 
         private Action onPromptAccepted;
         private Action onPromptIgnored;
@@ -289,7 +290,8 @@ namespace ProjectArtOfAll.Board
             bool isBoss,
             Action onCompleted,
             bool isUnknownEnemy = false,
-            bool allowSkip = true)
+            bool allowSkip = true,
+            Action onSkipped = null)
         {
             pendingLeftPlayerId = leftPlayerId;
             pendingRightPlayerId = rightPlayerId;
@@ -299,6 +301,7 @@ namespace ProjectArtOfAll.Board
             pendingRightIsBoss = isBoss;
             pendingRightIsUnknown = isUnknownEnemy;
             pendingAllowSkip = allowSkip;
+            onCountdownSkipped = onSkipped;
 
             onPromptAccepted = null;
             onPromptIgnored = null;
@@ -324,6 +327,7 @@ namespace ProjectArtOfAll.Board
             onPromptIgnored = null;
             onCountdownStarted = null;
             onCountdownCompleted = null;
+            onCountdownSkipped = null;
             onCombatSpeedToggle = null;
             onCombatSkip = null;
             if (combatStripObj != null)
@@ -490,7 +494,7 @@ namespace ProjectArtOfAll.Board
             {
                 countdownHintText.text = pendingRightIsUnknown
                     ? (pendingAllowSkip ? "无限准备时间 · 点击 Skip 开始战斗" : "正在观战 · 等待挑战者开启最终 Boss 战")
-                    : "可调整卡牌 · 最后 2 秒锁定";
+                    : "可调整珍宝 · 最后 2 秒锁定";
                 countdownHintText.color = MutedSlate;
             }
 
@@ -639,6 +643,7 @@ namespace ProjectArtOfAll.Board
             Action completion = onCountdownCompleted ?? onPromptAccepted;
             onCountdownCompleted = null;
             onPromptAccepted = null;
+            onCountdownSkipped = null;
             state = IntroState.CombatActive;
             if (centerWindow != null)
             {
@@ -655,6 +660,9 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
+            Action skipped = onCountdownSkipped;
+            onCountdownSkipped = null;
+            skipped?.Invoke();
             countdownRemaining = 0f;
             countdownReachedZero = true;
             CompleteCountdown();
@@ -766,8 +774,8 @@ namespace ProjectArtOfAll.Board
             if (countdownHintText != null)
             {
                 countdownHintText.text = locked
-                    ? "最后 2 秒无法调整卡牌 · 战斗即将开始"
-                    : "可调整卡牌 · 最后 2 秒锁定";
+                    ? "最后 2 秒无法调整珍宝 · 战斗即将开始"
+                    : "可调整珍宝 · 最后 2 秒锁定";
                 countdownHintText.color = locked ? CombatCrimson : MutedSlate;
             }
         }

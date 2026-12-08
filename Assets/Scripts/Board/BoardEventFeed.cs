@@ -268,7 +268,7 @@ namespace ProjectArtOfAll.Board
                     {
                         return "玩家 " + (trap.PlayerId + 1) + " 在 R"
                             + (trap.NodeId + 1).ToString("D2") + " 布下私人领土"
-                            + "（" + trap.Charges + " 回合 · 过路费 " + trap.Amount + " 碎片）";
+                            + "（" + trap.Charges + " 轮 · 过路费 " + trap.Amount + " 碎片）";
                     }
 
                     return "玩家 " + (trap.PlayerId + 1) + " 在 R"
@@ -373,11 +373,11 @@ namespace ProjectArtOfAll.Board
         {
             if (string.IsNullOrEmpty(reason))
             {
-                return "背包已满";
+                return "预备栏已满";
             }
 
             return reason.Contains("Bag") || reason.Contains("Full") || reason.Contains("Capacity")
-                ? "背包已满（R-ECO-006）"
+                ? "预备栏已满（R-ECO-006）"
                 : reason;
         }
 

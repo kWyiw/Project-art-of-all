@@ -10,8 +10,8 @@ namespace ProjectArtOfAll.Board
 {
     /// <summary>
     /// 四角玩家栏（`棋盘层双栏卡槽UI与拖拽交互规格.md` §2.5）。
-    /// 每格显示等级、碎片、胜场、装配/背包占用；当前行动者高亮。
-    /// 点击弹出对手档案（§2.7），这是界面上唯一能看别人战斗栏的入口。
+    /// 每格显示等级、碎片、胜场、装配/预备栏占用；当前行动者高亮。
+    /// 点击弹出对手档案（§2.7），这是界面上唯一能看别人装配栏的入口。
     /// </summary>
     public class PlayerCornerPanels : MonoBehaviour
     {
@@ -108,7 +108,7 @@ namespace ProjectArtOfAll.Board
             economy.color = TextColor;
 
             loadout = BoardHudOverlayFactory.CreateText(
-                panelObject.transform, "Loadout", "装配 0/4c · 背包 0/10c", font, 12, FontStyle.Normal,
+                panelObject.transform, "Loadout", "装配 0/4c · 预备栏 0/10c", font, 12, FontStyle.Normal,
                 new Vector2(12f, -47f), new Vector2(PanelWidth - 24f, 18f), TextAnchor.UpperLeft);
             loadout.color = MutedColor;
             return rect;
@@ -153,7 +153,7 @@ namespace ProjectArtOfAll.Board
                 int capacity = player.Level >= 6 ? 10 : LoadoutRules.GetBattleCapacity(player.Level);
                 slot.Loadout.text = string.Concat(
                     "装配 ", player.BattleCardWidth.ToString(), "/", capacity.ToString(), "c",
-                    "  ·  背包 ", player.BagCardWidth.ToString(), "/",
+                    "  ·  预备栏 ", player.BagCardWidth.ToString(), "/",
                     LoadoutRules.BagCapacity.ToString(), "c");
             }
         }
@@ -217,7 +217,7 @@ namespace ProjectArtOfAll.Board
 
     /// <summary>
     /// 对手档案面板（`棋盘层双栏卡槽UI与拖拽交互规格.md` §2.7）。
-    /// 战斗栏按真实顺序渲染；背包只给三个数字 + 占用条，永远不渲染牌名。
+    /// 装配栏按真实顺序渲染；预备栏只给三个数字 + 占用条，永远不渲染牌名。
     /// </summary>
     public class OpponentDossierView : MonoBehaviour
     {
@@ -281,7 +281,7 @@ namespace ProjectArtOfAll.Board
             subtitle.color = TextColor;
 
             battleHeader = BoardHudOverlayFactory.CreateText(
-                transform, "BattleHeader", "战斗栏", font, 15, FontStyle.Bold,
+                transform, "BattleHeader", "装配栏", font, 15, FontStyle.Bold,
                 new Vector2(18f, -88f), new Vector2(PanelWidth - 36f, 22f), TextAnchor.UpperLeft);
             battleHeader.color = Brass;
 
@@ -295,7 +295,7 @@ namespace ProjectArtOfAll.Board
             battleRow.sizeDelta = new Vector2(-36f, 34f);
 
             bagHeader = BoardHudOverlayFactory.CreateText(
-                transform, "BagHeader", "背包", font, 15, FontStyle.Bold,
+                transform, "BagHeader", "预备栏", font, 15, FontStyle.Bold,
                 new Vector2(18f, -292f), new Vector2(PanelWidth - 36f, 22f), TextAnchor.UpperLeft);
             bagHeader.color = Brass;
 
@@ -361,7 +361,7 @@ namespace ProjectArtOfAll.Board
 
             int capacity = player.Level >= 6 ? 10 : LoadoutRules.GetBattleCapacity(player.Level);
             battleHeader.text = string.Concat(
-                "战斗栏 ", player.BattleCardWidth.ToString(), "c / ", capacity.ToString(), "c");
+                "装配栏 ", player.BattleCardWidth.ToString(), "c / ", capacity.ToString(), "c");
 
             for (int i = battleRow.childCount - 1; i >= 0; i--)
             {
@@ -389,7 +389,7 @@ namespace ProjectArtOfAll.Board
             int bagValue = player.OwnedCards.Sum(player.EffectiveCardValue);
 
             bagHeader.text = string.Concat(
-                "背包 ", bagWidth.ToString(), "c / ", LoadoutRules.BagCapacity.ToString(), "c",
+                "预备栏 ", bagWidth.ToString(), "c / ", LoadoutRules.BagCapacity.ToString(), "c",
                 "  ·  ", bagCount.ToString(), " 张",
                 "  ·  总价值 ", bagValue.ToString());
             bagFooter.text = "（具体牌不公开：这里只有占用量与总价值）";

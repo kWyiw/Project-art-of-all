@@ -279,7 +279,7 @@ namespace ProjectArtOfAll.UI
 
             AddDivider(panel, GalleryHeight - 102f);
             AddText(panel, "Legend",
-                "事件按当前对局阶段从对应事件池抽取。\n悬停卡片底部的限定珍宝标签可查看完整卡牌设计效果。",
+                "事件按当前对局阶段从对应事件池抽取。\n悬停卡片底部的限定珍宝标签可查看完整珍宝设计效果。",
                 18f,
                 GalleryHeight - 88f,
                 244f,
@@ -415,7 +415,7 @@ namespace ProjectArtOfAll.UI
                 events.Count,
                 " / ",
                 EventCatalogMetadata.All.Count,
-                " 个事件 · 悬停底部关联珍宝可查看完整卡牌效果");
+                " 个事件 · 悬停底部关联珍宝可查看完整珍宝效果");
 
             for (int i = 0; i < events.Count; i++)
             {

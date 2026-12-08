@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 
 namespace ProjectArtOfAll.Core.Cards
 {
@@ -234,32 +235,32 @@ namespace ProjectArtOfAll.Core.Cards
                     return string.Concat(
                         "战斗外下 ",
                         Math.Max(1, effect.CardCount).ToString(),
-                        " 次掷骰 +",
+                        " 次掷骰+",
                         amount,
-                        " 修正");
+                        "修正");
                 case EffectOp.DestroySelf:
                     body = "销毁自身";
                     break;
                 case EffectOp.ModifyValue:
-                    body = string.Concat("价值 +", amount);
+                    body = string.Concat("价值+", amount);
                     break;
                 case EffectOp.ModifyDiceCount:
-                    body = string.Concat("骰数 +", amount);
+                    body = string.Concat("骰数+", amount);
                     break;
                 case EffectOp.DoubleDiceCount:
                     body = "本场战斗掷骰数翻倍";
                     break;
                 case EffectOp.ModifyShieldBonus:
-                    body = string.Concat("护盾获得 +", amount);
+                    body = string.Concat("护盾获得+", amount);
                     break;
                 case EffectOp.ModifyDiceModifier:
-                    body = string.Concat("骰值修正 +", amount);
+                    body = string.Concat("骰值+", amount, "修正");
                     break;
                 case EffectOp.ModifyDamageDiceModifier:
-                    body = string.Concat("伤害骰值修正 +", amount);
+                    body = string.Concat("伤害骰值+", amount, "修正");
                     break;
                 case EffectOp.ModifyCardShieldBonus:
-                    body = string.Concat("本珍宝护盾修正 +", amount);
+                    body = string.Concat("本珍宝护盾修正+", amount);
                     break;
                 case EffectOp.HalveCurrentCooldownOnce:
                     body = "首次使用后冷却减半";
@@ -272,7 +273,7 @@ namespace ProjectArtOfAll.Core.Cards
                     break;
                 case EffectOp.ReduceCooldownPerBagTag:
                     body = string.Concat(
-                        "背包每有1张",
+                        "预备栏每有1张",
                         effect.RequiredTag == CardTag.None ? string.Empty : TagName(effect.RequiredTag),
                         "珍宝冷却 -",
                         Seconds(effect.DurationTicks));
@@ -352,7 +353,7 @@ namespace ProjectArtOfAll.Core.Cards
                     return string.Concat(
                         "生命低于 ",
                         aura.HealthThreshold.ToString(),
-                        " 时受到伤害 -",
+                        " 时受到伤害-",
                         aura.Amount.ToString(),
                         "%");
                 case AuraStat.CombatCardValue:
@@ -364,7 +365,7 @@ namespace ProjectArtOfAll.Core.Cards
             string amount = aura.Amount >= 0
                 ? string.Concat("+", aura.Amount.ToString())
                 : aura.Amount.ToString();
-            return string.Concat(AuraTargetName(aura), stat, " ", amount);
+            return string.Concat(AuraTargetName(aura), stat, amount);
         }
 
         private static string AuraTargetName(AuraDefinition aura)
@@ -492,7 +493,7 @@ namespace ProjectArtOfAll.Core.Cards
             switch (card?.BaseId)
             {
                 case "id001":
-                    return "棋盘层：每场战斗开始吃掉背包最左侧的一张废料，自身骰数永久 +1。";
+                    return "棋盘层：每场战斗开始吃掉预备栏最左侧的一张废料，自身骰数永久 +1。";
                 case "id020":
                     return "棋盘层：每回合结束生成一张「淡水」。";
                 case "id019":
@@ -527,12 +528,12 @@ namespace ProjectArtOfAll.Core.Cards
                         : "棋盘层：出售时在当前地块留下陷阱，经过者强制停下（触发 3 次后失效）。";
                 case "id074":
                     return card.IsUpgraded
-                        ? "棋盘层：出售时在当前地块放置持续 5 回合的陷阱，其他玩家停留时须支付等于出售价值的碎片。"
-                        : "棋盘层：出售时在当前地块放置持续 3 回合的陷阱，其他玩家停留时须支付等于出售价值的碎片。";
+                        ? "棋盘层：出售时在当前地块放置持续 5 轮的陷阱，其他玩家停留时须支付等于出售价值的碎片。"
+                        : "棋盘层：出售时在当前地块放置持续 3 轮的陷阱，其他玩家停留时须支付等于出售价值的碎片。";
                 case "id051":
                     return "事件珍宝：在商店出售额外获得 6 碎片。";
                 case "id053":
-                    return "棋盘层：每次战斗后，将双方背包中一张 1c 珍宝转化为瘟疫表征；无法出售。";
+                    return "棋盘层：每次战斗后，将双方预备栏中一张 1c 珍宝转化为瘟疫表征；无法出售。";
                 case "id054":
                     return "棋盘层：此珍宝无法出售。";
                 case "id057":
@@ -546,7 +547,7 @@ namespace ProjectArtOfAll.Core.Cards
                         ? "棋盘层：每当你的回合开始时，随机生成 1 张 1c 珍宝，其价值 +2。"
                         : "棋盘层：每当你的回合开始时，随机生成 1 张 1c 珍宝，其价值 +1。";
                 case "id060":
-                    return "棋盘层：每当你的回合结束时，永久摧毁背包最左侧的珍宝，根据其大小获得 2/4/6 碎片。";
+                    return "棋盘层：每当你的回合结束时，永久摧毁预备栏最左侧的珍宝，根据其大小获得 2/4/6 碎片。";
                 case "id061":
                     return card.IsUpgraded
                         ? "棋盘层：每次在商店消费，其价值 +2。"
@@ -556,17 +557,17 @@ namespace ProjectArtOfAll.Core.Cards
                         ? "棋盘层：商店中随机一张珍宝售价 -3。"
                         : "棋盘层：商店中随机一张珍宝售价 -2。";
                 case "id063":
-                    return "棋盘层：回合结束失去 1g 使此珍宝价值 +1；出售时向手中加入等于其价值张「镀金铜钱」。";
+                    return "棋盘层：回合结束失去 1 碎片使此珍宝价值 +1；出售时向预备栏加入等于其价值张「镀金铜钱」。";
                 case "id064":
                     return "无额外被动。";
                 case "id065":
-                    return "棋盘层：背包中每有一张藏品珍宝，战斗开始时冷却时间 -1 秒。";
+                    return "棋盘层：预备栏中每有一张藏品珍宝，战斗开始时冷却时间 -1 秒。";
                 case "id066":
                     return "棋盘层：每次出售珍宝时，此珍宝价值 +1。";
                 case "id071":
                     return card.IsUpgraded
-                        ? "棋盘层：经过事件地块时可选择停在该地块，每次停在事件地块获得 6g。"
-                        : "棋盘层：经过事件地块时可选择停在该地块，每次停在事件地块获得 4g。";
+                        ? "棋盘层：经过事件地块时可选择停在该地块，每次停在事件地块获得 6 碎片。"
+                        : "棋盘层：经过事件地块时可选择停在该地块，每次停在事件地块获得 4 碎片。";
                 case "id072":
                     return "棋盘层：战斗内每次主动使用，使你战斗外下 1 次掷骰获得 +1 修正（可叠加次数）。";
                 case "id073":
@@ -579,56 +580,373 @@ namespace ProjectArtOfAll.Core.Cards
         }
 
         /// <summary>
-        /// 按运行时上下文补充动态括号数值（例如百万英镑显示「当前：Xg」）。
+        /// 一张牌当前生效的「修正」上下文。修正按颗加到骰面结果上，动态文本把它写成
+        /// 「1d8+2 / 1d8-1」；数量类加成（多重释放、目标数、秒数）不属于修正。
+        /// </summary>
+        public readonly struct CardModifierContext
+        {
+            public static readonly CardModifierContext None = new CardModifierContext(0, 0, 0);
+
+            public CardModifierContext(
+                int diceModifier,
+                int damageDiceModifier = 0,
+                int healingModifier = 0,
+                int valueBonus = 0)
+            {
+                DiceModifier = diceModifier;
+                DamageDiceModifier = damageDiceModifier;
+                HealingModifier = healingModifier;
+                ValueBonus = valueBonus;
+            }
+
+            /// <summary>所有骰子都吃到的修正（光环骰值修正 + 永久骰修正）。</summary>
+            public int DiceModifier { get; }
+
+            /// <summary>只作用于伤害骰的追加修正（光环伤害骰值修正）。</summary>
+            public int DamageDiceModifier { get; }
+
+            /// <summary>只作用于恢复骰的追加修正（永久治疗修正）。</summary>
+            public int HealingModifier { get; }
+
+            /// <summary>结算数值直接 +N（衔尾蛇标本的「所有数值+20」），在骰子结果之后平加。</summary>
+            public int ValueBonus { get; }
+
+            public bool IsZero =>
+                DiceModifier == 0 &&
+                DamageDiceModifier == 0 &&
+                HealingModifier == 0 &&
+                ValueBonus == 0;
+
+            /// <summary>没有栏位上下文的路径（商店/图鉴/兜底文案）：只算这张牌自己的光环。</summary>
+            public static CardModifierContext ForDefinition(CardDefinition card)
+            {
+                if (card == null)
+                {
+                    return None;
+                }
+
+                CardInstance instance = new CardInstance(0, card);
+                return FromLoadout(instance, new[] { new CardSlot(0, instance) });
+            }
+
+            /// <summary>自身光环 + 永久成长，不需要栏位上下文（背包牌/卡牌列表）。</summary>
+            public static CardModifierContext FromInstance(CardInstance card)
+            {
+                if (card == null)
+                {
+                    return None;
+                }
+
+                CardModifierContext self = ForDefinition(card.Definition);
+                return new CardModifierContext(
+                    self.DiceModifier + card.PermanentDiceModifier,
+                    self.DamageDiceModifier,
+                    self.HealingModifier + card.PermanentHealingModifier,
+                    self.ValueBonus);
+            }
+
+            /// <summary>按当前栏位求值：光环修正 + 永久成长（与战斗结算的口径一致）。</summary>
+            public static CardModifierContext FromLoadout(
+                CardInstance card,
+                IReadOnlyList<CardSlot> slots,
+                int ownerWins = 0,
+                int ownerRegeneration = 0)
+            {
+                if (card == null)
+                {
+                    return None;
+                }
+
+                if (slots == null)
+                {
+                    return FromInstance(card);
+                }
+
+                int flat = LoadoutPreview.FlatDiceModifier(
+                    slots, card.Uid, ownerWins, ownerRegeneration);
+                int damage = LoadoutPreview.DamageDiceModifier(
+                    slots, card.Uid, ownerWins, ownerRegeneration);
+                int value = LoadoutPreview.ValueBonus(
+                    slots, card.Uid, ownerWins, ownerRegeneration);
+                return new CardModifierContext(
+                    flat + card.PermanentDiceModifier,
+                    damage,
+                    card.PermanentHealingModifier,
+                    value);
+            }
+        }
+
+        /// <summary>
+        /// 按运行时上下文补充动态括号数值（例如百万英镑显示「当前：价值 X」），
+        /// 并把当前修正写进骰子表达式（1d8 → 1d8+2 / 1d8-1）。
         /// </summary>
         public static string FormatDynamicLine(
             CardDefinition card,
             string line,
-            int? ownedTotalValue = null)
+            int? ownedTotalValue = null,
+            CardModifierContext? modifiers = null)
         {
-            if (card == null || string.IsNullOrEmpty(line) || !ownedTotalValue.HasValue)
+            if (string.IsNullOrEmpty(line))
             {
                 return line;
             }
 
-            if (string.Equals(card.BaseId, "id078", StringComparison.Ordinal) &&
-                line.Contains("持有的所有珍宝价值之和"))
+            string result = line;
+            if (card != null &&
+                ownedTotalValue.HasValue &&
+                string.Equals(card.BaseId, "id078", StringComparison.Ordinal) &&
+                result.Contains("持有的所有珍宝价值之和"))
             {
                 int total = Math.Max(0, ownedTotalValue.Value);
-                return string.Concat(line, "（当前：", total.ToString(), "g）");
+                result = string.Concat(result, "（当前：价值 ", total.ToString(), "）");
             }
 
-            return line;
+            CardModifierContext context = modifiers ??
+                (card != null ? CardModifierContext.ForDefinition(card) : CardModifierContext.None);
+            return AppendDiceModifiers(result, context);
+        }
+
+        /// <summary>骰子表达式后面按颗追加带符号修正；没有修正时原样返回。</summary>
+        public static string AppendDiceModifiers(string line, CardModifierContext modifiers)
+        {
+            if (string.IsNullOrEmpty(line) || modifiers.IsZero)
+            {
+                return line;
+            }
+
+            StringBuilder builder = new StringBuilder(line.Length + 8);
+            int index = 0;
+            while (index < line.Length)
+            {
+                if (TryReadDiceExpression(line, index, out int length))
+                {
+                    builder.Append(line, index, length);
+                    int after = index + length;
+                    if (!HasSignedNumberAt(line, after))
+                    {
+                        int modifier = ResolveDiceModifier(line, index, after, modifiers);
+                        if (modifier != 0)
+                        {
+                            builder.Append(modifier > 0 ? '+' : '-');
+                            builder.Append(Math.Abs(modifier).ToString());
+                        }
+
+                        // 平加类（衔尾蛇标本「所有数值+20」）与按颗修正用空格区分。
+                        if (modifiers.ValueBonus != 0)
+                        {
+                            builder.Append(' ');
+                            builder.Append(modifiers.ValueBonus > 0 ? '+' : '-');
+                            builder.Append(Math.Abs(modifiers.ValueBonus).ToString());
+                        }
+                    }
+
+                    index = after;
+                    continue;
+                }
+
+                builder.Append(line[index]);
+                index++;
+            }
+
+            return builder.ToString();
+        }
+
+        private enum DiceClauseKind
+        {
+            Generic = 0,
+            Damage = 1,
+            Healing = 2
+        }
+
+        private static readonly string[] DamageKeywords = { "伤害" };
+        private static readonly string[] HealingKeywords = { "治疗", "恢复", "生命" };
+
+        private static int ResolveDiceModifier(
+            string line,
+            int diceStart,
+            int diceEnd,
+            CardModifierContext modifiers)
+        {
+            switch (ClassifyDiceClause(line, diceStart, diceEnd))
+            {
+                case DiceClauseKind.Damage:
+                    return modifiers.DiceModifier + modifiers.DamageDiceModifier;
+                case DiceClauseKind.Healing:
+                    return modifiers.DiceModifier + modifiers.HealingModifier;
+                default:
+                    return modifiers.DiceModifier;
+            }
+        }
+
+        /// <summary>先看骰子后面到标点为止的关键词，再回看前面同一分句；取最近的一个。</summary>
+        private static DiceClauseKind ClassifyDiceClause(string line, int diceStart, int diceEnd)
+        {
+            int forwardEnd = diceEnd;
+            while (forwardEnd < line.Length && !IsClauseDelimiter(line[forwardEnd]))
+            {
+                forwardEnd++;
+            }
+
+            int damage = IndexOfAny(line, diceEnd, forwardEnd, DamageKeywords);
+            int healing = IndexOfAny(line, diceEnd, forwardEnd, HealingKeywords);
+            if (damage >= 0 || healing >= 0)
+            {
+                return healing >= 0 && (damage < 0 || healing < damage)
+                    ? DiceClauseKind.Healing
+                    : DiceClauseKind.Damage;
+            }
+
+            int backwardStart = diceStart;
+            while (backwardStart > 0 && !IsClauseDelimiter(line[backwardStart - 1]))
+            {
+                backwardStart--;
+            }
+
+            damage = LastIndexOfAny(line, backwardStart, diceStart, DamageKeywords);
+            healing = LastIndexOfAny(line, backwardStart, diceStart, HealingKeywords);
+            if (damage >= 0 || healing >= 0)
+            {
+                return healing >= 0 && (damage < 0 || healing > damage)
+                    ? DiceClauseKind.Healing
+                    : DiceClauseKind.Damage;
+            }
+
+            return DiceClauseKind.Generic;
+        }
+
+        private static bool IsClauseDelimiter(char ch)
+        {
+            return ch == '，' || ch == '。' || ch == '；' || ch == '、' ||
+                   ch == ',' || ch == '.' || ch == ';' || ch == '\n' ||
+                   ch == '和' || ch == '与' || ch == '并' ||
+                   ch == '（' || ch == '）' || ch == '(' || ch == ')';
+        }
+
+        private static int IndexOfAny(string text, int start, int end, string[] keywords)
+        {
+            int best = -1;
+            for (int i = 0; i < keywords.Length; i++)
+            {
+                int found = text.IndexOf(keywords[i], start, end - start, StringComparison.Ordinal);
+                if (found >= 0 && (best < 0 || found < best))
+                {
+                    best = found;
+                }
+            }
+
+            return best;
+        }
+
+        private static int LastIndexOfAny(string text, int start, int end, string[] keywords)
+        {
+            if (end <= start)
+            {
+                return -1;
+            }
+
+            int best = -1;
+            for (int i = 0; i < keywords.Length; i++)
+            {
+                int found = text.LastIndexOf(keywords[i], end - 1, end - start, StringComparison.Ordinal);
+                if (found >= 0 && found > best)
+                {
+                    best = found;
+                }
+            }
+
+            return best;
+        }
+
+        /// <summary>识别「1d8 / 2D20 / Xd4 / d6」；不把 id1008 这类编号当成骰子。</summary>
+        private static bool TryReadDiceExpression(string text, int index, out int length)
+        {
+            length = 0;
+            if (index < 0 || index >= text.Length)
+            {
+                return false;
+            }
+
+            if (index > 0)
+            {
+                char previous = text[index - 1];
+                if ((previous >= 'a' && previous <= 'z') ||
+                    (previous >= 'A' && previous <= 'Z') ||
+                    (previous >= '0' && previous <= '9'))
+                {
+                    return false;
+                }
+            }
+
+            int scan = index;
+            if (text[scan] == 'X' || text[scan] == 'x')
+            {
+                scan++;
+            }
+            else
+            {
+                while (scan < text.Length && text[scan] >= '0' && text[scan] <= '9')
+                {
+                    scan++;
+                }
+            }
+
+            if (scan >= text.Length || (text[scan] != 'd' && text[scan] != 'D'))
+            {
+                return false;
+            }
+
+            scan++;
+            int faceStart = scan;
+            while (scan < text.Length && text[scan] >= '0' && text[scan] <= '9')
+            {
+                scan++;
+            }
+
+            if (scan == faceStart)
+            {
+                return false;
+            }
+
+            length = scan - index;
+            return true;
+        }
+
+        private static bool HasSignedNumberAt(string text, int index)
+        {
+            return index + 1 < text.Length &&
+                   (text[index] == '+' || text[index] == '-') &&
+                   text[index + 1] >= '0' && text[index + 1] <= '9';
         }
 
         /// <summary>
         /// 效果正文：优先用设计稿原文（<see cref="CardDesignText"/>，多行）；表里没有的珍宝
-        /// （事件专属珍宝）退回按效果数据拼出来的单行文案。
+        /// （事件专属珍宝）退回按效果数据拼出来的单行文案。传入修正上下文时把当前修正写进骰子表达式。
         /// </summary>
-        public static string Description(CardDefinition card, int? ownedTotalValue = null)
+        public static string Description(
+            CardDefinition card,
+            int? ownedTotalValue = null,
+            CardModifierContext? modifiers = null)
         {
             IReadOnlyList<string> designLines = CardDesignText.Lines(card);
             if (designLines.Count == 0)
             {
-                return GeneratedDescription(card);
+                return GeneratedDescription(card, modifiers);
             }
 
-            if (!ownedTotalValue.HasValue)
-            {
-                return string.Join("\n", designLines);
-            }
-
+            CardModifierContext context = modifiers ?? CardModifierContext.ForDefinition(card);
             List<string> formatted = new List<string>(designLines.Count);
             for (int index = 0; index < designLines.Count; index++)
             {
-                formatted.Add(FormatDynamicLine(card, designLines[index], ownedTotalValue));
+                formatted.Add(FormatDynamicLine(card, designLines[index], ownedTotalValue, context));
             }
 
             return string.Join("\n", formatted);
         }
 
         /// <summary>按效果数据拼出来的一行正文，只用于兜底。</summary>
-        public static string GeneratedDescription(CardDefinition card)
+        public static string GeneratedDescription(
+            CardDefinition card,
+            CardModifierContext? modifiers = null)
         {
             if (card == null)
             {
@@ -661,6 +979,15 @@ namespace ProjectArtOfAll.Core.Cards
             if (note.Length > 0)
             {
                 parts.Add(note);
+            }
+
+            CardModifierContext context = modifiers ?? CardModifierContext.ForDefinition(card);
+            if (!context.IsZero)
+            {
+                for (int index = 0; index < parts.Count; index++)
+                {
+                    parts[index] = AppendDiceModifiers(parts[index], context);
+                }
             }
 
             return string.Join("\n", parts);
@@ -742,15 +1069,18 @@ namespace ProjectArtOfAll.Core.Cards
         public static string DescriptionWithActivation(
             CardDefinition card,
             bool bold = true,
-            int? ownedTotalValue = null)
+            int? ownedTotalValue = null,
+            CardModifierContext? modifiers = null)
         {
             IReadOnlyList<string> designLines = CardDesignText.Lines(card);
             if (designLines.Count > 0)
             {
+                CardModifierContext designContext = modifiers ?? CardModifierContext.ForDefinition(card);
                 List<string> formatted = new List<string>(designLines.Count);
                 for (int index = 0; index < designLines.Count; index++)
                 {
-                    string dynamicLine = FormatDynamicLine(card, designLines[index], ownedTotalValue);
+                    string dynamicLine = FormatDynamicLine(
+                        card, designLines[index], ownedTotalValue, designContext);
                     formatted.Add(AppendActivationHint(card, dynamicLine, bold));
                 }
 
@@ -762,15 +1092,19 @@ namespace ProjectArtOfAll.Core.Cards
                 return string.Empty;
             }
 
+            CardModifierContext context = modifiers ?? CardModifierContext.ForDefinition(card);
             List<string> parts = new List<string>();
             foreach (CardEffect effect in card.ActiveEffects)
             {
-                parts.Add(Effect(effect));
+                parts.Add(AppendDiceModifiers(Effect(effect), context));
             }
 
             foreach (AuraDefinition aura in card.Auras)
             {
-                parts.Add(AppendActivationHint(card, string.Concat("光环：", Aura(aura)), bold));
+                parts.Add(AppendActivationHint(
+                    card,
+                    AppendDiceModifiers(string.Concat("光环：", Aura(aura)), context),
+                    bold));
             }
 
             foreach (PassiveDefinition passive in card.Passives)
@@ -780,13 +1114,17 @@ namespace ProjectArtOfAll.Core.Cards
                     continue;
                 }
 
-                parts.Add(AppendActivationHint(card, string.Concat("被动：", Passive(passive)), bold));
+                parts.Add(AppendActivationHint(
+                    card,
+                    AppendDiceModifiers(string.Concat("被动：", Passive(passive)), context),
+                    bold));
             }
 
             string note = BoardNote(card);
             if (note.Length > 0)
             {
-                parts.Add(AppendActivationHint(card, note, bold));
+                parts.Add(AppendActivationHint(
+                    card, AppendDiceModifiers(note, context), bold));
             }
 
             return string.Join("\n", parts);
@@ -853,7 +1191,7 @@ namespace ProjectArtOfAll.Core.Cards
                    line.Contains("行动掷骰") ||
                    line.Contains("经过的任何地块") ||
                    line.Contains("每次战斗后") ||
-                   line.Contains("摧毁你背包") ||
+                   line.Contains("摧毁你预备栏") ||
                    line.Contains("价值+") ||
                    line.Contains("价值根据");
         }

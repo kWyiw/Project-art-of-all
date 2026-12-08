@@ -617,7 +617,7 @@ namespace ProjectArtOfAll.UI
                 bigLabel: "事件",
                 subLabel: "事件图鉴",
                 statText: $"共 {EventCatalogMetadata.All.Count} 个事件 · 覆盖阶段 ① / ② / ③",
-                description: "按出现阶段、效果类型与限定珍宝筛选，查看所有事件选项、费用与关联限定卡牌。",
+                description: "按出现阶段、效果类型与限定珍宝筛选，查看所有事件选项、费用与关联限定珍宝。",
                 ctaLabel: "进入事件图鉴  →",
                 onClick: () => SwitchPage(CodexPage.Event));
         }
@@ -765,7 +765,7 @@ namespace ProjectArtOfAll.UI
                     ? "选择要查阅的图鉴分类：珍宝图鉴或事件图鉴。"
                     : (isEvent
                         ? "按出现阶段、效果类型与限定珍宝筛选；悬停关联珍宝查看完整设计稿效果。"
-                        : "按尺寸、类型与获取方式筛选；点击任意卡牌查看完整设计稿效果。");
+                        : "按尺寸、类型与获取方式筛选；点击任意珍宝查看完整设计稿效果。");
             }
 
             if (subtitleObject != null) subtitleObject.SetActive(true);
@@ -1124,7 +1124,7 @@ namespace ProjectArtOfAll.UI
                 new Vector2(23f, -20f),
                 TacticalYellow);
 
-            galleryTitle = AddText(panel, "Header", "全部卡牌", 32f, 16f, 720f, 32f,
+            galleryTitle = AddText(panel, "Header", "全部珍宝", 32f, 16f, 720f, 32f,
                 22, FontStyle.Bold, TextAnchor.MiddleLeft, InkBlack);
             galleryCount = AddText(panel, "Count", string.Empty, 32f, 48f, 920f, 22f,
                 14, FontStyle.Normal, TextAnchor.MiddleLeft, BodyInk);
@@ -1438,10 +1438,7 @@ namespace ProjectArtOfAll.UI
             AddText(tile, "Type", CardText.TagList(card.Tags), 18f, 72f, 448f, 20f,
                 13, FontStyle.Bold, TextAnchor.MiddleLeft, InkBlack);
 
-            IReadOnlyList<string> body = CardDesignText.Lines(card);
-            string summary = body.Count == 0
-                ? CardText.GeneratedDescription(card)
-                : string.Join("\n", body);
+            string summary = CardText.Description(card);
             if (summary.Length > 92)
             {
                 summary = summary.Substring(0, 90) + "…";

@@ -562,7 +562,7 @@ namespace ProjectArtOfAll.Board
                 Text empty = BoardHudOverlayFactory.CreateText(
                     side.CardRow,
                     "Empty",
-                    "空战斗栏",
+                    "空装配栏",
                     font,
                     18,
                     FontStyle.Normal,
@@ -605,7 +605,12 @@ namespace ProjectArtOfAll.Board
 
                 // 悬停看牌：战斗打到一半也能停下来读这张牌到底在做什么。
                 CardHoverTarget hover = widget.AddComponent<CardHoverTarget>();
-                hover.Bind(card.Definition, CardTooltipHost.CanvasRect(widget.transform), font);
+                hover.Bind(
+                    card.Definition,
+                    CardTooltipHost.CanvasRect(widget.transform),
+                    font,
+                    modifierContext: CardText.CardModifierContext.FromLoadout(
+                        card, snapshot.BattleSlots, snapshot.Wins, 0));
 
                 // 冷却遮罩：只盖住"还没走完"的上半部分，插在卡面与文字之间。
                 GameObject shade = BoardHudOverlayFactory.CreateBar(
@@ -1405,11 +1410,11 @@ namespace ProjectArtOfAll.Board
             {
                 if (chip.CardUid == cardUid)
                 {
-                    return string.IsNullOrEmpty(chip.CardName) ? "卡牌" : chip.CardName;
+                    return string.IsNullOrEmpty(chip.CardName) ? "珍宝" : chip.CardName;
                 }
             }
 
-            return "卡牌";
+            return "珍宝";
         }
 
         private void SpawnPopup(SideRuntime side, string content, Color color, int rowOffset = 0)

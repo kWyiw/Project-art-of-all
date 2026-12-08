@@ -441,7 +441,7 @@ namespace ProjectArtOfAll.UI
                 }
                 else
                 {
-                    SetStatus("把卡牌拖入上方（敌方）或下方（我方）卡槽即可放入。");
+                    SetStatus("把珍宝拖入上方（敌方）或下方（我方）卡槽即可放入。");
                 }
                 return;
             }

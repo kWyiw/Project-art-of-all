@@ -357,7 +357,14 @@ namespace ProjectArtOfAll.Board
                 combatCards.RemoveAt(existingIndex);
 
                 var newCard = new CardInstance(newCardUid, newDef);
-                AddCardWidget(newCard, oldPos.x, oldSize.x, string.Empty, attachCooldownShade: true);
+                AddCardWidget(
+                    newCard,
+                    oldPos.x,
+                    oldSize.x,
+                    string.Empty,
+                    attachCooldownShade: true,
+                    CardText.CardModifierContext.FromLoadout(
+                        newCard, activeCombatSlots, activeOwnerWins, activeOwnerRegeneration));
 
                 if (oldObj != null)
                 {
@@ -551,7 +558,14 @@ namespace ProjectArtOfAll.Board
                 float x = (leftLocked + slot.Column) * (cellWidth + cellGap);
                 float width = slotSize * cellWidth + (slotSize - 1) * cellGap;
                 string bonus = CardRowRenderer.BonusBadge(slots, slot.Card.Uid, ownerWins, ownerRegeneration);
-                AddCardWidget(slot.Card, x, width, bonus, attachCooldownShades);
+                AddCardWidget(
+                    slot.Card,
+                    x,
+                    width,
+                    bonus,
+                    attachCooldownShades,
+                    CardText.CardModifierContext.FromLoadout(
+                        slot.Card, slots, ownerWins, ownerRegeneration));
             }
         }
 
@@ -560,7 +574,8 @@ namespace ProjectArtOfAll.Board
             float x,
             float width,
             string bonus,
-            bool attachCooldownShade)
+            bool attachCooldownShade,
+            CardText.CardModifierContext modifiers)
         {
             GameObject widget = new GameObject(
                 "EnemyCard_" + card.Definition.Id,
@@ -634,7 +649,12 @@ namespace ProjectArtOfAll.Board
             if (canvasRect != null)
             {
                 CardHoverTargetSceneView hover = widget.AddComponent<CardHoverTargetSceneView>();
-                hover.Bind(card.Definition, canvasRect, font, false);
+                hover.Bind(
+                    card.Definition,
+                    canvasRect,
+                    font,
+                    false,
+                    modifierContext: modifiers);
             }
 
             spawnedObjects.Add(widget);

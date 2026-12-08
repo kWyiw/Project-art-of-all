@@ -118,7 +118,7 @@ public static class EventPreview
             definition.Description,
             "  ·  碎片 ",
             shards.ToString(),
-            "  ·  背包 ",
+            "  ·  预备栏 ",
             ownedWidth.ToString(),
             "/",
             LoadoutRules.BagCapacity.ToString(),
@@ -154,7 +154,7 @@ public static class EventPreview
             {
                 view.Metas[index].text = string.Concat(
                     option.Description,
-                    "  ·  背包装不下（需要 ",
+                    "  ·  预备栏装不下（需要 ",
                     option.CardWidth.ToString(),
                     "c）");
             }
