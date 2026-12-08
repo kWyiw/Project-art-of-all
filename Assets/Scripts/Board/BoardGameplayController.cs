@@ -423,7 +423,10 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
-            ResolveCenterDiscRestLocalPosition(centerDisc, out Vector3 discTopWorld);
+            Vector3 discRestLocal = ResolveCenterDiscRestLocalPosition(
+                centerDisc,
+                out Vector3 discTopWorld);
+            centerDisc.localPosition = discRestLocal;
             Renderer discRenderer = centerDisc.GetComponent<Renderer>();
             float discRadius = discRenderer != null
                 ? Mathf.Max(
