@@ -430,15 +430,15 @@ namespace ProjectArtOfAll.Core.Checks
             IReadOnlyList<string> sixSixLines = CardDesignText.Lines(sixSix);
             Assert(
                 sixSixLines.Count >= 2 &&
-                sixSixLines[0].StartsWith("获得2d20护盾", StringComparison.Ordinal) &&
-                sixSixLines[1].StartsWith("每次移动骰子掷出6时", StringComparison.Ordinal),
+                sixSixLines[0].StartsWith("主动：获得2d20护盾", StringComparison.Ordinal) &&
+                sixSixLines[1].StartsWith("被动：每次移动骰子掷出6时", StringComparison.Ordinal),
                 "六六大顺 must list its active shield line before its passive board-growth line.");
             Assert(
                 CardText.LineActivationScope(sixSix, sixSixLines[0]) ==
-                    EffectActivationScope.EquippedOnly &&
+                    EffectActivationScope.None &&
                 CardText.LineActivationScope(sixSix, sixSixLines[1]) ==
                     EffectActivationScope.Always,
-                "六六大顺's first line must be 装配时生效 and the second 随时生效.");
+                "六六大顺's first line must be tagged 主动 and the second 随时生效.");
 
             // 所有牌：带「主动」/「被动」前缀的行，主动必须排在被动前面。
             foreach (CardDefinition card in CardDatabase.Instance.AllDefinitions)
@@ -449,6 +449,12 @@ namespace ProjectArtOfAll.Core.Checks
                 for (int index = 0; index < lines.Count; index++)
                 {
                     string line = lines[index].Trim();
+                    Assert(
+                        line.StartsWith("主动", StringComparison.Ordinal) ||
+                        line.StartsWith("被动", StringComparison.Ordinal) ||
+                        line.StartsWith("消耗品", StringComparison.Ordinal) ||
+                        line.StartsWith("无法出售", StringComparison.Ordinal),
+                        $"Card {card.Id} line must start with 主动/被动: {line}");
                     if (firstActive < 0 && line.StartsWith("主动", StringComparison.Ordinal))
                     {
                         firstActive = index;
@@ -472,6 +478,54 @@ namespace ProjectArtOfAll.Core.Checks
                 plasticLines[0].StartsWith("主动：缓速", StringComparison.Ordinal) &&
                 plasticLines[1].StartsWith("被动：你每次触发缓速", StringComparison.Ordinal),
                 "塑料棚 must list its active slow line before its passive shield line.");
+
+            // 神秘饮料：出售加价写成「价值+6」，不再用“在商店出售额外获得6碎片”。
+            CardDefinition mysteryDrink = CardDatabase.Instance.Get("id051");
+            IReadOnlyList<string> mysteryLines = CardDesignText.Lines(mysteryDrink);
+            Assert(
+                mysteryLines.Count == 1 &&
+                mysteryLines[0] == "被动：价值+6。" &&
+                CardText.LineActivationScope(mysteryDrink, mysteryLines[0]) ==
+                    EffectActivationScope.Always,
+                "神秘饮料 must read 被动：价值+6 and stay a 随时生效 board rule.");
+
+            // 铜锣烧的棋盘层回合已是玩家回合，不再需要“指棋盘层的回合”括注。
+            CardDefinition dorayaki = CardDatabase.Instance.Get("id027");
+            CardDefinition dorayakiPlus = CardDatabase.Instance.Get("id027+");
+            Assert(
+                CardDesignText.Lines(dorayaki)[1] == "被动：每回合结束其价值+1。" &&
+                CardDesignText.Lines(dorayakiPlus)[1] == "被动：每回合结束其价值+1。",
+                "铜锣烧的棋盘层行 must read 每回合结束其价值+1。");
+
+            // 时间单位跟实现走：私人领土按轮过期，淡水/占位符1按玩家回合成长。
+            Assert(
+                CardText.Description(CardDatabase.Instance.Get("id074")).Contains("持续3轮") &&
+                CardText.Description(CardDatabase.Instance.Get("id074+")).Contains("持续5轮"),
+                "私人领土 must use 轮 (ExpiresAtRound).");
+            Assert(
+                CardText.Description(CardDatabase.Instance.Get("id020")).Contains("每回合结束") &&
+                CardText.Description(CardDatabase.Instance.Get("id041")).Contains("每经过1回合"),
+                "淡水/占位符1 must use 回合 (triggered on the owner's turn end).");
+
+            // 泰坦的被动触发的是「中毒」，不是旧称「剧毒」。
+            CardDefinition titan = CardDatabase.Instance.Get("id048");
+            Assert(
+                CardText.Description(titan).Contains("触发中毒") &&
+                !CardText.Description(titan).Contains("剧毒"),
+                "泰坦 must use 中毒 instead of 剧毒.");
+
+            foreach (CardDefinition card in CardDatabase.Instance.AllDefinitions)
+            {
+                Assert(
+                    !CardText.Description(card).Contains("剧毒", StringComparison.Ordinal),
+                    $"Card {card.Id} must not use the old term 剧毒.");
+            }
+
+            // 占位符1的棋盘层成长在玩家自己的回合结束触发，板面提示不能用「每轮」。
+            Assert(
+                CardText.BoardNote(CardDatabase.Instance.Get("id041")).Contains("每回合结束") &&
+                !CardText.BoardNote(CardDatabase.Instance.Get("id041")).Contains("每轮结束"),
+                "占位符1 board note must say 每回合结束, not 每轮结束.");
 
             // 修正类动态文本：带符号追加在骰子表达式后面（1d8+2 / 1d8-1），不加括号、不前置。
             Assert(

@@ -81,7 +81,7 @@ namespace ProjectArtOfAll.Core.Match
             return bonus;
         }
 
-        /// <summary>出售时的实际成交价：牌面价值 + 回收站加成。</summary>
+        /// <summary>出售时的实际成交价：牌面价值 + 回收站加成 + 事件牌出售加价（神秘饮料 +6）。</summary>
         public static int SaleValue(MatchPlayerState player, CardInstance card)
         {
             if (card == null)

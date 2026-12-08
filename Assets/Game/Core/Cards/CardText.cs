@@ -517,7 +517,7 @@ namespace ProjectArtOfAll.Core.Cards
                 case "id036":
                     return "棋盘层：每次停在奖励地块，此珍宝价值 +1。";
                 case "id041":
-                    return "棋盘层：每轮结束永久 +1 伤害修正。";
+                    return "棋盘层：每回合结束永久 +1 伤害修正。";
                 case "id017":
                     return card.IsUpgraded
                         ? "棋盘层：出售时在当前地块留下陷阱，停留者 3 回合不能移动。"
@@ -531,7 +531,7 @@ namespace ProjectArtOfAll.Core.Cards
                         ? "棋盘层：出售时在当前地块放置持续 5 轮的陷阱，其他玩家停留时须支付等于出售价值的碎片。"
                         : "棋盘层：出售时在当前地块放置持续 3 轮的陷阱，其他玩家停留时须支付等于出售价值的碎片。";
                 case "id051":
-                    return "事件珍宝：在商店出售额外获得 6 碎片。";
+                    return "被动：价值+6。";
                 case "id053":
                     return "棋盘层：每次战斗后，将双方预备栏中一张 1c 珍宝转化为瘟疫表征；无法出售。";
                 case "id054":

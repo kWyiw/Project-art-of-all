@@ -452,7 +452,7 @@ namespace ProjectArtOfAll.Core.Cards
                     Heal(1, 10)
                 }));
 
-            // 铜锣烧：恢复 Xd4 / Xd6，X 为当前价值；每轮结束价值 +1（棋盘层）。
+            // 铜锣烧：恢复 Xd4 / Xd6，X 为当前价值；每回合结束价值 +1（棋盘层）。
             Add(
                 all,
                 Card(
@@ -846,7 +846,7 @@ namespace ProjectArtOfAll.Core.Cards
                     }));
 
             // ── 六、事件限定牌 ───────────────────────────────────────────────
-            // 神秘饮料：1c 食物/事件牌，商店出售时额外获得 6 碎片。
+            // 神秘饮料：1c 食物/事件牌，出售价值 +6（BoardCardEconomy.SaleValue 加价）。
             // CardDefinition 要求每张牌至少有一个效果；CardSold 是一个永不进入战斗的棋盘标记。
             all.Add(
                 Card(
