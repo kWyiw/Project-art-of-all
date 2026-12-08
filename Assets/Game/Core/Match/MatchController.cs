@@ -2298,7 +2298,8 @@ namespace ProjectArtOfAll.Core.Match
                 defender,
                 attacker.Level,
                 defender.Level);
-            Publish(new CombatResolvedEvent(attacker.Id, defender.Id, result));
+            CombatSettlement settlement = BuildPvpSettlement(attacker, defender, result);
+            Publish(new CombatResolvedEvent(attacker.Id, defender.Id, result, settlement));
 
             if (result.IsDraw)
             {
@@ -2356,14 +2357,17 @@ namespace ProjectArtOfAll.Core.Match
                 rightPlayer: null,
                 rightMaxHealth: monster.MaxHealth,
                 rightDisplayName: monster.DisplayName);
-            Publish(new CombatResolvedEvent(player.Id, enemyId, result));
+            CombatSettlement settlement = BuildPveSettlement(player, arrival, result, boss);
+            Publish(new CombatResolvedEvent(player.Id, enemyId, result, settlement));
 
             if (result.WinnerPlayerId == player.Id)
             {
-                int poolReward = boss
-                    ? State.GetMonsterPool(arrival.Id)
-                    : State.TakeMonsterPool(arrival.Id);
-                AddShards(player, poolReward);
+                if (!boss)
+                {
+                    State.TakeMonsterPool(arrival.Id);
+                }
+
+                AddShards(player, settlement.PoolReward);
                 AddWins(player, boss ? 3 : 1);
             }
 
@@ -2392,11 +2396,228 @@ namespace ProjectArtOfAll.Core.Match
                 rightIsUnknownHealth: false,
                 rightInitialShield: anomaly.InitialShield,
                 rightIsEndgameAnomaly: true);
-            Publish(new CombatResolvedEvent(player.Id, enemyId, result));
+            CombatSettlement settlement = BuildEndgameSettlement(player, enemyId, result);
+            Publish(new CombatResolvedEvent(player.Id, enemyId, result, settlement));
 
             State.WinnerPlayerId = player.Id;
             State.Phase = MatchPhase.Finished;
             Publish(new MatchFinishedEvent(player.Id));
+        }
+
+        private CombatSettlement BuildPvpSettlement(
+            MatchPlayerState attacker,
+            MatchPlayerState defender,
+            CombatResult result)
+        {
+            bool killTime = State.IsKillTimeActive;
+            int winDelta = killTime ? 2 : 1;
+            int attackerWins = 0;
+            int defenderWins = 0;
+            int steal = 0;
+            int attackerShards = result.LeftShardsGained;
+            int defenderShards = result.RightShardsGained;
+
+            if (!result.IsDraw)
+            {
+                MatchPlayerState winner = result.WinnerPlayerId == attacker.Id
+                    ? attacker
+                    : defender;
+                MatchPlayerState loser = winner == attacker ? defender : attacker;
+                int loserWins = -Math.Min(winDelta, loser.Wins);
+                if (winner == attacker)
+                {
+                    attackerWins = winDelta;
+                    defenderWins = loserWins;
+                }
+                else
+                {
+                    defenderWins = winDelta;
+                    attackerWins = loserWins;
+                }
+
+                if (killTime)
+                {
+                    steal = Math.Min(loser.Shards, loser.Level * 5);
+                    if (winner == attacker)
+                    {
+                        attackerShards += steal;
+                        defenderShards -= steal;
+                    }
+                    else
+                    {
+                        defenderShards += steal;
+                        attackerShards -= steal;
+                    }
+                }
+            }
+
+            return new CombatSettlement(
+                attacker.Id,
+                defender.Id,
+                result.WinnerPlayerId,
+                result.IsDraw,
+                isPvp: true,
+                isBoss: false,
+                isKillTime: killTime,
+                isEndgame: false,
+                poolReward: 0,
+                killTimeSteal: steal,
+                biovirusTransformCount: CountBiovirusTransforms(attacker, defender),
+                opponentName: defender.Name,
+                endSecond: result.EndSecond,
+                endgameDamage: 0,
+                attacker: new CombatSideSettlement(
+                    attackerShards,
+                    attackerWins,
+                    result.LeftShardsGained,
+                    SumCardValueGains(result.LeftCardValueGains),
+                    result.LeftNonCombatRollBonusCharges),
+                defender: new CombatSideSettlement(
+                    defenderShards,
+                    defenderWins,
+                    result.RightShardsGained,
+                    SumCardValueGains(result.RightCardValueGains),
+                    result.RightNonCombatRollBonusCharges));
+        }
+
+        private CombatSettlement BuildPveSettlement(
+            MatchPlayerState player,
+            MapNode arrival,
+            CombatResult result,
+            bool boss)
+        {
+            bool won = result.WinnerPlayerId == player.Id;
+            int poolReward = won ? State.GetMonsterPool(arrival.Id) : 0;
+            int winsDelta = won ? (boss ? 3 : 1) : 0;
+
+            return new CombatSettlement(
+                player.Id,
+                1000 + arrival.Id,
+                result.WinnerPlayerId,
+                result.IsDraw,
+                isPvp: false,
+                isBoss: boss,
+                isKillTime: false,
+                isEndgame: false,
+                poolReward: poolReward,
+                killTimeSteal: 0,
+                biovirusTransformCount: CountBiovirusTransforms(player),
+                opponentName: result.RightDisplayName,
+                endSecond: result.EndSecond,
+                endgameDamage: 0,
+                attacker: new CombatSideSettlement(
+                    result.LeftShardsGained + poolReward,
+                    winsDelta,
+                    result.LeftShardsGained,
+                    SumCardValueGains(result.LeftCardValueGains),
+                    result.LeftNonCombatRollBonusCharges),
+                defender: new CombatSideSettlement(0, 0, 0, 0, 0));
+        }
+
+        private CombatSettlement BuildEndgameSettlement(
+            MatchPlayerState player,
+            int enemyId,
+            CombatResult result)
+        {
+            return new CombatSettlement(
+                player.Id,
+                enemyId,
+                player.Id,
+                isDraw: false,
+                isPvp: false,
+                isBoss: false,
+                isKillTime: false,
+                isEndgame: true,
+                poolReward: 0,
+                killTimeSteal: 0,
+                biovirusTransformCount: 0,
+                opponentName: "???",
+                endSecond: result.EndSecond,
+                endgameDamage: result.RightDamageTaken,
+                attacker: new CombatSideSettlement(
+                    result.LeftShardsGained,
+                    0,
+                    result.LeftShardsGained,
+                    SumCardValueGains(result.LeftCardValueGains),
+                    result.LeftNonCombatRollBonusCharges),
+                defender: new CombatSideSettlement(0, 0, 0, 0, 0));
+        }
+
+        private static int SumCardValueGains(
+            IReadOnlyDictionary<int, int> gains)
+        {
+            if (gains == null || gains.Count == 0)
+            {
+                return 0;
+            }
+
+            int total = 0;
+            foreach (KeyValuePair<int, int> pair in gains)
+            {
+                total += pair.Value;
+            }
+
+            return total;
+        }
+
+        /// <summary>
+        /// 预测本场战斗后瘟疫表征会转化几张牌，用于结算摘要；实际转化仍由
+        /// ApplyBioVirusAfterBattle 执行。逻辑与它保持一致：每个持有瘟疫表征的参战者，
+        /// 对每个参战者各找一张非瘟疫表征的 1c 背包牌。
+        /// </summary>
+        private static int CountBiovirusTransforms(
+            params MatchPlayerState[] participants)
+        {
+            if (participants == null || participants.Length == 0)
+            {
+                return 0;
+            }
+
+            int count = 0;
+            HashSet<int> handledOwners = new HashSet<int>();
+            HashSet<int> transformedUids = new HashSet<int>();
+            foreach (MatchPlayerState owner in participants)
+            {
+                if (owner == null || !handledOwners.Add(owner.Id))
+                {
+                    continue;
+                }
+
+                bool ownsBiovirus = owner.OwnedCards.Any(card =>
+                    string.Equals(
+                        card.Definition.BaseId,
+                        MatchEventCatalog.BiovirusCardId,
+                        StringComparison.Ordinal));
+                if (!ownsBiovirus)
+                {
+                    continue;
+                }
+
+                foreach (MatchPlayerState target in participants)
+                {
+                    if (target == null)
+                    {
+                        continue;
+                    }
+
+                    CardInstance candidate = target.BagCards.FirstOrDefault(card =>
+                        card.Definition.SlotSize == 1 &&
+                        !string.Equals(
+                            card.Definition.BaseId,
+                            MatchEventCatalog.BiovirusCardId,
+                            StringComparison.Ordinal) &&
+                        !transformedUids.Contains(card.Uid));
+                    if (candidate == null)
+                    {
+                        continue;
+                    }
+
+                    transformedUids.Add(candidate.Uid);
+                    count++;
+                }
+            }
+
+            return count;
         }
 
         private void ApplyBioVirusAfterBattle(params MatchPlayerState[] participants)

@@ -2081,7 +2081,7 @@ namespace ProjectArtOfAll.Board
             if (view.Body != null)
             {
                 view.Body.rectTransform.anchoredPosition = new Vector2(40f, -138f);
-                view.Body.rectTransform.sizeDelta = new Vector2(480f, 36f);
+                view.Body.rectTransform.sizeDelta = new Vector2(480f, 68f);
                 view.Body.fontSize = 22;
                 view.Body.fontStyle = FontStyle.Bold;
                 view.Body.alignment = TextAnchor.UpperLeft;

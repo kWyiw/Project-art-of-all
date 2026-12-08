@@ -157,16 +157,24 @@ namespace ProjectArtOfAll.Core.Match
 
     public sealed class CombatResolvedEvent : GameEvent
     {
-        public CombatResolvedEvent(int attackerId, int defenderId, CombatResult result)
+        public CombatResolvedEvent(
+            int attackerId,
+            int defenderId,
+            CombatResult result,
+            CombatSettlement settlement = null)
         {
             AttackerId = attackerId;
             DefenderId = defenderId;
             Result = result;
+            Settlement = settlement;
         }
 
         public int AttackerId { get; }
         public int DefenderId { get; }
         public CombatResult Result { get; }
+
+        /// <summary>本场战斗的权威结算摘要；由正式对局生成，模拟页/测试可为 null。</summary>
+        public CombatSettlement Settlement { get; }
     }
 
     public sealed class CardAddedEvent : GameEvent
@@ -472,7 +480,7 @@ namespace ProjectArtOfAll.Core.Match
         public int SkipsLeft { get; }
     }
 
-    /// <summary>事件内的战斗外掷骰判定结果（荣誉墙 / 生化病毒 / 豪赌）。</summary>
+    /// <summary>事件内的战斗外掷骰判定结果（荣誉墙 / 瘟疫表征 / 豪赌）。</summary>
     public sealed class EventDiceOutcomeEvent : GameEvent
     {
         public EventDiceOutcomeEvent(

@@ -1917,7 +1917,7 @@ namespace ProjectArtOfAll.Board
                 ReleaseDeferredCombatSlice(turnCombatSlices, combatIdx);
                 hud?.RefreshCardBand(HumanPlayer);
                 UpdateHudStatus();
-                ReportCombat(combat, movingPlayer, slice.AttackerShardDelta, slice.AttackerWinDelta);
+                ReportCombat(combat, movingPlayer);
                 combat.Result?.ReleasePlaybackData();
                 while (hud != null && hud.IsCombatResultVisible)
                 {
@@ -2084,7 +2084,7 @@ namespace ProjectArtOfAll.Board
                     ReleaseDeferredCombatSlice(combatSlices, idx);
                     hud?.RefreshCardBand(HumanPlayer);
                     UpdateHudStatus();
-                    ReportCombat(combat, movingPlayer, slice.AttackerShardDelta, slice.AttackerWinDelta);
+                    ReportCombat(combat, movingPlayer);
                     combat.Result?.ReleasePlaybackData();
                     while (hud != null && hud.IsCombatResultVisible)
                     {
@@ -2102,8 +2102,6 @@ namespace ProjectArtOfAll.Board
             public int HistoryEventIndex;
             public bool PlaysPlayback;
             public readonly List<KeyValuePair<int, int>> WinDeltas = new List<KeyValuePair<int, int>>();
-            public int AttackerShardDelta;
-            public int AttackerWinDelta;
         }
 
         private bool WillPlayCombatPlayback(CombatResolvedEvent combat, MatchPlayerState attacker)
@@ -2162,18 +2160,9 @@ namespace ProjectArtOfAll.Board
 
                 for (int k = eventIndex + 1; k < sliceEnd; k++)
                 {
-                    if (events[k] is ShardsChangedEvent sc && attacker != null && sc.PlayerId == attacker.Id)
-                    {
-                        slice.AttackerShardDelta += sc.Delta;
-                    }
-                    else if (events[k] is WinsChangedEvent wc)
+                    if (events[k] is WinsChangedEvent wc)
                     {
                         slice.WinDeltas.Add(new KeyValuePair<int, int>(wc.PlayerId, wc.Delta));
-                        if (attacker != null && wc.PlayerId == attacker.Id)
-                        {
-                            slice.AttackerWinDelta += wc.Delta;
-                        }
-
                         if (slice.PlaysPlayback)
                         {
                             hud?.AddDeferredWinDelta(wc.PlayerId, wc.Delta);
@@ -2496,74 +2485,215 @@ namespace ProjectArtOfAll.Board
 
         private void ReportCombat(
             CombatResolvedEvent combat,
-            MatchPlayerState player,
-            int shardDelta,
-            int winDelta)
+            MatchPlayerState movingPlayer)
         {
-            if (hud == null)
+            if (hud == null || combat == null || combat.Settlement == null)
             {
                 return;
             }
 
-            CombatResult result = combat.Result;
-            if (result.IsEndgameAnomaly)
+            CombatSettlement settlement = combat.Settlement;
+            MatchPlayerState viewer = ResolveCombatSettlementViewer(combat);
+            bool viewerIsAttacker = viewer != null && viewer.Id == combat.AttackerId;
+
+            if (settlement.IsEndgame)
             {
-                lastEndgameDamageDealt = result.RightDamageTaken;
-                lastEndgameTriggerPlayerId = player != null ? player.Id : match.State.EndgameTriggerPlayerId;
-                if (isOnlineMatch || !IsHumanSeat(player))
+                lastEndgameDamageDealt = settlement.EndgameDamage;
+                lastEndgameTriggerPlayerId = movingPlayer != null
+                    ? movingPlayer.Id
+                    : combat.AttackerId;
+
+                if (isOnlineMatch || viewer == null)
                 {
                     hud.HideCombatResult();
                     return;
                 }
 
+                string endgameBody = string.Concat(
+                    "对???造成",
+                    settlement.EndgameDamage.ToString(),
+                    "点伤害");
+                string endgameExtra = BuildCombatSideExtraText(
+                    viewerIsAttacker ? settlement.Attacker : settlement.Defender,
+                    settlement.BiovirusTransformCount);
+                CombatSideSettlement endgameSide = viewerIsAttacker
+                    ? settlement.Attacker
+                    : settlement.Defender;
+                if (endgameSide.ShardsDelta > 0)
+                {
+                    endgameExtra = string.IsNullOrEmpty(endgameExtra)
+                        ? string.Concat(
+                            "战斗内获得",
+                            endgameSide.ShardsDelta.ToString(),
+                            "碎片")
+                        : string.Concat(
+                            "战斗内获得",
+                            endgameSide.ShardsDelta.ToString(),
+                            "碎片  ",
+                            endgameExtra);
+                }
+
+                if (!string.IsNullOrEmpty(endgameExtra))
+                {
+                    endgameBody = string.Concat(endgameBody, "\n", endgameExtra);
+                }
+
                 hud.ShowCombatResult(
                     "战斗胜利",
-                    string.Concat("用时", result.EndSecond.ToString(), "秒"),
-                    string.Concat("对???造成", result.RightDamageTaken.ToString(), "点伤害"));
+                    string.Concat("用时", settlement.EndSecond.ToString(), "秒"),
+                    endgameBody);
                 hud.SetCombatResultTint(new Color(0.12f, 0.56f, 0.28f, 1f));
                 return;
             }
 
-            bool isVictory = !result.IsDraw && result.WinnerPlayerId == player.Id;
-            bool isDefeat = !result.IsDraw && result.WinnerPlayerId != player.Id;
-            string title = result.IsDraw
-                ? "战斗平局"
-                : isVictory
-                    ? "战斗胜利"
-                    : "战斗失败";
-            string subtitle = string.Concat("用时", result.EndSecond.ToString(), "秒");
-
-            string shardText = shardDelta > 0
-                ? string.Concat("获得", shardDelta.ToString(), "碎片")
-                : shardDelta < 0
-                    ? string.Concat("失去", (-shardDelta).ToString(), "碎片")
-                    : isDefeat
-                        ? "失去0碎片"
-                        : "获得0碎片";
-            string winText = winDelta > 0
-                ? string.Concat("胜场+", winDelta.ToString())
-                : winDelta < 0
-                    ? string.Concat("胜场", winDelta.ToString())
-                    : "胜场0";
-            string rollBonusText = result.LeftNonCombatRollBonusCharges > 0
-                ? string.Concat(" 下", result.LeftNonCombatRollBonusCharges.ToString(), "次掷骰+1")
-                : string.Empty;
-            string body = string.Concat(shardText, " ", winText, rollBonusText);
-
-            if (!IsHumanSeat(player))
+            if (viewer == null)
             {
-                // CPU 的战斗不弹结算面板：只把结果留在状态行，否则面板会一直盖住棋盘。
+                // CPU 对 CPU / 非本地玩家的战斗不弹结算面板，避免面板盖住棋盘。
                 hud.HideCombatResult();
                 return;
             }
 
+            bool viewerWon = !settlement.IsDraw &&
+                             settlement.WinnerPlayerId == viewer.Id;
+            string title = settlement.IsDraw
+                ? "战斗平局"
+                : viewerWon
+                    ? "战斗胜利"
+                    : "战斗失败";
+            string subtitle = string.Concat("用时", settlement.EndSecond.ToString(), "秒");
+
+            CombatSideSettlement side = viewerIsAttacker
+                ? settlement.Attacker
+                : settlement.Defender;
+
+            string shardText;
+            if (side.ShardsDelta > 0)
+            {
+                shardText = string.Concat("获得", side.ShardsDelta.ToString(), "碎片");
+            }
+            else if (side.ShardsDelta < 0)
+            {
+                shardText = string.Concat("失去", (-side.ShardsDelta).ToString(), "碎片");
+            }
+            else
+            {
+                shardText = "碎片不变";
+            }
+
+            List<string> shardNotes = new List<string>();
+            if (settlement.IsKillTime && settlement.KillTimeSteal > 0)
+            {
+                shardNotes.Add(
+                    viewerWon
+                        ? string.Concat("掠夺", settlement.KillTimeSteal.ToString())
+                        : string.Concat("被掠夺", settlement.KillTimeSteal.ToString()));
+            }
+
+            if (side.InCombatShards != 0)
+            {
+                shardNotes.Add(
+                    string.Concat(
+                        "战斗内",
+                        side.InCombatShards > 0 ? "+" : string.Empty,
+                        side.InCombatShards.ToString()));
+            }
+
+            if (shardNotes.Count > 0)
+            {
+                shardText = string.Concat(
+                    shardText,
+                    "（",
+                    string.Join("，", shardNotes),
+                    "）");
+            }
+
+            string winText = side.WinsDelta > 0
+                ? string.Concat("胜场+", side.WinsDelta.ToString())
+                : side.WinsDelta < 0
+                    ? string.Concat("胜场", side.WinsDelta.ToString())
+                    : "胜场不变";
+
+            string extra = BuildCombatSideExtraText(
+                side,
+                settlement.BiovirusTransformCount);
+            string body = string.IsNullOrEmpty(extra)
+                ? string.Concat(shardText, " ", winText)
+                : string.Concat(shardText, " ", winText, "\n", extra);
+
             hud.ShowCombatResult(title, subtitle, body);
             hud.SetCombatResultTint(
-                result.IsDraw
+                settlement.IsDraw
                     ? new Color(0.42f, 0.46f, 0.52f, 1f)
-                    : isVictory
+                    : viewerWon
                         ? new Color(0.12f, 0.56f, 0.28f, 1f)
                         : new Color(0.84f, 0.22f, 0.20f, 1f));
+        }
+
+        private static string BuildCombatSideExtraText(
+            CombatSideSettlement side,
+            int biovirusTransformCount)
+        {
+            if (side == null)
+            {
+                return string.Empty;
+            }
+
+            List<string> parts = new List<string>();
+            if (side.NonCombatRollCharges > 0)
+            {
+                parts.Add(
+                    string.Concat(
+                        "下",
+                        side.NonCombatRollCharges.ToString(),
+                        "次掷骰+1"));
+            }
+
+            if (side.CardValueGain != 0)
+            {
+                parts.Add(
+                    side.CardValueGain > 0
+                        ? string.Concat("卡牌价值+", side.CardValueGain.ToString())
+                        : string.Concat("卡牌价值", side.CardValueGain.ToString()));
+            }
+
+            if (biovirusTransformCount > 0)
+            {
+                parts.Add(
+                    string.Concat(
+                        "瘟疫表征转化",
+                        biovirusTransformCount.ToString(),
+                        "张"));
+            }
+
+            return string.Join("  ", parts);
+        }
+
+        private MatchPlayerState ResolveCombatSettlementViewer(
+            CombatResolvedEvent combat)
+        {
+            if (combat == null || match == null)
+            {
+                return null;
+            }
+
+            MatchPlayerState attacker = match.State.Players.FirstOrDefault(
+                player => player.Id == combat.AttackerId);
+            if (attacker != null && IsHumanSeat(attacker))
+            {
+                return attacker;
+            }
+
+            if (combat.DefenderId >= 0 && combat.DefenderId < 1000)
+            {
+                MatchPlayerState defender = match.State.Players.FirstOrDefault(
+                    player => player.Id == combat.DefenderId);
+                if (defender != null && IsHumanSeat(defender))
+                {
+                    return defender;
+                }
+            }
+
+            return null;
         }
 
         private List<MatchPlayerState> FindPlayersAtNode(int nodeId, int movingPlayerId)
@@ -4836,7 +4966,7 @@ namespace ProjectArtOfAll.Board
                         ReleaseDeferredCombatSlice(combatSlices, idx);
                         hud?.RefreshCardBand(HumanPlayer);
                         UpdateHudStatus();
-                        ReportCombat(combat, movingPlayer, slice.AttackerShardDelta, slice.AttackerWinDelta);
+                        ReportCombat(combat, movingPlayer);
                         combat.Result?.ReleasePlaybackData();
                         while (hud != null && hud.IsCombatResultVisible)
                         {

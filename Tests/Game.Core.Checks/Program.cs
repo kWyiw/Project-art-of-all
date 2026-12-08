@@ -344,7 +344,7 @@ namespace ProjectArtOfAll.Core.Checks
 
         private static void CheckCardText()
         {
-            CardDefinition crowbar = CardDatabase.Instance.Get("crowbar");
+            CardDefinition crowbar = CardDatabase.Instance.Get("id004");
             Assert(CardText.Cooldown(crowbar) == "3 秒",
                 "Crowbar must read as a 3-second active card.");
             Assert(CardText.Meta(crowbar) == "1c · 3 秒 · 武器 · 工具",
@@ -352,22 +352,22 @@ namespace ProjectArtOfAll.Core.Checks
             Assert(CardText.Description(crowbar).Contains("主动：造成1D6伤害。"),
                 "Crowbar must quote the design text verbatim.");
 
-            CardDefinition snake = CardDatabase.Instance.Get("ouroboros");
+            CardDefinition snake = CardDatabase.Instance.Get("id033");
             Assert(CardText.Description(snake).Contains("20") &&
                    CardText.Description(snake).Contains("数值"),
                 "自噬之蛇 must read as a +20 value aura.");
 
-            CardDefinition fire = CardDatabase.Instance.Get("campfire");
+            CardDefinition fire = CardDatabase.Instance.Get("id015");
             Assert(CardText.Description(fire).Contains("多重释放"),
                 "Campfire must quote its design text (multi-cast aura).");
 
-            CardDefinition tape = CardDatabase.Instance.Get("duct_tape");
+            CardDefinition tape = CardDatabase.Instance.Get("id012");
             Assert(CardText.Description(tape).Contains("被动"),
                 "Duct tape must describe its passive.");
 
             // 卡面不写效果，正文只在悬停窗里显示：设计稿原文逐行照抄，升级版取斜杠后的数值。
-            CardDefinition lighterBase = CardDatabase.Instance.Get("lighter");
-            CardDefinition lighterPlus = CardDatabase.Instance.Get("lighter+");
+            CardDefinition lighterBase = CardDatabase.Instance.Get("id014");
+            CardDefinition lighterPlus = CardDatabase.Instance.Get("id014+");
             Assert(CardDesignText.Lines(lighterBase).Count == 1 &&
                    CardText.Description(lighterBase).Contains("1D4") &&
                    CardText.Description(lighterPlus).Contains("1d6"),
@@ -375,7 +375,7 @@ namespace ProjectArtOfAll.Core.Checks
 
             // 设计稿里整行以「（」开头的括注是写给实现者的解释（举例子、规则示例），
             // 不进玩家看的正文；词条含义交给悬停窗底部的词条区。
-            CardDefinition cocoon = CardDatabase.Instance.Get("nuclear_water");
+            CardDefinition cocoon = CardDatabase.Instance.Get("id007");
             Assert(CardDesignText.RawLines(cocoon).Count == 2 &&
                    CardDesignText.RawLines(cocoon)[1].StartsWith("（中毒：", StringComparison.Ordinal),
                 "The design notes must still be kept verbatim in the raw table.");
@@ -383,11 +383,11 @@ namespace ProjectArtOfAll.Core.Checks
                    !CardText.Description(cocoon).Contains("（", StringComparison.Ordinal),
                 "Explanatory parenthetical lines must not reach the player-facing text.");
 
-            CardDefinition campfireCard = CardDatabase.Instance.Get("campfire");
+            CardDefinition campfireCard = CardDatabase.Instance.Get("id015");
             Assert(!CardText.Description(campfireCard).Contains("例如你上场的珍宝是", StringComparison.Ordinal),
                 "Worked examples from the design document must not be printed.");
 
-            CardDefinition passiveCard = CardDatabase.Instance.Get("whetstone");
+            CardDefinition passiveCard = CardDatabase.Instance.Get("id011");
             Assert(CardText.Cooldown(passiveCard) == "被动",
                 "A card without a cooldown must read as 被动.");
 
@@ -416,7 +416,7 @@ namespace ProjectArtOfAll.Core.Checks
                 }
             }
 
-            CardDefinition millionCard = CardDatabase.Instance.Get("million_pounds");
+            CardDefinition millionCard = CardDatabase.Instance.Get("id078");
             Assert(CardText.Description(millionCard).Contains("持有的所有珍宝价值之和") &&
                    CardText.Description(millionCard, ownedTotalValue: 25).Contains("（当前：25g）") &&
                    CardText.DescriptionWithActivation(millionCard, ownedTotalValue: 25).Contains("（当前：25g）"),
@@ -426,9 +426,9 @@ namespace ProjectArtOfAll.Core.Checks
         private static void CheckLoadoutPreview()
         {
             // 磨刀石：相邻武器骰值 +2（AdjacentLeft/Right 都有）。
-            CardInstance whetstone = new CardInstance(1, CardDatabase.Instance.Get("whetstone"));
-            CardInstance crowbar = new CardInstance(2, CardDatabase.Instance.Get("crowbar"));
-            CardInstance axe = new CardInstance(3, CardDatabase.Instance.Get("fireman_axe"));
+            CardInstance whetstone = new CardInstance(1, CardDatabase.Instance.Get("id011"));
+            CardInstance crowbar = new CardInstance(2, CardDatabase.Instance.Get("id004"));
+            CardInstance axe = new CardInstance(3, CardDatabase.Instance.Get("id005"));
 
             CardInstance[] pair = { whetstone, crowbar };
             Assert(LoadoutPreview.DiceModifier(pair, 1) == 2,
@@ -443,7 +443,7 @@ namespace ProjectArtOfAll.Core.Checks
                 "相邻的消防斧必须吃到 +2。");
 
             // 自噬之蛇：右侧相邻牌的结算数值 +20。
-            CardInstance snake = new CardInstance(4, CardDatabase.Instance.Get("ouroboros"));
+            CardInstance snake = new CardInstance(4, CardDatabase.Instance.Get("id033"));
             CardInstance[] snakePair = { snake, crowbar };
             Assert(LoadoutPreview.ValueBonus(snakePair, 1) == 20,
                 "自噬之蛇右侧的牌必须拿到 +20 数值。");
@@ -455,9 +455,9 @@ namespace ProjectArtOfAll.Core.Checks
                 "没有加成时描述必须为空。");
 
             // 火堆：每与一张废料相邻 +1 多重释放（只数邻居）。
-            CardInstance fire = new CardInstance(5, CardDatabase.Instance.Get("campfire"));
-            CardInstance waste = new CardInstance(6, CardDatabase.Instance.Get("concrete_block"));
-            CardInstance waste2 = new CardInstance(7, CardDatabase.Instance.Get("nuclear_water"));
+            CardInstance fire = new CardInstance(5, CardDatabase.Instance.Get("id015"));
+            CardInstance waste = new CardInstance(6, CardDatabase.Instance.Get("id003"));
+            CardInstance waste2 = new CardInstance(7, CardDatabase.Instance.Get("id007"));
             Assert(LoadoutPreview.BonusDice(new[] { waste, fire, waste2 }, 1) == 2,
                 "火堆左右各一张废料时，自己获得 +2 多重释放。");
             Assert(LoadoutPreview.BonusDice(new[] { fire, waste, waste2 }, 0) == 1,
@@ -480,21 +480,21 @@ namespace ProjectArtOfAll.Core.Checks
                 "Two touching slots must still count as adjacent.");
 
             // 回收站：全场废料多重释放 +1（AllByTag，不限相邻）。
-            CardInstance recycler = new CardInstance(8, CardDatabase.Instance.Get("recycler"));
+            CardInstance recycler = new CardInstance(8, CardDatabase.Instance.Get("id019"));
             Assert(LoadoutPreview.BonusDice(new[] { recycler, crowbar, waste }, 2) == 1,
                 "回收站必须给场上的废料 +1 多重释放。");
             Assert(LoadoutPreview.BonusDice(new[] { recycler, crowbar }, 1) == 0,
                 "回收站只影响废料，武器不额外获得骰数。");
 
             CardInstance weaponCounter =
-                new CardInstance(9, CardDatabase.Instance.Get("placeholder_3"));
+                new CardInstance(9, CardDatabase.Instance.Get("id043"));
             Assert(
                 LoadoutPreview.DiceModifier(new[] { weaponCounter, crowbar, axe }, 0) == 20,
                 "占位符3的构筑预览必须按其他武器数量显示 +10。");
 
             // 水果刀（再生）与凶器（胜场）：未生效时不得显示 +1，仅在条件成立时返回对应修正。
-            CardInstance fruitKnife = new CardInstance(10, CardDatabase.Instance.Get("fruit_knife"));
-            CardInstance murderWeapon = new CardInstance(11, CardDatabase.Instance.Get("murder_weapon"));
+            CardInstance fruitKnife = new CardInstance(10, CardDatabase.Instance.Get("id049"));
+            CardInstance murderWeapon = new CardInstance(11, CardDatabase.Instance.Get("id052"));
             List<CardSlot> selfScalingSlots = new List<CardSlot>
             {
                 new CardSlot(0, fruitKnife),
@@ -539,19 +539,19 @@ namespace ProjectArtOfAll.Core.Checks
                     card.Id == MatchEventCatalog.MotherCardId,
                     $"Only event-limited cards may stay out of the shop / reward pool (got {card.Id}).");
             }
-            Assert(catalog.Get("loose_change").IsTokenOnly,
+            Assert(catalog.Get("id064").IsTokenOnly,
                 "镀银铜币 must be flagged as token-only so it does not pollute shop/reward random pools.");
-            Assert(catalog.Get("crowbar").CooldownTicks == 180,
+            Assert(catalog.Get("id004").CooldownTicks == 180,
                 "Crowbar must use a 180-tick cooldown.");
-            Assert(catalog.Get("crowbar").SlotSize == 1,
+            Assert(catalog.Get("id004").SlotSize == 1,
                 "Crowbar occupies one bag slot.");
-            Assert(catalog.Get("whetstone").Auras.Count == 1,
+            Assert(catalog.Get("id011").Auras.Count == 1,
                 "Whetstone must publish its adjacent Weapon aura.");
-            Assert(catalog.Get("plastic_shed").Passives.Count == 1,
+            Assert(catalog.Get("id009").Passives.Count == 1,
                 "Plastic shed must slow on cast and shield when a slow lands.");
-            Assert(!catalog.Get("whetstone").IsActive,
+            Assert(!catalog.Get("id011").IsActive,
                 "A pure aura card must never cast on its own.");
-            Assert(catalog.Get("crowbar").IsActive,
+            Assert(catalog.Get("id004").IsActive,
                 "A card with a cooldown and effects must cast on its own.");
             Assert(
                 catalog.AllDefinitions.Select(card => card.Id).Distinct().Count() ==
@@ -559,24 +559,24 @@ namespace ProjectArtOfAll.Core.Checks
                 "Card ids must be unique.");
 
             // 融合升级（CJ-5.11）：每张升级牌都指回自己的基础牌，基础牌反过来指向它。
-            CardDefinition lighterPlus = catalog.Get("lighter+");
+            CardDefinition lighterPlus = catalog.Get("id014+");
             Assert(lighterPlus != null && lighterPlus.IsUpgraded,
                 "打火机 must ship a 打火机+ upgrade.");
-            Assert(lighterPlus.BaseId == "lighter" && lighterPlus.DisplayName == "打火机+",
+            Assert(lighterPlus.BaseId == "id014" && lighterPlus.DisplayName == "打火机+",
                 "The upgrade must keep its base id and grow a plus sign.");
-            Assert(ReferenceEquals(catalog.Get("lighter").Upgraded, lighterPlus),
+            Assert(ReferenceEquals(catalog.Get("id014").Upgraded, lighterPlus),
                 "The base card must point at its upgraded twin.");
-            Assert(catalog.Get("snow_purifier").Upgraded == null,
+            Assert(catalog.Get("id020").Upgraded == null,
                 "雪水净化器 must have no upgrade (its value is the 淡水 it produces).");
-            Assert(catalog.Get("mystery_drink").Upgraded == null,
+            Assert(catalog.Get("id051").Upgraded == null,
                 "神秘饮料 must have no upgrade (it is a sellable event card).");
-            Assert(catalog.Get("recycler+") != null && catalog.Get("recycler+").IsUpgraded,
+            Assert(catalog.Get("id019+") != null && catalog.Get("id019+").IsUpgraded,
                 "回收站 must ship 回收站+ (its sell bonus doubles).");
-            Assert(catalog.Get("rusted_blade+") != null,
+            Assert(catalog.Get("id037+") != null,
                 "锈刃 must ship its stronger poison upgrade.");
-            Assert(catalog.Get("six_six_streak").HasTag(CardTag.Mascot),
+            Assert(catalog.Get("id035").HasTag(CardTag.Mascot),
                 "六六大顺 must carry the Mascot tag.");
-            Assert(catalog.Get("food_poisoning").HasTag(CardTag.Disease),
+            Assert(catalog.Get("id050").HasTag(CardTag.Disease),
                 "食物中毒 must carry the Disease tag.");
             Assert(
                 catalog.Get(MatchEventCatalog.MysteryDrinkCardId).HasTag(CardTag.Event) &&
@@ -591,43 +591,43 @@ namespace ProjectArtOfAll.Core.Checks
                 catalog.Get(MatchEventCatalog.BiovirusCardId).CannotSell &&
                 catalog.Get(MatchEventCatalog.MotherCardId).CannotSell,
                 "Biovirus and 母体 must not be sellable.");
-            Assert(catalog.Get("placeholder_2").Upgraded != null,
+            Assert(catalog.Get("id042").Upgraded != null,
                 "占位符2 must upgrade from right-side to adjacent lifesteal.");
-            Assert(CardText.Description(catalog.Get("titan")).Contains("2d100"),
+            Assert(CardText.Description(catalog.Get("id048")).Contains("2d100"),
                 "泰坦 design text must remain visible in the tooltip.");
 
             // 棋盘层被动必须写在卡面上（BoardNote），否则玩家会以为这些牌没有效果。
-            Assert(CardText.Description(catalog.Get("fortune_cookie")).Contains("最左侧的食物"),
+            Assert(CardText.Description(catalog.Get("id028")).Contains("最左侧的食物"),
                 "幸运饼干的卡面必须说明它给最左侧食物加永久修正。");
-            Assert(CardText.Description(catalog.Get("barbed_wire")).Contains("陷阱"),
+            Assert(CardText.Description(catalog.Get("id017")).Contains("陷阱"),
                 "铁丝网的卡面必须说明出售时留陷阱。");
-            Assert(!CardText.Description(catalog.Get("fortune_cookie")).Contains("被出售时"),
+            Assert(!CardText.Description(catalog.Get("id028")).Contains("被出售时"),
                 "出售类被动不该再重复成一行「被出售时 → 数值自身」，棋盘层由 BoardNote 描述。");
 
             // 名称覆写：基础牌改名后升级版自动跟随，单独指定升级版也能覆盖，重置后完整恢复默认名。
             catalog.ApplyDisplayNameOverrides(new Dictionary<string, string>
             {
-                ["lighter"] = "火神柱",
-                ["crowbar"] = "启框撬棒",
-                ["crowbar+"] = "镀金启框撬棒"
+                ["id014"] = "火神柱",
+                ["id004"] = "启框撬棒",
+                ["id004+"] = "镀金启框撬棒"
             });
-            Assert(catalog.Get("lighter").DisplayName == "火神柱" &&
-                   catalog.Get("lighter+").DisplayName == "火神柱+",
+            Assert(catalog.Get("id014").DisplayName == "火神柱" &&
+                   catalog.Get("id014+").DisplayName == "火神柱+",
                 "Overriding base card name must auto-update upgraded card name.");
-            Assert(catalog.Get("crowbar").DisplayName == "启框撬棒" &&
-                   catalog.Get("crowbar+").DisplayName == "镀金启框撬棒",
+            Assert(catalog.Get("id004").DisplayName == "启框撬棒" &&
+                   catalog.Get("id004+").DisplayName == "镀金启框撬棒",
                 "Explicit upgraded name override must take precedence over auto '+' suffix.");
             catalog.ResetDisplayNames();
-            Assert(catalog.Get("lighter").DisplayName == "打火机" &&
-                   catalog.Get("lighter+").DisplayName == "打火机+" &&
-                   catalog.Get("crowbar").DisplayName == "撬棍",
+            Assert(catalog.Get("id014").DisplayName == "打火机" &&
+                   catalog.Get("id014+").DisplayName == "打火机+" &&
+                   catalog.Get("id004").DisplayName == "撬棍",
                 "ResetDisplayNames must restore every card's DefaultDisplayName.");
 
             // 这些是摆在战斗栏里的装备（食物相当于带回复的防具），不是一次性消耗品：
             // 牌是永久资产（CJ-1.2），效果只在战斗中结算，背包里不该有回血、回再生这类效果。
             foreach (string id in new[]
                      {
-                         "fresh_water", "mineral_water", "chocolate", "hardtack", "baguette"
+                         "id021", "id023", "id024", "id025", "id026"
                      })
             {
                 Assert(catalog.Get(id).Scope == CardScope.BattleOnly,
@@ -636,8 +636,8 @@ namespace ProjectArtOfAll.Core.Checks
 
             foreach (string id in new[]
                      {
-                         "whetstone", "duct_tape", "special_rubber", "ouroboros",
-                         "shredder", "pay_to_win_arcade", "murder_weapon", "mother"
+                         "id011", "id012", "id010", "id033",
+                         "id001", "id065", "id052", "id054"
                      })
             {
                 Assert(catalog.Get(id).Scope == CardScope.BattleOnly,
@@ -645,32 +645,32 @@ namespace ProjectArtOfAll.Core.Checks
             }
 
             // 局内与局外被动标签分类（装配时生效 vs 随时生效；主动效果不附带提示）校验。
-            CardDefinition crowbarCard = catalog.Get("crowbar");
+            CardDefinition crowbarCard = catalog.Get("id004");
             Assert(CardText.LineActivationScope(crowbarCard, CardDesignText.Lines(crowbarCard)[0]) == EffectActivationScope.None &&
                    !CardText.DescriptionWithActivation(crowbarCard).Contains("生效"),
                 "Active-only lines must not append an activation condition.");
 
-            CardDefinition shredderCard = catalog.Get("shredder");
+            CardDefinition shredderCard = catalog.Get("id001");
             IReadOnlyList<string> shredderLines = CardDesignText.Lines(shredderCard);
             Assert(shredderLines.Count == 2 &&
                    CardText.LineActivationScope(shredderCard, shredderLines[0]) == EffectActivationScope.None &&
                    CardText.LineActivationScope(shredderCard, shredderLines[1]) == EffectActivationScope.EquippedOnly,
                 "Shredder active line must have no condition and its combat-start passive must read as 装配时生效.");
 
-            CardDefinition luckyDieCard = catalog.Get("lucky_die");
+            CardDefinition luckyDieCard = catalog.Get("id057");
             IReadOnlyList<string> luckyDieLines = CardDesignText.Lines(luckyDieCard);
             Assert(luckyDieLines.Count == 1 &&
                    CardText.LineActivationScope(luckyDieCard, luckyDieLines[0]) == EffectActivationScope.Always,
                 "Lucky die out-of-combat passive must read as 随时生效.");
 
-            CardDefinition savingsCard = catalog.Get("savings_fund");
+            CardDefinition savingsCard = catalog.Get("id066");
             IReadOnlyList<string> savingsLines = CardDesignText.Lines(savingsCard);
             Assert(savingsLines.Count == 2 &&
                    CardText.LineActivationScope(savingsCard, savingsLines[0]) == EffectActivationScope.EquippedOnly &&
                    CardText.LineActivationScope(savingsCard, savingsLines[1]) == EffectActivationScope.Always,
                 "Savings fund must mark its BattleStart passive as 装配时生效 and its sell growth as 随时生效.");
 
-            CardDefinition recyclerCard = catalog.Get("recycler");
+            CardDefinition recyclerCard = catalog.Get("id019");
             IReadOnlyList<string> recyclerLines = CardDesignText.Lines(recyclerCard);
             Assert(recyclerLines.Count == 2 &&
                    CardText.LineActivationScope(recyclerCard, recyclerLines[0]) == EffectActivationScope.EquippedOnly &&
@@ -680,17 +680,17 @@ namespace ProjectArtOfAll.Core.Checks
             Assert(CardText.DescriptionWithActivation(luckyDieCard).Contains("<b>随时生效</b>"),
                 "DescriptionWithActivation must append bold 随时生效 tag.");
 
-            string freshWaterWithActivation = CardText.DescriptionWithActivation(catalog.Get("fresh_water"));
+            string freshWaterWithActivation = CardText.DescriptionWithActivation(catalog.Get("id021"));
             Assert(freshWaterWithActivation.Contains("\n"),
                 "Active and passive descriptions must be separated onto multiple lines.");
 
             Assert(
-                catalog.Get("mystery_drink").Scope == CardScope.BagAndBattle,
+                catalog.Get("id051").Scope == CardScope.BagAndBattle,
                 "Mystery drink is an event card that can be sold from either row.");
             foreach (string id in new[]
                      {
-                         "recycler", "snow_purifier", "dorayaki", "golden_chariot",
-                         "six_six_streak", "placeholder_7", "placeholder_1"
+                         "id019", "id020", "id027", "id034",
+                         "id035", "id036", "id041"
                      })
             {
                 Assert(catalog.Get(id).Scope == CardScope.BagAndBattle,
@@ -736,12 +736,12 @@ namespace ProjectArtOfAll.Core.Checks
                 "Size filter must only return matching slot costs.");
             Assert(
                 CardCatalogMetadata.Filter(type: CardTag.Disease).Any(
-                    card => card.Id == "food_poisoning"),
+                    card => card.Id == "id050"),
                 "Type filter must find cards by any tag.");
             Assert(
                 CardCatalogMetadata.Filter(
                     acquisition: CardUnlockKind.FusionUpgrade)
-                    .Any(card => card.Id == "rusted_blade+"),
+                    .Any(card => card.Id == "id037+"),
                 "The catalog must expose upgraded cards individually.");
 
             // 拼音首字母 a-z 排序（首字相同顺延到后续字符）
@@ -761,25 +761,25 @@ namespace ProjectArtOfAll.Core.Checks
 
             List<string> cardIdsInOrder = sortedCards.Select(c => c.Id).ToList();
             Assert(
-                cardIdsInOrder.IndexOf("generator") < cardIdsInOrder.IndexOf("shredder") &&
-                cardIdsInOrder.IndexOf("torch") < cardIdsInOrder.IndexOf("torch+") &&
-                cardIdsInOrder.IndexOf("torch+") < cardIdsInOrder.IndexOf("golden_chariot") &&
-                cardIdsInOrder.IndexOf("placeholder_1") < cardIdsInOrder.IndexOf("placeholder_7"),
+                cardIdsInOrder.IndexOf("id002") < cardIdsInOrder.IndexOf("id001") &&
+                cardIdsInOrder.IndexOf("id039") < cardIdsInOrder.IndexOf("id039+") &&
+                cardIdsInOrder.IndexOf("id039+") < cardIdsInOrder.IndexOf("id034") &&
+                cardIdsInOrder.IndexOf("id041") < cardIdsInOrder.IndexOf("id036"),
                 "Overlapping card initials must fall through to subsequent characters.");
 
             IReadOnlyList<MatchEventDefinition> sortedEvents = EventCatalogMetadata.Filter();
             Assert(
                 sortedEvents.Select(e => e.Id).SequenceEqual(new[]
                 {
-                    "high_stakes",
-                    "fresh_start",
-                    "art_studio",
-                    "honor_wall",
-                    "mystery_drink",
-                    "raid",
-                    "expedition",
-                    "biovirus",
-                    "unknown_trail"
+                    "event009",
+                    "event007",
+                    "event008",
+                    "event006",
+                    "event002",
+                    "event004",
+                    "event001",
+                    "event005",
+                    "event003",
                 }),
                 "Event codex must be sorted by Pinyin initials (hd < hryx < hs < ryq < smyl < ssjl < txwt < wybz < wzxj).");
 
@@ -951,15 +951,15 @@ namespace ProjectArtOfAll.Core.Checks
                     level: 1,
                     battleCards: new[]
                     {
-                        new CardInstance(1, catalog.Get("whetstone")),
-                        new CardInstance(2, catalog.Get("crowbar"))
+                        new CardInstance(1, catalog.Get("id011")),
+                        new CardInstance(2, catalog.Get("id004"))
                     }),
                 new CombatantSnapshot(
                     playerId: 1,
                     level: 1,
                     battleCards: new[]
                     {
-                        new CardInstance(3, catalog.Get("car_door"))
+                        new CardInstance(3, catalog.Get("id006"))
                     }));
 
             CombatSimulation first = new CombatSimulation(snapshot, 987654UL);
@@ -1123,12 +1123,12 @@ namespace ProjectArtOfAll.Core.Checks
             Assert(earlyA.MaxHealth == 50,
                 "杂鱼A must have 50 HP.");
             Assert(earlyA.CardIds.SequenceEqual(
-                    new[] { "crowbar", "concrete_block", "concrete_block" }),
+                    new[] { "id004", "id003", "id003" }),
                 "杂鱼A must use 撬棍 / 混凝土块 / 混凝土块.");
             Assert(earlyB.MaxHealth == 200,
                 "杂鱼B must have 200 HP.");
             Assert(earlyB.CardIds.SequenceEqual(
-                    new[] { "whetstone", "duct_tape", "special_rubber" }),
+                    new[] { "id011", "id012", "id010" }),
                 "杂鱼B must use 磨刀石 / 胶带 / 特种橡胶.");
 
             IReadOnlyList<MonsterDefinition> mid =
@@ -1138,7 +1138,7 @@ namespace ProjectArtOfAll.Core.Checks
                    mid[0].MaxHealth == 100,
                 "The supplied mid roster must contain 大杂鱼A at 100 HP.");
             Assert(mid[0].CardIds.SequenceEqual(
-                    new[] { "car_door", "fireman_axe", "nail_gun" }),
+                    new[] { "id006", "id005", "id046" }),
                 "大杂鱼A must use 汽车门板 / 消防斧 / 射钉枪.");
 
             IReadOnlyList<MonsterDefinition> late =
@@ -1148,7 +1148,7 @@ namespace ProjectArtOfAll.Core.Checks
                    late[0].MaxHealth == 300,
                 "The supplied late roster must contain 超级杂鱼A at 300 HP.");
             Assert(late[0].CardIds.SequenceEqual(
-                    new[] { "titan", "placeholder_4", "torch", "compound" }),
+                    new[] { "id048", "id044", "id039", "id038" }),
                 "超级杂鱼A must use 泰坦 / 占位符4 / 火炬 / 化合物.");
 
             Pcg32 first = new Pcg32(8801UL, 17UL);
@@ -1192,6 +1192,14 @@ namespace ProjectArtOfAll.Core.Checks
                 .LastOrDefault();
             Assert(combat != null,
                 "Moving onto a monster tile must publish a combat result.");
+            Assert(
+                combat.Settlement != null &&
+                !combat.Settlement.IsPvp &&
+                combat.Settlement.Attacker.WinsDelta ==
+                    (combat.Result.WinnerPlayerId == mover.Id ? 1 : 0) &&
+                combat.Settlement.PoolReward ==
+                    (combat.Result.WinnerPlayerId == mover.Id ? 3 : 0),
+                "PvE settlement must record the pool reward and +1 Win only on victory.");
             MonsterDefinition selected = early.First(monster =>
                 monster.DisplayName == combat.Result.Battle.Right.DisplayName);
             Assert(combat.Result.Battle.Right.MaxHealth == selected.MaxHealth,
@@ -1462,7 +1470,7 @@ namespace ProjectArtOfAll.Core.Checks
             // 开局不发牌了（R-SHOP-001）：这里手动塞几张，等价于在商店买到的牌。
             for (int seeded = 0; seeded < 3; seeded++)
             {
-                string cardId = seeded == 1 ? "nuclear_water" : "crowbar";
+                string cardId = seeded == 1 ? "id007" : "id004";
                 Assert(
                     player.TryAddCard(
                         new CardInstance(7000 + seeded, CardDatabase.Instance.Get(cardId)),
@@ -1640,18 +1648,18 @@ namespace ProjectArtOfAll.Core.Checks
             MapGraph graph = CreateTestGraph();
             MatchController controller = new MatchController(graph, 21UL);
             MatchPlayerState player = controller.State.Players[0];
-            CardDefinition lighter = CardDatabase.Instance.Get("lighter");
+            CardDefinition lighter = CardDatabase.Instance.Get("id014");
 
             controller.AcquireOrUpgrade(player, lighter, "Test", "no room");
             Assert(player.OwnedCards.Count == 1 &&
-                   player.OwnedCards[0].Definition.Id == "lighter",
+                   player.OwnedCards[0].Definition.Id == "id014",
                 "The first 打火机 must simply enter the bag.");
 
             CardInstance first = player.OwnedCards[0];
             CardInstance upgraded = controller.AcquireOrUpgrade(player, lighter, "Shop", "no room");
             Assert(ReferenceEquals(upgraded, first) && player.OwnedCards.Count == 1,
                 "A second 打火机 must fuse into the one you already own.");
-            Assert(first.Definition.Id == "lighter+" && first.Definition.DisplayName == "打火机+",
+            Assert(first.Definition.Id == "id014+" && first.Definition.DisplayName == "打火机+",
                 "The fused card must become 打火机+.");
             Assert(
                 CardText.Description(first.Definition).Contains("1d6", StringComparison.OrdinalIgnoreCase) &&
@@ -1664,8 +1672,8 @@ namespace ProjectArtOfAll.Core.Checks
             Assert(
                 upgradedEvent != null &&
                 upgradedEvent.PlayerId == player.Id &&
-                upgradedEvent.BaseId == "lighter" &&
-                upgradedEvent.UpgradedId == "lighter+" &&
+                upgradedEvent.BaseId == "id014" &&
+                upgradedEvent.UpgradedId == "id014+" &&
                 upgradedEvent.Source == "Shop",
                 "Fusing must announce which card was upgraded and why.");
 
@@ -1676,8 +1684,8 @@ namespace ProjectArtOfAll.Core.Checks
 
             // 升级后的牌在战斗里用的是升级版数值。
             Assert(
-                CardDatabase.Instance.Get("crowbar+").CooldownTicks == 120 &&
-                CardDatabase.Instance.Get("crowbar").CooldownTicks == 180,
+                CardDatabase.Instance.Get("id004+").CooldownTicks == 120 &&
+                CardDatabase.Instance.Get("id004").CooldownTicks == 180,
                 "撬棍+ must cast in 2 seconds (upgrade shortens the cooldown).");
 
             Console.WriteLine(
@@ -1692,8 +1700,8 @@ namespace ProjectArtOfAll.Core.Checks
             MatchPlayerState player = controller.State.CurrentPlayer;
             int countBefore = player.OwnedCards.Count;
 
-            controller.Submit(new GrantCardCommand(player.Id, "crowbar"));
-            Assert(player.OwnedCards.Any(card => card.Definition.Id == "crowbar"),
+            controller.Submit(new GrantCardCommand(player.Id, "id004"));
+            Assert(player.OwnedCards.Any(card => card.Definition.Id == "id004"),
                 "Developer grant must add the requested card.");
             Assert(controller.Events.History
                     .OfType<CardAddedEvent>()
@@ -1702,8 +1710,8 @@ namespace ProjectArtOfAll.Core.Checks
                         gameEvent.Source == "Developer"),
                 "Developer grant must publish a Developer card event.");
 
-            controller.Submit(new GrantCardCommand(player.Id, "crowbar"));
-            Assert(player.OwnedCards.Any(card => card.Definition.Id == "crowbar+"),
+            controller.Submit(new GrantCardCommand(player.Id, "id004"));
+            Assert(player.OwnedCards.Any(card => card.Definition.Id == "id004+"),
                 "Granting an owned base card must use the normal fusion upgrade path.");
             Assert(player.OwnedCards.Count == countBefore + 1,
                 "Fusion from a developer grant must not create a duplicate base card.");
@@ -1739,7 +1747,7 @@ namespace ProjectArtOfAll.Core.Checks
             {
                 cards.Add(new CardInstance(
                     8500 + index,
-                    CardDatabase.Instance.Get("car_door")));
+                    CardDatabase.Instance.Get("id006")));
             }
 
             PlayerCardCollection collection = new PlayerCardCollection(
@@ -1754,14 +1762,14 @@ namespace ProjectArtOfAll.Core.Checks
             Assert(
                 collection.TryAddCard(new CardInstance(
                     8600,
-                    CardDatabase.Instance.Get("crowbar"))),
+                    CardDatabase.Instance.Get("id004"))),
                 "A full battle row must not block a card from an empty bag.");
             Assert(collection.BagWidth == 1, "The new card must occupy one column of the bag.");
 
             Assert(
                 collection.TryAddCard(new CardInstance(
                     8601,
-                    CardDatabase.Instance.Get("car_door"))),
+                    CardDatabase.Instance.Get("id006"))),
                 "The bag must keep accepting cards until its own 10c is used.");
 
             PlayerCardCollection fragmented = new PlayerCardCollection(
@@ -1773,7 +1781,7 @@ namespace ProjectArtOfAll.Core.Checks
                     fragmented.TryAddCardAt(
                         new CardInstance(
                             8700 + column,
-                            CardDatabase.Instance.Get("crowbar")),
+                            CardDatabase.Instance.Get("id004")),
                         column),
                     "The fragmented-bag fixture must place every 1c card.");
             }
@@ -1781,7 +1789,7 @@ namespace ProjectArtOfAll.Core.Checks
             Assert(
                 fragmented.TryAddCard(new CardInstance(
                     8799,
-                    CardDatabase.Instance.Get("car_door"))),
+                    CardDatabase.Instance.Get("id006"))),
                 "A 2c card must fit when total bag width has room even if every gap is 1c.");
             Assert(
                 fragmented.BagWidth == 7,
@@ -1803,20 +1811,20 @@ namespace ProjectArtOfAll.Core.Checks
                 playerCount: 4);
             MatchController swapMatch = new MatchController(swapGraph, 777UL);
             MatchPlayerState swapActor = swapMatch.State.CurrentPlayer;
-            CardInstance b1 = new CardInstance(9101, CardDatabase.Instance.Get("crowbar"));       // 1c
-            CardInstance b2 = new CardInstance(9102, CardDatabase.Instance.Get("nuclear_water")); // 1c
-            CardInstance b3 = new CardInstance(9103, CardDatabase.Instance.Get("car_door"));      // 2c
+            CardInstance b1 = new CardInstance(9101, CardDatabase.Instance.Get("id004"));       // 1c
+            CardInstance b2 = new CardInstance(9102, CardDatabase.Instance.Get("id007")); // 1c
+            CardInstance b3 = new CardInstance(9103, CardDatabase.Instance.Get("id006"));      // 2c
             Assert(swapActor.TryAddCard(b1, equipIfPossible: true), "Add 1c battle card 1.");
             Assert(swapActor.TryAddCard(b2, equipIfPossible: true), "Add 1c battle card 2.");
             Assert(swapActor.TryAddCard(b3, equipIfPossible: true), "Add 2c battle card.");
             for (int idx = 0; idx < 4; idx++)
             {
                 Assert(swapActor.TryAddCard(
-                    new CardInstance(9200 + idx, CardDatabase.Instance.Get("car_door")),
+                    new CardInstance(9200 + idx, CardDatabase.Instance.Get("id006")),
                     equipIfPossible: false), "Fill bag with 2c cards.");
             }
-            CardInstance bagOne = new CardInstance(9204, CardDatabase.Instance.Get("crowbar"));
-            CardInstance bagOneB = new CardInstance(9205, CardDatabase.Instance.Get("nuclear_water"));
+            CardInstance bagOne = new CardInstance(9204, CardDatabase.Instance.Get("id004"));
+            CardInstance bagOneB = new CardInstance(9205, CardDatabase.Instance.Get("id007"));
             Assert(swapActor.TryAddCard(bagOne, equipIfPossible: false), "Fill bag 9c.");
             Assert(swapActor.TryAddCard(bagOneB, equipIfPossible: false), "Fill bag 10c.");
             Assert(swapActor.BattleCardWidth == 4 && swapActor.BagCardWidth == 10,
@@ -1869,22 +1877,22 @@ namespace ProjectArtOfAll.Core.Checks
             threeActor.Level = 4;
             Assert(threeActor.Level >= 4, "Level 4 unlocks 10c battle capacity for 3c swap tests.");
 
-            CardInstance t3 = new CardInstance(9301, CardDatabase.Instance.Get("rusted_blade")); // 3c
-            CardInstance t3b = new CardInstance(9302, CardDatabase.Instance.Get("chainsaw"));    // 3c
-            CardInstance t2 = new CardInstance(9303, CardDatabase.Instance.Get("car_door"));     // 2c
-            CardInstance t2b = new CardInstance(9304, CardDatabase.Instance.Get("generator"));   // 2c
+            CardInstance t3 = new CardInstance(9301, CardDatabase.Instance.Get("id037")); // 3c
+            CardInstance t3b = new CardInstance(9302, CardDatabase.Instance.Get("id045"));    // 3c
+            CardInstance t2 = new CardInstance(9303, CardDatabase.Instance.Get("id006"));     // 2c
+            CardInstance t2b = new CardInstance(9304, CardDatabase.Instance.Get("id002"));   // 2c
             Assert(threeActor.TryAddCard(t3, equipIfPossible: true), "Equip 3c rusted_blade.");
             Assert(threeActor.TryAddCard(t3b, equipIfPossible: true), "Equip 3c chainsaw.");
             Assert(threeActor.TryAddCard(t2, equipIfPossible: true), "Equip 2c car_door.");
             Assert(threeActor.TryAddCard(t2b, equipIfPossible: true), "Equip 2c generator.");
 
-            CardInstance o1 = new CardInstance(9401, CardDatabase.Instance.Get("crowbar"));       // 1c
-            CardInstance o2 = new CardInstance(9402, CardDatabase.Instance.Get("nuclear_water")); // 1c
-            CardInstance o3 = new CardInstance(9403, CardDatabase.Instance.Get("mineral_water")); // 1c
-            CardInstance o1b = new CardInstance(9404, CardDatabase.Instance.Get("hardtack"));     // 1c
-            CardInstance o2b = new CardInstance(9405, CardDatabase.Instance.Get("car_door"));     // 2c
-            CardInstance fill1 = new CardInstance(9406, CardDatabase.Instance.Get("chainsaw"));   // 3c
-            CardInstance fill2 = new CardInstance(9407, CardDatabase.Instance.Get("concrete_block")); // 1c
+            CardInstance o1 = new CardInstance(9401, CardDatabase.Instance.Get("id004"));       // 1c
+            CardInstance o2 = new CardInstance(9402, CardDatabase.Instance.Get("id007")); // 1c
+            CardInstance o3 = new CardInstance(9403, CardDatabase.Instance.Get("id023")); // 1c
+            CardInstance o1b = new CardInstance(9404, CardDatabase.Instance.Get("id025"));     // 1c
+            CardInstance o2b = new CardInstance(9405, CardDatabase.Instance.Get("id006"));     // 2c
+            CardInstance fill1 = new CardInstance(9406, CardDatabase.Instance.Get("id045"));   // 3c
+            CardInstance fill2 = new CardInstance(9407, CardDatabase.Instance.Get("id003")); // 1c
             Assert(threeActor.TryAddCard(o1, equipIfPossible: false), "Add 1c o1.");
             Assert(threeActor.TryAddCard(o2, equipIfPossible: false), "Add 1c o2.");
             Assert(threeActor.TryAddCard(o3, equipIfPossible: false), "Add 1c o3.");
@@ -1949,7 +1957,7 @@ namespace ProjectArtOfAll.Core.Checks
                 playerCount: 4);
             MatchController prepMatch = new MatchController(prepGraph, 20261231UL);
             MatchPlayerState prepPlayer = prepMatch.State.CurrentPlayer;
-            CardInstance prepCrowbar = new CardInstance(9610, CardDatabase.Instance.Get("crowbar"));
+            CardInstance prepCrowbar = new CardInstance(9610, CardDatabase.Instance.Get("id004"));
             Assert(prepPlayer.TryAddCard(prepCrowbar, equipIfPossible: false),
                 "Bag card must fit before deferred combat prep.");
             prepMatch.Submit(new DebugRollCommand(prepPlayer.Id, 1));
@@ -1969,19 +1977,19 @@ namespace ProjectArtOfAll.Core.Checks
             MatchController unifiedMatch = new MatchController(prepGraph, 20261232UL);
             MatchPlayerState unifiedPlayer = unifiedMatch.State.CurrentPlayer;
             unifiedPlayer.Shards = 50;
-            Assert(unifiedPlayer.TryAddCard(new CardInstance(9620, CardDatabase.Instance.Get("car_door")), equipIfPossible: false),
+            Assert(unifiedPlayer.TryAddCard(new CardInstance(9620, CardDatabase.Instance.Get("id006")), equipIfPossible: false),
                 "Bag 2c card fits.");
-            Assert(unifiedPlayer.TryAddCard(new CardInstance(9621, CardDatabase.Instance.Get("chainsaw")), equipIfPossible: false),
+            Assert(unifiedPlayer.TryAddCard(new CardInstance(9621, CardDatabase.Instance.Get("id045")), equipIfPossible: false),
                 "Bag 3c chainsaw fits.");
-            Assert(unifiedPlayer.TryAddCard(new CardInstance(9622, CardDatabase.Instance.Get("rusted_blade")), equipIfPossible: false),
+            Assert(unifiedPlayer.TryAddCard(new CardInstance(9622, CardDatabase.Instance.Get("id037")), equipIfPossible: false),
                 "Bag 3c rusted_blade fits.");
-            Assert(unifiedPlayer.TryAddCard(new CardInstance(9623, CardDatabase.Instance.Get("crowbar")), equipIfPossible: false),
+            Assert(unifiedPlayer.TryAddCard(new CardInstance(9623, CardDatabase.Instance.Get("id004")), equipIfPossible: false),
                 "Bag 1c crowbar fits.");
             Assert(unifiedPlayer.BagCardWidth == 9 && unifiedPlayer.BattleCardWidth == 0,
                 "Bag must hold 9/10c while hand holds 0/4c.");
 
-            CardDefinition twoCostDef = CardDatabase.Instance.Get("generator"); // 2c new card (doesn't fuse)
-            CardDefinition fuseDef = CardDatabase.Instance.Get("car_door");      // 2c duplicate (fuses)
+            CardDefinition twoCostDef = CardDatabase.Instance.Get("id002"); // 2c new card (doesn't fuse)
+            CardDefinition fuseDef = CardDatabase.Instance.Get("id006");      // 2c duplicate (fuses)
             Assert(unifiedPlayer.CanAcquireCard(twoCostDef) && unifiedPlayer.CanAcquireCard(fuseDef),
                 "Both hand-space placement and duplicate fusion must pass CanAcquireCard when bag only has 1c.");
 
@@ -2068,13 +2076,13 @@ namespace ProjectArtOfAll.Core.Checks
                 // 踩奖励格仍需进入 AwaitReward 以便弹窗展示与整理，且可传 -1 放弃并触发 RewardFailedEvent。
                 MatchController fullBagReward = new MatchController(graph, seed);
                 MatchPlayerState fullPlayer = fullBagReward.State.CurrentPlayer;
-                fullBagReward.Submit(new GrantCardCommand(fullPlayer.Id, "crowbar+"));
-                fullBagReward.Submit(new GrantCardCommand(fullPlayer.Id, "crowbar+"));
-                fullBagReward.Submit(new GrantCardCommand(fullPlayer.Id, "crowbar+"));
-                fullBagReward.Submit(new GrantCardCommand(fullPlayer.Id, "crowbar+"));
+                fullBagReward.Submit(new GrantCardCommand(fullPlayer.Id, "id004+"));
+                fullBagReward.Submit(new GrantCardCommand(fullPlayer.Id, "id004+"));
+                fullBagReward.Submit(new GrantCardCommand(fullPlayer.Id, "id004+"));
+                fullBagReward.Submit(new GrantCardCommand(fullPlayer.Id, "id004+"));
                 for (int b = 0; b < 10; b++)
                 {
-                    fullBagReward.Submit(new GrantCardCommand(fullPlayer.Id, "crowbar+"));
+                    fullBagReward.Submit(new GrantCardCommand(fullPlayer.Id, "id004+"));
                 }
 
                 Assert(fullPlayer.BattleCardWidth == 4 && fullPlayer.BagCardWidth == 10,
@@ -2483,7 +2491,7 @@ namespace ProjectArtOfAll.Core.Checks
                 "The match has to open on the roll phase for the free action test.");
 
             // 开局不发牌：测试自己往背包里塞牌（等价于在商店买的）。
-            SeedLoadout(other, 8100, "crowbar", "nuclear_water");
+            SeedLoadout(other, 8100, "id004", "id007");
 
             CardInstance equipped = other.BattleCards[0];
             controller.Submit(new MoveCardCommand(other.Id, equipped.Uid, toBattle: false, column: 3));
@@ -2529,9 +2537,9 @@ namespace ProjectArtOfAll.Core.Checks
                 return new CardInstance(uid, CardDatabase.Instance.Get(id));
             }
 
-            CardInstance stone = Make(1, "whetstone");
-            CardInstance bar = Make(2, "crowbar");
-            CardInstance door = Make(3, "car_door");
+            CardInstance stone = Make(1, "id011");
+            CardInstance bar = Make(2, "id004");
+            CardInstance door = Make(3, "id006");
 
             List<CardSlot> touching = new List<CardSlot>
             {
@@ -2581,15 +2589,15 @@ namespace ProjectArtOfAll.Core.Checks
                     level: 2,
                     battleCards: new[]
                     {
-                        new CardInstance(1, catalog.Get("crowbar")),
-                        new CardInstance(2, catalog.Get("nuclear_water"))
+                        new CardInstance(1, catalog.Get("id004")),
+                        new CardInstance(2, catalog.Get("id007"))
                     }),
                 new CombatantSnapshot(
                     playerId: 1,
                     level: 2,
                     battleCards: new[]
                     {
-                        new CardInstance(3, catalog.Get("car_door"))
+                        new CardInstance(3, catalog.Get("id006"))
                     }));
 
             CombatResult result = new CombatSimulation(snapshot, 424242UL).RunToCompletion();
@@ -2640,7 +2648,7 @@ namespace ProjectArtOfAll.Core.Checks
             // 带治疗的对局必须能对上：回放层曾经漏掉 HealthRestoredEvent，
             // 血条只减不加，于是出现"血条空了却判你赢"的自相矛盾画面。
             CombatResult healing = new CombatSimulation(
-                CombatOf(new[] { "snow_purifier", "car_door" }, new[] { "crowbar", "nuclear_water" }),
+                CombatOf(new[] { "id020", "id006" }, new[] { "id004", "id007" }),
                 909UL).RunToCompletion();
             Assert(
                 healing.Timeline.Any(entry => entry is HealthRestoredEvent),
@@ -2748,12 +2756,12 @@ namespace ProjectArtOfAll.Core.Checks
                 new CombatantSnapshot(
                     playerId: 0,
                     level: 5,
-                    battleCards: new[] { new CardInstance(1, catalog.Get("crowbar")) },
+                    battleCards: new[] { new CardInstance(1, catalog.Get("id004")) },
                     maxHealth: 640),
                 new CombatantSnapshot(
                     playerId: 1,
                     level: 5,
-                    battleCards: new[] { new CardInstance(2, catalog.Get("car_door")) },
+                    battleCards: new[] { new CardInstance(2, catalog.Get("id006")) },
                     maxHealth: 480));
 
             Assert(snapshot.Left.MaxHealth == 640, "The left custom max health must be kept.");
@@ -2790,7 +2798,7 @@ namespace ProjectArtOfAll.Core.Checks
                 "The stored carry must be spent on the next cooldown and then cleared.");
 
             CombatSimulation maxRoll = new CombatSimulation(
-                CombatOf(new[] { "ouroboros", "crowbar" }, new[] { "car_door" }),
+                CombatOf(new[] { "id033", "id004" }, new[] { "id006" }),
                 11UL);
             for (int tick = 0; tick < 240 && !maxRoll.IsFinished; tick++)
             {
@@ -2810,7 +2818,7 @@ namespace ProjectArtOfAll.Core.Checks
                 "Ouroboros must add +20 to every number the right neighbour resolves.");
 
             CombatSimulation taped = new CombatSimulation(
-                CombatOf(new[] { "duct_tape", "crowbar" }, new[] { "car_door" }),
+                CombatOf(new[] { "id012", "id004" }, new[] { "id006" }),
                 12UL);
             // 冷却从满值开始，撬棍 3s 后才会施放第一次（BT-2.5 ③）。
             for (int tick = 0; tick < 240 && !taped.IsFinished; tick++)
@@ -2824,7 +2832,7 @@ namespace ProjectArtOfAll.Core.Checks
                 "Duct tape must shield its owner when an adjacent card casts.");
 
             CombatSimulation recycled = new CombatSimulation(
-                CombatOf(new[] { "recycler", "concrete_block" }, new[] { "car_door" }),
+                CombatOf(new[] { "id019", "id003" }, new[] { "id006" }),
                 13UL);
             for (int tick = 0; tick < 240 && !recycled.IsFinished; tick++)
             {
@@ -2838,7 +2846,7 @@ namespace ProjectArtOfAll.Core.Checks
                 "Recycler must grant one extra cast to every waste card.");
 
             CombatSimulation molotov = new CombatSimulation(
-                CombatOf(new[] { "molotov" }, new[] { "car_door" }),
+                CombatOf(new[] { "id013" }, new[] { "id006" }),
                 14UL);
             for (int tick = 0; tick < 600 && !molotov.IsFinished; tick++)
             {
@@ -2855,7 +2863,7 @@ namespace ProjectArtOfAll.Core.Checks
                 "A destroyed card must not cast again.");
 
             CombatSimulation slowedEnemy = new CombatSimulation(
-                CombatOf(new[] { "concrete_block" }, new[] { "crowbar" }),
+                CombatOf(new[] { "id003" }, new[] { "id004" }),
                 16UL);
             for (int tick = 0; tick < 240 && !slowedEnemy.IsFinished; tick++)
             {
@@ -2868,7 +2876,7 @@ namespace ProjectArtOfAll.Core.Checks
                 "Concrete block must slow a random enemy card.");
 
             CombatSimulation shredder = new CombatSimulation(
-                CombatOf(new[] { "shredder" }, new[] { "car_door" }),
+                CombatOf(new[] { "id001" }, new[] { "id006" }),
                 17UL);
             for (int tick = 0; tick < 600 && !shredder.IsFinished; tick++)
             {
@@ -2886,7 +2894,7 @@ namespace ProjectArtOfAll.Core.Checks
                 "Shredder must gain a permanent extra die at battle start.");
 
             CombatSimulation chariot = new CombatSimulation(
-                CombatOf(new[] { "golden_chariot" }, new[] { "car_door" }),
+                CombatOf(new[] { "id034" }, new[] { "id006" }),
                 18UL);
             for (int tick = 0; tick < 800 && !chariot.IsFinished; tick++)
             {
@@ -2911,9 +2919,9 @@ namespace ProjectArtOfAll.Core.Checks
             // 棋盘层成长：掷出6、停在奖励地块、每轮结束。
             MatchController board = new MatchController(CreateM3Graph(), 20261127UL);
             MatchPlayerState owner = board.State.Players[0];
-            CardInstance six = SeedLoadout(owner, 9000, "six_six_streak")[0];
-            CardInstance rewardValue = SeedLoadout(owner, 9010, "placeholder_7")[0];
-            CardInstance roundDamage = SeedLoadout(owner, 9020, "placeholder_1")[0];
+            CardInstance six = SeedLoadout(owner, 9000, "id035")[0];
+            CardInstance rewardValue = SeedLoadout(owner, 9010, "id036")[0];
+            CardInstance roundDamage = SeedLoadout(owner, 9020, "id041")[0];
 
             board.Submit(new DebugRollCommand(owner.Id, 6));
             Assert(six.Value == 4, "六六大顺 must gain 2 value when the owner rolls a 6.");
@@ -2926,7 +2934,7 @@ namespace ProjectArtOfAll.Core.Checks
                 roundDamage.PermanentDiceModifier == 1,
                 "占位符1 must gain 1 permanent dice modifier each round.");
 
-            CardInstance capped = new CardInstance(9030, catalog.Get("six_six_streak"));
+            CardInstance capped = new CardInstance(9030, catalog.Get("id035"));
             capped.ModifyValue(999);
             Assert(capped.Value == 20, "Permanent value growth must stop at 20.");
 
@@ -2937,14 +2945,14 @@ namespace ProjectArtOfAll.Core.Checks
                     new CombatantSnapshot(
                         1,
                         5,
-                        new[] { new CardInstance(9999, catalog.Get("car_door")) },
+                        new[] { new CardInstance(9999, catalog.Get("id006")) },
                         maxHealth: 5000));
             }
 
             // 六六大顺：护盾修正 = 自身价值 + 左右邻价值。
-            CardInstance sixBattle = new CardInstance(9100, catalog.Get("six_six_streak"));
-            CardInstance leftNeighbour = new CardInstance(9101, catalog.Get("crowbar"));
-            CardInstance rightNeighbour = new CardInstance(9102, catalog.Get("car_door"));
+            CardInstance sixBattle = new CardInstance(9100, catalog.Get("id035"));
+            CardInstance leftNeighbour = new CardInstance(9101, catalog.Get("id004"));
+            CardInstance rightNeighbour = new CardInstance(9102, catalog.Get("id006"));
             sixBattle.ModifyValue(6);       // 8g
             leftNeighbour.ModifyValue(1);   // 2g
             rightNeighbour.ModifyValue(2);  // 4g
@@ -2962,12 +2970,12 @@ namespace ProjectArtOfAll.Core.Checks
                 + sixShieldModifier + ".");
 
             // 占位符3：其他武器每张 +10；水果刀：每层再生 +1。
-            CardInstance placeholder3 = new CardInstance(9110, catalog.Get("placeholder_3"));
+            CardInstance placeholder3 = new CardInstance(9110, catalog.Get("id043"));
             CombatSimulation weaponCounter = new CombatSimulation(
                 Duel(
                     placeholder3,
-                    new CardInstance(9111, catalog.Get("crowbar")),
-                    new CardInstance(9112, catalog.Get("fireman_axe"))),
+                    new CardInstance(9111, catalog.Get("id004")),
+                    new CardInstance(9112, catalog.Get("id005"))),
                 32UL);
             CombatCardRuntime placeholder3Runtime = weaponCounter.Left.Cards
                 .First(card => card.Instance.Uid == placeholder3.Uid);
@@ -2975,7 +2983,7 @@ namespace ProjectArtOfAll.Core.Checks
                 aura.GetDamageDiceModifier(weaponCounter.Left, placeholder3Runtime) == 20,
                 "占位符3 must gain +10 for each other weapon.");
 
-            CardInstance fruitKnife = new CardInstance(9120, catalog.Get("fruit_knife"));
+            CardInstance fruitKnife = new CardInstance(9120, catalog.Get("id049"));
             CombatSimulation regenerationCounter = new CombatSimulation(
                 Duel(fruitKnife),
                 33UL);
@@ -2986,8 +2994,8 @@ namespace ProjectArtOfAll.Core.Checks
                 "水果刀 must gain +1 dice modifier per Regeneration layer.");
 
             // 占位符2：右邻武器获得吸血。
-            CardInstance lifestealAura = new CardInstance(9130, catalog.Get("placeholder_2"));
-            CardInstance lifestealWeapon = new CardInstance(9131, catalog.Get("crowbar"));
+            CardInstance lifestealAura = new CardInstance(9130, catalog.Get("id042"));
+            CardInstance lifestealWeapon = new CardInstance(9131, catalog.Get("id004"));
             CombatSimulation lifestealAuraSimulation = new CombatSimulation(
                 Duel(lifestealAura, lifestealWeapon),
                 34UL);
@@ -2998,7 +3006,7 @@ namespace ProjectArtOfAll.Core.Checks
                 "占位符2 must grant lifesteal to its right-side weapon.");
 
             // 占位符1：主动攻击吸血。
-            CardInstance lifestealSelf = new CardInstance(9140, catalog.Get("placeholder_1"));
+            CardInstance lifestealSelf = new CardInstance(9140, catalog.Get("id041"));
             CombatSimulation lifestealSimulation = new CombatSimulation(
                 Duel(lifestealSelf),
                 35UL);
@@ -3014,7 +3022,7 @@ namespace ProjectArtOfAll.Core.Checks
                 "占位符1 must heal from its attack damage through lifesteal.");
 
             // 占位符7：再生层数等于当前价值。
-            CardInstance valueRegeneration = new CardInstance(9150, catalog.Get("placeholder_7"));
+            CardInstance valueRegeneration = new CardInstance(9150, catalog.Get("id036"));
             valueRegeneration.ModifyValue(3);
             CombatSimulation regenerationValueSimulation = new CombatSimulation(
                 Duel(valueRegeneration),
@@ -3034,7 +3042,7 @@ namespace ProjectArtOfAll.Core.Checks
                 "占位符7 must gain Regeneration equal to its current value.");
 
             // 锈刃：任意己方攻击伤害后追加中毒。
-            CardInstance rustedBlade = new CardInstance(9160, catalog.Get("rusted_blade"));
+            CardInstance rustedBlade = new CardInstance(9160, catalog.Get("id037"));
             CombatSimulation rustedSimulation = new CombatSimulation(
                 Duel(rustedBlade),
                 37UL);
@@ -3051,9 +3059,9 @@ namespace ProjectArtOfAll.Core.Checks
                 "锈刃 must apply Poison after its own damage.");
 
             // 催化剂：己方造成中毒时给自己充能。
-            CardInstance catalyst = new CardInstance(9170, catalog.Get("catalyst"));
+            CardInstance catalyst = new CardInstance(9170, catalog.Get("id040"));
             CombatSimulation catalystSimulation = new CombatSimulation(
-                Duel(catalyst, new CardInstance(9171, catalog.Get("nuclear_water"))),
+                Duel(catalyst, new CardInstance(9171, catalog.Get("id007"))),
                 38UL);
             for (int tick = 0; tick < 260; tick++)
             {
@@ -3070,9 +3078,9 @@ namespace ProjectArtOfAll.Core.Checks
             // 催化剂一次加速 2 张牌时不得重复命中同一张牌。
             CombatSimulation catalystTargetsSimulation = new CombatSimulation(
                 Duel(
-                    new CardInstance(9230, catalog.Get("catalyst")),
-                    new CardInstance(9231, catalog.Get("crowbar")),
-                    new CardInstance(9232, catalog.Get("fireman_axe"))),
+                    new CardInstance(9230, catalog.Get("id040")),
+                    new CardInstance(9231, catalog.Get("id004")),
+                    new CardInstance(9232, catalog.Get("id005"))),
                 44UL);
             for (int tick = 0; tick < 360 && !catalystTargetsSimulation.IsFinished; tick++)
             {
@@ -3091,7 +3099,7 @@ namespace ProjectArtOfAll.Core.Checks
                 "催化剂 must not select the same own card twice in one haste effect.");
 
             // 射钉枪+一次缓速 2 张牌时不得重复命中同一张牌。
-            CardInstance nailGunPlus = new CardInstance(9233, catalog.Get("nail_gun+"));
+            CardInstance nailGunPlus = new CardInstance(9233, catalog.Get("id046+"));
             CombatSimulation nailGunTargetsSimulation = new CombatSimulation(
                 new BattleSnapshot(
                     new CombatantSnapshot(
@@ -3101,8 +3109,8 @@ namespace ProjectArtOfAll.Core.Checks
                         5,
                         new[]
                         {
-                            new CardInstance(9234, catalog.Get("car_door")),
-                            new CardInstance(9235, catalog.Get("crowbar"))
+                            new CardInstance(9234, catalog.Get("id006")),
+                            new CardInstance(9235, catalog.Get("id004"))
                         },
                         maxHealth: 5000)),
                 45UL);
@@ -3123,7 +3131,7 @@ namespace ProjectArtOfAll.Core.Checks
                 "射钉枪+ must not slow the same enemy card twice in one effect.");
 
             // 火炬：先结算本次灼烧，再用本次施法获得下一发的 +1 灼烧修正。
-            CardInstance torch = new CardInstance(9172, catalog.Get("torch"));
+            CardInstance torch = new CardInstance(9172, catalog.Get("id039"));
             CombatSimulation torchSimulation = new CombatSimulation(
                 Duel(torch),
                 46UL);
@@ -3139,8 +3147,8 @@ namespace ProjectArtOfAll.Core.Checks
                 "火炬 must increase its burn modifier after its first cast.");
 
             // 催化剂：灼烧事件也要触发本卡充能，而不只监听中毒。
-            CardInstance catalystBurn = new CardInstance(9173, catalog.Get("catalyst"));
-            CardInstance burnSource = new CardInstance(9174, catalog.Get("oil_barrel"));
+            CardInstance catalystBurn = new CardInstance(9173, catalog.Get("id040"));
+            CardInstance burnSource = new CardInstance(9174, catalog.Get("id008"));
             CombatSimulation catalystBurnSimulation = new CombatSimulation(
                 Duel(catalystBurn, burnSource),
                 47UL);
@@ -3158,8 +3166,8 @@ namespace ProjectArtOfAll.Core.Checks
                 "催化剂 must charge itself when Burn is applied by an ally.");
 
             // 锈刃：别的武器造成伤害也会触发它的中毒被动。
-            CardInstance rustedBladeAura = new CardInstance(9175, catalog.Get("rusted_blade"));
-            CardInstance rustedBladeWeapon = new CardInstance(9176, catalog.Get("crowbar"));
+            CardInstance rustedBladeAura = new CardInstance(9175, catalog.Get("id037"));
+            CardInstance rustedBladeWeapon = new CardInstance(9176, catalog.Get("id004"));
             CombatSimulation rustedBladeAuraSimulation = new CombatSimulation(
                 Duel(rustedBladeAura, rustedBladeWeapon),
                 48UL);
@@ -3177,7 +3185,7 @@ namespace ProjectArtOfAll.Core.Checks
 
             // 占位符5：自己的主动施放不算“使用相邻卡牌”。
             CardInstance shieldSelfOnly =
-                new CardInstance(9177, catalog.Get("placeholder_5"));
+                new CardInstance(9177, catalog.Get("id047"));
             CombatSimulation shieldSelfOnlySimulation = new CombatSimulation(
                 Duel(shieldSelfOnly),
                 49UL);
@@ -3195,8 +3203,8 @@ namespace ProjectArtOfAll.Core.Checks
             // 食物中毒：只监听己方使用食物牌，不监听普通武器。
             CombatSimulation nonFoodSimulation = new CombatSimulation(
                 Duel(
-                    new CardInstance(9178, catalog.Get("food_poisoning")),
-                    new CardInstance(9179, catalog.Get("crowbar"))),
+                    new CardInstance(9178, catalog.Get("id050")),
+                    new CardInstance(9179, catalog.Get("id004"))),
                 50UL);
             for (int tick = 0; tick < 240 && !nonFoodSimulation.IsFinished; tick++)
             {
@@ -3211,14 +3219,14 @@ namespace ProjectArtOfAll.Core.Checks
                 "食物中毒 must not poison when only a non-food card is cast.");
 
             // 占位符4：敌人施法时充能自己。
-            CardInstance enemyCastCharge = new CardInstance(9180, catalog.Get("placeholder_4"));
+            CardInstance enemyCastCharge = new CardInstance(9180, catalog.Get("id044"));
             CombatSimulation enemyCastSimulation = new CombatSimulation(
                 new BattleSnapshot(
                     new CombatantSnapshot(0, 5, new[] { enemyCastCharge }, maxHealth: 5000),
                     new CombatantSnapshot(
                         1,
                         5,
-                        new[] { new CardInstance(9181, catalog.Get("crowbar")) },
+                        new[] { new CardInstance(9181, catalog.Get("id004")) },
                         maxHealth: 5000)),
                 39UL);
             for (int tick = 0; tick < 200; tick++)
@@ -3236,8 +3244,8 @@ namespace ProjectArtOfAll.Core.Checks
             // 食物中毒：己方使用食物时给敌方中毒。
             CombatSimulation foodSimulation = new CombatSimulation(
                 Duel(
-                    new CardInstance(9190, catalog.Get("food_poisoning")),
-                    new CardInstance(9191, catalog.Get("mineral_water"))),
+                    new CardInstance(9190, catalog.Get("id050")),
+                    new CardInstance(9191, catalog.Get("id023"))),
                 40UL);
             for (int tick = 0; tick < 220; tick++)
             {
@@ -3252,9 +3260,9 @@ namespace ProjectArtOfAll.Core.Checks
                 "食物中毒 must poison the enemy when food is cast.");
 
             // 占位符5：相邻牌施放后只提高自身护盾修正。
-            CardInstance shieldPlaceholder = new CardInstance(9200, catalog.Get("placeholder_5"));
+            CardInstance shieldPlaceholder = new CardInstance(9200, catalog.Get("id047"));
             CombatSimulation shieldSimulation = new CombatSimulation(
-                Duel(shieldPlaceholder, new CardInstance(9201, catalog.Get("crowbar"))),
+                Duel(shieldPlaceholder, new CardInstance(9201, catalog.Get("id004"))),
                 41UL);
             for (int tick = 0; tick < 200; tick++)
             {
@@ -3268,7 +3276,7 @@ namespace ProjectArtOfAll.Core.Checks
                 "占位符5 must gain +2 shield modifier after an adjacent cast.");
 
             // 链锯：首次施法前等待完整 360 tick，之后每 180 tick 施放一次。
-            CardInstance chainsaw = new CardInstance(9210, catalog.Get("chainsaw"));
+            CardInstance chainsaw = new CardInstance(9210, catalog.Get("id045"));
             CombatSimulation chainsawSimulation = new CombatSimulation(
                 Duel(chainsaw),
                 42UL);
@@ -3301,9 +3309,9 @@ namespace ProjectArtOfAll.Core.Checks
                 "链锯 must keep the halved 3s cooldown after the first cast.");
 
             // 泰坦：己方中毒事件同时触发充能与伤害修正。
-            CardInstance titan = new CardInstance(9220, catalog.Get("titan"));
+            CardInstance titan = new CardInstance(9220, catalog.Get("id048"));
             CombatSimulation titanSimulation = new CombatSimulation(
-                Duel(titan, new CardInstance(9221, catalog.Get("nuclear_water"))),
+                Duel(titan, new CardInstance(9221, catalog.Get("id007"))),
                 43UL);
             for (int tick = 0; tick < 260; tick++)
             {
@@ -3323,14 +3331,14 @@ namespace ProjectArtOfAll.Core.Checks
                 "泰坦 must charge itself when poison is applied.");
 
             // 泰坦：毒、烧、加速、缓速四类事件都能独立触发两者。
-            CardInstance titanAll = new CardInstance(9250, catalog.Get("titan"));
+            CardInstance titanAll = new CardInstance(9250, catalog.Get("id048"));
             CombatSimulation titanAllSimulation = new CombatSimulation(
                 Duel(
                     titanAll,
-                    new CardInstance(9251, catalog.Get("torch")),
-                    new CardInstance(9252, catalog.Get("nail_gun")),
-                    new CardInstance(9253, catalog.Get("nuclear_water")),
-                    new CardInstance(9254, catalog.Get("catalyst"))),
+                    new CardInstance(9251, catalog.Get("id039")),
+                    new CardInstance(9252, catalog.Get("id046")),
+                    new CardInstance(9253, catalog.Get("id007")),
+                    new CardInstance(9254, catalog.Get("id040"))),
                 51UL);
             for (int tick = 0; tick < 320 && !titanAllSimulation.IsFinished; tick++)
             {
@@ -3349,14 +3357,14 @@ namespace ProjectArtOfAll.Core.Checks
                         gameEvent.CardUid == titanAll.Uid) >= 4,
                 "泰坦 must charge for each of the four status event types.");
 
-            Assert(catalog.Get("rusted_blade+").Passives.Count == 1,
+            Assert(catalog.Get("id037+").Passives.Count == 1,
                 "锈刃+ must retain the damage-triggered poison passive.");
-            Assert(catalog.Get("placeholder_2+").Auras[0].Target == AuraTarget.AllAdjacent,
+            Assert(catalog.Get("id042+").Auras[0].Target == AuraTarget.AllAdjacent,
                 "占位符2+ must affect all adjacent weapons.");
 
             // 灼烧必须先扣护盾，不能无视护盾。
             BattleSnapshot burnShieldSnapshot = new BattleSnapshot(
-                new CombatantSnapshot(0, 1, new[] { new CardInstance(9260, catalog.Get("lighter")) }),
+                new CombatantSnapshot(0, 1, new[] { new CardInstance(9260, catalog.Get("id014")) }),
                 new CombatantSnapshot(1, 1, Array.Empty<CardInstance>()));
             CombatSimulation burnShieldSim = new CombatSimulation(burnShieldSnapshot, 1UL);
             burnShieldSim.Right.Shield = 10;
@@ -3371,8 +3379,8 @@ namespace ProjectArtOfAll.Core.Checks
                 "Burn damage must be absorbed by shield before reducing HP.");
 
             // 热熔切割器：缓速触发只增加本场战斗骰数，不能永久写入 CardInstance。
-            CardInstance heatCutter = new CardInstance(9261, catalog.Get("heat_cutter"));
-            CardInstance slowTrigger = new CardInstance(9262, catalog.Get("concrete_block"));
+            CardInstance heatCutter = new CardInstance(9261, catalog.Get("id018"));
+            CardInstance slowTrigger = new CardInstance(9262, catalog.Get("id003"));
             CombatSimulation heatCutterSim = new CombatSimulation(Duel(heatCutter, slowTrigger), 2UL);
             for (int tick = 0; tick < 200 && !heatCutterSim.IsFinished; tick++)
             {
@@ -3410,18 +3418,18 @@ namespace ProjectArtOfAll.Core.Checks
                     new CombatantSnapshot(
                         1,
                         5,
-                        rightCards ?? new[] { new CardInstance(9999, catalog.Get("car_door")) },
+                        rightCards ?? new[] { new CardInstance(9999, catalog.Get("id006")) },
                         maxHealth: 5000));
             }
 
             // 1. 越野车：载具标签，4s/3s 冷却，自指加速 1s，获盾 +2 伤害修正。
-            CardDefinition vehicleDef = catalog.Get("offroad_vehicle");
+            CardDefinition vehicleDef = catalog.Get("id055");
             Assert(vehicleDef.HasTag(CardTag.Vehicle), "越野车 must carry Vehicle tag.");
-            Assert(vehicleDef.CooldownTicks == 240 && catalog.Get("offroad_vehicle+").CooldownTicks == 180,
+            Assert(vehicleDef.CooldownTicks == 240 && catalog.Get("id055+").CooldownTicks == 180,
                 "越野车 must have 4s base and 3s upgraded cooldown.");
 
             CardInstance vehicle = new CardInstance(9500, vehicleDef);
-            CardInstance carDoor = new CardInstance(9501, catalog.Get("car_door"));
+            CardInstance carDoor = new CardInstance(9501, catalog.Get("id006"));
             CombatSimulation vehicleSim = new CombatSimulation(Duel(new[] { vehicle, carDoor }), 51UL);
             for (int tick = 0; tick < 560 && !vehicleSim.IsFinished; tick++)
             {
@@ -3453,7 +3461,7 @@ namespace ProjectArtOfAll.Core.Checks
 
             // 2. 破碎之刃：1d10 伤害 + 获得 1/2g，战后结算给玩家。
             CombatSimulation bladeSim = new CombatSimulation(
-                Duel(new[] { new CardInstance(9510, catalog.Get("shattered_blade+")) }),
+                Duel(new[] { new CardInstance(9510, catalog.Get("id056+")) }),
                 53UL);
             for (int tick = 0; tick < 520; tick++)
             {
@@ -3473,7 +3481,7 @@ namespace ProjectArtOfAll.Core.Checks
             MatchPlayerState p0 = bladeMatch.State.Players[0];
             MatchPlayerState p1 = bladeMatch.State.Players[1];
             p0.Shards = 10;
-            Assert(p0.TryAddCard(new CardInstance(9511, catalog.Get("shattered_blade")), equipIfPossible: true),
+            Assert(p0.TryAddCard(new CardInstance(9511, catalog.Get("id056")), equipIfPossible: true),
                 "破碎之刃 must equip for PvP test.");
             p1.CurrentNode = 1;
             bladeMatch.Submit(new DebugRollCommand(p0.Id, 1));
@@ -3488,9 +3496,9 @@ namespace ProjectArtOfAll.Core.Checks
             CombatSimulation battleDieSim = new CombatSimulation(
                 Duel(new[]
                 {
-                    new CardInstance(9520, catalog.Get("battle_die+")),
-                    new CardInstance(9521, catalog.Get("crowbar")),
-                    new CardInstance(9522, catalog.Get("mineral_water"))
+                    new CardInstance(9520, catalog.Get("id058+")),
+                    new CardInstance(9521, catalog.Get("id004")),
+                    new CardInstance(9522, catalog.Get("id023"))
                 }),
                 54UL);
             AuraResolver aura = new AuraResolver();
@@ -3501,7 +3509,7 @@ namespace ProjectArtOfAll.Core.Checks
 
             // 4. 黑市：战斗中 1d100 + 持有碎片护盾，回合结束摧毁背包最左牌给 2/4/6g。
             CombatSimulation bmCombat = new CombatSimulation(
-                Duel(new[] { new CardInstance(9530, catalog.Get("black_market")) }, shards: 17),
+                Duel(new[] { new CardInstance(9530, catalog.Get("id060")) }, shards: 17),
                 55UL);
             Assert(
                 aura.GetShieldModifier(bmCombat.Left, bmCombat.Left.Cards[0]) == 17,
@@ -3510,8 +3518,8 @@ namespace ProjectArtOfAll.Core.Checks
             MatchController bmMatch = new MatchController(CreateM3Graph(), 20261221UL);
             MatchPlayerState bmOwner = bmMatch.State.Players[0];
             bmOwner.Shards = 0;
-            CardInstance bmCard = new CardInstance(9531, catalog.Get("black_market"));
-            CardInstance bmFeed = new CardInstance(9532, catalog.Get("car_door")); // 2c -> 4g
+            CardInstance bmCard = new CardInstance(9531, catalog.Get("id060"));
+            CardInstance bmFeed = new CardInstance(9532, catalog.Get("id006")); // 2c -> 4g
             Assert(bmOwner.TryAddCard(bmCard, equipIfPossible: true), "黑市 must equip.");
             Assert(bmOwner.TryAddCard(bmFeed, equipIfPossible: false), "2c card must sit in bag.");
             bmMatch.Submit(new DebugRollCommand(bmOwner.Id, 1));
@@ -3524,7 +3532,7 @@ namespace ProjectArtOfAll.Core.Checks
             MatchController piggyMatch = new MatchController(CreateM3Graph(), 20261222UL);
             MatchPlayerState piggyOwner = piggyMatch.State.Players[0];
             piggyOwner.Shards = 1;
-            CardInstance piggy = new CardInstance(9540, catalog.Get("piggy_bank"));
+            CardInstance piggy = new CardInstance(9540, catalog.Get("id063"));
             Assert(piggyOwner.TryAddCard(piggy, equipIfPossible: false), "存钱罐 must fit.");
             piggyMatch.Submit(new DebugRollCommand(piggyOwner.Id, 1));
             piggyMatch.Submit(new MoveCommand(piggyOwner.Id));
@@ -3536,7 +3544,7 @@ namespace ProjectArtOfAll.Core.Checks
             Assert(piggy.Value == 2, "存钱罐 at 0g must not gain free value without spending 1g.");
 
             piggyMatch.Submit(new SellCardCommand(piggyOwner.Id, piggy.Uid));
-            int changeCount = piggyOwner.BagCards.Count(c => c.Definition.BaseId == "loose_change");
+            int changeCount = piggyOwner.BagCards.Count(c => c.Definition.BaseId == "id064");
             Assert(
                 changeCount == 2 && piggyOwner.Shards == 2 && piggyOwner.BattleCards.Count == 0,
                 "Selling 价值=2 存钱罐 must grant 2g and add 2 separate 「镀银铜币」 into the Bag.");
@@ -3546,7 +3554,7 @@ namespace ProjectArtOfAll.Core.Checks
                 "Mascot tag display name must be 藏品.");
             CombatSimulation arcadeSim = new CombatSimulation(
                 Duel(
-                    new[] { new CardInstance(9550, catalog.Get("pay_to_win_arcade+")) },
+                    new[] { new CardInstance(9550, catalog.Get("id065+")) },
                     bagMascots: 4),
                 56UL);
             CombatCardRuntime arcadeRt = arcadeSim.Left.Cards[0];
@@ -3569,8 +3577,8 @@ namespace ProjectArtOfAll.Core.Checks
 
             MatchController savingsBoard = new MatchController(CreateM3Graph(), 20261223UL);
             MatchPlayerState sbOwner = savingsBoard.State.Players[0];
-            CardInstance sbCard = new CardInstance(9561, catalog.Get("savings_fund"));
-            CardInstance toSell = new CardInstance(9562, catalog.Get("crowbar"));
+            CardInstance sbCard = new CardInstance(9561, catalog.Get("id066"));
+            CardInstance toSell = new CardInstance(9562, catalog.Get("id004"));
             Assert(sbOwner.TryAddCard(sbCard, equipIfPossible: false), "储蓄金 fits in bag.");
             Assert(sbOwner.TryAddCard(toSell, equipIfPossible: false), "Crowbar fits in bag.");
             savingsBoard.Submit(new SellCardCommand(sbOwner.Id, toSell.Uid));
@@ -3579,7 +3587,7 @@ namespace ProjectArtOfAll.Core.Checks
             // 8. 生产线：回合开始随机生成 1 张 1c 牌且价值 +1/+2。
             MatchController prodMatch = new MatchController(CreateM3Graph(), 20261224UL);
             MatchPlayerState prodP0 = prodMatch.State.Players[0];
-            Assert(prodP0.TryAddCard(new CardInstance(9570, catalog.Get("production_line+")), equipIfPossible: true),
+            Assert(prodP0.TryAddCard(new CardInstance(9570, catalog.Get("id059+")), equipIfPossible: true),
                 "生产线+ fits.");
             // Cycle all 4 players once so P0 starts Turn 5.
             for (int turn = 0; turn < 4; turn++)
@@ -3590,7 +3598,7 @@ namespace ProjectArtOfAll.Core.Checks
             }
 
             CardInstance produced1c = prodP0.OwnedCards.FirstOrDefault(
-                c => c.Definition.BaseId != "production_line");
+                c => c.Definition.BaseId != "id059");
             Assert(
                 produced1c != null &&
                 produced1c.Definition.SlotSize == 1 &&
@@ -3617,7 +3625,7 @@ namespace ProjectArtOfAll.Core.Checks
             {
                 MatchController rollCheck = new MatchController(shopRing, luckySeed);
                 MatchPlayerState rp = rollCheck.State.Players[0];
-                Assert(rp.TryAddCard(new CardInstance(9579, catalog.Get("lucky_die+")), equipIfPossible: false),
+                Assert(rp.TryAddCard(new CardInstance(9579, catalog.Get("id057+")), equipIfPossible: false),
                     "好运骰+ fits.");
                 rollCheck.Submit(new RollCommand(rp.Id));
                 Assert(rollCheck.State.LastRoll >= 3 && rollCheck.State.LastRoll <= 6,
@@ -3627,9 +3635,9 @@ namespace ProjectArtOfAll.Core.Checks
             MatchController shopMatch = new MatchController(shopRing, 20261225UL);
             MatchPlayerState smOwner = shopMatch.State.Players[0];
             smOwner.Shards = 30;
-            CardInstance lucky = new CardInstance(9580, catalog.Get("lucky_die+")); // +2 non-combat roll
-            CardInstance points = new CardInstance(9581, catalog.Get("points_card+")); // +2 on shop spend
-            CardInstance member = new CardInstance(9582, catalog.Get("member_card+")); // -3 discount on 1 offer
+            CardInstance lucky = new CardInstance(9580, catalog.Get("id057+")); // +2 non-combat roll
+            CardInstance points = new CardInstance(9581, catalog.Get("id061+")); // +2 on shop spend
+            CardInstance member = new CardInstance(9582, catalog.Get("id062+")); // -3 discount on 1 offer
             Assert(smOwner.TryAddCard(lucky, equipIfPossible: false), "好运骰+ fits.");
             Assert(smOwner.TryAddCard(points, equipIfPossible: false), "积分卡+ fits.");
             Assert(smOwner.TryAddCard(member, equipIfPossible: false), "会员卡+ fits.");
@@ -3676,11 +3684,11 @@ namespace ProjectArtOfAll.Core.Checks
             CardDatabase catalog = CardDatabase.Instance;
 
             // 旧占位符7保留不变，新标签「服饰」注册完整。
-            Assert(catalog.Get("placeholder_7").HasTag(CardTag.Mascot),
+            Assert(catalog.Get("id036").HasTag(CardTag.Mascot),
                 "Existing placeholder_7 Mascot card must remain intact.");
             Assert(CardText.TagName(CardTag.Apparel) == "服饰",
                 "Apparel tag display name must be 服饰.");
-            Assert(CardCatalogMetadata.Filter(type: CardTag.Apparel).Any(c => c.Id == "placeholder_8"),
+            Assert(CardCatalogMetadata.Filter(type: CardTag.Apparel).Any(c => c.Id == "id069"),
                 "CardCatalogMetadata must filter Apparel cards.");
 
             BattleSnapshot Duel(CardInstance[] leftCards, CardInstance[] rightCards = null)
@@ -3690,17 +3698,17 @@ namespace ProjectArtOfAll.Core.Checks
                     new CombatantSnapshot(
                         1,
                         5,
-                        rightCards ?? new[] { new CardInstance(9899, catalog.Get("car_door")) },
+                        rightCards ?? new[] { new CardInstance(9899, catalog.Get("id006")) },
                         maxHealth: 5000));
             }
 
             // 1. 占位符6 (2c 6s/5s 工具): 主动给一张有主动效果的伙伴牌 +1 可叠加多重释放。
-            Assert(catalog.Get("placeholder_6").CooldownTicks == 360 &&
-                   catalog.Get("placeholder_6+").CooldownTicks == 300,
+            Assert(catalog.Get("id067").CooldownTicks == 360 &&
+                   catalog.Get("id067+").CooldownTicks == 300,
                 "占位符6 must have 6s/5s cooldown.");
-            CardInstance p6 = new CardInstance(9601, catalog.Get("placeholder_6+")); // 5s
-            CardInstance puppy = new CardInstance(9602, catalog.Get("doggy")); // 8s active Companion
-            CardInstance snake = new CardInstance(9603, catalog.Get("ouroboros")); // passive-only Companion
+            CardInstance p6 = new CardInstance(9601, catalog.Get("id067+")); // 5s
+            CardInstance puppy = new CardInstance(9602, catalog.Get("id029")); // 8s active Companion
+            CardInstance snake = new CardInstance(9603, catalog.Get("id033")); // passive-only Companion
             CombatSimulation p6Sim = new CombatSimulation(Duel(new[] { p6, puppy, snake }), 701UL);
             // Run until tick 965: p6+ casts at ticks 300, 600, 900 (+1 multicast each),
             // puppy casts at tick 480 (1+1=2 casts) and tick 960 (1+3=4 casts) => total 6 casts.
@@ -3717,16 +3725,16 @@ namespace ProjectArtOfAll.Core.Checks
             // 2. 占位符7_工具 (1c 工具): 开战随机加速己方 2/3 张牌 1s，随机减速对方 2/3 张牌 1s。
             CardInstance[] ownThree =
             {
-                new CardInstance(9610, catalog.Get("placeholder_7_tool+")),
-                new CardInstance(9611, catalog.Get("crowbar")),
-                new CardInstance(9612, catalog.Get("mineral_water")),
-                new CardInstance(9613, catalog.Get("lighter"))
+                new CardInstance(9610, catalog.Get("id068+")),
+                new CardInstance(9611, catalog.Get("id004")),
+                new CardInstance(9612, catalog.Get("id023")),
+                new CardInstance(9613, catalog.Get("id014"))
             };
             CardInstance[] enemyThree =
             {
-                new CardInstance(9614, catalog.Get("crowbar")),
-                new CardInstance(9615, catalog.Get("mineral_water")),
-                new CardInstance(9616, catalog.Get("lighter"))
+                new CardInstance(9614, catalog.Get("id004")),
+                new CardInstance(9615, catalog.Get("id023")),
+                new CardInstance(9616, catalog.Get("id014"))
             };
             CombatSimulation p7tSim = new CombatSimulation(Duel(ownThree, enemyThree), 702UL);
             Assert(
@@ -3737,13 +3745,13 @@ namespace ProjectArtOfAll.Core.Checks
                 "占位符7_工具+ must haste 3 own cards (1s) and slow 3 enemy cards (1s) at BattleStart.");
 
             // 3. 占位符8 (1c 服饰): 仅右侧相邻牌每次使用时减速对方 1 张牌 1/2s。
-            CardInstance leftCrowbar = new CardInstance(9620, catalog.Get("crowbar"));     // col 0 (left, must NOT trigger)
-            CardInstance p8 = new CardInstance(9621, catalog.Get("placeholder_8+"));     // col 1
-            CardInstance rightLighter = new CardInstance(9622, catalog.Get("lighter"));  // col 2 (right, 5s)
+            CardInstance leftCrowbar = new CardInstance(9620, catalog.Get("id004"));     // col 0 (left, must NOT trigger)
+            CardInstance p8 = new CardInstance(9621, catalog.Get("id069+"));     // col 1
+            CardInstance rightLighter = new CardInstance(9622, catalog.Get("id014"));  // col 2 (right, 5s)
             CombatSimulation p8Sim = new CombatSimulation(
                 Duel(
                     new[] { leftCrowbar, p8, rightLighter },
-                    new[] { new CardInstance(9623, catalog.Get("car_door")) }),
+                    new[] { new CardInstance(9623, catalog.Get("id006")) }),
                 703UL);
             // At tick 180 leftCrowbar casts (must NOT trigger p8); at tick 300 rightLighter casts (must trigger 2s slow).
             for (int tick = 0; tick <= 200; tick++)
@@ -3763,12 +3771,12 @@ namespace ProjectArtOfAll.Core.Checks
                 "占位符8+ must slow 1 enemy card for 2s when its RIGHT adjacent card casts.");
 
             // 4. 占位符9 (2c 10s/8s 服饰): 主动随机灼烧牌 +1 多重释放（仅限主动牌）；每次灼烧充能自身 2s。
-            Assert(catalog.Get("placeholder_9").HasTag(CardTag.Apparel) &&
-                   catalog.Get("placeholder_9").CooldownTicks == 600 &&
-                   catalog.Get("placeholder_9+").CooldownTicks == 480,
+            Assert(catalog.Get("id070").HasTag(CardTag.Apparel) &&
+                   catalog.Get("id070").CooldownTicks == 600 &&
+                   catalog.Get("id070+").CooldownTicks == 480,
                 "占位符9 must be 2c 10s/8s Apparel.");
-            CardInstance p9 = new CardInstance(9630, catalog.Get("placeholder_9+")); // 8s (480 ticks)
-            CardInstance burnCard = new CardInstance(9631, catalog.Get("lighter"));  // 5s (300 ticks)
+            CardInstance p9 = new CardInstance(9630, catalog.Get("id070+")); // 8s (480 ticks)
+            CardInstance burnCard = new CardInstance(9631, catalog.Get("id014"));  // 5s (300 ticks)
             CombatSimulation p9Sim = new CombatSimulation(Duel(new[] { p9, burnCard }), 704UL);
             // At tick 300, lighter casts and applies burn -> p9 charges 2s (120 ticks), so p9 finishes at tick 360 instead of 480!
             for (int tick = 0; tick <= 610; tick++)
@@ -3803,8 +3811,8 @@ namespace ProjectArtOfAll.Core.Checks
             MatchController a1Match = new MatchController(eventRing, 20261230UL);
             MatchPlayerState a1P0 = a1Match.State.Players[0];
             a1P0.Shards = 0;
-            Assert(a1P0.TryAddCard(new CardInstance(9640, catalog.Get("placeholder_a1")), equipIfPossible: false) &&
-                   a1P0.TryAddCard(new CardInstance(9641, catalog.Get("placeholder_a1+")), equipIfPossible: false),
+            Assert(a1P0.TryAddCard(new CardInstance(9640, catalog.Get("id071")), equipIfPossible: false) &&
+                   a1P0.TryAddCard(new CardInstance(9641, catalog.Get("id071+")), equipIfPossible: false),
                 "占位符A1 and 占位符A1+ must fit in bag.");
             a1Match.Submit(new DebugRollCommand(a1P0.Id, 2)); // Passes node 1 (Event) toward node 2 (Neutral).
             Assert(a1Match.CurrentCandidates.Any(c => c.TargetNodeId == 1),
@@ -3815,7 +3823,7 @@ namespace ProjectArtOfAll.Core.Checks
 
             // 6. 占位符A2 (1c 8s/6s 藏品): 战斗内主动每施放 1 次，战斗外下 N 次掷骰各获得 +1 修正。
             CombatSimulation a2Sim = new CombatSimulation(
-                Duel(new[] { new CardInstance(9650, catalog.Get("placeholder_a2+")) }), // 6s (360 ticks)
+                Duel(new[] { new CardInstance(9650, catalog.Get("id072+")) }), // 6s (360 ticks)
                 705UL);
             for (int tick = 0; tick <= 725; tick++)
             {
@@ -3843,8 +3851,8 @@ namespace ProjectArtOfAll.Core.Checks
                 playerCount: 4);
             MatchController a2Match = new MatchController(duelRing, 20261231UL);
             MatchPlayerState a2P0 = a2Match.State.Players[0];
-            a2P0.TryAddCard(new CardInstance(9651, catalog.Get("placeholder_a2+")), equipIfPossible: true);
-            a2P0.TryAddCard(new CardInstance(9652, catalog.Get("car_door")), equipIfPossible: true);
+            a2P0.TryAddCard(new CardInstance(9651, catalog.Get("id072+")), equipIfPossible: true);
+            a2P0.TryAddCard(new CardInstance(9652, catalog.Get("id006")), equipIfPossible: true);
             MatchPlayerState a2P1 = a2Match.State.Players[1];
             a2P1.CurrentNode = 1;
             a2Match.Submit(new DebugRollCommand(a2P0.Id, 1));
@@ -3874,7 +3882,7 @@ namespace ProjectArtOfAll.Core.Checks
             // 7. 占位符A3 (3c 藏品): 行动掷骰 > 3/2 时可选择在经过的任何地块停下。
             MatchController a3Match = new MatchController(eventRing, 20261232UL);
             MatchPlayerState a3P0 = a3Match.State.Players[0];
-            CardInstance a3Base = new CardInstance(9660, catalog.Get("placeholder_a3"));
+            CardInstance a3Base = new CardInstance(9660, catalog.Get("id073"));
             Assert(a3P0.TryAddCard(a3Base, equipIfPossible: false), "占位符A3 fits in bag.");
             a3Match.Submit(new DebugRollCommand(a3P0.Id, 3)); // 3 is NOT > 3
             Assert(!a3Match.CurrentCandidates.Any(c => c.TargetNodeId == 2),
@@ -3883,7 +3891,7 @@ namespace ProjectArtOfAll.Core.Checks
 
             MatchController a3PassMatch = new MatchController(eventRing, 20261234UL);
             MatchPlayerState a3PassP0 = a3PassMatch.State.Players[0];
-            Assert(a3PassP0.TryAddCard(new CardInstance(9662, catalog.Get("placeholder_a3")), equipIfPossible: false),
+            Assert(a3PassP0.TryAddCard(new CardInstance(9662, catalog.Get("id073")), equipIfPossible: false),
                 "占位符A3 fits in bag.");
             a3PassMatch.Submit(new DebugRollCommand(a3PassP0.Id, 4)); // 4 > 3 -> passes node 2 (Neutral)
             Assert(a3PassMatch.CurrentCandidates.Any(c => c.TargetNodeId == 2),
@@ -3894,7 +3902,7 @@ namespace ProjectArtOfAll.Core.Checks
             // Upgraded 占位符A3+ (> 2): roll 3 works!
             MatchController a3UpMatch = new MatchController(eventRing, 20261233UL);
             MatchPlayerState a3UpP0 = a3UpMatch.State.Players[0];
-            Assert(a3UpP0.TryAddCard(new CardInstance(9661, catalog.Get("placeholder_a3+")), equipIfPossible: false),
+            Assert(a3UpP0.TryAddCard(new CardInstance(9661, catalog.Get("id073+")), equipIfPossible: false),
                 "占位符A3+ fits in bag.");
             a3UpMatch.Submit(new DebugRollCommand(a3UpP0.Id, 3));
             Assert(a3UpMatch.CurrentCandidates.Any(c => c.TargetNodeId == 2),
@@ -3915,7 +3923,7 @@ namespace ProjectArtOfAll.Core.Checks
 
         private static CardInstance CreateGrownSavingsFund(int uid, bool upgraded, int extraValue)
         {
-            CardDefinition def = CardDatabase.Instance.Get(upgraded ? "savings_fund+" : "savings_fund");
+            CardDefinition def = CardDatabase.Instance.Get(upgraded ? "id066+" : "id066");
             CardInstance card = new CardInstance(uid, def);
             card.ModifyValue(extraValue);
             return card;
@@ -3928,9 +3936,9 @@ namespace ProjectArtOfAll.Core.Checks
             // 回合结束只结算当前玩家；棋盘经济被动从背包也生效。
             MatchController turn = new MatchController(CreateM3Graph(), 20261210UL);
             MatchPlayerState owner = turn.State.Players[0];
-            CardInstance dorayaki = new CardInstance(9300, catalog.Get("dorayaki"));
-            CardInstance purifierA = new CardInstance(9301, catalog.Get("snow_purifier"));
-            CardInstance purifierB = new CardInstance(9302, catalog.Get("snow_purifier"));
+            CardInstance dorayaki = new CardInstance(9300, catalog.Get("id027"));
+            CardInstance purifierA = new CardInstance(9301, catalog.Get("id020"));
+            CardInstance purifierB = new CardInstance(9302, catalog.Get("id020"));
             Assert(owner.TryAddCard(dorayaki, equipIfPossible: false), "Dorayaki fixture must fit.");
             Assert(owner.TryAddCard(purifierA, equipIfPossible: false), "Purifier A fixture must fit.");
             Assert(owner.TryAddCard(purifierB, equipIfPossible: false), "Purifier B fixture must fit.");
@@ -3970,9 +3978,9 @@ namespace ProjectArtOfAll.Core.Checks
             MatchController recyclerMatch = new MatchController(CreateM3Graph(), 20261211UL);
             MatchPlayerState recyclerOwner = recyclerMatch.State.Players[0];
             CardInstance recycler =
-                new CardInstance(9310, catalog.Get("recycler"));
+                new CardInstance(9310, catalog.Get("id019"));
             CardInstance waste =
-                new CardInstance(9311, catalog.Get("roadblock"));
+                new CardInstance(9311, catalog.Get("id022"));
             Assert(recyclerOwner.TryAddCard(recycler, equipIfPossible: false), "Recycler must fit.");
             Assert(recyclerOwner.TryAddCard(waste, equipIfPossible: false), "Waste must fit.");
             Assert(
@@ -3991,14 +3999,14 @@ namespace ProjectArtOfAll.Core.Checks
                         5,
                         new[]
                         {
-                            new CardInstance(9320, catalog.Get("whetstone")),
-                            new CardInstance(9321, catalog.Get("baguette"))
+                            new CardInstance(9320, catalog.Get("id011")),
+                            new CardInstance(9321, catalog.Get("id026"))
                         },
                         maxHealth: 5000),
                     new CombatantSnapshot(
                         1,
                         5,
-                        new[] { new CardInstance(9322, catalog.Get("car_door")) },
+                        new[] { new CardInstance(9322, catalog.Get("id006")) },
                         maxHealth: 5000)),
                 2UL);
             CombatSimulation baseline = new CombatSimulation(
@@ -4006,12 +4014,12 @@ namespace ProjectArtOfAll.Core.Checks
                     new CombatantSnapshot(
                         0,
                         5,
-                        new[] { new CardInstance(9321, catalog.Get("baguette")) },
+                        new[] { new CardInstance(9321, catalog.Get("id026")) },
                         maxHealth: 5000),
                     new CombatantSnapshot(
                         1,
                         5,
-                        new[] { new CardInstance(9322, catalog.Get("car_door")) },
+                        new[] { new CardInstance(9322, catalog.Get("id006")) },
                         maxHealth: 5000)),
                 2UL);
             for (int tick = 0; tick < 400; tick++)
@@ -4038,7 +4046,7 @@ namespace ProjectArtOfAll.Core.Checks
                 "Whetstone's +2 must be classified as damage-only.");
 
             // Fresh Water's sale bonus is healing-only.
-            CardInstance healingOnly = new CardInstance(9330, catalog.Get("baguette"));
+            CardInstance healingOnly = new CardInstance(9330, catalog.Get("id026"));
             healingOnly.PermanentHealingModifier = 2;
             Assert(
                 healingOnly.PermanentDiceModifier == 0 &&
@@ -4048,8 +4056,8 @@ namespace ProjectArtOfAll.Core.Checks
             MatchController freshWaterMatch =
                 new MatchController(CreateM3Graph(), 20261212UL);
             MatchPlayerState freshWaterOwner = freshWaterMatch.State.Players[0];
-            CardInstance foodHeal = new CardInstance(9340, catalog.Get("baguette"));
-            CardInstance freshWater = new CardInstance(9341, catalog.Get("fresh_water"));
+            CardInstance foodHeal = new CardInstance(9340, catalog.Get("id026"));
+            CardInstance freshWater = new CardInstance(9341, catalog.Get("id021"));
             Assert(freshWaterOwner.TryAddCard(foodHeal, equipIfPossible: false), "Food must fit.");
             Assert(freshWaterOwner.TryAddCard(freshWater, equipIfPossible: false), "Water must fit.");
             freshWaterMatch.Submit(new SellCardCommand(
@@ -4261,10 +4269,10 @@ namespace ProjectArtOfAll.Core.Checks
             SeedLoadout(
                 rewardAttacker,
                 12000,
-                "crowbar",
-                "crowbar",
-                "crowbar",
-                "crowbar");
+                "id004",
+                "id004",
+                "id004",
+                "id004");
             rewardAttacker.Wins = 3;
             rewardDefender.Wins = 3;
             int attackerShards = rewardAttacker.Shards;
@@ -4293,6 +4301,23 @@ namespace ProjectArtOfAll.Core.Checks
                 winChanges.Any(change =>
                     change.PlayerId == rewardDefender.Id && change.Delta == -1),
                 "PvP must publish +1 and -1 WinsChangedEvents.");
+            CombatSettlement pvpSettlement = rewardFight.Settlement;
+            Assert(
+                pvpSettlement != null &&
+                pvpSettlement.IsPvp &&
+                !pvpSettlement.IsDraw &&
+                pvpSettlement.WinnerPlayerId == rewardAttacker.Id,
+                "PvP combat must expose a settlement summary with the real winner.");
+            Assert(
+                pvpSettlement.Attacker.WinsDelta == 1 &&
+                pvpSettlement.Defender.WinsDelta == -1,
+                "PvP settlement must record +1/-1 Wins.");
+            Assert(
+                pvpSettlement.Attacker.ShardsDelta == 0 &&
+                pvpSettlement.Defender.ShardsDelta == 0 &&
+                pvpSettlement.PoolReward == 0 &&
+                pvpSettlement.KillTimeSteal == 0,
+                "Normal PvP settlement must not move Shards or monster pools.");
 
             MatchController winFloor = FindRollingController(graph, 3);
             MatchPlayerState floorWinner = winFloor.State.CurrentPlayer;
@@ -4300,10 +4325,10 @@ namespace ProjectArtOfAll.Core.Checks
             SeedLoadout(
                 floorWinner,
                 12100,
-                "crowbar",
-                "crowbar",
-                "crowbar",
-                "crowbar");
+                "id004",
+                "id004",
+                "id004",
+                "id004");
             floorWinner.Wins = 0;
             floorLoser.Wins = 0;
             winFloor.Submit(new MoveCommand(floorWinner.Id, 3));
@@ -4314,6 +4339,15 @@ namespace ProjectArtOfAll.Core.Checks
                     .Result
                     .WinnerPlayerId == floorWinner.Id,
                 "The PvP win-floor probe needs the seeded attacker to win.");
+            CombatSettlement floorSettlement = winFloor.Events.History
+                .OfType<CombatResolvedEvent>()
+                .Last()
+                .Settlement;
+            Assert(
+                floorSettlement != null &&
+                floorSettlement.Attacker.WinsDelta == 1 &&
+                floorSettlement.Defender.WinsDelta == 0,
+                "A zero-Win loser's settlement must record a clamped 0 Win delta.");
             Assert(
                 floorWinner.Wins == 1 && floorLoser.Wins == 0,
                 "PvP loss must not reduce Wins below zero.");
@@ -4648,7 +4682,7 @@ namespace ProjectArtOfAll.Core.Checks
             // 2) 出售路障 / 铁丝网会在地块上留下陷阱。
             MatchController seller = new MatchController(graph, 20261203UL);
             MatchPlayerState owner = seller.State.CurrentPlayer;
-            List<CardInstance> cards = SeedLoadout(owner, 9100, "roadblock", "barbed_wire+");
+            List<CardInstance> cards = SeedLoadout(owner, 9100, "id022", "id017+");
             seller.Submit(new SellCardCommand(owner.Id, cards[0].Uid));
             Assert(
                 seller.State.Traps.Count == 1 &&
@@ -4672,7 +4706,7 @@ namespace ProjectArtOfAll.Core.Checks
             MatchController stackSeller = new MatchController(graph, 20261205UL);
             MatchPlayerState stackOwner = stackSeller.State.CurrentPlayer;
             List<CardInstance> stackCards =
-                SeedLoadout(stackOwner, 9200, "roadblock", "roadblock");
+                SeedLoadout(stackOwner, 9200, "id022", "id022");
             stackSeller.Submit(new SellCardCommand(stackOwner.Id, stackCards[0].Uid));
             stackSeller.Submit(new SellCardCommand(stackOwner.Id, stackCards[1].Uid));
             Assert(
@@ -4756,7 +4790,7 @@ namespace ProjectArtOfAll.Core.Checks
             // 事件文本覆写：支持分别修改事件标题、描述与选项文案，重置后恢复默认值。
             MatchEventCatalog.ApplyTextOverrides(new Dictionary<string, MatchEventTextOverride>
             {
-                ["expedition"] = new MatchEventTextOverride
+                ["event001"] = new MatchEventTextOverride
                 {
                     Title = "馆藏征集委托",
                     Description = "策展人在环形走廊前招募探险者。",
@@ -4960,8 +4994,8 @@ namespace ProjectArtOfAll.Core.Checks
             MatchController freshAllMatch = LandEvent(MatchEventKind.FreshStart, allPlayersLevelTwo: true);
             Assert(freshAllMatch != null, "Stage-two pool must contain fresh_start.");
             MatchPlayerState freshP0 = freshAllMatch.State.CurrentPlayer;
-            CardInstance freshBagCard = new CardInstance(9810, CardDatabase.Instance.Get("crowbar"));
-            CardInstance freshBattleCard = new CardInstance(9811, CardDatabase.Instance.Get("mineral_water"));
+            CardInstance freshBagCard = new CardInstance(9810, CardDatabase.Instance.Get("id004"));
+            CardInstance freshBattleCard = new CardInstance(9811, CardDatabase.Instance.Get("id023"));
             freshP0.TryAddCard(freshBagCard, equipIfPossible: false);
             freshP0.TryAddCard(freshBattleCard, equipIfPossible: true);
             int vBagBefore = freshBagCard.Value;
@@ -4972,8 +5006,8 @@ namespace ProjectArtOfAll.Core.Checks
 
             MatchController freshLeftMatch = LandEvent(MatchEventKind.FreshStart, allPlayersLevelTwo: true);
             MatchPlayerState freshLeftP0 = freshLeftMatch.State.CurrentPlayer;
-            CardInstance leftBag = new CardInstance(9812, CardDatabase.Instance.Get("crowbar"));
-            CardInstance rightBag = new CardInstance(9813, CardDatabase.Instance.Get("mineral_water"));
+            CardInstance leftBag = new CardInstance(9812, CardDatabase.Instance.Get("id004"));
+            CardInstance rightBag = new CardInstance(9813, CardDatabase.Instance.Get("id023"));
             freshLeftP0.TryAddCard(leftBag, equipIfPossible: false);
             freshLeftP0.TryAddCard(rightBag, equipIfPossible: false);
             int leftBefore = leftBag.Value;
@@ -4986,9 +5020,9 @@ namespace ProjectArtOfAll.Core.Checks
             MatchController artRandomMatch = LandEvent(MatchEventKind.ArtStudio, latePhase: true);
             Assert(artRandomMatch != null, "Stage-three pool must contain art_studio.");
             MatchPlayerState artP0 = artRandomMatch.State.CurrentPlayer;
-            CardInstance artAlready = new CardInstance(9820, CardDatabase.Instance.Get("crowbar+"));
-            CardInstance artC1 = new CardInstance(9821, CardDatabase.Instance.Get("lighter"));
-            CardInstance artC2 = new CardInstance(9822, CardDatabase.Instance.Get("mineral_water"));
+            CardInstance artAlready = new CardInstance(9820, CardDatabase.Instance.Get("id004+"));
+            CardInstance artC1 = new CardInstance(9821, CardDatabase.Instance.Get("id014"));
+            CardInstance artC2 = new CardInstance(9822, CardDatabase.Instance.Get("id023"));
             artP0.TryAddCard(artAlready, equipIfPossible: false);
             artP0.TryAddCard(artC1, equipIfPossible: false);
             artP0.TryAddCard(artC2, equipIfPossible: true);
@@ -4999,8 +5033,8 @@ namespace ProjectArtOfAll.Core.Checks
             MatchController artLeftMatch = LandEvent(MatchEventKind.ArtStudio, latePhase: true);
             MatchPlayerState artLeftP0 = artLeftMatch.State.CurrentPlayer;
             artLeftP0.Shards = 15;
-            CardInstance leftUpgraded = new CardInstance(9823, CardDatabase.Instance.Get("crowbar+"));
-            CardInstance secondUpgradable = new CardInstance(9824, CardDatabase.Instance.Get("lighter"));
+            CardInstance leftUpgraded = new CardInstance(9823, CardDatabase.Instance.Get("id004+"));
+            CardInstance secondUpgradable = new CardInstance(9824, CardDatabase.Instance.Get("id014"));
             artLeftP0.TryAddCard(leftUpgraded, equipIfPossible: false);
             artLeftP0.TryAddCard(secondUpgradable, equipIfPossible: false);
             artLeftMatch.Submit(new EventChoiceCommand(artLeftP0.Id, 1));
@@ -5010,9 +5044,9 @@ namespace ProjectArtOfAll.Core.Checks
             MatchController artAllMatch = LandEvent(MatchEventKind.ArtStudio, latePhase: true);
             MatchPlayerState artAllP0 = artAllMatch.State.CurrentPlayer;
             artAllP0.Shards = 35;
-            CardInstance all1 = new CardInstance(9825, CardDatabase.Instance.Get("crowbar"));
-            CardInstance all2 = new CardInstance(9826, CardDatabase.Instance.Get("lighter"));
-            CardInstance allNoUpgrade = new CardInstance(9827, CardDatabase.Instance.Get("loose_change"));
+            CardInstance all1 = new CardInstance(9825, CardDatabase.Instance.Get("id004"));
+            CardInstance all2 = new CardInstance(9826, CardDatabase.Instance.Get("id014"));
+            CardInstance allNoUpgrade = new CardInstance(9827, CardDatabase.Instance.Get("id064"));
             artAllP0.TryAddCard(all1, equipIfPossible: false);
             artAllP0.TryAddCard(all2, equipIfPossible: true);
             artAllP0.TryAddCard(allNoUpgrade, equipIfPossible: false);
@@ -5067,7 +5101,7 @@ namespace ProjectArtOfAll.Core.Checks
                 }
                 else if (x == 2)
                 {
-                    Assert(gambler.BagCards.Count(c => c.Definition.Id == "loose_change") == mult,
+                    Assert(gambler.BagCards.Count(c => c.Definition.Id == "id064") == mult,
                         $"豪赌 x=2 must grant {mult} 镀银铜币.");
                     sawLooseChange = true;
                 }
@@ -5097,11 +5131,11 @@ namespace ProjectArtOfAll.Core.Checks
             SeedLoadout(
                 killer,
                 9950,
-                "placeholder_3",
-                "fireman_axe");
+                "id043",
+                "id005");
             victim.CurrentNode = 1;
             killer.Wins = 1;
-            victim.Wins = 1;
+            victim.Wins = 2;
             killer.Shards = 0;
             victim.Shards = 20;
             killTimeDuel.State.StartKillTime(3);
@@ -5120,6 +5154,18 @@ namespace ProjectArtOfAll.Core.Checks
             Assert(
                 killer.Shards == 5 && victim.Shards == 15,
                 "Kill time must steal the loser's level ×5 shards.");
+            CombatSettlement killTimeSettlement = killTimeCombat.Settlement;
+            Assert(
+                killTimeSettlement != null &&
+                killTimeSettlement.IsKillTime &&
+                killTimeSettlement.KillTimeSteal == 5,
+                "Kill-time settlement must record the steal amount.");
+            Assert(
+                killTimeSettlement.Attacker.WinsDelta == 2 &&
+                killTimeSettlement.Defender.WinsDelta == -2 &&
+                killTimeSettlement.Attacker.ShardsDelta == 5 &&
+                killTimeSettlement.Defender.ShardsDelta == -5,
+                "Kill-time settlement must record ±2 Wins and ±5 Shards.");
 
             // 瘟疫表征的战斗后转化：只转背包里的 1c 牌。
             MapGraph monsterGraph = MapGraph.Create(
@@ -5139,7 +5185,7 @@ namespace ProjectArtOfAll.Core.Checks
                 CardDatabase.Instance.Get(MatchEventCatalog.BiovirusCardId));
             CardInstance oneCost = new CardInstance(
                 9901,
-                CardDatabase.Instance.Get("crowbar"));
+                CardDatabase.Instance.Get("id004"));
             Assert(infectedOwner.TryAddCard(virus, equipIfPossible: false),
                 "The biovirus transform fixture must fit.");
             Assert(infectedOwner.TryAddCard(oneCost, equipIfPossible: false),
@@ -5187,14 +5233,14 @@ namespace ProjectArtOfAll.Core.Checks
             Assert(
                 mother.HasTag(CardTag.Event) &&
                 mother.Auras.Any(aura => aura.Stat == AuraStat.MaxHealthPerPoison && aura.Amount == 15) &&
-                catalog.Get("mother+").Auras.Any(aura => aura.Stat == AuraStat.MaxHealthPerPoison && aura.Amount == 20) &&
+                catalog.Get("id054+").Auras.Any(aura => aura.Stat == AuraStat.MaxHealthPerPoison && aura.Amount == 20) &&
                 mother.CannotSell,
                 "母体 must expose 15/20 max health per poison and be unsellable.");
             Assert(
                 biovirus.HasTag(CardTag.Event) &&
                 biovirus.HasTag(CardTag.Disease) &&
                 biovirus.ActiveEffects.Count == 2 &&
-                catalog.Get("biovirus+") != null &&
+                catalog.Get("id053+") != null &&
                 biovirus.CannotSell,
                 "瘟疫表征 must poison both sides (1d4/1d6) and be unsellable.");
 
@@ -5205,7 +5251,7 @@ namespace ProjectArtOfAll.Core.Checks
                         0, 5, new[] { weaponInstance }, maxHealth: 5000, wins: 5),
                     new CombatantSnapshot(
                         1, 5,
-                        new[] { new CardInstance(9401, catalog.Get("car_door")) },
+                        new[] { new CardInstance(9401, catalog.Get("id006")) },
                         maxHealth: 5000)),
                 80UL);
             CombatCardRuntime weaponRuntime = weaponSimulation.Left.Cards[0];
@@ -5239,7 +5285,7 @@ namespace ProjectArtOfAll.Core.Checks
                     new CombatantSnapshot(
                         1,
                         1,
-                        new[] { new CardInstance(9412, catalog.Get("car_door")) },
+                        new[] { new CardInstance(9412, catalog.Get("id006")) },
                         maxHealth: 100)),
                 81UL);
             for (int tick = 0; tick < 300 && !motherSimulation.IsFinished; tick++)
@@ -5267,7 +5313,7 @@ namespace ProjectArtOfAll.Core.Checks
                     new CombatantSnapshot(
                         1,
                         3,
-                        new[] { new CardInstance(9421, catalog.Get("car_door")) },
+                        new[] { new CardInstance(9421, catalog.Get("id006")) },
                         maxHealth: 5000)),
                 82UL);
             for (int tick = 0; tick < 240 && !biovirusSimulation.IsFinished; tick++)
@@ -5296,7 +5342,7 @@ namespace ProjectArtOfAll.Core.Checks
         /// </summary>
         private static void CheckCombatBonus()
         {
-            CardDefinition crowbar = CardDatabase.Instance.Get("crowbar");
+            CardDefinition crowbar = CardDatabase.Instance.Get("id004");
             CombatBonus bonus = new CombatBonus(50, 2, 3);
             int maxHealth = BattleConfig.GetMaxHealth(1);
 
@@ -6399,7 +6445,7 @@ namespace ProjectArtOfAll.Core.Checks
             hero.Norma = NormaType.Shard;
             hero.Shards = NormaRules.GetThreshold(5, NormaType.Shard);
             Assert(
-                hero.TryAddCard(new CardInstance(9901, CardDatabase.Instance.Get("crowbar")), equipIfPossible: true),
+                hero.TryAddCard(new CardInstance(9901, CardDatabase.Instance.Get("id004")), equipIfPossible: true),
                 "Hero must equip crowbar.");
 
             // Walk onto own Home (node 0 after full loop or arrive at node 2? Let's land on Home node 2 -> hero upgrades Lv.6 on Home!).
@@ -6447,6 +6493,12 @@ namespace ProjectArtOfAll.Core.Checks
 
             Assert(combat != null && combat.Result != null, "Endgame Boss combat must resolve.");
             Assert(combat.Result.IsEndgameAnomaly, "CombatResult must flag IsEndgameAnomaly.");
+            Assert(
+                combat.Settlement != null &&
+                combat.Settlement.IsEndgame &&
+                combat.Settlement.WinnerPlayerId == hero.Id &&
+                combat.Settlement.EndgameDamage == combat.Result.RightDamageTaken,
+                "Endgame settlement must record the final winner and damage dealt to ???.");
             Assert(combat.Result.WinnerPlayerId == hero.Id,
                 "Lv.6 player wins Endgame Boss battle even if knocked out within 40s.");
             Assert(combat.Result.EndSecond <= 40,
@@ -6483,14 +6535,14 @@ namespace ProjectArtOfAll.Core.Checks
             CardDatabase db = CardDatabase.Instance;
             string[] bossIds =
             {
-                "boss_echo_ring",
-                "boss_primal_black_staff",
-                "boss_page_left_wing",
-                "boss_thorns_crown",
-                "boss_external_brain",
-                "boss_leaf_right_wing",
-                "boss_white_codex",
-                "boss_king_ring"
+                "id1001",
+                "id1002",
+                "id1003",
+                "id1004",
+                "id1005",
+                "id1006",
+                "id1007",
+                "id1008"
             };
 
             foreach (string id in bossIds)
@@ -6502,13 +6554,13 @@ namespace ProjectArtOfAll.Core.Checks
                 Assert(!string.IsNullOrEmpty(CardDesignText.Intro(def)), $"{id} must define its quote intro.");
             }
 
-            Assert(db.Get("boss_thorns_crown").SlotSize == 2 && db.Get("boss_external_brain").SlotSize == 2,
+            Assert(db.Get("id1004").SlotSize == 2 && db.Get("id1005").SlotSize == 2,
                 "荆棘冠 and 外置脑 must both occupy 2c.");
 
             // 1) Test 君王之戒 (5s HP immunity while allowing shield damage + debuffs) and 书页左翼 (>50 shield applies random Poison/Burn)
-            CardInstance kingRing = new CardInstance(1, db.Get("boss_king_ring"));
-            CardInstance leftWing = new CardInstance(2, db.Get("boss_page_left_wing"));
-            CardInstance crowbar = new CardInstance(3, db.Get("crowbar")); // 3s CD, 1d6 dmg
+            CardInstance kingRing = new CardInstance(1, db.Get("id1008"));
+            CardInstance leftWing = new CardInstance(2, db.Get("id1003"));
+            CardInstance crowbar = new CardInstance(3, db.Get("id004")); // 3s CD, 1d6 dmg
             CombatantSnapshot heroSnap = new CombatantSnapshot(0, 6, new[] { crowbar }, maxHealth: 200);
             CombatantSnapshot bossImmuneSnap = new CombatantSnapshot(
                 1000, 6, new[] { leftWing, kingRing },
@@ -6526,12 +6578,12 @@ namespace ProjectArtOfAll.Core.Checks
                 "书页左翼 must inflict Poison or Burn when Boss has Shield > 50 and takes damage.");
 
             // 2) Test 原初黑仗 (true damage ignoring shield + slows all enemy cards 1s on enemy attack) & 洁白法典 (every 3s slow doubles debuffs)
-            CardInstance cardDoor = new CardInstance(10, db.Get("car_door")); // 4s CD, shield
-            CardInstance enemyAxe1 = new CardInstance(11, db.Get("crowbar"));
-            CardInstance enemyAxe2 = new CardInstance(12, db.Get("crowbar"));
-            CardInstance enemyAxe3 = new CardInstance(13, db.Get("crowbar"));
-            CardInstance staff = new CardInstance(14, db.Get("boss_primal_black_staff"));
-            CardInstance codex = new CardInstance(15, db.Get("boss_white_codex"));
+            CardInstance cardDoor = new CardInstance(10, db.Get("id006")); // 4s CD, shield
+            CardInstance enemyAxe1 = new CardInstance(11, db.Get("id004"));
+            CardInstance enemyAxe2 = new CardInstance(12, db.Get("id004"));
+            CardInstance enemyAxe3 = new CardInstance(13, db.Get("id004"));
+            CardInstance staff = new CardInstance(14, db.Get("id1002"));
+            CardInstance codex = new CardInstance(15, db.Get("id1007"));
             CombatantSnapshot pSnap = new CombatantSnapshot(
                 0, 6, new[] { enemyAxe1, enemyAxe2, enemyAxe3, cardDoor },
                 maxHealth: 400, bonus: new CombatBonus(shieldPercent: 50, damageBonus: 0, blockBonus: 0));
@@ -6557,10 +6609,10 @@ namespace ProjectArtOfAll.Core.Checks
                 "原初黑仗 + 洁白法典 must slow all enemy cards and double debuffs on 3s accumulated slow.");
 
             // 2b) Test 回响之戒 (>800 HP heals 50 on enemy cast, <800 HP heals 25 on damage taken) and 君王之戒 (<100 HP -50% damage)
-            CardInstance echoRing = new CardInstance(16, db.Get("boss_echo_ring"));
+            CardInstance echoRing = new CardInstance(16, db.Get("id1001"));
             CombatSimulation simEchoAbove = new CombatSimulation(
                 new BattleSnapshot(
-                    new CombatantSnapshot(0, 6, new[] { new CardInstance(17, db.Get("crowbar")) }, maxHealth: 200),
+                    new CombatantSnapshot(0, 6, new[] { new CardInstance(17, db.Get("id004")) }, maxHealth: 200),
                     new CombatantSnapshot(1006, 6, new[] { echoRing }, maxHealth: 1000)),
                 203UL);
             simEchoAbove.Right.Health = 850;
@@ -6574,7 +6626,7 @@ namespace ProjectArtOfAll.Core.Checks
 
             CombatSimulation simEchoBelow = new CombatSimulation(
                 new BattleSnapshot(
-                    new CombatantSnapshot(0, 6, new[] { new CardInstance(18, db.Get("fireman_axe")) }, maxHealth: 200),
+                    new CombatantSnapshot(0, 6, new[] { new CardInstance(18, db.Get("id005")) }, maxHealth: 200),
                     new CombatantSnapshot(1007, 6, new[] { echoRing }, maxHealth: 1000)),
                 204UL);
             simEchoBelow.Right.Health = 700;
@@ -6585,7 +6637,7 @@ namespace ProjectArtOfAll.Core.Checks
             CombatSimulation simLowDr = new CombatSimulation(
                 new BattleSnapshot(
                     new CombatantSnapshot(0, 6, Array.Empty<CardInstance>(), maxHealth: 200),
-                    new CombatantSnapshot(1008, 6, new[] { new CardInstance(19, db.Get("boss_king_ring")) }, maxHealth: 1000)),
+                    new CombatantSnapshot(1008, 6, new[] { new CardInstance(19, db.Get("id1008")) }, maxHealth: 1000)),
                 205UL);
             simLowDr.Right.Health = 80;
             for (int t = 0; t < 305; t++)
@@ -6598,10 +6650,10 @@ namespace ProjectArtOfAll.Core.Checks
                 "君王之戒 must reduce incoming damage by 50% when HP < 100 (80 - 20 = 60).");
 
             // 3) Test 树叶右翼 doubles one active implemented debuff
-            CardInstance leafWing = new CardInstance(20, db.Get("boss_leaf_right_wing"));
+            CardInstance leafWing = new CardInstance(20, db.Get("id1006"));
             CombatSimulation sim3 = new CombatSimulation(
                 new BattleSnapshot(
-                    new CombatantSnapshot(0, 6, new[] { new CardInstance(21, db.Get("crowbar")) }, maxHealth: 300),
+                    new CombatantSnapshot(0, 6, new[] { new CardInstance(21, db.Get("id004")) }, maxHealth: 300),
                     new CombatantSnapshot(1002, 6, new[] { leafWing }, maxHealth: 1000)),
                 303UL);
             sim3.ApplyPoison(sim3.Left, 10);
@@ -6613,11 +6665,11 @@ namespace ProjectArtOfAll.Core.Checks
             Assert(sim3.Left.Poison == 20, "树叶右翼 must double enemy Poison layers at 3s.");
 
             // 4) Test 荆棘冠 revive (3s pause, restores full HP, NO shield, clears debuffs, resets CDs, replaces with 外置脑) + 40s active timeout
-            CardInstance crown = new CardInstance(30, db.Get("boss_thorns_crown"));
-            CardInstance longWeapon = new CardInstance(31, db.Get("boss_primal_black_staff"));
+            CardInstance crown = new CardInstance(30, db.Get("id1004"));
+            CardInstance longWeapon = new CardInstance(31, db.Get("id1002"));
             CombatSimulation sim4 = new CombatSimulation(
                 new BattleSnapshot(
-                    new CombatantSnapshot(0, 6, new[] { new CardInstance(32, db.Get("chainsaw")) }, maxHealth: 5000),
+                    new CombatantSnapshot(0, 6, new[] { new CardInstance(32, db.Get("id045")) }, maxHealth: 5000),
                     new CombatantSnapshot(1003, 6, new[] { longWeapon, crown }, maxHealth: 100, initialShield: 0, isEndgameAnomaly: true)),
                 404UL);
             sim4.ApplyPoison(sim4.Right, 8);
@@ -6628,7 +6680,7 @@ namespace ProjectArtOfAll.Core.Checks
                 "荆棘冠 must emit CombatReviveStartedEvent and CombatReviveCompletedEvent on first 0 HP.");
             Assert(revEnd.Tick - revStart.Tick == 180,
                 "Revive animation pause must span exactly 180 ticks (3.0s).");
-            Assert(revEnd.NewCardId == "boss_external_brain",
+            Assert(revEnd.NewCardId == "id1005",
                 "荆棘冠 must transform into boss_external_brain after revive.");
             Assert(revEnd.RestoredHealth == 100,
                 "Revive must restore full max health.");
@@ -6654,7 +6706,7 @@ namespace ProjectArtOfAll.Core.Checks
             // 6) Verify full 7-card EndgameAnomaly roster runs cleanly
             CombatSimulation simRoster = new CombatSimulation(
                 new BattleSnapshot(
-                    new CombatantSnapshot(0, 6, new[] { new CardInstance(40, db.Get("crowbar")) }, maxHealth: 350),
+                    new CombatantSnapshot(0, 6, new[] { new CardInstance(40, db.Get("id004")) }, maxHealth: 350),
                     new CombatantSnapshot(
                         1005,
                         MonsterRoster.EndgameAnomaly.LoadoutLevel,
@@ -6688,20 +6740,20 @@ namespace ProjectArtOfAll.Core.Checks
 
             // Play a couple of turns and enrich state: cards, permanent growth, traps, battle modifiers, shards/wins.
             MatchPlayerState p0 = original.State.Players[0];
-            original.Submit(new GrantCardCommand(p0.Id, "crowbar"));
-            CardInstance crowbar = p0.OwnedCards.First(c => c.Definition.BaseId == "crowbar");
+            original.Submit(new GrantCardCommand(p0.Id, "id004"));
+            CardInstance crowbar = p0.OwnedCards.First(c => c.Definition.BaseId == "id004");
             if (!p0.IsEquipped(crowbar))
             {
                 original.Submit(new EquipCardCommand(p0.Id, crowbar.Uid));
             }
 
-            original.Submit(new GrantCardCommand(p0.Id, "barbed_wire"));
+            original.Submit(new GrantCardCommand(p0.Id, "id017"));
             CardInstance barbedWire = p0.OwnedCards.First(c => c.Definition.BaseId == BoardTrapCatalog.BarbedWireId);
             original.Submit(new SellCardCommand(p0.Id, barbedWire.Uid));
             Assert(original.State.Traps.Count == 1, "Selling barbed_wire must place a BoardTrap.");
 
-            original.Submit(new GrantCardCommand(p0.Id, "crowbar")); // Fusion upgrade to crowbar+
-            CardInstance upgradedCrowbar = p0.BattleCards.First(c => c.Definition.Id == "crowbar+");
+            original.Submit(new GrantCardCommand(p0.Id, "id004")); // Fusion upgrade to crowbar+
+            CardInstance upgradedCrowbar = p0.BattleCards.First(c => c.Definition.Id == "id004+");
             upgradedCrowbar.ModifyValue(3);
             upgradedCrowbar.PermanentDiceModifier = 2;
             upgradedCrowbar.PermanentDiceCountBonus = 1;
@@ -6772,7 +6824,7 @@ namespace ProjectArtOfAll.Core.Checks
             Assert(restoredP0.BattleModifiers.Count == 1 && restoredP0.BattleModifiers[0].ShieldPercent == 15,
                 "Restored BattleModifier must be preserved.");
 
-            CardInstance restoredCrowbar = restoredP0.BattleCards.First(c => c.Definition.Id == "crowbar+");
+            CardInstance restoredCrowbar = restoredP0.BattleCards.First(c => c.Definition.Id == "id004+");
             Assert(restoredCrowbar.ValueBonus == 3 &&
                    restoredCrowbar.PermanentDiceModifier == 2 &&
                    restoredCrowbar.PermanentDiceCountBonus == 1 &&
@@ -6850,9 +6902,9 @@ namespace ProjectArtOfAll.Core.Checks
             mirrorHero.Norma = NormaType.Shard;
             mirrorHero.Shards = NormaRules.GetThreshold(5, NormaType.Shard);
 
-            Assert(hero.TryAddCard(new CardInstance(9901, CardDatabase.Instance.Get("crowbar")), equipIfPossible: true),
+            Assert(hero.TryAddCard(new CardInstance(9901, CardDatabase.Instance.Get("id004")), equipIfPossible: true),
                 "Hero must equip crowbar.");
-            Assert(mirrorHero.TryAddCard(new CardInstance(9901, CardDatabase.Instance.Get("crowbar")), equipIfPossible: true),
+            Assert(mirrorHero.TryAddCard(new CardInstance(9901, CardDatabase.Instance.Get("id004")), equipIfPossible: true),
                 "Mirror hero must equip crowbar.");
 
             // Land on Home node 4 and immediately upgrade to Level 6.
@@ -6916,11 +6968,11 @@ namespace ProjectArtOfAll.Core.Checks
             MatchPlayerState p0 = territoryMatch.State.Players[0];
             MatchPlayerState p1 = territoryMatch.State.Players[1];
             MatchPlayerState p2 = territoryMatch.State.Players[2];
-            CardInstance ptCard = new CardInstance(9801, catalog.Get("private_territory"));
+            CardInstance ptCard = new CardInstance(9801, catalog.Get("id074"));
             Assert(p0.TryAddCard(ptCard, equipIfPossible: true), "私人领土 must equip cleanly.");
             int roundPlaced = territoryMatch.State.RoundNumber;
             // 用开发指令进一次小怪战斗后看是否成长，但为了稳定直接对 P0 vs P1 用 ResolveReadyCards 不受随机胜负干扰：
-            CardInstance ptCombatOnly = new CardInstance(9802, catalog.Get("private_territory"));
+            CardInstance ptCombatOnly = new CardInstance(9802, catalog.Get("id074"));
             CombatSimulation ptSim = new CombatSimulation(
                 new BattleSnapshot(
                     new CombatantSnapshot(0, 1, new[] { ptCombatOnly }, maxHealth: 200),
@@ -6990,7 +7042,7 @@ namespace ProjectArtOfAll.Core.Checks
                 "私人领土 trap must expire once 3 big rounds elapse.");
 
             // 私人领土+ 应放置持续 5 回合的陷阱。
-            CardInstance ptPlus = new CardInstance(9803, catalog.Get("private_territory+"));
+            CardInstance ptPlus = new CardInstance(9803, catalog.Get("id074+"));
             MatchController ptPlusMatch = new MatchController(graph, 77002UL);
             MatchPlayerState ptPlusOwner = ptPlusMatch.State.CurrentPlayer;
             ptPlusMatch.State.CurrentPlayer.TryAddCard(ptPlus, equipIfPossible: false);
@@ -7000,10 +7052,10 @@ namespace ProjectArtOfAll.Core.Checks
                 "私人领土+ must place a 5-round trap.");
 
             // 2) 恶龙：相邻价值临时计入，每 5 价值 +1 多重释放。
-            CardInstance leftNeighbor = new CardInstance(9810, catalog.Get("blade")); // 2c -> val 4? Let's use 3c val 4 cards!
-            CardInstance filler3a = new CardInstance(9811, catalog.Get("pay_to_win_arcade")); // 3c, val 4
-            CardInstance dragonCard = new CardInstance(9812, catalog.Get("dragon")); // 2c, val 2
-            CardInstance filler3b = new CardInstance(9813, catalog.Get("black_market")); // 3c, val 4
+            CardInstance leftNeighbor = new CardInstance(9810, catalog.Get("id031")); // 2c -> val 4? Let's use 3c val 4 cards!
+            CardInstance filler3a = new CardInstance(9811, catalog.Get("id065")); // 3c, val 4
+            CardInstance dragonCard = new CardInstance(9812, catalog.Get("id075")); // 2c, val 2
+            CardInstance filler3b = new CardInstance(9813, catalog.Get("id060")); // 3c, val 4
             // 仅凭自身 (val 2) 无法触发 +1 多重释放：
             Assert(LoadoutPreview.BonusDice(new[] { dragonCard }, 0) == 0,
                 "Standalone 恶龙 (value 2) must have 0 bonus MultiCast.");
@@ -7026,11 +7078,11 @@ namespace ProjectArtOfAll.Core.Checks
                 $"恶龙 with 10 combat value must cast 3 times (1 + 2 MultiCast) at 8s, got {dragonCasts}.");
 
             // 3) 好运骰 (luckydie)：新藏品、无消耗品 Tag、文案带“消耗品”、出售后仅下次战斗外掷骰 +5 修正。
-            CardDefinition newLuckyDef = catalog.Get("luckydie");
+            CardDefinition newLuckyDef = catalog.Get("id076");
             Assert(newLuckyDef.SlotSize == 2 &&
                    newLuckyDef.HasTag(CardTag.Mascot) &&
                    CardText.Description(newLuckyDef).Contains("消耗品") &&
-                   catalog.Get("lucky_die").Id == "lucky_die",
+                   catalog.Get("id057").Id == "id057",
                 "luckydie must coexist with lucky_die as a 2c Mascot with consumable description.");
             MatchController luckyMatch = new MatchController(graph, 77003UL);
             MatchPlayerState luckyPlayer = luckyMatch.State.CurrentPlayer;
@@ -7049,7 +7101,7 @@ namespace ProjectArtOfAll.Core.Checks
                 "First non-combat roll after selling luckydie must apply +5 (clamped at 6) and consume it.");
 
             // 4) 圣盾系统：每次使用在本场战斗中掷骰数翻倍（1 -> 2 -> 4 -> 8）。
-            CardInstance aegisCard = new CardInstance(9830, catalog.Get("aegis_system"));
+            CardInstance aegisCard = new CardInstance(9830, catalog.Get("id077"));
             CombatSimulation aegisSim = new CombatSimulation(
                 new BattleSnapshot(
                     new CombatantSnapshot(0, 1, new[] { aegisCard }, maxHealth: 500),
@@ -7071,10 +7123,10 @@ namespace ProjectArtOfAll.Core.Checks
             MatchController mpMatch = new MatchController(graph, 77004UL);
             MatchPlayerState mpOwner = mpMatch.State.CurrentPlayer;
             mpOwner.Level = 5;
-            CardInstance mpCard = new CardInstance(9840, catalog.Get("million_pounds")); // 2c, val 2, battle
-            CardInstance rightTarget = new CardInstance(9841, catalog.Get("titan")); // 3c, val 4, 25s
-            CardInstance bagWealth1 = new CardInstance(9842, catalog.Get("black_market")); // val 4
-            CardInstance bagWealth2 = new CardInstance(9843, catalog.Get("production_line")); // val 4
+            CardInstance mpCard = new CardInstance(9840, catalog.Get("id078")); // 2c, val 2, battle
+            CardInstance rightTarget = new CardInstance(9841, catalog.Get("id048")); // 3c, val 4, 25s
+            CardInstance bagWealth1 = new CardInstance(9842, catalog.Get("id060")); // val 4
+            CardInstance bagWealth2 = new CardInstance(9843, catalog.Get("id059")); // val 4
             bagWealth2.ModifyValue(16); // val 20 -> total owned = 2 + 4 + 4 + 20 = 30g!
             Assert(mpOwner.TryAddCard(mpCard, equipIfPossible: true) &&
                    mpOwner.TryAddCard(rightTarget, equipIfPossible: true) &&
@@ -7107,8 +7159,8 @@ namespace ProjectArtOfAll.Core.Checks
                 "百万英镑 must charge right-adjacent treasure by 2s.");
 
             // 6) 不屈之证：致命伤害时摧毁自身并恢复 25% / 50% 最大生命。
-            CardInstance unyielding = new CardInstance(9850, catalog.Get("unyielding_token"));
-            CardInstance enemyAxe = new CardInstance(9851, catalog.Get("fireman_axe")); // 1d20, 4s
+            CardInstance unyielding = new CardInstance(9850, catalog.Get("id079"));
+            CardInstance enemyAxe = new CardInstance(9851, catalog.Get("id005")); // 1d20, 4s
             CombatSimulation fatalSim = new CombatSimulation(
                 new BattleSnapshot(
                     new CombatantSnapshot(0, 1, new[] { unyielding }, maxHealth: 100),
@@ -7125,7 +7177,7 @@ namespace ProjectArtOfAll.Core.Checks
                    fatalSim.Left.Health == 25,
                 $"不屈之证 must destroy self on lethal damage and restore 25% HP (hp={fatalSim.Left.Health}).");
 
-            CardInstance unyieldingPlus = new CardInstance(9852, catalog.Get("unyielding_token+"));
+            CardInstance unyieldingPlus = new CardInstance(9852, catalog.Get("id079+"));
             CombatSimulation fatalPlusSim = new CombatSimulation(
                 new BattleSnapshot(
                     new CombatantSnapshot(0, 1, new[] { unyieldingPlus }, maxHealth: 120),
@@ -7140,9 +7192,9 @@ namespace ProjectArtOfAll.Core.Checks
                 $"不屈之证+ must restore 50% of 120 = 60 HP (got {fatalPlusSim.Left.Health}).");
 
             // 7) 超级修复：任一珍宝被摧毁时自身 +5 伤害修正；主动修复 1 张己方被摧毁的珍宝并造成 1d50 伤害。
-            CardInstance repairCard = new CardInstance(9860, catalog.Get("super_repair")); // 3c, 6s
-            CardInstance molotovAlly = new CardInstance(9861, catalog.Get("molotov")); // 1c, 6s -> Casts slightly after repair at same col? Put molotov in col 0, super_repair at col 1!
-            CardInstance enemyMolotov = new CardInstance(9862, catalog.Get("molotov")); // Also destroys itself!
+            CardInstance repairCard = new CardInstance(9860, catalog.Get("id080")); // 3c, 6s
+            CardInstance molotovAlly = new CardInstance(9861, catalog.Get("id013")); // 1c, 6s -> Casts slightly after repair at same col? Put molotov in col 0, super_repair at col 1!
+            CardInstance enemyMolotov = new CardInstance(9862, catalog.Get("id013")); // Also destroys itself!
             CombatSimulation repairSim = new CombatSimulation(
                 new BattleSnapshot(
                     new CombatantSnapshot(0, 5, new[] { molotovAlly, repairCard }, maxHealth: 1000),
