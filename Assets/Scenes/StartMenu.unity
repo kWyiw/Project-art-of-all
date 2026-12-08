@@ -15860,7 +15860,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 1
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "Build-\u03B1-0.0.5-20261208"
+  m_Text: "Build-\u03B1-0.0.5.1-20261208"
 --- !u!222 &248640343
 CanvasRenderer:
   m_ObjectHideFlags: 0
