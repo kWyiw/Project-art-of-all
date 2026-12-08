@@ -509,4 +509,55 @@ namespace ProjectArtOfAll.Core.Match
         public int FinalRoll { get; }
         public string Summary { get; }
     }
+
+    /// <summary>「空赌桌」的结构化结果，供结果弹窗展示支付、奖励、铜钱与跳过回合。</summary>
+    public sealed class HighStakesOutcomeEvent : GameEvent
+    {
+        public HighStakesOutcomeEvent(
+            int playerId,
+            string eventId,
+            string eventTitle,
+            string optionLabel,
+            int optionIndex,
+            int rawRoll,
+            int appliedModifier,
+            int finalRoll,
+            int shardCost,
+            int winsCost,
+            int rewardShards,
+            int rewardWins,
+            int cardsGranted,
+            int skipTurnsAdded)
+        {
+            PlayerId = playerId;
+            EventId = eventId ?? string.Empty;
+            EventTitle = eventTitle ?? string.Empty;
+            OptionLabel = optionLabel ?? string.Empty;
+            OptionIndex = optionIndex;
+            RawRoll = rawRoll;
+            AppliedModifier = appliedModifier;
+            FinalRoll = finalRoll;
+            ShardCost = shardCost;
+            WinsCost = winsCost;
+            RewardShards = rewardShards;
+            RewardWins = rewardWins;
+            CardsGranted = cardsGranted;
+            SkipTurnsAdded = skipTurnsAdded;
+        }
+
+        public int PlayerId { get; }
+        public string EventId { get; }
+        public string EventTitle { get; }
+        public string OptionLabel { get; }
+        public int OptionIndex { get; }
+        public int RawRoll { get; }
+        public int AppliedModifier { get; }
+        public int FinalRoll { get; }
+        public int ShardCost { get; }
+        public int WinsCost { get; }
+        public int RewardShards { get; }
+        public int RewardWins { get; }
+        public int CardsGranted { get; }
+        public int SkipTurnsAdded { get; }
+    }
 }

@@ -48,7 +48,7 @@ namespace ProjectArtOfAll.Core.Match
         }
 
         /// <summary>
-        /// 核对玩家当前持有的碎片（C）或胜场（P）是否其中任一达到本级升级所需数量。
+        /// 核对玩家当前持有的碎片（G）或胜场（P）是否其中任一达到本级升级所需数量。
         /// </summary>
         public static bool MeetsUpgradeRequirements(int level, int shards, int wins)
         {

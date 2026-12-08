@@ -207,7 +207,7 @@ namespace ProjectArtOfAll.Core.Match
             return false;
         }
 
-        /// <summary>占位符A1：每次停在事件地块获得的碎片（基础 4g / 升级 6g，多张叠加）。</summary>
+        /// <summary>占位符A1：每次停在事件地块获得的碎片（基础 4 碎片 / 升级 6 碎片，多张叠加）。</summary>
         public static int EventStopShards(MatchPlayerState player)
         {
             if (player == null)

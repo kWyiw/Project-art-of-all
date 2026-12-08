@@ -172,6 +172,25 @@ namespace ProjectArtOfAll.Board
             }
         }
 
+        /// <summary>
+        /// 指针已经抬起但 EndDrag 没送达（被弹窗/焦点切换吃掉）时兜底取消拖拽，
+        /// 避免卡槽带永久停留在拖拽态、后续吸附全部失效。
+        /// </summary>
+        internal void TickDragSafety()
+        {
+            if (dragging == null)
+            {
+                return;
+            }
+
+            if (Input.GetMouseButton(0) || Input.touchCount > 0)
+            {
+                return;
+            }
+
+            CancelActiveDrag();
+        }
+
         private CardBandController(BoardGameplayController gameplay, RectTransform root, Font font)
         {
             this.gameplay = gameplay;
@@ -203,8 +222,8 @@ namespace ProjectArtOfAll.Board
             handleButton.transition = Selectable.Transition.None;
             handleButton.onClick.AddListener(ToggleCollapsed);
 
-            bagLabel = CreateRowLabel(root, "背包");
-            battleLabel = CreateRowLabel(root, "战斗");
+            bagLabel = CreateRowLabel(root, "预备栏");
+            battleLabel = CreateRowLabel(root, "装配栏");
             battleCapacityLabel = CreateRowCaption(root, "能力");
             bagRow = CreateRow(root, "Bag");
             battleRow = CreateRow(root, "Battle");
@@ -1830,6 +1849,18 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
+            IReadOnlyList<CardSlot> rowSlots = handler.InBattle
+                ? (isCombatMode && combatOverrideSlots != null ? combatOverrideSlots : battleSlots)
+                : bagSlots;
+            int ownerWins = isCombatMode
+                ? combatOverrideWins
+                : (lastPlayer != null ? lastPlayer.Wins : 0);
+            int ownerRegeneration = isCombatMode ? combatOwnerRegeneration : 0;
+            CardText.CardModifierContext modifiers = handler.InBattle
+                ? CardText.CardModifierContext.FromLoadout(
+                    handler.Card, rowSlots, ownerWins, ownerRegeneration)
+                : CardText.CardModifierContext.FromInstance(handler.Card);
+
             CardTooltipHost.Toggle(
                 CardTooltipHost.CanvasRect(root),
                 font,
@@ -1842,7 +1873,8 @@ namespace ProjectArtOfAll.Board
                 anchor: handler.gameObject,
                 ownedTotalValue: lastPlayer != null
                     ? lastPlayer.OwnedTotalCardValue()
-                    : (int?)null);
+                    : (int?)null,
+                modifiers: modifiers);
         }
 
         public void HideTooltip()
@@ -2300,6 +2332,7 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
+            owner.TickDragSafety();
             owner.TickDrawerAnimation();
             owner.TickCombatTransition();
             if (Screen.width == lastWidth && Screen.height == lastHeight)

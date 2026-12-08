@@ -44,6 +44,21 @@ namespace ProjectArtOfAll.Net
 
         private int seq;
         private bool disposed;
+        private bool presentationLocked;
+        private int presentationTurnNumber = -1;
+        private int presentationPlayerId = -1;
+        private float presentationLockDeadline;
+        private readonly HashSet<int> presentationExpectedAckSeats = new HashSet<int>();
+        private readonly HashSet<int> presentationAckSeats = new HashSet<int>();
+        private readonly Queue<HeldHostRequest> heldHostRequests =
+            new Queue<HeldHostRequest>();
+
+        private sealed class HeldHostRequest
+        {
+            public CSteamID Sender;
+            public IMatchCommand Command;
+            public bool IsLocalSender;
+        }
 
         public SteamCommandBus(
             SteamLobbyService lobbyService,
@@ -154,6 +169,7 @@ namespace ProjectArtOfAll.Net
 
         public void Tick()
         {
+            TickPresentationLock();
             if (disposed || !SteamManager.IsInitialized)
             {
                 return;
@@ -295,6 +311,30 @@ namespace ProjectArtOfAll.Net
                 return;
             }
 
+            if (command is TurnPresentationCompleteCommand presentationComplete)
+            {
+                CompleteTurnPresentation(
+                    presentationComplete.PlayerId,
+                    presentationComplete.TurnNumber);
+                return;
+            }
+
+            if (presentationLocked &&
+                !CommandSerializer.IsFreeCardCommand(command) &&
+                !(command is CombatPrepReadyCommand))
+            {
+                heldHostRequests.Enqueue(new HeldHostRequest
+                {
+                    Sender = sender,
+                    Command = command,
+                    IsLocalSender = isLocalSender
+                });
+                return;
+            }
+
+            int turnBefore = hostAuthMatch.State.TurnNumber;
+            int activeSeatBefore = hostAuthMatch.State.CurrentPlayer.Id;
+
             try
             {
                 hostAuthMatch.Submit(command);
@@ -313,6 +353,12 @@ namespace ProjectArtOfAll.Net
                 return;
             }
 
+            if (hostAuthMatch.State.TurnNumber > turnBefore &&
+                hostAuthMatch.State.Phase != MatchPhase.Finished)
+            {
+                BeginTurnPresentationLock(activeSeatBefore, turnBefore);
+            }
+
             seq++;
             ulong hash = hostAuthMatch.ComputeStateHash();
             committedQueue.Enqueue(new CommittedCommand(seq, command, hash, hasAuthoritativeHash: true));
@@ -329,6 +375,117 @@ namespace ProjectArtOfAll.Net
             for (int index = 0; index < peers.Count; index++)
             {
                 SendPacket(peers[index], commitPacket);
+            }
+        }
+
+        private void BeginTurnPresentationLock(int playerId, int turnNumber)
+        {
+            HashSet<int> expectedSeats = CollectPresentationAckSeats();
+            if (expectedSeats.Count == 0)
+            {
+                return;
+            }
+
+            presentationLocked = true;
+            presentationPlayerId = playerId;
+            presentationTurnNumber = turnNumber;
+            presentationLockDeadline = Time.unscaledTime + 30f;
+            presentationExpectedAckSeats.Clear();
+            presentationExpectedAckSeats.UnionWith(expectedSeats);
+            presentationAckSeats.Clear();
+        }
+
+        /// <summary>
+        /// 下一回合必须等所有在线真人把上一回合的表现播完。CPU 席位由房主本机代播，
+        /// 因此只需要房主与各真人客户端各确认一次。
+        /// </summary>
+        private HashSet<int> CollectPresentationAckSeats()
+        {
+            HashSet<int> seats = new HashSet<int>();
+            for (int seatId = 0; seatId < LobbyState.SeatCount; seatId++)
+            {
+                LobbySeat seat = LobbyState.Get(seatId);
+                if (seat.Kind == LobbySeatKind.LocalHuman)
+                {
+                    seats.Add(seatId);
+                    continue;
+                }
+
+                if (seat.Kind != LobbySeatKind.RemoteHuman || seat.SteamId == 0UL)
+                {
+                    continue;
+                }
+
+                if (lobbyService.IsMemberInCurrentLobby(new CSteamID(seat.SteamId)))
+                {
+                    seats.Add(seatId);
+                }
+            }
+
+            return seats;
+        }
+
+        private void CompleteTurnPresentation(int playerId, int turnNumber)
+        {
+            if (!presentationLocked ||
+                turnNumber != presentationTurnNumber)
+            {
+                return;
+            }
+
+            if (!presentationExpectedAckSeats.Contains(playerId))
+            {
+                return;
+            }
+
+            presentationAckSeats.Add(playerId);
+            if (!presentationExpectedAckSeats.IsSubsetOf(presentationAckSeats))
+            {
+                return;
+            }
+
+            ReleasePresentationLock();
+        }
+
+        private void ReleasePresentationLock()
+        {
+            presentationLocked = false;
+            presentationPlayerId = -1;
+            presentationTurnNumber = -1;
+            presentationExpectedAckSeats.Clear();
+            presentationAckSeats.Clear();
+            ReleaseHeldHostRequests();
+        }
+
+        private void TickPresentationLock()
+        {
+            if (!presentationLocked ||
+                Time.unscaledTime < presentationLockDeadline)
+            {
+                return;
+            }
+
+            Debug.LogWarning(
+                "[SteamBus] Turn presentation ack timeout; releasing next-turn commands. seat="
+                + presentationPlayerId.ToString()
+                + ", turn="
+                + presentationTurnNumber.ToString()
+                + ", acks="
+                + presentationAckSeats.Count.ToString()
+                + "/"
+                + presentationExpectedAckSeats.Count.ToString());
+            ReleasePresentationLock();
+        }
+
+        private void ReleaseHeldHostRequests()
+        {
+            while (!presentationLocked && heldHostRequests.Count > 0)
+            {
+                HeldHostRequest request = heldHostRequests.Dequeue();
+                ProcessHostCommandRequest(
+                    request.Sender,
+                    request.Command,
+                    request.IsLocalSender);
             }
         }
 
@@ -422,6 +579,12 @@ namespace ProjectArtOfAll.Net
             }
 
             committedQueue.Clear();
+            heldHostRequests.Clear();
+            presentationLocked = false;
+            presentationPlayerId = -1;
+            presentationTurnNumber = -1;
+            presentationExpectedAckSeats.Clear();
+            presentationAckSeats.Clear();
         }
     }
 }

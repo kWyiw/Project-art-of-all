@@ -25,6 +25,8 @@ namespace ProjectArtOfAll.Net
         private const string KindUnequipCard = "unequip_card";
         private const string KindHomeUpgrade = "home_upgrade";
         private const string KindResolvePendingCombat = "resolve_combat";
+        private const string KindCombatPrepReady = "combat_prep_ready";
+        private const string KindTurnPresentationComplete = "turn_presentation_complete";
         private const string KindEventChoice = "event_choice";
         private const string KindEventTeleport = "event_teleport";
 
@@ -51,6 +53,7 @@ namespace ProjectArtOfAll.Net
             public int column;
             public int[] targetCardUids;
             public int optionIndex;
+            public int turnNumber;
         }
 
         public static bool IsNetworkAllowed(IMatchCommand command)
@@ -74,6 +77,8 @@ namespace ProjectArtOfAll.Net
                 case UnequipCardCommand _:
                 case HomeUpgradeCommand _:
                 case ResolvePendingCombatCommand _:
+                case CombatPrepReadyCommand _:
+                case TurnPresentationCompleteCommand _:
                 case EventChoiceCommand _:
                 case EventTeleportCommand _:
                     return true;
@@ -98,6 +103,8 @@ namespace ProjectArtOfAll.Net
                 case UnequipCardCommand c: playerId = c.PlayerId; return true;
                 case HomeUpgradeCommand c: playerId = c.PlayerId; return true;
                 case ResolvePendingCombatCommand c: playerId = c.PlayerId; return true;
+                case CombatPrepReadyCommand c: playerId = c.PlayerId; return true;
+                case TurnPresentationCompleteCommand c: playerId = c.PlayerId; return true;
                 case EventChoiceCommand c: playerId = c.PlayerId; return true;
                 case EventTeleportCommand c: playerId = c.PlayerId; return true;
                 default: playerId = -1; return false;
@@ -205,6 +212,15 @@ namespace ProjectArtOfAll.Net
                     wire.kind = KindResolvePendingCombat;
                     wire.playerId = resolve.PlayerId;
                     break;
+                case CombatPrepReadyCommand ready:
+                    wire.kind = KindCombatPrepReady;
+                    wire.playerId = ready.PlayerId;
+                    break;
+                case TurnPresentationCompleteCommand presentation:
+                    wire.kind = KindTurnPresentationComplete;
+                    wire.playerId = presentation.PlayerId;
+                    wire.turnNumber = presentation.TurnNumber;
+                    break;
                 case EventChoiceCommand evChoice:
                     wire.kind = KindEventChoice;
                     wire.playerId = evChoice.PlayerId;
@@ -306,6 +322,14 @@ namespace ProjectArtOfAll.Net
                     return true;
                 case KindResolvePendingCombat:
                     command = new ResolvePendingCombatCommand(wire.playerId);
+                    return true;
+                case KindCombatPrepReady:
+                    command = new CombatPrepReadyCommand(wire.playerId);
+                    return true;
+                case KindTurnPresentationComplete:
+                    command = new TurnPresentationCompleteCommand(
+                        wire.playerId,
+                        wire.turnNumber);
                     return true;
                 case KindEventChoice:
                     command = new EventChoiceCommand(wire.playerId, wire.optionIndex);

@@ -61,6 +61,8 @@ namespace ProjectArtOfAll.Core.Checks
                 CheckPassThroughOpponent();
                 CheckCombatResolutionReleasesDeferredPhase();
                 CheckSequentialMultiPvpCombatQueue();
+                CheckCombatPrepReadyProtocol();
+                CheckEmptyEventRecovery();
                 CheckMatchEvent();
                 CheckEventCardMechanics();
                 CheckBoardTraps();
@@ -76,6 +78,7 @@ namespace ProjectArtOfAll.Core.Checks
                 CheckImmediateEndgameBossOnFirstLevelSix();
                 CheckSevenNewTreasureCards();
                 CheckMatchSnapshotSaveAndRestore();
+                CheckMidTurnSnapshotRestore();
                 Console.WriteLine("Game.Core checks passed.");
                 return 0;
             }
@@ -418,9 +421,208 @@ namespace ProjectArtOfAll.Core.Checks
 
             CardDefinition millionCard = CardDatabase.Instance.Get("id078");
             Assert(CardText.Description(millionCard).Contains("持有的所有珍宝价值之和") &&
-                   CardText.Description(millionCard, ownedTotalValue: 25).Contains("（当前：25g）") &&
-                   CardText.DescriptionWithActivation(millionCard, ownedTotalValue: 25).Contains("（当前：25g）"),
+                   CardText.Description(millionCard, ownedTotalValue: 25).Contains("（当前：价值 25）") &&
+                   CardText.DescriptionWithActivation(millionCard, ownedTotalValue: 25).Contains("（当前：价值 25）"),
                 "百万英镑 must support dynamic owned total value annotation.");
+
+            // 六六大顺：主动（护盾）在上，被动（棋盘成长）在下。
+            CardDefinition sixSix = CardDatabase.Instance.Get("id035");
+            IReadOnlyList<string> sixSixLines = CardDesignText.Lines(sixSix);
+            Assert(
+                sixSixLines.Count >= 2 &&
+                sixSixLines[0].StartsWith("获得2d20护盾", StringComparison.Ordinal) &&
+                sixSixLines[1].StartsWith("每次移动骰子掷出6时", StringComparison.Ordinal),
+                "六六大顺 must list its active shield line before its passive board-growth line.");
+            Assert(
+                CardText.LineActivationScope(sixSix, sixSixLines[0]) ==
+                    EffectActivationScope.EquippedOnly &&
+                CardText.LineActivationScope(sixSix, sixSixLines[1]) ==
+                    EffectActivationScope.Always,
+                "六六大顺's first line must be 装配时生效 and the second 随时生效.");
+
+            // 所有牌：带「主动」/「被动」前缀的行，主动必须排在被动前面。
+            foreach (CardDefinition card in CardDatabase.Instance.AllDefinitions)
+            {
+                IReadOnlyList<string> lines = CardDesignText.Lines(card);
+                int firstActive = -1;
+                int firstPassive = -1;
+                for (int index = 0; index < lines.Count; index++)
+                {
+                    string line = lines[index].Trim();
+                    if (firstActive < 0 && line.StartsWith("主动", StringComparison.Ordinal))
+                    {
+                        firstActive = index;
+                    }
+
+                    if (firstPassive < 0 && line.StartsWith("被动", StringComparison.Ordinal))
+                    {
+                        firstPassive = index;
+                    }
+                }
+
+                Assert(
+                    firstActive < 0 || firstPassive < 0 || firstActive < firstPassive,
+                    $"Card {card.Id} must list its active line before its passive line.");
+            }
+
+            CardDefinition plasticSheet = CardDatabase.Instance.Get("id009");
+            IReadOnlyList<string> plasticLines = CardDesignText.Lines(plasticSheet);
+            Assert(
+                plasticLines.Count >= 2 &&
+                plasticLines[0].StartsWith("主动：缓速", StringComparison.Ordinal) &&
+                plasticLines[1].StartsWith("被动：你每次触发缓速", StringComparison.Ordinal),
+                "塑料棚 must list its active slow line before its passive shield line.");
+
+            // 修正类动态文本：带符号追加在骰子表达式后面（1d8+2 / 1d8-1），不加括号、不前置。
+            Assert(
+                CardText.FormatDynamicLine(
+                    crowbar, "主动：造成1d8伤害。", null, new CardText.CardModifierContext(2)) ==
+                "主动：造成1d8+2伤害。",
+                "Dynamic text must append a positive modifier as 1d8+2.");
+            Assert(
+                CardText.FormatDynamicLine(
+                    crowbar, "主动：造成1d8伤害。", null, new CardText.CardModifierContext(-1)) ==
+                "主动：造成1d8-1伤害。",
+                "Dynamic text must append a negative modifier as 1d8-1.");
+            Assert(
+                CardText.FormatDynamicLine(
+                    crowbar,
+                    "主动：造成1d6伤害和1d4灼烧。",
+                    null,
+                    new CardText.CardModifierContext(0, 2)) ==
+                "主动：造成1d6+2伤害和1d4灼烧。",
+                "Damage-only modifiers must not leak onto burn dice in the same line.");
+            Assert(
+                CardText.FormatDynamicLine(
+                    crowbar,
+                    "主动：恢复1d20生命。",
+                    null,
+                    new CardText.CardModifierContext(1, 0, 2)) ==
+                "主动：恢复1d20+3生命。",
+                "Healing dice must include the permanent healing modifier.");
+            Assert(
+                CardText.FormatDynamicLine(
+                    crowbar, "主动：造成1d8伤害。", null, CardText.CardModifierContext.None) ==
+                "主动：造成1d8伤害。",
+                "Zero modifier must leave the dice expression untouched.");
+            Assert(
+                CardText.FormatDynamicLine(
+                    crowbar,
+                    "被动：你每次造成伤害，给予对方1d2层中毒（你的其他武器珍宝造成伤害也会触发这个被动）。",
+                    null,
+                    new CardText.CardModifierContext(0, 2)) ==
+                "被动：你每次造成伤害，给予对方1d2层中毒（你的其他武器珍宝造成伤害也会触发这个被动）。",
+                "A damage keyword inside a parenthetical must not pull damage modifiers onto poison dice.");
+
+            CardDefinition shark = CardDatabase.Instance.Get("id030");
+            Assert(
+                CardText.Description(shark).Contains("1d6+2伤害"),
+                "鲨旋风 must show its own weapon damage aura on its own roll: 1d6+2.");
+
+            CardInstance whetstone = new CardInstance(9001, CardDatabase.Instance.Get("id011"));
+            CardInstance crusher = new CardInstance(9002, CardDatabase.Instance.Get("id001"));
+            CardSlot[] weaponRow =
+            {
+                new CardSlot(0, whetstone),
+                new CardSlot(1, crusher)
+            };
+            string crusherText = CardText.Description(
+                crusher.Definition,
+                modifiers: CardText.CardModifierContext.FromLoadout(crusher, weaponRow));
+            Assert(
+                crusherText.Contains("1D8+2伤害"),
+                "An adjacent 磨刀石 must rewrite 粉碎机's design text to 1D8+2.");
+
+            crusher.PermanentDiceModifier = 1;
+            string grownText = CardText.Description(
+                crusher.Definition,
+                modifiers: CardText.CardModifierContext.FromLoadout(crusher, weaponRow));
+            Assert(
+                grownText.Contains("1D8+3伤害"),
+                "Permanent dice growth must stack with the aura modifier: 1D8+3.");
+
+            // 生成的修正词条也统一「数值在前、带符号修正在后」。
+            Assert(
+                CardText.Effect(new CardEffect(
+                    EffectOp.ModifyDiceModifier,
+                    EffectAmount.Flat(1),
+                    EffectTarget.Enemy)).Contains("骰值+1修正"),
+                "Generated modifier text must read 骰值+1修正.");
+            Assert(
+                CardText.Effect(new CardEffect(
+                    EffectOp.ModifyDamageDiceModifier,
+                    EffectAmount.Flat(5),
+                    EffectTarget.Enemy)).Contains("伤害骰值+5修正"),
+                "Generated damage-modifier text must read 伤害骰值+5修正.");
+            Assert(
+                CardText.Aura(new AuraDefinition(
+                    AuraTarget.AdjacentRight,
+                    AuraStat.DamageDiceModifier,
+                    2,
+                    CardTag.Weapon)) == "右邻武器伤害骰值+2",
+                "Aura text must append the signed value after the stat name.");
+            Assert(
+                LoadoutPreview.Describe(new[] { whetstone, crusher }, 1).Contains("骰值+2"),
+                "LoadoutPreview.Describe must use the 骰值+2 form.");
+
+            // 衔尾蛇标本（id033）：右侧相邻结算数值 +20，平加用空格与按颗修正区分。
+            CardInstance ouroboros = new CardInstance(9003, CardDatabase.Instance.Get("id033"));
+            CardInstance snakeTarget = new CardInstance(9004, CardDatabase.Instance.Get("id004"));
+            CardSlot[] snakeRow =
+            {
+                new CardSlot(0, ouroboros),
+                new CardSlot(1, snakeTarget)
+            };
+            CardText.CardModifierContext snakeContext =
+                CardText.CardModifierContext.FromLoadout(snakeTarget, snakeRow);
+            Assert(
+                snakeContext.ValueBonus == 20 &&
+                CardText.Description(snakeTarget.Definition, modifiers: snakeContext)
+                    .Contains("1D6 +20"),
+                "衔尾蛇标本 must render the flat +20 as 1D6 +20.");
+
+            CardInstance upgradedSnake = new CardInstance(9005, CardDatabase.Instance.Get("id033+"));
+            CardInstance leftTarget = new CardInstance(9006, CardDatabase.Instance.Get("id004"));
+            CardSlot[] upgradedSnakeRow =
+            {
+                new CardSlot(0, leftTarget),
+                new CardSlot(1, upgradedSnake)
+            };
+            Assert(
+                CardText.Description(
+                    leftTarget.Definition,
+                    modifiers: CardText.CardModifierContext.FromLoadout(
+                        leftTarget, upgradedSnakeRow)).Contains("1D6 +20"),
+                "升级版衔尾蛇标本 must affect the left neighbour too.");
+
+            CardInstance secondSnake = new CardInstance(9007, CardDatabase.Instance.Get("id033+"));
+            CardInstance middleTarget = new CardInstance(9008, CardDatabase.Instance.Get("id004"));
+            CardSlot[] doubleSnakeRow =
+            {
+                new CardSlot(0, upgradedSnake),
+                new CardSlot(1, middleTarget),
+                new CardSlot(2, secondSnake)
+            };
+            Assert(
+                CardText.Description(
+                    middleTarget.Definition,
+                    modifiers: CardText.CardModifierContext.FromLoadout(
+                        middleTarget, doubleSnakeRow)).Contains("1D6 +40"),
+                "Two adjacent 衔尾蛇标本 must stack to +40.");
+
+            CardInstance mixedTarget = new CardInstance(9009, CardDatabase.Instance.Get("id004"));
+            CardSlot[] mixedRow =
+            {
+                new CardSlot(0, whetstone),
+                new CardSlot(1, mixedTarget),
+                new CardSlot(2, upgradedSnake)
+            };
+            Assert(
+                CardText.Description(
+                    mixedTarget.Definition,
+                    modifiers: CardText.CardModifierContext.FromLoadout(
+                        mixedTarget, mixedRow)).Contains("1D6+2 +20"),
+                "Per-die and flat bonuses must read 1D6+2 +20.");
         }
 
         private static void CheckLoadoutPreview()
@@ -4554,6 +4756,175 @@ namespace ProjectArtOfAll.Core.Checks
                 "[pvp-multi] order=" + string.Join("-", defenderOrder.Select(id => id + 1)));
         }
 
+        private static void CheckCombatPrepReadyProtocol()
+        {
+            MapGraph graph = MapGraph.Create(
+                new[]
+                {
+                    new MapNode(0, TileType.Home, 0, 1),
+                    new MapNode(1, TileType.Neutral, -1, 2),
+                    new MapNode(2, TileType.Home, 1, 3),
+                    new MapNode(3, TileType.Shop, -1, 4),
+                    new MapNode(4, TileType.Event, -1, 5),
+                    new MapNode(5, TileType.Monster, -1, 6),
+                    new MapNode(6, TileType.Home, 2, 7),
+                    new MapNode(7, TileType.Home, 3, 0)
+                },
+                playerCount: 4);
+
+            MatchController pvp = BeginDeferredCombatProbe(
+                graph,
+                2026120807UL,
+                defenderNodeId: 2,
+                rollValue: 2,
+                targetNodeId: 2);
+            PendingCombatInfo pending = pvp.CurrentPendingCombat;
+            Assert(
+                pending.DefenderPlayerId == 1 && !pending.AllReady,
+                "A PvP prep must not be ready before either side confirms.");
+            pvp.Submit(new CombatPrepReadyCommand(pending.AttackerId));
+            Assert(
+                !pvp.CurrentPendingCombat.AllReady &&
+                pvp.CurrentPendingCombat.ReadyPlayerIds.Contains(pending.AttackerId),
+                "The attacker's ready alone must not start a PvP fight.");
+            pvp.Submit(new CombatPrepReadyCommand(pending.DefenderPlayerId));
+            Assert(
+                pvp.CurrentPendingCombat.AllReady,
+                "Both PvP participants ready must report AllReady.");
+
+            bool rejectedOutsider = false;
+            try
+            {
+                pvp.Submit(new CombatPrepReadyCommand(2));
+            }
+            catch (InvalidOperationException)
+            {
+                rejectedOutsider = true;
+            }
+
+            Assert(
+                rejectedOutsider,
+                "A player outside the current combat must not be able to mark ready.");
+
+            MatchController pve = BeginDeferredCombatProbe(
+                graph,
+                2026120808UL,
+                defenderNodeId: -1,
+                rollValue: 5,
+                targetNodeId: null);
+            PendingCombatInfo pvePending = pve.CurrentPendingCombat;
+            Assert(
+                pvePending.DefenderPlayerId < 0 && !pvePending.AllReady,
+                "A PvE prep must start unready.");
+            pve.Submit(new CombatPrepReadyCommand(pvePending.AttackerId));
+            Assert(
+                pve.CurrentPendingCombat.AllReady,
+                "A PvE fight is ready once its attacker confirms.");
+
+            MatchController multiSource = new MatchController(graph, 2026120809UL);
+            MatchSnapshot multiSnapshot = multiSource.ExportSnapshot();
+            multiSnapshot.CurrentPlayerIndex = 0;
+            multiSnapshot.Phase = (int)MatchPhase.AwaitRoll;
+            for (int playerId = 1; playerId <= 3; playerId++)
+            {
+                MatchPlayerSnapshot occupant = multiSnapshot.Players[playerId];
+                occupant.CurrentNode = 3;
+                occupant.LastArrivalNode = 2;
+            }
+
+            MatchController multi = MatchController.RestoreFromSnapshot(graph, multiSnapshot);
+            MatchPlayerState attacker = multi.State.CurrentPlayer;
+            multi.Submit(new DebugRollCommand(attacker.Id, 3));
+            multi.Submit(new MoveCommand(attacker.Id, 3, deferCombat: true));
+            PendingCombatInfo first = multi.CurrentPendingCombat;
+            Assert(
+                first != null && first.RemainingPvpCount == 3,
+                "The readiness probe must queue three PvP fights.");
+            multi.Submit(new CombatPrepReadyCommand(first.AttackerId));
+            multi.Submit(new CombatPrepReadyCommand(first.DefenderPlayerId));
+            Assert(multi.CurrentPendingCombat.AllReady,
+                "The first PvP in a queue must accept both sides' ready.");
+            multi.Submit(new ResolvePendingCombatCommand(attacker.Id));
+
+            PendingCombatInfo second = multi.CurrentPendingCombat;
+            Assert(
+                second != null &&
+                second.DefenderPlayerId == 2 &&
+                !second.AllReady &&
+                second.ReadyPlayerIds.Count == 0,
+                "The next queued PvP must require fresh readiness from its own participants.");
+            multi.Submit(new CombatPrepReadyCommand(second.AttackerId));
+            multi.Submit(new CombatPrepReadyCommand(second.DefenderPlayerId));
+            Assert(multi.CurrentPendingCombat.AllReady,
+                "The second queued PvP must become ready after both sides confirm.");
+            multi.Submit(new ResolvePendingCombatCommand(attacker.Id));
+
+            PendingCombatInfo third = multi.CurrentPendingCombat;
+            Assert(
+                third != null &&
+                third.DefenderPlayerId == 3 &&
+                !third.AllReady,
+                "The third queued PvP must start unready.");
+            multi.Submit(new CombatPrepReadyCommand(third.AttackerId));
+            multi.Submit(new CombatPrepReadyCommand(third.DefenderPlayerId));
+            multi.Submit(new ResolvePendingCombatCommand(attacker.Id));
+            Assert(
+                multi.CurrentPendingCombat == null,
+                "Resolving the final ready PvP must release the combat prep state.");
+
+            Console.WriteLine(
+                "[combat-ready] pvp needs both sides; pve needs attacker; queue resets readiness");
+        }
+
+        private static void CheckEmptyEventRecovery()
+        {
+            MapGraph graph = MapGraph.Create(
+                new[]
+                {
+                    new MapNode(0, TileType.Home, 0, 1),
+                    new MapNode(1, TileType.Neutral, -1, 2),
+                    new MapNode(2, TileType.Home, 1, 3),
+                    new MapNode(3, TileType.Neutral, -1, 4),
+                    new MapNode(4, TileType.Neutral, -1, 5),
+                    new MapNode(5, TileType.Neutral, -1, 6),
+                    new MapNode(6, TileType.Home, 2, 7),
+                    new MapNode(7, TileType.Home, 3, 0)
+                },
+                playerCount: 4);
+
+            MatchController source = new MatchController(graph, 2026120810UL);
+            MatchSnapshot snapshot = source.ExportSnapshot();
+            snapshot.CurrentPlayerIndex = 0;
+            snapshot.Phase = (int)MatchPhase.AwaitEvent;
+            MatchController controller = MatchController.RestoreFromSnapshot(graph, snapshot);
+            Assert(
+                controller.State.Phase == MatchPhase.AwaitEvent &&
+                controller.CurrentEvent == null,
+                "The empty-event probe must restore into AwaitEvent without an event session.");
+
+            int playerId = controller.State.CurrentPlayer.Id;
+            int turnBefore = controller.State.TurnNumber;
+            int historyStart = controller.Events.History.Count;
+            controller.Submit(new EventChoiceCommand(playerId, -1));
+
+            Assert(
+                controller.State.Phase == MatchPhase.AwaitRoll &&
+                controller.State.TurnNumber == turnBefore + 1 &&
+                controller.CurrentEvent == null,
+                "Choosing leave on an empty event must close it and pass the turn.");
+            Assert(
+                controller.Events.History
+                    .Skip(historyStart)
+                    .OfType<EventResolvedEvent>()
+                    .Any(resolved =>
+                        resolved.PlayerId == playerId &&
+                        resolved.OptionIndex == -1 &&
+                        resolved.EventId.Length == 0),
+                "The empty-event recovery must still publish an event resolution.");
+
+            Console.WriteLine("[event-recovery] empty AwaitEvent closes with leave and advances the turn");
+        }
+
         private static MatchController BeginDeferredCombatProbe(
             MapGraph graph,
             ulong seed,
@@ -5083,9 +5454,20 @@ namespace ProjectArtOfAll.Core.Checks
                     .OfType<EventDiceOutcomeEvent>()
                     .Last();
                 int x = hsOutcome.FinalRoll;
+                HighStakesOutcomeEvent hsResult = hsMatch.Events.History
+                    .OfType<HighStakesOutcomeEvent>()
+                    .Last();
+                Assert(
+                    hsResult.PlayerId == gambler.Id &&
+                    hsResult.FinalRoll == x &&
+                    hsResult.ShardCost == expectedCostShards &&
+                    hsResult.WinsCost == expectedCostWins,
+                    "豪赌 must publish a structured outcome with roll and exact costs.");
                 if (x == 1)
                 {
                     Assert(gambler.SkipTurns == mult, $"豪赌 x=1 must add {mult} SkipTurns.");
+                    Assert(hsResult.SkipTurnsAdded == mult,
+                        "豪赌 x=1 outcome must report the skipped turns.");
                     // Advance P1, P2, P3 and verify P0 is skipped.
                     for (int t = 0; t < 3; t++)
                     {
@@ -5103,6 +5485,8 @@ namespace ProjectArtOfAll.Core.Checks
                 {
                     Assert(gambler.BagCards.Count(c => c.Definition.Id == "id064") == mult,
                         $"豪赌 x=2 must grant {mult} 镀银铜币.");
+                    Assert(hsResult.CardsGranted == mult,
+                        "豪赌 x=2 outcome must report the granted 镀金铜钱 count.");
                     sawLooseChange = true;
                 }
                 else
@@ -5112,6 +5496,10 @@ namespace ProjectArtOfAll.Core.Checks
                     Assert(gambler.Shards == beforeShards - expectedCostShards + rewardShards &&
                            gambler.Wins == beforeWins - expectedCostWins + rewardWins,
                         $"豪赌 x={x} mult={mult} must pay exact shards and wins.");
+                    Assert(
+                        hsResult.RewardShards == rewardShards &&
+                        hsResult.RewardWins == rewardWins,
+                        "豪赌 x>=3 outcome must report the exact shard and win rewards.");
                     if (mult == 2)
                     {
                         sawDoubledPayout = true;
@@ -5121,6 +5509,105 @@ namespace ProjectArtOfAll.Core.Checks
 
             Assert(sawSkip && sawLooseChange && sawDoubledPayout,
                 "豪赌 must verify x=1 skip turns, x=2 镀银铜币, and 2x doubled payouts.");
+
+            // 满背包、空战斗栏：掷出 2 的镀金铜钱应转进战斗栏，而不是凭空消失。
+            bool sawBattleFallback = false;
+            for (ulong hsSeed = 1; hsSeed <= 2000 && !sawBattleFallback; hsSeed++)
+            {
+                MatchController hsMatch = new MatchController(graph, hsSeed);
+                hsMatch.State.Players[0].Level = 4;
+                hsMatch.State.Players[0].Shards = 50;
+                hsMatch.State.Players[0].Wins = 5;
+                hsMatch.Submit(new DebugRollCommand(0, 5));
+                hsMatch.Submit(new MoveCommand(0, null));
+                if (hsMatch.CurrentEvent?.Definition.Kind != MatchEventKind.HighStakes)
+                {
+                    continue;
+                }
+
+                MatchPlayerState gambler = hsMatch.State.CurrentPlayer;
+                for (int fill = 0; fill < 10; fill++)
+                {
+                    Assert(
+                        gambler.TryAddCard(
+                            new CardInstance(9700 + fill, CardDatabase.Instance.Get("id003")),
+                            equipIfPossible: false),
+                        "The HighStakes capacity probe must fill the bag.");
+                }
+
+                Assert(
+                    gambler.BagCardWidth == 10 && gambler.BattleCardWidth == 0 &&
+                    gambler.CanFitEventOption(hsMatch.CurrentEvent.Options[1]),
+                    "A full bag with an empty battle row must still fit the 2c HighStakes coin outcome.");
+                hsMatch.Submit(new EventChoiceCommand(gambler.Id, 1));
+                EventDiceOutcomeEvent outcome = hsMatch.Events.History
+                    .OfType<EventDiceOutcomeEvent>()
+                    .Last();
+                if (outcome.FinalRoll != 2)
+                {
+                    continue;
+                }
+
+                Assert(
+                    gambler.BagCards.Count(card => card.Definition.Id == "id003") == 10 &&
+                    gambler.BattleCards.Count(card => card.Definition.Id == "id064") == 2,
+                    "HighStakes x=2 must put both 镀金铜钱 into the battle row when the bag is full.");
+                HighStakesOutcomeEvent hsResult = hsMatch.Events.History
+                    .OfType<HighStakesOutcomeEvent>()
+                    .Last();
+                Assert(hsResult.CardsGranted == 2,
+                    "HighStakes x=2 outcome must report the battle-row coin fallback.");
+                sawBattleFallback = true;
+            }
+
+            Assert(
+                sawBattleFallback,
+                "Some HighStakes seed must roll 2 with a full bag and exercise the battle-row fallback.");
+
+            // 背包与战斗栏都满时，选项必须被容量检查拦住，不能付费后拿 0 张。
+            MatchController fullMatch = null;
+            for (ulong fullSeed = 1; fullSeed <= 2000 && fullMatch == null; fullSeed++)
+            {
+                MatchController candidate = new MatchController(graph, fullSeed);
+                candidate.State.Players[0].Level = 4;
+                candidate.State.Players[0].Shards = 50;
+                candidate.State.Players[0].Wins = 5;
+                candidate.Submit(new DebugRollCommand(0, 5));
+                candidate.Submit(new MoveCommand(0, null));
+                if (candidate.CurrentEvent?.Definition.Kind == MatchEventKind.HighStakes)
+                {
+                    fullMatch = candidate;
+                }
+            }
+
+            Assert(fullMatch != null, "Some seed must surface the HighStakes event for the full-row check.");
+            MatchPlayerState fullGambler = fullMatch.State.CurrentPlayer;
+            for (int fill = 0; fill < 10; fill++)
+            {
+                fullGambler.TryAddCard(
+                    new CardInstance(9800 + fill, CardDatabase.Instance.Get("id003")),
+                    equipIfPossible: false);
+            }
+
+            for (int fill = 0; fill < 10; fill++)
+            {
+                fullGambler.TryAddCard(
+                    new CardInstance(9810 + fill, CardDatabase.Instance.Get("id003")),
+                    equipIfPossible: true);
+            }
+
+            Assert(
+                fullGambler.BagCardWidth == 10 &&
+                fullGambler.BattleCardWidth == LoadoutRules.GetBattleCapacity(4) &&
+                !fullGambler.CanFitEventOption(fullMatch.CurrentEvent.Options[1]),
+                "When both rows are full, the HighStakes card outcome must be rejected by capacity: bag="
+                    + fullGambler.BagCardWidth
+                    + " battle="
+                    + fullGambler.BattleCardWidth
+                    + " cap="
+                    + LoadoutRules.GetBattleCapacity(4)
+                    + " fits="
+                    + fullGambler.CanFitEventOption(fullMatch.CurrentEvent.Options[1]));
 
             // 杀戮时间的 PvP 例外：胜场变化翻倍，并掠夺败者等级 ×5 碎片。
             MatchController killTimeDuel = new MatchController(graph, 72UL);
@@ -6853,6 +7340,175 @@ namespace ProjectArtOfAll.Core.Checks
             MatchController restoredFinished = MatchController.RestoreFromSnapshot(graph, finishedSnapshot);
             Assert(restoredFinished.IsFinished && restoredFinished.State.WinnerPlayerId == 0,
                 "Restored finished snapshot must remain finished with winner intact.");
+        }
+
+        private static void CheckMidTurnSnapshotRestore()
+        {
+            MapGraph graph = MapGraph.Create(
+                new[]
+                {
+                    new MapNode(0, TileType.Home, 0, 1),
+                    new MapNode(1, TileType.Shop, -1, 2),
+                    new MapNode(2, TileType.Home, 1, 3),
+                    new MapNode(3, TileType.Reward, -1, 4),
+                    new MapNode(4, TileType.Home, 2, 5),
+                    new MapNode(5, TileType.Event, -1, 6),
+                    new MapNode(6, TileType.Home, 3, 7),
+                    new MapNode(7, TileType.Neutral, -1, 0)
+                },
+                playerCount: 4);
+
+            MatchController move = new MatchController(graph, 2026120901UL);
+            move.Submit(new DebugRollCommand(0, 1));
+            Assert(move.State.Phase == MatchPhase.AwaitMove,
+                "Mid-turn snapshot probe must reach AwaitMove.");
+            MatchController moveRestored = AssertSnapshotRoundTrip(move, graph, "move");
+            Assert(
+                moveRestored.State.Phase == MatchPhase.AwaitMove &&
+                moveRestored.State.LastRoll == move.State.LastRoll &&
+                moveRestored.CurrentCandidates.Count == move.CurrentCandidates.Count,
+                "Restored AwaitMove state must keep the roll and movement candidates.");
+            move.Submit(new MoveCommand(0));
+            moveRestored.Submit(new MoveCommand(0));
+            Assert(
+                move.ComputeStateHash() == moveRestored.ComputeStateHash(),
+                "Restored AwaitMove must accept the same MoveCommand and stay in sync.");
+
+            MatchController shop = new MatchController(graph, 2026120902UL);
+            shop.Submit(new DebugRollCommand(0, 1));
+            shop.Submit(new MoveCommand(0));
+            Assert(
+                shop.State.Phase == MatchPhase.AwaitShop && shop.CurrentShop != null,
+                "Shop snapshot probe must reach AwaitShop.");
+            shop.Submit(new ShopActionCommand(0, ShopActionType.Buy, 0));
+            MatchController shopRestored = AssertSnapshotRoundTrip(shop, graph, "shop");
+            Assert(
+                shopRestored.State.Phase == MatchPhase.AwaitShop &&
+                shopRestored.CurrentShop != null &&
+                shopRestored.CurrentShop.RemainingRerolls == shop.CurrentShop.RemainingRerolls &&
+                shopRestored.CurrentShop.Offers.Count == shop.CurrentShop.Offers.Count,
+                "Restored shop must keep phase, rerolls and offer count.");
+            for (int index = 0; index < shop.CurrentShop.Offers.Count; index++)
+            {
+                ShopOffer expected = shop.CurrentShop.Offers[index];
+                ShopOffer actual = shopRestored.CurrentShop.Offers[index];
+                Assert(
+                    actual.Definition.Id == expected.Definition.Id &&
+                    actual.Price == expected.Price &&
+                    actual.IsAvailable == expected.IsAvailable,
+                    "Restored shop offer " + index + " must match id, price and availability.");
+            }
+
+            MatchController reward = new MatchController(graph, 2026120903UL);
+            reward.Submit(new DebugRollCommand(0, 3));
+            reward.Submit(new MoveCommand(0));
+            Assert(
+                reward.State.Phase == MatchPhase.AwaitReward &&
+                reward.CurrentRewardChoices.Count > 0,
+                "Reward snapshot probe must reach AwaitReward.");
+            MatchController rewardRestored = AssertSnapshotRoundTrip(reward, graph, "reward");
+            Assert(
+                rewardRestored.State.Phase == MatchPhase.AwaitReward &&
+                rewardRestored.CurrentRewardChoices
+                    .Select(card => card.Id)
+                    .SequenceEqual(reward.CurrentRewardChoices.Select(card => card.Id)),
+                "Restored reward choices must keep the exact card ids and order.");
+
+            MatchController eventMatch = new MatchController(graph, 2026120904UL);
+            eventMatch.Submit(new DebugRollCommand(0, 5));
+            eventMatch.Submit(new MoveCommand(0));
+            Assert(
+                eventMatch.State.Phase == MatchPhase.AwaitEvent &&
+                eventMatch.CurrentEvent != null,
+                "Event snapshot probe must reach AwaitEvent.");
+            MatchController eventRestored = AssertSnapshotRoundTrip(eventMatch, graph, "event");
+            Assert(
+                eventRestored.State.Phase == MatchPhase.AwaitEvent &&
+                eventRestored.CurrentEvent != null &&
+                eventRestored.CurrentEvent.NodeId == eventMatch.CurrentEvent.NodeId &&
+                eventRestored.CurrentEvent.Definition.Id == eventMatch.CurrentEvent.Definition.Id,
+                "Restored event must keep the definition and node.");
+
+            MapGraph pvpGraph = MapGraph.Create(
+                new[]
+                {
+                    new MapNode(0, TileType.Home, 0, 1),
+                    new MapNode(1, TileType.Neutral, -1, 2),
+                    new MapNode(2, TileType.Home, 1, 3),
+                    new MapNode(3, TileType.Neutral, -1, 4),
+                    new MapNode(4, TileType.Home, 2, 5),
+                    new MapNode(5, TileType.Neutral, -1, 6),
+                    new MapNode(6, TileType.Home, 3, 7),
+                    new MapNode(7, TileType.Neutral, -1, 0)
+                },
+                playerCount: 4);
+            MatchController pvp = new MatchController(pvpGraph, 2026120905UL);
+            pvp.State.Players[1].CurrentNode = 1;
+            pvp.State.Players[1].LastArrivalNode = 0;
+            pvp.Submit(new DebugRollCommand(0, 1));
+            pvp.Submit(new MoveCommand(0, 1, deferCombat: true));
+            Assert(
+                pvp.State.Phase == MatchPhase.AwaitCombatPrep &&
+                pvp.CurrentPendingCombat != null &&
+                pvp.CurrentPendingCombat.DefenderPlayerId == 1,
+                "PvP snapshot probe must pause in AwaitCombatPrep.");
+            MatchController pvpRestored = AssertSnapshotRoundTrip(pvp, pvpGraph, "pvp-prep");
+            Assert(
+                pvpRestored.CurrentPendingCombat != null &&
+                pvpRestored.CurrentPendingCombat.AttackerId == 0 &&
+                pvpRestored.CurrentPendingCombat.DefenderPlayerId == 1 &&
+                pvpRestored.CurrentPendingCombat.RemainingPvpCount == 1,
+                "Restored PvP prep must keep the pending attacker and defender.");
+
+            MapGraph monsterGraph = MapGraph.Create(
+                new[]
+                {
+                    new MapNode(0, TileType.Home, 0, 1),
+                    new MapNode(1, TileType.Monster, -1, 2),
+                    new MapNode(2, TileType.Home, 1, 3),
+                    new MapNode(3, TileType.Neutral, -1, 4),
+                    new MapNode(4, TileType.Home, 2, 5),
+                    new MapNode(5, TileType.Neutral, -1, 6),
+                    new MapNode(6, TileType.Home, 3, 7),
+                    new MapNode(7, TileType.Neutral, -1, 0)
+                },
+                playerCount: 4);
+            MatchController pve = new MatchController(monsterGraph, 2026120906UL);
+            pve.Submit(new DebugRollCommand(0, 1));
+            pve.Submit(new MoveCommand(0, null, deferCombat: true));
+            Assert(
+                pve.State.Phase == MatchPhase.AwaitCombatPrep &&
+                pve.CurrentPendingCombat != null &&
+                pve.CurrentPendingCombat.DefenderPlayerId < 0 &&
+                pve.CurrentPendingCombat.OpponentSlots.Count > 0,
+                "PvE snapshot probe must pause with a monster pending.");
+            MatchController pveRestored = AssertSnapshotRoundTrip(pve, monsterGraph, "pve-prep");
+            Assert(
+                pveRestored.CurrentPendingCombat != null &&
+                pveRestored.CurrentPendingCombat.AttackerId == 0 &&
+                pveRestored.CurrentPendingCombat.DefenderPlayerId < 0 &&
+                pveRestored.CurrentPendingCombat.OpponentSlots.Count ==
+                    pve.CurrentPendingCombat.OpponentSlots.Count &&
+                pveRestored.CurrentPendingCombat.OpponentMaxHealth ==
+                    pve.CurrentPendingCombat.OpponentMaxHealth,
+                "Restored PvE prep must keep the monster loadout and health.");
+
+            Console.WriteLine(
+                "[snapshot-midturn] move/shop/reward/event/pvp-prep/pve-prep restored");
+        }
+
+        private static MatchController AssertSnapshotRoundTrip(
+            MatchController source,
+            MapGraph graph,
+            string label)
+        {
+            MatchSnapshot snapshot = source.ExportSnapshot();
+            ulong hash = source.ComputeStateHash();
+            MatchController restored = MatchController.RestoreFromSnapshot(graph, snapshot);
+            Assert(
+                restored.ComputeStateHash() == hash,
+                label + " snapshot restore must reproduce the exact state hash.");
+            return restored;
         }
 
         private static void CheckImmediateEndgameBossOnFirstLevelSix()

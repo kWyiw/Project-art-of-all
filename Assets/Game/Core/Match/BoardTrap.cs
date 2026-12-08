@@ -16,7 +16,7 @@ namespace ProjectArtOfAll.Core.Match
         /// <summary>路障：任何单位经过都会被强制停下，触发若干次后失效。</summary>
         ForcedStop = 1,
 
-        /// <summary>私人领土：持续若干大回合，其他玩家停留在此处时向放置者支付等额碎银。</summary>
+        /// <summary>私人领土：持续若干轮，其他玩家停留在此处时向放置者支付等额碎片。</summary>
         PrivateTerritory = 2
     }
 
@@ -54,13 +54,13 @@ namespace ProjectArtOfAll.Core.Match
         /// <summary>布下陷阱的人，只用于事件回放，不影响结算。</summary>
         public int OwnerPlayerId { get; }
 
-        /// <summary>剩余触发次数（铁丝网是禁止移动的回合数，路障是还能拦几次，私人领土是剩余大回合数）。</summary>
+        /// <summary>剩余触发次数（铁丝网是禁止移动的回合数，路障是还能拦几次，私人领土是剩余轮数）。</summary>
         public int Charges { get; internal set; }
 
         /// <summary>私人领土出售时的价值（踩中者需支付的碎片上限）。</summary>
         public int Amount { get; }
 
-        /// <summary>大回合过期阈值（大于 0 且 RoundNumber >= ExpiresAtRound 时失效）。</summary>
+        /// <summary>轮过期阈值（大于 0 且 RoundNumber >= ExpiresAtRound 时失效）。</summary>
         public int ExpiresAtRound { get; }
     }
 

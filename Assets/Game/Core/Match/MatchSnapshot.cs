@@ -4,7 +4,9 @@ using System.Collections.Generic;
 namespace ProjectArtOfAll.Core.Match
 {
     /// <summary>
-    /// Serializable snapshot of a match at a turn-initial boundary (or finished state).
+    /// Serializable snapshot of a match. Turn-start saves only contain stable state;
+    /// online snapshot sync also carries the currently open shop/reward/event/pending
+    /// combat and move candidates so a client can resume mid-turn.
     /// Pure C# data compatible with Unity's JsonUtility.
     /// </summary>
     [Serializable]
@@ -34,6 +36,69 @@ namespace ProjectArtOfAll.Core.Match
         public List<MonsterPoolSnapshot> MonsterPools = new List<MonsterPoolSnapshot>();
         public List<BoardTrapSnapshot> Traps = new List<BoardTrapSnapshot>();
         public List<MatchPlayerSnapshot> Players = new List<MatchPlayerSnapshot>();
+
+        // 等待态快照：回合初存档时这些字段为空；联机中途同步时用于恢复当前面板。
+        public bool HasShop;
+        public ShopSnapshot Shop;
+        public List<string> RewardChoiceCardIds = new List<string>();
+        public bool HasEvent;
+        public EventSnapshot Event;
+        public bool HasPendingCombat;
+        public PendingCombatSnapshot PendingCombat;
+        public List<MovementCandidateSnapshot> MoveCandidates = new List<MovementCandidateSnapshot>();
+        public int PendingEventOptionIndex = -1;
+        public int PendingEventShardCost;
+    }
+
+    [Serializable]
+    public sealed class ShopSnapshot
+    {
+        public int RemainingRerolls = 1;
+        public List<ShopOfferSnapshot> Offers = new List<ShopOfferSnapshot>();
+    }
+
+    [Serializable]
+    public sealed class ShopOfferSnapshot
+    {
+        public string CardId;
+        public int Price;
+        public bool IsAvailable = true;
+    }
+
+    [Serializable]
+    public sealed class EventSnapshot
+    {
+        public int Kind;
+        public int NodeId;
+    }
+
+    [Serializable]
+    public sealed class MovementCandidateSnapshot
+    {
+        public int TargetNodeId;
+        public List<int> Path = new List<int>();
+    }
+
+    [Serializable]
+    public sealed class PendingCombatSnapshot
+    {
+        public int AttackerId;
+        public int ArrivalNodeId;
+        public List<int> PvpDefenderIds = new List<int>();
+        public bool HasPendingMonster;
+        public bool HasPendingEndgame;
+        public bool MonsterBoss;
+        public int UpgradeChoice;
+        public bool DeferHomeUpgrade;
+        public List<int> ReadyPlayerIds = new List<int>();
+
+        public string MonsterId;
+        public string MonsterDisplayName;
+        public int MonsterMaxHealth;
+        public int MonsterLoadoutLevel;
+        public bool MonsterIsEndgameAnomaly;
+        public int MonsterInitialShield;
+        public List<string> MonsterCardIds = new List<string>();
     }
 
     [Serializable]

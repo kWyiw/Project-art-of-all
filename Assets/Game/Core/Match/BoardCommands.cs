@@ -232,7 +232,7 @@ namespace ProjectArtOfAll.Core.Match
 
     /// <summary>
     /// 事件格上的选择（R-EVT-001）。<see cref="OptionIndex"/> 取 -1 表示不参与、
-    /// 直接走完这一轮，所以碎片不够时永远有出路。
+    /// 直接走完这一回合，所以碎片不够时永远有出路。
     /// </summary>
     public sealed class EventChoiceCommand : IMatchCommand
     {
@@ -282,6 +282,36 @@ namespace ProjectArtOfAll.Core.Match
         }
 
         public int PlayerId { get; }
+    }
+
+    /// <summary>
+    /// 联机准备期的单方 Ready/Skip。PvP 只有攻守双方都 Ready 才提前开战；
+    /// PvE 只有发起者需要 Ready。超时仍由发起者的 7 秒倒计时兜底。
+    /// </summary>
+    public sealed class CombatPrepReadyCommand : IMatchCommand
+    {
+        public CombatPrepReadyCommand(int playerId)
+        {
+            PlayerId = playerId;
+        }
+
+        public int PlayerId { get; }
+    }
+
+    /// <summary>
+    /// 联机回合屏障：本地已经播完该回合的移动/战斗/结算动画，房主可以放行下一回合命令。
+    /// 该命令只由房主消费，不进入对局状态，也不广播。
+    /// </summary>
+    public sealed class TurnPresentationCompleteCommand : IMatchCommand
+    {
+        public TurnPresentationCompleteCommand(int playerId, int turnNumber)
+        {
+            PlayerId = playerId;
+            TurnNumber = turnNumber;
+        }
+
+        public int PlayerId { get; }
+        public int TurnNumber { get; }
     }
 
 }

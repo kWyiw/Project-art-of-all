@@ -95,7 +95,7 @@ namespace ProjectArtOfAll.Core.Match
         /// <summary>luckydie（好运骰）：出售后下 1 次战斗外掷骰获得的附加修正。</summary>
         public int PendingNextNonCombatRollFlatBonus { get; internal set; }
 
-        /// <summary>豪赌等效果触发的整回合跳过次数。</summary>
+        /// <summary>跳过该玩家接下来自己的 N 个回合；每轮每名玩家只有一个回合。</summary>
         public int SkipTurns { get; internal set; }
         public int Level { get; internal set; }
         public int Shards { get; internal set; }
@@ -436,6 +436,16 @@ namespace ProjectArtOfAll.Core.Match
                         ? Math.Max(0, LoadoutRules.GetBattleCapacity(Level) - BattleCardWidth) / unitSize
                         : 0;
                     return bagSlotsAvailable + battleSlotsAvailable >= option.Count;
+                case EventEffectType.HighStakesRoll:
+                {
+                    // 掷出 2 会发放 Amount 张 1c 镀金铜钱；背包满时允许转进战斗栏。
+                    int needed = Math.Max(1, option.Amount);
+                    int highBagFree = Math.Max(0, LoadoutRules.BagCapacity - BagCardWidth);
+                    int highBattleFree = Math.Max(
+                        0,
+                        LoadoutRules.GetBattleCapacity(Level) - BattleCardWidth);
+                    return highBagFree + highBattleFree >= needed;
+                }
                 default:
                     return option.CardWidth <= 0 ||
                            LoadoutRules.FitsInBag(BagCardWidth, option.CardWidth) ||

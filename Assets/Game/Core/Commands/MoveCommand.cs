@@ -49,12 +49,12 @@ namespace ProjectArtOfAll.Core.Commands
 
         /// <summary>
         /// R-MOVE-009：正好停在别人所在的格子上时，玩家可以「避开」——不结算战斗，
-        /// 两人同格（R-TILE-009），这一轮照常结束。
+        /// 两人同格（R-TILE-009），这一回合照常结束。
         /// </summary>
         public bool AvoidEncounter { get; }
 
         /// <summary>
-        /// 停在 Home 格时的升级选择：Auto 按默认规则，Decline 不升级，SpendShards/SpendWins 分别扣除 C 或 P 升级。
+        /// 停在 Home 格时的升级选择：Auto 按默认规则，Decline 不升级，SpendShards/SpendWins 分别按碎片或胜场达标升级（不扣除）。
         /// </summary>
         public HomeUpgradeChoice UpgradeChoice { get; }
 

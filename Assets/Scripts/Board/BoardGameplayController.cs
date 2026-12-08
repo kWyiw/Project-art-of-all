@@ -203,9 +203,15 @@ namespace ProjectArtOfAll.Board
         private int pendingOnlineCountdownDefenderId = -1;
         private bool onlinePendingCombatCompleted;
         private bool onlineAwaitingCombatResolution;
+        private bool onlineCombatLoopRunning;
+        private bool homeUpgradePromptRunning;
         private bool isPlayingCombatPlayback;
         private List<DeferredCombatSlice> onlinePendingCombatSlices;
         private int lastEndgameTriggerPlayerId = -1;
+        private int observedTurnNumber = -1;
+        private int observedCurrentSeat = -1;
+        private int pendingPresentationAckTurn = -1;
+        private int lastPresentationAckTurn = -1;
 
         private void Start()
         {
@@ -364,7 +370,7 @@ namespace ProjectArtOfAll.Board
             ActivateCurrentPlayer();
             if (isResumedMatch)
             {
-                UpdateHudStatus($"已读档 · 第 {match.State.RoundNumber} 回合初始状态");
+                UpdateHudStatus($"已读档 · 第 {match.State.RoundNumber} 轮初始状态");
             }
             else
             {
@@ -984,7 +990,7 @@ namespace ProjectArtOfAll.Board
             }
             catch (System.InvalidOperationException error)
             {
-                hud?.SetMatchStatus(string.Concat("卡牌放不下：", error.Message));
+                hud?.SetMatchStatus(string.Concat("珍宝放不下：", error.Message));
                 hud?.RefreshCardBand(HumanPlayer);
                 return;
             }
@@ -1038,7 +1044,7 @@ namespace ProjectArtOfAll.Board
 
             if (match.IsFinished)
             {
-                hud?.SetMatchStatus("对局已经结束，不能再出售卡牌。");
+                hud?.SetMatchStatus("对局已经结束，不能再出售珍宝。");
                 return;
             }
 
@@ -1070,7 +1076,7 @@ namespace ProjectArtOfAll.Board
                 .OfType<CardSoldEvent>()
                 .LastOrDefault();
             string soldName = sold == null
-                ? "卡牌"
+                ? "珍宝"
                 : CardDatabase.Instance.Get(sold.CardId).DisplayName;
             int refund = sold == null ? 0 : sold.Shards;
 
@@ -1108,7 +1114,7 @@ namespace ProjectArtOfAll.Board
 
             if (match == null || HumanPlayer == null)
             {
-                return "当前没有可接收卡牌的玩家";
+                return "当前没有可接收珍宝的玩家";
             }
 
             if (match.IsFinished)
@@ -1118,7 +1124,7 @@ namespace ProjectArtOfAll.Board
 
             if (!CardDatabase.Instance.TryGet(cardId, out CardDefinition definition))
             {
-                return "未知卡牌：" + cardId;
+                return "未知珍宝：" + cardId;
             }
 
             int eventStart = match.Events.History.Count;
@@ -1693,7 +1699,7 @@ namespace ProjectArtOfAll.Board
                                     (movingPlayer.Id + 1).ToString(),
                                     " 停在玩家 ",
                                     (defender.Id + 1).ToString(),
-                                    " 所在的地块。开战会立刻结算这场战斗；避开则两人同格，这一轮就结束。");
+                                    " 所在的地块。开战会立刻结算这场战斗；避开则两人同格，这一回合就结束。");
                         }
                         awaitingEncounterAcceptance = hud.ShowPlayerEncounter(
                             movingPlayer,
@@ -1733,8 +1739,8 @@ namespace ProjectArtOfAll.Board
                     targetNodeId = current;
                 }
 
-                // 2. 战斗判断结束后：若刚刚选择了开战，则先结算战斗并在战后再按最新 C/P 弹出升级窗口；
-                // 否则立即核对玩家持有的 C 和 P 并弹出升级窗口。
+                // 2. 战斗判断结束后：若刚刚选择了开战，则先结算战斗并在战后再按最新碎片/胜场弹出升级窗口；
+                // 否则立即核对玩家持有的碎片和胜场并弹出升级窗口。
                 // 自家 Home 经过或抵达都可停留升级；他人 Home 只有抵达（isFinalStep）才可停留升级。
                 if (!endgameActive && !automaticPlayer && canStopAtHome && movingPlayer.Level < 6)
                 {
@@ -1992,7 +1998,7 @@ namespace ProjectArtOfAll.Board
                 .Any();
             if (rewardFailed)
             {
-                action = "背包已满，这次奖励没拿到（R-ECO-006）";
+                action = "预备栏已满，这次奖励没拿到（R-ECO-006）";
             }
 
             UpdateHudStatus(action);
@@ -2323,8 +2329,8 @@ namespace ProjectArtOfAll.Board
             if (canUpgrade)
             {
                 body = stoppingHere
-                    ? $"{requirementSummary}\n已达到升级目标，可直接升级：Lv.{player.Level} → Lv.{nextLevel}（战斗栏开放至 {nextCapacity}c，不消耗 G/P）。"
-                    : $"{requirementSummary}\n已达到升级目标，可停下直接升级为 Lv.{nextLevel}（战斗栏开放至 {nextCapacity}c，不消耗 G/P，会放弃本轮剩余步数）。";
+                    ? $"{requirementSummary}\n已达到升级目标，可直接升级：Lv.{player.Level} → Lv.{nextLevel}（装配栏开放至 {nextCapacity}c，不消耗碎片/胜场）。"
+                    : $"{requirementSummary}\n已达到升级目标，可停下直接升级为 Lv.{nextLevel}（装配栏开放至 {nextCapacity}c，不消耗碎片/胜场，会放弃本回合剩余步数）。";
             }
             else
             {
@@ -2381,6 +2387,57 @@ namespace ProjectArtOfAll.Board
         /// 战斗可视化：只有涉及玩家的战斗才回放（CPU 互殴只看状态行），
         /// 播完再继续后面的地块结算与回合流转。
         /// </summary>
+        /// <summary>
+        /// 联机快照/命令被拒后重新进入 Home 升级选择；选完再提交 HomeUpgradeCommand。
+        /// </summary>
+        private IEnumerator ResumeHomeUpgradePrompt()
+        {
+            if (homeUpgradePromptRunning || match == null)
+            {
+                yield break;
+            }
+
+            homeUpgradePromptRunning = true;
+            MatchPlayerState player = match.State.CurrentPlayer;
+            HomeUpgradeChoice choice = HomeUpgradeChoice.Decline;
+            if (player != null && player.Level < 6 && hud != null && IsHumanSeat(player))
+            {
+                MapNode arrival = graph.GetNode(player.CurrentNode);
+                yield return PromptHomeUpgradeDecision(
+                    player,
+                    arrival,
+                    stoppingHere: true,
+                    value => choice = value);
+            }
+
+            homeUpgradePromptRunning = false;
+            if (player == null ||
+                match == null ||
+                match.State.Phase != MatchPhase.AwaitHomeUpgrade ||
+                match.State.CurrentPlayer.Id != player.Id)
+            {
+                yield break;
+            }
+
+            if (isOnlineMatch)
+            {
+                awaitingLocalCommandCommit = true;
+                commandBus.RequestCommand(new HomeUpgradeCommand(player.Id, choice));
+                yield break;
+            }
+
+            try
+            {
+                SubmitOfflineCommand(new HomeUpgradeCommand(player.Id, choice));
+            }
+            catch (InvalidOperationException exception)
+            {
+                hud?.SetMatchStatus("升级结算失败：" + exception.Message);
+            }
+
+            FinishDeferredPhase(null);
+        }
+
         private IEnumerator PlayCombat(
             CombatResolvedEvent combat,
             MatchPlayerState attacker,
@@ -2652,8 +2709,8 @@ namespace ProjectArtOfAll.Board
             {
                 parts.Add(
                     side.CardValueGain > 0
-                        ? string.Concat("卡牌价值+", side.CardValueGain.ToString())
-                        : string.Concat("卡牌价值", side.CardValueGain.ToString()));
+                        ? string.Concat("珍宝价值+", side.CardValueGain.ToString())
+                        : string.Concat("珍宝价值", side.CardValueGain.ToString()));
             }
 
             if (biovirusTransformCount > 0)
@@ -2817,6 +2874,15 @@ namespace ProjectArtOfAll.Board
                         }
                         continue;
                     case MatchPhase.AwaitEvent:
+                        if (match.CurrentEvent == null &&
+                            isOnlineMatch &&
+                            IsHumanSeat(player))
+                        {
+                            // 断线快照可能落在事件中途而丢失 CurrentEvent；本地真人直接走开收尾。
+                            RequestOrSubmitCommand(new EventChoiceCommand(player.Id, -1));
+                            return;
+                        }
+
                         if (hud != null &&
                             IsHumanSeat(player) &&
                             match.CurrentEvent != null)
@@ -2865,6 +2931,29 @@ namespace ProjectArtOfAll.Board
                         SubmitOfflineCommand(new EventTeleportCommand(player.Id, targetNode));
                         StartCoroutine(PlayTeleportFadeTransition(player.Id));
                         return;
+                    case MatchPhase.AwaitHomeUpgrade:
+                        if (hud != null && IsHumanSeat(player) && player.Level < 6)
+                        {
+                            if (!homeUpgradePromptRunning && !awaitingLocalCommandCommit)
+                            {
+                                StartCoroutine(ResumeHomeUpgradePrompt());
+                            }
+
+                            return;
+                        }
+
+                        if (isOnlineMatch && !(commandBus.IsHost && IsCpuSeat(player)))
+                        {
+                            return;
+                        }
+
+                        RequestOrSubmitCommand(
+                            new HomeUpgradeCommand(player.Id, HomeUpgradeChoice.Decline));
+                        if (isOnlineMatch)
+                        {
+                            return;
+                        }
+                        continue;
                     default:
                         return;
                 }
@@ -2937,7 +3026,7 @@ namespace ProjectArtOfAll.Board
                 }
 
                 SubmitOfflineCommand(new ChooseRewardCommand(player.Id, -1));
-                FinishDeferredPhase("背包空位不足，已放弃本次奖励");
+                FinishDeferredPhase("预备栏空位不足，已放弃本次奖励");
                 return;
             }
 
@@ -3061,9 +3150,88 @@ namespace ProjectArtOfAll.Board
                     diceSuffix);
             FinishDeferredPhase(message);
             hud?.RefreshCardBand(HumanPlayer);
+            TryShowHighStakesOutcome(eventHistoryStart, player.Id);
         }
 
-        /// <summary>CPU 与兜底：挑最便宜的可行选项；都不行就「走开」。</summary>
+        /// <summary>
+        /// 空赌桌的结果弹窗：只给做出选择的本地真人显示；联机远端玩家不弹。
+        /// </summary>
+        private void TryShowHighStakesOutcome(int eventStart, int playerId)
+        {
+            if (hud == null || match == null || humanSeat != playerId)
+            {
+                return;
+            }
+
+            HighStakesOutcomeEvent outcome = match.Events.History
+                .Skip(eventStart)
+                .OfType<HighStakesOutcomeEvent>()
+                .LastOrDefault();
+            if (outcome == null)
+            {
+                return;
+            }
+
+            List<string> lines = new List<string>();
+            if (outcome.ShardCost > 0)
+            {
+                lines.Add($"支付 {outcome.ShardCost} 碎片");
+            }
+
+            if (outcome.WinsCost > 0)
+            {
+                lines.Add($"支付 {outcome.WinsCost} 胜场");
+            }
+
+            if (outcome.SkipTurnsAdded > 0)
+            {
+                lines.Add(outcome.SkipTurnsAdded == 1
+                    ? "跳过你在下一轮中的回合"
+                    : $"跳过你接下来 {outcome.SkipTurnsAdded} 个回合（分别落在接下来的 {outcome.SkipTurnsAdded} 轮）");
+            }
+
+            if (outcome.CardsGranted > 0)
+            {
+                lines.Add($"获得 {outcome.CardsGranted} 张「镀金铜钱」");
+            }
+            else if (outcome.FinalRoll == 2)
+            {
+                lines.Add("没有空位放入「镀金铜钱」");
+            }
+
+            if (outcome.RewardShards > 0)
+            {
+                lines.Add($"获得 {outcome.RewardShards} 碎片");
+            }
+
+            if (outcome.RewardWins > 0)
+            {
+                lines.Add($"获得 {outcome.RewardWins} 胜场");
+            }
+
+            if (lines.Count == 0)
+            {
+                lines.Add("资源没有变化");
+            }
+
+            string title = string.IsNullOrEmpty(outcome.EventTitle)
+                ? "空赌桌 · 结果"
+                : outcome.EventTitle + " · 结果";
+            string roll = outcome.AppliedModifier == 0
+                ? outcome.FinalRoll.ToString()
+                : string.Concat(
+                    outcome.RawRoll.ToString(),
+                    outcome.AppliedModifier > 0 ? "+" : string.Empty,
+                    outcome.AppliedModifier.ToString(),
+                    " → ",
+                    outcome.FinalRoll.ToString());
+            string subtitle = string.IsNullOrEmpty(outcome.OptionLabel)
+                ? "掷出 " + roll
+                : "选择「" + outcome.OptionLabel + "」 · 掷出 " + roll;
+
+            hud.ShowEventOutcome(title, subtitle, string.Join("\n", lines));
+        }
+
         private int FindFirstAffordableEventOption(MatchPlayerState player)
         {
             if (match.CurrentEvent == null)
@@ -3320,7 +3488,7 @@ namespace ProjectArtOfAll.Board
         }
 
         /// <summary>
-        /// 岔路按钮：箭头朝着「下一步」的方向，高亮的那块地是「这一轮剩下的步数走完预计停下的地方」。
+        /// 岔路按钮：箭头朝着「下一步」的方向，高亮的那块地是「这一回合剩下的步数走完预计停下的地方」。
         /// 后面的岔路按直行优先预测（提前没法再问一次），箭头按钮放在预测落点上。
         /// </summary>
         private IReadOnlyList<BoardForkChoice> CreateForkChoices(
@@ -3675,7 +3843,10 @@ namespace ProjectArtOfAll.Board
                 return player.Id != humanSeat;
             }
 
-            return LobbyState.Get(player.Id).Kind == LobbySeatKind.Cpu;
+            return LobbyState.Get(player.Id).Kind == LobbySeatKind.Cpu ||
+                   (commandBus != null &&
+                    commandBus.IsHost &&
+                    cpuBrains.ContainsKey(player.Id));
         }
 
         /// <summary>
@@ -3797,6 +3968,7 @@ namespace ProjectArtOfAll.Board
                 if (isOnlineMatch)
                 {
                     DrainCommittedCommands();
+                    TickOnlineTurnPresentation();
                 }
             }
 
@@ -3805,6 +3977,7 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
+            RecoverTransientUiState();
             TickCrowdTransitions();
 
             if (lastMonsterPhase != match.State.MonsterPhase ||
@@ -3864,6 +4037,171 @@ namespace ProjectArtOfAll.Board
             cpuActAfter = Time.unscaledTime +
                 UnityEngine.Random.Range(CpuThinkMinSeconds, CpuThinkMaxSeconds);
             AdvanceCpuTurn(actor);
+        }
+
+        /// <summary>
+        /// 联机回合同步：本地（或房主控制的 CPU）完成上一回合的移动/战斗/结算表现后，
+        /// 向房主确认该回合已播完，房主才会放行下一回合的命令。
+        /// </summary>
+        private void TickOnlineTurnPresentation()
+        {
+            if (!isOnlineMatch || commandBus == null || match == null)
+            {
+                return;
+            }
+
+            MatchPlayerState current = match.State.CurrentPlayer;
+            if (current == null)
+            {
+                return;
+            }
+
+            int turn = match.State.TurnNumber;
+            if (observedTurnNumber < 0)
+            {
+                observedTurnNumber = turn;
+                observedCurrentSeat = current.Id;
+                return;
+            }
+
+            if (turn != observedTurnNumber ||
+                current.Id != observedCurrentSeat)
+            {
+                if (observedTurnNumber > lastPresentationAckTurn)
+                {
+                    pendingPresentationAckTurn = observedTurnNumber;
+                }
+
+                observedTurnNumber = turn;
+                observedCurrentSeat = current.Id;
+            }
+
+            if (pendingPresentationAckTurn < 0 ||
+                !CanSendOnlinePresentationAck())
+            {
+                return;
+            }
+
+            int ackTurn = pendingPresentationAckTurn;
+            int ackSeat = commandBus.LocalSeat >= 0
+                ? commandBus.LocalSeat
+                : humanSeat;
+            if (ackSeat < 0)
+            {
+                return;
+            }
+
+            pendingPresentationAckTurn = -1;
+            lastPresentationAckTurn = ackTurn;
+            commandBus.RequestCommand(
+                new TurnPresentationCompleteCommand(ackSeat, ackTurn));
+        }
+
+        private bool CanSendOnlinePresentationAck()
+        {
+            if (match == null || match.State.Phase == MatchPhase.Finished)
+            {
+                return false;
+            }
+
+            return !playingOpeningAnimation &&
+                   !teleportTransitionRunning &&
+                   !isPlayingCombatPlayback &&
+                   !isMoving &&
+                   !onlinePresentationRunning &&
+                   !awaitingLocalCommandCommit &&
+                   (hud == null || !hud.IsCombatResultVisible) &&
+                   !awaitingNormaChoice &&
+                   !awaitingRewardChoice &&
+                   !awaitingShop &&
+                   !awaitingEvent &&
+                   !awaitingEventTarget &&
+                   !awaitingEncounterAcceptance;
+        }
+
+        /// <summary>
+        /// 轻量自愈：阶段已经离开某个等待态、但旧面板/旧标志还挂着时，清掉它，
+        /// 避免「事件/商店关了但骰子永远不可点」「卡槽带一直处于战斗锁定」。
+        /// </summary>
+        private void RecoverTransientUiState()
+        {
+            if (match == null)
+            {
+                return;
+            }
+
+            MatchPhase phase = match.State.Phase;
+            bool recovered = false;
+            if (awaitingEvent &&
+                (phase != MatchPhase.AwaitEvent || match.CurrentEvent == null))
+            {
+                awaitingEvent = false;
+                recovered = true;
+                hud?.HideEvent();
+            }
+
+            if (awaitingEventTarget && phase != MatchPhase.AwaitEventTarget)
+            {
+                awaitingEventTarget = false;
+                recovered = true;
+            }
+
+            if (awaitingShop && phase != MatchPhase.AwaitShop)
+            {
+                awaitingShop = false;
+                recovered = true;
+                hud?.HideShop();
+            }
+
+            if (awaitingRewardChoice && phase != MatchPhase.AwaitReward)
+            {
+                awaitingRewardChoice = false;
+                recovered = true;
+                hud?.HideRewardChoices();
+            }
+
+            if (awaitingNormaChoice && phase != MatchPhase.AwaitNorma)
+            {
+                awaitingNormaChoice = false;
+                recovered = true;
+                hud?.HideNormaChoice();
+            }
+
+            if (awaitingFork && phase != MatchPhase.AwaitMove)
+            {
+                awaitingFork = false;
+                recovered = true;
+                hud?.HideForkChoices();
+            }
+
+            if (!isPlayingCombatPlayback &&
+                !onlinePresentationRunning &&
+                !isMoving &&
+                phase != MatchPhase.AwaitCombatPrep &&
+                hud != null &&
+                hud.IsCombatCornerActive)
+            {
+                hud.ExitCombatCornerMode();
+            }
+
+            if (phase == MatchPhase.AwaitEvent &&
+                match.CurrentEvent == null)
+            {
+                MatchPlayerState current = match.State.CurrentPlayer;
+                if (!isOnlineMatch ||
+                    IsHumanSeat(current) ||
+                    (commandBus != null && commandBus.IsHost && IsCpuSeat(current)))
+                {
+                    ResolveDeferredCorePhase();
+                }
+            }
+
+            if (recovered)
+            {
+                // 面板/等待标志被清掉后重算一次骰子可用性，避免「能掷骰但按钮永远灰着」。
+                ActivateCurrentPlayer();
+                hud?.RefreshCardBand(HumanPlayer);
+            }
         }
 
         private void UpdateEventTargetInput()
@@ -4168,7 +4506,7 @@ namespace ProjectArtOfAll.Board
                 $"{roundSummary}  ·  " +
                 $"玩家 {player.Id + 1}  ·  碎片 {player.Shards}  ·  胜场 {displayedWins}  ·  " +
                 $"装配 {player.BattleCardWidth}/{battleCapacity}c  ·  " +
-                $"背包 {player.BagCardWidth}/{LoadoutRules.BagCapacity}c";
+                $"预备栏 {player.BagCardWidth}/{LoadoutRules.BagCapacity}c";
             if (!string.IsNullOrWhiteSpace(action))
             {
                 status += $"  ·  {action}";
@@ -4546,6 +4884,12 @@ namespace ProjectArtOfAll.Board
                 return false;
             }
 
+            if (command is CombatPrepReadyCommand)
+            {
+                return match != null &&
+                       match.State.Phase == MatchPhase.AwaitCombatPrep;
+            }
+
             if (CommandSerializer.IsFreeCardCommand(command))
             {
                 return true;
@@ -4626,6 +4970,9 @@ namespace ProjectArtOfAll.Board
                     hud?.RefreshCardBand(HumanPlayer);
                     UpdateHudStatus();
                     break;
+                case CombatPrepReadyCommand _:
+                    UpdateHudStatus();
+                    break;
                 case HomeUpgradeCommand upgradeCmd:
                     hud?.RefreshCardBand(HumanPlayer);
                     UpdateHudStatus();
@@ -4640,6 +4987,11 @@ namespace ProjectArtOfAll.Board
                     break;
                 case EventTeleportCommand teleportCmd:
                     StartCoroutine(PlayHumanEventTeleportTransition(teleportCmd.PlayerId, teleportCmd.TargetNodeId));
+                    break;
+                case EventChoiceCommand eventChoiceCmd:
+                    hud?.RefreshCardBand(HumanPlayer);
+                    FinishDeferredPhase(null);
+                    TryShowHighStakesOutcome(eventStart, eventChoiceCmd.PlayerId);
                     break;
                 default:
                     hud?.RefreshCardBand(HumanPlayer);
@@ -4857,6 +5209,12 @@ namespace ProjectArtOfAll.Board
             MatchPlayerState movingPlayer,
             int countdownPlayedForDefenderId)
         {
+            if (onlineCombatLoopRunning)
+            {
+                yield break;
+            }
+
+            onlineCombatLoopRunning = true;
             while (match.State.Phase == MatchPhase.AwaitCombatPrep && match.CurrentPendingCombat != null)
             {
                 PendingCombatInfo pending = match.CurrentPendingCombat;
@@ -4866,19 +5224,67 @@ namespace ProjectArtOfAll.Board
                     : null;
                 bool defenderIsHuman = defenderPlayer != null && IsLocalHumanSeat(defenderPlayer);
                 bool humanInvolved = IsLocalHumanSeat(movingPlayer) || defenderIsHuman;
-                bool isEndgameBoss = pending.IsUnknownHealth;
+                bool isEndgameBoss = pending.IsUnknownHealth || pending.IsEndgameAnomaly;
                 bool countdownAlreadyPlayed =
                     pending.DefenderPlayerId >= 0 &&
                     pending.DefenderPlayerId == countdownPlayedForDefenderId;
                 bool canLocalResolve = IsLocalHumanSeat(movingPlayer) ||
                                        (commandBus.IsHost && IsCpuSeat(movingPlayer));
+                bool hostTakeoverNeeded = !canLocalResolve;
 
                 onlinePendingCombatCompleted = false;
                 onlinePendingCombatSlices = null;
                 onlineAwaitingCombatResolution = true;
 
+                bool localIsAttacker = IsLocalHumanSeat(movingPlayer);
+                bool localIsDefender = defenderIsHuman;
+                bool localIsParticipant = localIsAttacker || localIsDefender;
+                bool allowSkip = isEndgameBoss
+                    ? canLocalResolve
+                    : localIsParticipant;
+                float prepDeadline = Time.unscaledTime + 7f;
+
+                // CPU 参战方由房主自动 Ready；人类参战方点击 Skip 时再发送 Ready。
+                if (commandBus.IsHost)
+                {
+                    if (IsCpuSeat(movingPlayer))
+                    {
+                        commandBus.RequestCommand(new CombatPrepReadyCommand(movingPlayer.Id));
+                    }
+
+                    if (defenderPlayer != null && IsCpuSeat(defenderPlayer))
+                    {
+                        commandBus.RequestCommand(new CombatPrepReadyCommand(defenderPlayer.Id));
+                    }
+                }
+
+                int localReadyId = -1;
+                if (localIsParticipant)
+                {
+                    localReadyId = humanSeat >= 0
+                        ? humanSeat
+                        : (localIsAttacker
+                            ? movingPlayer.Id
+                            : defenderPlayer != null ? defenderPlayer.Id : -1);
+                }
+
                 bool shouldShowIntro = hud != null && (humanInvolved || isEndgameBoss) && !countdownAlreadyPlayed;
                 bool localCountdownDone = false;
+                bool localSkipped = false;
+                Action onLocalSkipped = null;
+                if (allowSkip)
+                {
+                    // 点击 Skip 就立刻把本方标记为 Ready；PvP 只有攻守双方都 Ready 才会提前开战。
+                    onLocalSkipped = () =>
+                    {
+                        localSkipped = true;
+                        if (localReadyId >= 0)
+                        {
+                            commandBus.RequestCommand(new CombatPrepReadyCommand(localReadyId));
+                        }
+                    };
+                }
+
                 if (shouldShowIntro)
                 {
                     MatchPlayerState leftPlayer = movingPlayer;
@@ -4904,9 +5310,6 @@ namespace ProjectArtOfAll.Board
                         enemySlots = movingPlayer.BattleSlots;
                     }
 
-                    bool allowSkip = isEndgameBoss
-                        ? canLocalResolve
-                        : IsLocalHumanSeat(movingPlayer);
                     hud.ShowCombatCountdown(
                         leftPlayer,
                         rightPlayer,
@@ -4917,7 +5320,9 @@ namespace ProjectArtOfAll.Board
                         enemySlots,
                         () => localCountdownDone = true,
                         isEndgameBoss,
-                        allowSkip);
+                        allowSkip,
+                        isEndgameBoss,
+                        onLocalSkipped);
                 }
                 else
                 {
@@ -4926,31 +5331,102 @@ namespace ProjectArtOfAll.Board
 
                 if (canLocalResolve)
                 {
-                    if (IsCpuSeat(movingPlayer))
+                    if (localIsAttacker)
                     {
-                        if (isEndgameBoss)
-                        {
-                            yield return new WaitForSeconds(1.5f);
-                        }
-                        else if (defenderPlayer != null && !IsCpuSeat(defenderPlayer))
-                        {
-                            // CPU 攻击远程真人时留足 7 秒整备时间。
-                            yield return new WaitForSeconds(7.2f);
-                        }
-                    }
-                    else
-                    {
-                        while (!localCountdownDone)
+                        // 等本地倒计时结束，或玩家提前点击 Skip。
+                        while (!localCountdownDone && !localSkipped)
                         {
                             yield return null;
                         }
-                    }
 
-                    commandBus.RequestCommand(new ResolvePendingCombatCommand(playerId));
+                        if (localSkipped)
+                        {
+                            float readyDeadline = isEndgameBoss
+                                ? float.PositiveInfinity
+                                : prepDeadline;
+                            while (match.CurrentPendingCombat != null &&
+                                   !match.CurrentPendingCombat.AllReady)
+                            {
+                                if (Time.unscaledTime >= readyDeadline)
+                                {
+                                    break;
+                                }
+
+                                yield return null;
+                            }
+                        }
+
+                        awaitingLocalCommandCommit = true;
+                        commandBus.RequestCommand(new ResolvePendingCombatCommand(playerId));
+                    }
+                    else
+                    {
+                        // CPU 发起方也由房主代发：等双方 Ready，7 秒后兜底开战。
+                        float deadline = isEndgameBoss
+                            ? float.PositiveInfinity
+                            : prepDeadline;
+                        while (match.CurrentPendingCombat != null &&
+                               !match.CurrentPendingCombat.AllReady)
+                        {
+                            if (Time.unscaledTime >= deadline)
+                            {
+                                break;
+                            }
+
+                            yield return null;
+                        }
+
+                        awaitingLocalCommandCommit = true;
+                        commandBus.RequestCommand(new ResolvePendingCombatCommand(playerId));
+                    }
+                }
+                else if (localIsDefender)
+                {
+                    // 防守方不主动结算，但必须等本地倒计时/跳过结束，避免面板被开战打断。
+                    while (!localCountdownDone)
+                    {
+                        // 发起者掉线后房主接管，不能继续等终局的无限准备倒计时。
+                        if (hostTakeoverNeeded &&
+                            commandBus.IsHost &&
+                            IsCpuSeat(movingPlayer))
+                        {
+                            break;
+                        }
+
+                        yield return null;
+                    }
                 }
 
+                bool hostTakeoverResolveRequested = false;
+                float resolveWaitDeadline =
+                    isEndgameBoss && !canLocalResolve
+                        ? float.PositiveInfinity
+                        : Time.unscaledTime + 30f;
                 while (!onlinePendingCombatCompleted)
                 {
+                    // 远程发起者在准备期掉线：房主接管后直接代发结算。
+                    if (hostTakeoverNeeded &&
+                        !hostTakeoverResolveRequested &&
+                        commandBus.IsHost &&
+                        IsCpuSeat(movingPlayer) &&
+                        match.State.Phase == MatchPhase.AwaitCombatPrep)
+                    {
+                        hostTakeoverResolveRequested = true;
+                        awaitingLocalCommandCommit = true;
+                        commandBus.RequestCommand(new ResolvePendingCombatCommand(playerId));
+                    }
+
+                    if (!commandBus.IsHost &&
+                        !float.IsPositiveInfinity(resolveWaitDeadline) &&
+                        Time.unscaledTime >= resolveWaitDeadline)
+                    {
+                        Debug.LogWarning(
+                            "[Online] Combat resolution wait timed out; requesting snapshot.");
+                        commandBus.RequestSnapshotSync();
+                        onlineCombatLoopRunning = false;
+                        yield break;
+                    }
+
                     yield return null;
                 }
 
@@ -4977,6 +5453,8 @@ namespace ProjectArtOfAll.Board
 
                 ResetDeferredEventPump();
             }
+
+            onlineCombatLoopRunning = false;
         }
 
         private OnlineVictorySummary BuildOnlineVictorySummary()
@@ -5031,6 +5509,7 @@ namespace ProjectArtOfAll.Board
 
         private void OnCommandRejected(string reason)
         {
+            bool wasAwaitingCommit = awaitingLocalCommandCommit;
             awaitingLocalCommandCommit = false;
             cpuActionInFlight = false;
             localPreAnimatedMovePlayerId = -1;
@@ -5042,6 +5521,29 @@ namespace ProjectArtOfAll.Board
             }
 
             ActivateCurrentPlayer();
+
+            // 被拒的是一条“已经把面板关掉、等提交”的命令时，客户端用房主快照重新对齐；
+            // 房主本地则直接重开当前等待面板，Move 这类没有面板的阶段重新进入移动。
+            if (isOnlineMatch && wasAwaitingCommit && commandBus != null && !commandBus.IsHost)
+            {
+                commandBus.RequestSnapshotSync();
+                return;
+            }
+
+            ResolveDeferredCorePhase();
+            if (wasAwaitingCommit &&
+                match != null &&
+                match.State.Phase == MatchPhase.AwaitMove &&
+                !isMoving &&
+                !awaitingLocalCommandCommit &&
+                (IsHumanSeat(match.State.CurrentPlayer) ||
+                 (commandBus != null && commandBus.IsHost && IsCpuSeat(match.State.CurrentPlayer))))
+            {
+                automaticTurn = !IsHumanSeat(match.State.CurrentPlayer);
+                StartCoroutine(PlanAndSubmitMove(
+                    match.State.CurrentPlayer.Id,
+                    match.State.LastRoll));
+            }
         }
 
         private void OnSnapshotSyncReceived(MatchSnapshot snapshot)
@@ -5050,6 +5552,10 @@ namespace ProjectArtOfAll.Board
             {
                 return;
             }
+
+            StopAllCoroutines();
+            onlineCombatLoopRunning = false;
+            homeUpgradePromptRunning = false;
 
             if (match != null)
             {
@@ -5066,6 +5572,10 @@ namespace ProjectArtOfAll.Board
 
             isMoving = false;
             onlinePresentationRunning = false;
+            isPlayingCombatPlayback = false;
+            teleportTransitionRunning = false;
+            playingOpeningAnimation = false;
+            automaticTurn = false;
             awaitingLocalCommandCommit = false;
             cpuActionInFlight = false;
             awaitingFork = false;
@@ -5077,14 +5587,91 @@ namespace ProjectArtOfAll.Board
             awaitingEncounterAcceptance = false;
             onlineAwaitingCombatResolution = false;
             onlinePendingCombatCompleted = false;
+            onlinePendingCombatSlices = null;
             localPreAnimatedMovePlayerId = -1;
             deferVictoryOverlay = false;
+            observedTurnNumber = match.State.TurnNumber;
+            observedCurrentSeat = match.State.CurrentPlayer.Id;
+            // 房主可能正持有上一回合的表现锁；恢复后补一次确认，避免白等 30 秒超时。
+            pendingPresentationAckTurn = match.State.TurnNumber > 1
+                ? match.State.TurnNumber - 1
+                : -1;
+            lastPresentationAckTurn = -1;
 
+            // 恢复快照时旧表现已被丢弃，直接确认上一回合，避免房主的表现锁空等。
+            if (pendingPresentationAckTurn >= 0 &&
+                commandBus != null &&
+                commandBus.LocalSeat >= 0)
+            {
+                int ackTurn = pendingPresentationAckTurn;
+                commandBus.RequestCommand(new TurnPresentationCompleteCommand(
+                    commandBus.LocalSeat,
+                    ackTurn));
+                pendingPresentationAckTurn = -1;
+                lastPresentationAckTurn = ackTurn;
+            }
+
+            hud?.HideCombatResult();
+            hud?.HideEvent();
+            hud?.HideShop();
+            hud?.HideRewardChoices();
+            hud?.HideNormaChoice();
+            hud?.HideForkChoices();
+            hud?.HideHomeStopPrompt();
+            hud?.HideEncounter();
+            hud?.ExitCombatCornerMode();
             SynchronizeTokensFromCore(true);
             hud?.RefreshCardBand(HumanPlayer);
+            ActivateCurrentPlayer();
+            ResumeOnlineStateAfterSnapshot();
+            UpdateHudStatus("已从房主同步最新对局状态");
+        }
+
+        /// <summary>
+        /// 快照恢复后按等待阶段重新进入本地表现：
+        /// 移动重新规划、战斗重新进入准备循环，其余等待面板交给 ResolveDeferredCorePhase。
+        /// </summary>
+        private void ResumeOnlineStateAfterSnapshot()
+        {
+            if (match == null)
+            {
+                return;
+            }
+
+            MatchPlayerState current = match.State.CurrentPlayer;
+            if (match.State.Phase == MatchPhase.AwaitMove &&
+                !isMoving &&
+                !awaitingLocalCommandCommit &&
+                (IsHumanSeat(current) ||
+                 (commandBus != null && commandBus.IsHost && IsCpuSeat(current))))
+            {
+                automaticTurn = !IsHumanSeat(current);
+                StartCoroutine(PlanAndSubmitMove(current.Id, match.State.LastRoll));
+                return;
+            }
+
+            if (match.State.Phase == MatchPhase.AwaitCombatPrep &&
+                match.CurrentPendingCombat != null &&
+                !onlineCombatLoopRunning)
+            {
+                int attackerId = match.CurrentPendingCombat.AttackerId;
+                MatchPlayerState attacker = match.State.Players[attackerId];
+                StartCoroutine(ResumeOnlineCombatAfterSnapshot(attackerId, attacker));
+                return;
+            }
+
+            ResolveDeferredCorePhase();
+        }
+
+        private IEnumerator ResumeOnlineCombatAfterSnapshot(
+            int attackerId,
+            MatchPlayerState attacker)
+        {
+            onlinePresentationRunning = true;
+            yield return ResolvePendingCombatOnlineLoop(attackerId, attacker, -1);
+            onlinePresentationRunning = false;
             ResolveDeferredCorePhase();
             ActivateCurrentPlayer();
-            UpdateHudStatus("已从房主同步最新对局状态");
         }
 
         private void OnOnlineSeatDisconnected(int seatIndex)
@@ -5109,13 +5696,33 @@ namespace ProjectArtOfAll.Board
             UpdateHudStatus($"P{seatIndex + 1} 已掉线，房主临时托管为 CPU");
             if (match.State.CurrentPlayer.Id == seatIndex)
             {
-                if (match.State.Phase == MatchPhase.AwaitRoll)
+                switch (match.State.Phase)
                 {
-                    ActivateCurrentPlayer();
-                }
-                else
-                {
-                    ResolveDeferredCorePhase();
+                    case MatchPhase.AwaitRoll:
+                        ActivateCurrentPlayer();
+                        break;
+                    case MatchPhase.AwaitMove:
+                        if (!isMoving && !awaitingLocalCommandCommit)
+                        {
+                            automaticTurn = true;
+                            StartCoroutine(PlanAndSubmitMove(
+                                seatIndex,
+                                match.State.LastRoll));
+                        }
+                        break;
+                    case MatchPhase.AwaitCombatPrep:
+                        if (match.CurrentPendingCombat != null &&
+                            !onlineCombatLoopRunning)
+                        {
+                            int attackerId = match.CurrentPendingCombat.AttackerId;
+                            StartCoroutine(ResumeOnlineCombatAfterSnapshot(
+                                attackerId,
+                                match.State.Players[attackerId]));
+                        }
+                        break;
+                    default:
+                        ResolveDeferredCorePhase();
+                        break;
                 }
             }
         }
