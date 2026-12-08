@@ -1,11 +1,11 @@
 # AGENTS.md — 交接给下一个代理
 
-给接手这个仓库的代理（Codex / 其它）。读完这一页就该能开工，细节往 `规则书/` 里翻。
+给接手这个仓库的代理（Codex / 其它）。读完这一页就该能开工，细节往 `README/` 里翻。
 
 ## 0. 三十秒版本
 
-- 这是一个 **Unity 2022.3.62f2c1 + Built-in 管线** 的桌面游戏原型：外圈是「大富翁式」棋盘（掷骰、逆时针走、地块结算、商店/奖励/事件/陷阱），棋盘下面常驻一条**双栏卡槽带**（背包栏 + 战斗栏，拖拽摆位），走到怪物格就进**自动战斗**（按冷却自动施放，战斗回放有血条与跳字）。
-- 玩法与数值的唯一权威是 **`规则书/` 里的八份文档** 和 **`卡牌设计稿/第一套卡牌.txt`、`第二套卡牌.txt`**。代码是文档的实现；改行为先改文档，再改代码。
+- 这是一个 **Unity 2022.3.62f2c1 + Built-in 管线** 的桌面游戏原型：外圈是「大富翁式」棋盘（掷骰、逆时针走、地块结算、商店/奖励/事件/陷阱），棋盘下面常驻一条**双栏卡槽带**（预备栏 + 装配栏，拖拽摆位），走到怪物格就进**自动战斗**（按冷却自动施放，战斗回放有血条与跳字）。
+- 玩法与数值的唯一权威是 **`README/` 下的分层规则书（00–06 层，见 `README/README.md`）** 和 **`卡牌设计稿/第一套卡牌.txt`、`第二套卡牌.txt`**。代码是文档的实现；改行为先改文档，再改代码。
 - 内核（`Assets/Game/Core/`）**不依赖 UnityEngine**（asmdef 里 `noEngineReferences: true`），可以用纯 `dotnet` 编译、跑测试、跑模拟。UI 与场景在 `Assets/Scripts/`。
 - 所有验证都能在命令行完成，见第 3 节。**没有跑过验证就不要说「改好了」。**
 
@@ -20,6 +20,7 @@
    `python -c "import hashlib;print(hashlib.md5(b'paoa.cs.Assets/Editor/X.cs').hexdigest())"`。
 5. **不要手改 `Assets/Scenes/*.unity` 的大块 YAML。** 场景里的 UI 是「烤」进去的真实组件，重建走第 5 节的烘焙菜单；序列化字段新增后要配**自愈**逻辑（见 6.3），不要靠改场景。
 6. **提交保持干净。** 见第 7 节。
+7. **文案先过术语层。** 新增或修改卡面、事件、结算、UI 文案及规则条目时，先核对并在 `README/00-术语层.md` 中定义术语；不得在未定义术语的情况下发明新说法。规则书以 `README/` 下的分层文档为准（见 `README/README.md`）。
 
 ## 2. 目录地图
 
@@ -39,17 +40,20 @@ Assets/Scenes/             StartMenu / Map1 / Map2 / MainGame / ready room
 Tests/Game.Core.Checks/    内核断言（`dotnet run`，3000+ 行，唯一的测试入口）
 Tools/CompileChecks/       两个编译检查工程（第 3 节）
 Tools/MatchSim|BalanceSim/ 无头对局 / 数值模拟
-规则书/                    八份权威文档（见下）
+README/                    现行规则书 00–06 + 内容规则书（唯一权威；见 README/README.md）
+规则书/                    旧规则书（历史归档，见下；现行规则见 README/）
 卡牌设计稿/第一套卡牌.txt   第一套卡牌的权威文案与数值
 卡牌设计稿/第二套卡牌.txt   第二套卡牌的权威文案与数值
 _tmp/                      本地草稿（已 gitignore）：日志、预览 PNG、临时探针
 ```
 
-规则书清单：
+旧规则书清单（只作历史归档，现行规则以 `README/` 为准）：
 `大富翁层规则书.md`（棋盘/回合/事件/陷阱）、`战斗规则书.md`、`卡牌构筑规则书.md`（背包/战斗栏/融合）、
 `战斗与卡牌系统规格书.md`、`棋盘层双栏卡槽UI与拖拽交互规格.md`（卡槽带与所有 HUD 弹窗）、
 `卡牌实现核对表.md`（逐张对照设计稿）、`Unity技术方案与开发计划.md`（实现记录，按条追加）、
 `本地工具与验证.md`（验证与预览脚本）。
+
+> 这些文档描述的是 Alpha 0.0.5 之前的实现，规则编号（`R-*` / `BT-*` / `CJ-*` 等）与旧术语均已退役；不要按它们改代码或文案。现行分层规则书见 `README/README.md`。
 
 ## 3. 验证回路
 
@@ -92,7 +96,7 @@ dotnet run --project Tests/Game.Core.Checks -c Release     # 以 Game.Core check
 4. **悬停窗宿主画布口径要一致**：`CardTooltipHost.Register` 记录的是画布根（`CanvasRect`），所有调用点也必须传画布根，否则会互相销毁导致悬停窗再也不出现。
 5. **`CanvasGroup.alpha = 0` vs `SetActive(false)`**：需要 `Update()` 继续跑的视图（地块悬停说明）不能用 `SetActive(false)` 隐藏。
 6. **骰面修正会被夹**：`EffectAmount.Roll` 把每颗骰子的修正夹在 `[1, 面数]`。要表达「结算数值 +N」（自噬之蛇 +100）必须用 `AuraStat.ValueBonus`（结算后平加），不能用骰面修正。
-7. **背包容量**：10c 是**背包这一排**的容量；判断装不装得下必须用 `LoadoutRules.FitsInBag(player.BagCardWidth, size)`，不要用「全部拥有宽度」`OwnedCardWidth`。
+7. **预备栏容量**：10c 是**预备栏这一排**的容量；判断装不装得下必须用 `LoadoutRules.FitsInBag(player.BagCardWidth, size)`，不要用「全部拥有宽度」`OwnedCardWidth`。
 8. **`effect` 里没有目标时不会编译过**：`CardDefinition` 构造器会拒绝「既无 effect 也无 aura/passive」的牌。
 9. **UI 用 legacy uGUI `Text`**（不是 TMP）；非交互件 `raycastTarget = false`；`Assets/Editor` 是独立程序集，看不到 `Assets/Scripts` 的 `internal` 成员（预览脚本里要自己搭 `Text`）。
 10. **Unity 批处理会改写** `Packages/packages-lock.json` / `ProjectSettings/ProjectVersion.txt` / `PackageManagerSettings.asset`：提交前 `git checkout --` 掉，别带进 commit。
