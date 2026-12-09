@@ -29,6 +29,9 @@ namespace ProjectArtOfAll.Core.Combat
             }
 
             Cards.Sort((leftCard, rightCard) => leftCard.Column.CompareTo(rightCard.Column));
+            DeletedCardIdsThisRound = snapshot.DeletedCardIdsThisRound != null
+                ? new List<string>(snapshot.DeletedCardIdsThisRound)
+                : new List<string>();
         }
 
         public CombatantSnapshot Snapshot { get; }
@@ -74,6 +77,8 @@ namespace ProjectArtOfAll.Core.Combat
         private int nextReplacementUid = 900000;
 
         public List<CombatCardRuntime> Cards { get; }
+        public List<string> DeletedCardIdsThisRound { get; }
+        public List<string> RecalledCardIds { get; } = new List<string>();
 
         internal int AllocateReplacementUid()
         {

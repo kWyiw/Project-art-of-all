@@ -12,6 +12,7 @@ namespace ProjectArtOfAll.Core.Match
 
         /// <summary>还在倒计数的战斗增益（事件给的，见 <see cref="BattleModifier"/>）。</summary>
         private readonly List<BattleModifier> battleModifiers = new List<BattleModifier>();
+        private readonly List<string> deletedCardIdsThisRound = new List<string>();
 
         internal MatchPlayerState(
             int id,
@@ -164,6 +165,7 @@ namespace ProjectArtOfAll.Core.Match
 
         /// <summary>事件给的临时战斗增益（R-EVT-003），按剩余场次从多到少排列。</summary>
         public IReadOnlyList<BattleModifier> BattleModifiers => battleModifiers;
+        public IReadOnlyList<string> DeletedCardIdsThisRound => deletedCardIdsThisRound;
 
         /// <summary>
         /// 把还生效的增益合成一份：护盾百分比、伤害、格挡逐项相加。
@@ -292,6 +294,12 @@ namespace ProjectArtOfAll.Core.Match
                 hash = StableHash.Add(hash, modifier.BurnBonus);
                 hash = StableHash.Add(hash, modifier.RegenerationBonus);
                 hash = StableHash.Add(hash, modifier.BattlesRemaining);
+            }
+
+            hash = StableHash.Add(hash, deletedCardIdsThisRound.Count);
+            for (int index = 0; index < deletedCardIdsThisRound.Count; index++)
+            {
+                hash = StableHash.Add(hash, deletedCardIdsThisRound[index] ?? string.Empty);
             }
 
             return cards.AddToHash(hash);
@@ -528,6 +536,55 @@ namespace ProjectArtOfAll.Core.Match
         internal bool TryConsumeCard(int cardUid, out CardInstance removed)
         {
             return cards.TryRemove(cardUid, out removed);
+        }
+
+        internal void RecordDeletedCardThisRound(string cardId)
+        {
+            if (!string.IsNullOrEmpty(cardId))
+            {
+                deletedCardIdsThisRound.Add(cardId);
+            }
+        }
+
+        internal bool TryConsumeDeletedCardThisRound(string cardId)
+        {
+            if (string.IsNullOrEmpty(cardId))
+            {
+                return false;
+            }
+
+            for (int index = 0; index < deletedCardIdsThisRound.Count; index++)
+            {
+                if (string.Equals(deletedCardIdsThisRound[index], cardId, StringComparison.Ordinal))
+                {
+                    deletedCardIdsThisRound.RemoveAt(index);
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        internal void ClearDeletedCardsThisRound()
+        {
+            deletedCardIdsThisRound.Clear();
+        }
+
+        internal void RestoreDeletedCardsThisRound(IEnumerable<string> cardIds)
+        {
+            deletedCardIdsThisRound.Clear();
+            if (cardIds == null)
+            {
+                return;
+            }
+
+            foreach (string cardId in cardIds)
+            {
+                if (!string.IsNullOrEmpty(cardId))
+                {
+                    deletedCardIdsThisRound.Add(cardId);
+                }
+            }
         }
 
         internal bool TryEquipCard(int cardUid)

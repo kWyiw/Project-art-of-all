@@ -574,16 +574,29 @@ namespace ProjectArtOfAll.Core.Combat
 
                 for (int index = 0; index < count; index++)
                 {
-                    CombatCardRuntime target = PickRandomAndRemove(candidates, simulation.Rng);
-                    if (target == null)
+                    int totalCandidates = candidates.Count + owner.DeletedCardIdsThisRound.Count;
+                    if (totalCandidates <= 0)
                     {
                         return;
                     }
 
-                    target.Repair();
-                    simulation.Publish(new CardRepairedEvent(
-                        owner.PlayerId,
-                        target.Instance.Uid));
+                    int pick = simulation.Rng.NextInt(0, totalCandidates);
+                    if (pick < candidates.Count)
+                    {
+                        CombatCardRuntime target = candidates[pick];
+                        candidates.RemoveAt(pick);
+                        target.Repair();
+                        simulation.Publish(new CardRepairedEvent(
+                            owner.PlayerId,
+                            target.Instance.Uid));
+                    }
+                    else
+                    {
+                        int roundIndex = pick - candidates.Count;
+                        string recalledId = owner.DeletedCardIdsThisRound[roundIndex];
+                        owner.DeletedCardIdsThisRound.RemoveAt(roundIndex);
+                        owner.RecalledCardIds.Add(recalledId);
+                    }
                 }
             }
             finally

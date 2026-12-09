@@ -825,6 +825,12 @@ namespace ProjectArtOfAll.Core.Combat
             Dictionary<int, int> rightValueGains = CollectCardValueGains(right);
             IReadOnlyList<int> leftDestroyedUids = CollectDestroyedCardUids(left);
             IReadOnlyList<int> rightDestroyedUids = CollectDestroyedCardUids(right);
+            IReadOnlyList<string> leftRecalledIds = left != null && left.RecalledCardIds.Count > 0
+                ? left.RecalledCardIds.ToArray()
+                : null;
+            IReadOnlyList<string> rightRecalledIds = right != null && right.RecalledCardIds.Count > 0
+                ? right.RecalledCardIds.ToArray()
+                : null;
             Result = new CombatResult(
                 winnerPlayerId,
                 reason,
@@ -843,7 +849,9 @@ namespace ProjectArtOfAll.Core.Combat
                 leftCardValueGains: leftValueGains,
                 rightCardValueGains: rightValueGains,
                 leftDestroyedCardUids: leftDestroyedUids,
-                rightDestroyedCardUids: rightDestroyedUids);
+                rightDestroyedCardUids: rightDestroyedUids,
+                leftRecalledCardIds: leftRecalledIds,
+                rightRecalledCardIds: rightRecalledIds);
             Result.Battle = battleSnapshot;
             Publish(new CombatEndedEvent(winnerPlayerId, reason));
             Result.Timeline = eventBus.History.ToArray();

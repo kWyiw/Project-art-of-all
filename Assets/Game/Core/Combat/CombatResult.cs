@@ -10,6 +10,7 @@ namespace ProjectArtOfAll.Core.Combat
         private static readonly IReadOnlyDictionary<int, int> EmptyCardValueGains =
             new ReadOnlyDictionary<int, int>(new Dictionary<int, int>());
         private static readonly IReadOnlyList<int> EmptyCardUids = Array.Empty<int>();
+        private static readonly IReadOnlyList<string> EmptyCardIds = Array.Empty<string>();
 
         public CombatResult(
             int winnerPlayerId,
@@ -29,7 +30,9 @@ namespace ProjectArtOfAll.Core.Combat
             IReadOnlyDictionary<int, int> leftCardValueGains = null,
             IReadOnlyDictionary<int, int> rightCardValueGains = null,
             IReadOnlyList<int> leftDestroyedCardUids = null,
-            IReadOnlyList<int> rightDestroyedCardUids = null)
+            IReadOnlyList<int> rightDestroyedCardUids = null,
+            IReadOnlyList<string> leftRecalledCardIds = null,
+            IReadOnlyList<string> rightRecalledCardIds = null)
         {
             WinnerPlayerId = winnerPlayerId;
             Reason = reason;
@@ -49,6 +52,8 @@ namespace ProjectArtOfAll.Core.Combat
             RightCardValueGains = rightCardValueGains ?? EmptyCardValueGains;
             LeftDestroyedCardUids = leftDestroyedCardUids ?? EmptyCardUids;
             RightDestroyedCardUids = rightDestroyedCardUids ?? EmptyCardUids;
+            LeftRecalledCardIds = leftRecalledCardIds ?? EmptyCardIds;
+            RightRecalledCardIds = rightRecalledCardIds ?? EmptyCardIds;
         }
 
         private string releasedRightDisplayName;
@@ -71,6 +76,8 @@ namespace ProjectArtOfAll.Core.Combat
         public IReadOnlyDictionary<int, int> RightCardValueGains { get; }
         public IReadOnlyList<int> LeftDestroyedCardUids { get; }
         public IReadOnlyList<int> RightDestroyedCardUids { get; }
+        public IReadOnlyList<string> LeftRecalledCardIds { get; }
+        public IReadOnlyList<string> RightRecalledCardIds { get; }
         /// <summary>战前快照：表现层据此画出双方的战斗栏。</summary>
         public BattleSnapshot Battle { get; internal set; }
 

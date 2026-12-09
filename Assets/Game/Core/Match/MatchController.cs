@@ -1980,6 +1980,7 @@ namespace ProjectArtOfAll.Core.Match
                     break;
                 }
 
+                player.RecordDeletedCardThisRound(removed.Definition.Id);
                 AddShards(player, removed.Definition.SlotSize * 2);
                 Publish(new CardConsumedEvent(
                     player.Id,
@@ -2004,6 +2005,7 @@ namespace ProjectArtOfAll.Core.Match
 
             foreach (CardInstance consumed in BoardCardEconomy.PrepareBattleDice(player))
             {
+                player.RecordDeletedCardThisRound(consumed.Definition.Id);
                 Publish(
                     new CardConsumedEvent(
                         player.Id,
@@ -2834,7 +2836,8 @@ namespace ProjectArtOfAll.Core.Match
                 left.Wins,
                 left.Shards,
                 BoardCardEconomy.BagTagCount(left, CardTag.Mascot),
-                ownedTotalCardValue: BoardCardEconomy.OwnedTotalCardValue(left));
+                ownedTotalCardValue: BoardCardEconomy.OwnedTotalCardValue(left),
+                deletedCardIdsThisRound: left.DeletedCardIdsThisRound);
             CombatantSnapshot rightSnapshot = rightPlayer != null
                 ? new CombatantSnapshot(
                     rightPlayerId,
@@ -2846,7 +2849,8 @@ namespace ProjectArtOfAll.Core.Match
                     rightPlayer.Wins,
                     rightPlayer.Shards,
                     BoardCardEconomy.BagTagCount(rightPlayer, CardTag.Mascot),
-                    ownedTotalCardValue: BoardCardEconomy.OwnedTotalCardValue(rightPlayer))
+                    ownedTotalCardValue: BoardCardEconomy.OwnedTotalCardValue(rightPlayer),
+                    deletedCardIdsThisRound: rightPlayer.DeletedCardIdsThisRound)
                 : new CombatantSnapshot(
                     rightPlayerId,
                     rightLevel,
@@ -2870,6 +2874,8 @@ namespace ProjectArtOfAll.Core.Match
             ApplyCombatCardValueGains(rightPlayer, result.RightCardValueGains);
             ApplyCombatDestroyedCards(left, result.LeftDestroyedCardUids);
             ApplyCombatDestroyedCards(rightPlayer, result.RightDestroyedCardUids);
+            ApplyCombatRecalledCards(left, result.LeftRecalledCardIds);
+            ApplyCombatRecalledCards(rightPlayer, result.RightRecalledCardIds);
 
             if (result.LeftShardsGained > 0)
             {
@@ -2928,12 +2934,41 @@ namespace ProjectArtOfAll.Core.Match
             {
                 if (player.TryConsumeCard(destroyedUids[index], out CardInstance removed))
                 {
+                    player.RecordDeletedCardThisRound(removed.Definition.Id);
                     Publish(new CardConsumedEvent(
                         player.Id,
                         removed.Uid,
                         removed.Definition.Id,
                         "CombatDelete"));
                 }
+            }
+        }
+
+        private void ApplyCombatRecalledCards(
+            MatchPlayerState player,
+            IReadOnlyList<string> recalledCardIds)
+        {
+            if (player == null || recalledCardIds == null || recalledCardIds.Count == 0)
+            {
+                return;
+            }
+
+            for (int index = 0; index < recalledCardIds.Count; index++)
+            {
+                string cardId = recalledCardIds[index];
+                if (string.IsNullOrEmpty(cardId) ||
+                    !player.TryConsumeDeletedCardThisRound(cardId) ||
+                    !cardCatalog.TryGet(cardId, out CardDefinition definition))
+                {
+                    continue;
+                }
+
+                AcquireOrUpgrade(
+                    player,
+                    definition,
+                    "SuperRepair",
+                    failureMessage: null,
+                    required: false);
             }
         }
 
@@ -3202,6 +3237,10 @@ namespace ProjectArtOfAll.Core.Match
             {
                 State.RoundNumber++;
                 State.SyncTimedTrapsForRound(State.RoundNumber);
+                foreach (MatchPlayerState player in State.Players)
+                {
+                    player.ClearDeletedCardsThisRound();
+                }
                 if ((State.RoundNumber - 1) % GlobalGrantInterval == 0)
                 {
                     Publish(new GlobalShardsGrantedEvent(GlobalShardGrant));
@@ -3513,6 +3552,7 @@ namespace ProjectArtOfAll.Core.Match
                     playerSnapshot.BattleSlots.Add(CreateCardSlotSnapshot(slot));
                 }
 
+                playerSnapshot.DeletedCardIdsThisRound.AddRange(player.DeletedCardIdsThisRound);
                 snapshot.Players.Add(playerSnapshot);
             }
 
@@ -3647,6 +3687,7 @@ namespace ProjectArtOfAll.Core.Match
 
                 RestoreSlots(controller.cardCatalog, player.CardCollection, false, ps.BagSlots, ref maxUid);
                 RestoreSlots(controller.cardCatalog, player.CardCollection, true, ps.BattleSlots, ref maxUid);
+                player.RestoreDeletedCardsThisRound(ps.DeletedCardIdsThisRound);
             }
 
             controller.nextCardUid = Math.Max(snapshot.NextCardUid, maxUid + 1);

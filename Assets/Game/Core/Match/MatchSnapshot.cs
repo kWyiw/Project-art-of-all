@@ -140,6 +140,7 @@ namespace ProjectArtOfAll.Core.Match
         public List<BattleModifierSnapshot> BattleModifiers = new List<BattleModifierSnapshot>();
         public List<CardSlotSnapshot> BagSlots = new List<CardSlotSnapshot>();
         public List<CardSlotSnapshot> BattleSlots = new List<CardSlotSnapshot>();
+        public List<string> DeletedCardIdsThisRound = new List<string>();
     }
 
     [Serializable]

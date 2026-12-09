@@ -289,7 +289,7 @@ namespace ProjectArtOfAll.Core.Cards
                     body = string.Concat("删除此珍宝并恢复 ", amount, "% 最大生命");
                     break;
                 case EffectOp.RepairCard:
-                    body = string.Concat("修复 ", amount, " 张被删除的珍宝");
+                    body = string.Concat("召回 ", amount, " 张被删除的珍宝");
                     break;
                 case EffectOp.ApplyRandomDebuff:
                     body = string.Concat("随机施加 ", amount, " 层减益效果");
@@ -1046,6 +1046,11 @@ namespace ProjectArtOfAll.Core.Cards
             if (CardKeywords.ContainsKeyword(text, "删除"))
             {
                 lines.Add("删除：将指定珍宝移出你的栏位。");
+            }
+
+            if (CardKeywords.ContainsKeyword(text, "召回"))
+            {
+                lines.Add("召回：获得指定珍宝。");
             }
 
             if (text.Contains("吸血"))

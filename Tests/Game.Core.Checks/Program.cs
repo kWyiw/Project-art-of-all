@@ -956,10 +956,13 @@ namespace ProjectArtOfAll.Core.Checks
                     $"Card {deleteCardId} glossary must explain 删除 without legacy 摧毁/永久摧毁 or false 再生.");
             }
             Assert(CardDesignText.Lines(catalog.Get("id080"))[0] ==
-                   "主动：随机恢复己方 1 张本轮内被删除的珍宝，并对敌人造成1D50伤害。" &&
+                   "主动：随机召回己方1张本轮内被删除的珍宝，并对敌人造成1D50伤害。" &&
                    CardDesignText.Lines(catalog.Get("id080"))[1] ==
                    "被动：战斗中双方每有一张珍宝被摧毁，自身本场战斗伤害骰值+5修正。",
                 "Super repair (id080) must match the updated active/passive design text.");
+            Assert(CardText.Glossary(catalog.Get("id080")).Contains("召回：获得指定珍宝。") &&
+                   !CardText.Glossary(catalog.Get("id020")).Contains("召回：获得指定珍宝。"),
+                "Only deleted-card recall (id080) must show 召回：获得指定珍宝。, not healing cards.");
             Assert(CardText.Effect(catalog.Get("id013").ActiveEffects[2]) == "自身 删除此珍宝",
                 "DestroySelf effect text must use 删除 instead of legacy 销毁/摧毁.");
 
@@ -1149,7 +1152,7 @@ namespace ProjectArtOfAll.Core.Checks
             string[] mustColour =
             {
                 "伤害", "护盾", "中毒", "剧毒", "燃烧", "灼烧", "再生", "治疗",
-                "充能", "加速", "缓速", "额外施放", "删除", "摧毁", "骰数", "骰值"
+                "充能", "加速", "缓速", "额外施放", "删除", "召回", "摧毁", "骰数", "骰值"
             };
 
             foreach (CardDefinition card in CardDatabase.Instance.All)
@@ -8016,6 +8019,45 @@ namespace ProjectArtOfAll.Core.Checks
             repairedMatch.Submit(new MoveCommand(repairedPlayer.Id, deferCombat: false));
             Assert(repairedPlayer.FindCard(pairedMolotov.Uid) != null,
                 "id013 repaired by id080 during combat must remain on the board after combat.");
+
+            // 9) 本轮内此前被删除的珍宝（如 id001 碎画展柜开战前删除预备栏废料）可被 id080 超级修复召回（重新获得）；
+            //    存档往返保留 DeletedCardIdsThisRound，且跨轮后清空。
+            MatchController roundRecallMatch = new MatchController(combatDeleteGraph, 20261242UL);
+            MatchPlayerState recallPlayer = roundRecallMatch.State.CurrentPlayer;
+            recallPlayer.Level = 5;
+            CardInstance shredderForRecall = new CardInstance(9874, catalog.Get("id001"));
+            CardInstance repairForRecall = new CardInstance(9875, catalog.Get("id080"));
+            CardInstance wasteToDelete = new CardInstance(9876, catalog.Get("id003"));
+            Assert(recallPlayer.TryAddCard(shredderForRecall, equipIfPossible: true) &&
+                   recallPlayer.TryAddCard(repairForRecall, equipIfPossible: true) &&
+                   recallPlayer.TryAddCard(wasteToDelete, equipIfPossible: false),
+                "Shredder, super repair and bag waste must fit for round recall test.");
+            roundRecallMatch.Submit(new DebugRollCommand(recallPlayer.Id, 1));
+            roundRecallMatch.Submit(new MoveCommand(recallPlayer.Id, deferCombat: false));
+            Assert(roundRecallMatch.LastCombatResult.LeftRecalledCardIds.Contains("id003") &&
+                   recallPlayer.OwnedCards.Any(card => card.Definition.Id == "id003") &&
+                   recallPlayer.DeletedCardIdsThisRound.Count == 0,
+                "id080 must recall id003 deleted earlier in the same round by id001 and re-acquire it.");
+
+            // 验证存档往返与跨轮清空 DeletedCardIdsThisRound
+            recallPlayer.RecordDeletedCardThisRound("id007");
+            MatchSnapshot recallSnapshot = roundRecallMatch.ExportSnapshot();
+            MatchController restoredRecall = MatchController.RestoreFromSnapshot(combatDeleteGraph, recallSnapshot);
+            Assert(restoredRecall.State.Players[0].DeletedCardIdsThisRound.Contains("id007"),
+                "MatchSnapshot must preserve DeletedCardIdsThisRound.");
+            for (int seat = 0; seat < 4; seat++)
+            {
+                MatchPlayerState active = restoredRecall.State.CurrentPlayer;
+                restoredRecall.Submit(new DebugRollCommand(active.Id, 1));
+                restoredRecall.Submit(new MoveCommand(active.Id, deferCombat: false));
+                if (restoredRecall.State.Phase == MatchPhase.AwaitHomeUpgrade)
+                {
+                    restoredRecall.Submit(new HomeUpgradeCommand(active.Id, HomeUpgradeChoice.Decline));
+                }
+            }
+            Assert(restoredRecall.State.RoundNumber == 2 &&
+                   restoredRecall.State.Players[0].DeletedCardIdsThisRound.Count == 0,
+                "DeletedCardIdsThisRound must clear when advancing to the next round.");
         }
 
         private static void Assert(bool condition, string message)

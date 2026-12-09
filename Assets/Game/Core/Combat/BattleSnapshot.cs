@@ -21,7 +21,8 @@ namespace ProjectArtOfAll.Core.Combat
             bool isUnknownHealth = false,
             int initialShield = 0,
             bool isEndgameAnomaly = false,
-            int ownedTotalCardValue = -1)
+            int ownedTotalCardValue = -1,
+            IEnumerable<string> deletedCardIdsThisRound = null)
             : this(
                 playerId,
                 level,
@@ -35,7 +36,8 @@ namespace ProjectArtOfAll.Core.Combat
                 isUnknownHealth,
                 initialShield,
                 isEndgameAnomaly,
-                ownedTotalCardValue)
+                ownedTotalCardValue,
+                deletedCardIdsThisRound)
         {
         }
 
@@ -55,7 +57,8 @@ namespace ProjectArtOfAll.Core.Combat
             bool isUnknownHealth = false,
             int initialShield = 0,
             bool isEndgameAnomaly = false,
-            int ownedTotalCardValue = -1)
+            int ownedTotalCardValue = -1,
+            IEnumerable<string> deletedCardIdsThisRound = null)
         {
             if (playerId < 0)
             {
@@ -135,6 +138,10 @@ namespace ProjectArtOfAll.Core.Combat
             OwnedTotalCardValue = ownedTotalCardValue >= 0
                 ? ownedTotalCardValue
                 : slots.Sum(slot => Math.Max(0, slot.Card.Value));
+            DeletedCardIdsThisRound = deletedCardIdsThisRound != null
+                ? (IReadOnlyList<string>)Array.AsReadOnly(
+                    deletedCardIdsThisRound.Where(id => !string.IsNullOrEmpty(id)).ToArray())
+                : Array.Empty<string>();
         }
 
         public int PlayerId { get; }
@@ -174,6 +181,9 @@ namespace ProjectArtOfAll.Core.Combat
         public IReadOnlyList<CardSlot> BattleSlots { get; }
 
         public IReadOnlyList<CardInstance> BattleCards { get; }
+
+        /// <summary>本轮内此前被删除的珍宝代号列表（供超级修复等效果随机召回）。</summary>
+        public IReadOnlyList<string> DeletedCardIdsThisRound { get; }
     }
 
     public sealed class BattleSnapshot
