@@ -823,6 +823,8 @@ namespace ProjectArtOfAll.Core.Combat
             IsFinished = true;
             Dictionary<int, int> leftValueGains = CollectCardValueGains(left);
             Dictionary<int, int> rightValueGains = CollectCardValueGains(right);
+            IReadOnlyList<int> leftDestroyedUids = CollectDestroyedCardUids(left);
+            IReadOnlyList<int> rightDestroyedUids = CollectDestroyedCardUids(right);
             Result = new CombatResult(
                 winnerPlayerId,
                 reason,
@@ -839,7 +841,9 @@ namespace ProjectArtOfAll.Core.Combat
                 right.NonCombatRollBonusCharges,
                 activeCombatTicks: combatClockTicks,
                 leftCardValueGains: leftValueGains,
-                rightCardValueGains: rightValueGains);
+                rightCardValueGains: rightValueGains,
+                leftDestroyedCardUids: leftDestroyedUids,
+                rightDestroyedCardUids: rightDestroyedUids);
             Result.Battle = battleSnapshot;
             Publish(new CombatEndedEvent(winnerPlayerId, reason));
             Result.Timeline = eventBus.History.ToArray();
@@ -868,6 +872,31 @@ namespace ProjectArtOfAll.Core.Combat
             }
 
             return gains;
+        }
+
+        private static IReadOnlyList<int> CollectDestroyedCardUids(CombatantRuntime side)
+        {
+            List<int> destroyed = null;
+            if (side == null)
+            {
+                return null;
+            }
+
+            for (int index = 0; index < side.Cards.Count; index++)
+            {
+                CombatCardRuntime card = side.Cards[index];
+                if (card.IsDestroyed)
+                {
+                    if (destroyed == null)
+                    {
+                        destroyed = new List<int>();
+                    }
+
+                    destroyed.Add(card.Instance.Uid);
+                }
+            }
+
+            return destroyed;
         }
     }
 }

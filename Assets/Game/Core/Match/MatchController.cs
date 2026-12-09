@@ -2868,6 +2868,8 @@ namespace ProjectArtOfAll.Core.Match
 
             ApplyCombatCardValueGains(left, result.LeftCardValueGains);
             ApplyCombatCardValueGains(rightPlayer, result.RightCardValueGains);
+            ApplyCombatDestroyedCards(left, result.LeftDestroyedCardUids);
+            ApplyCombatDestroyedCards(rightPlayer, result.RightDestroyedCardUids);
 
             if (result.LeftShardsGained > 0)
             {
@@ -2909,6 +2911,28 @@ namespace ProjectArtOfAll.Core.Match
                 if (pair.Value != 0)
                 {
                     player.FindCard(pair.Key)?.ModifyValue(pair.Value);
+                }
+            }
+        }
+
+        private void ApplyCombatDestroyedCards(
+            MatchPlayerState player,
+            IReadOnlyList<int> destroyedUids)
+        {
+            if (player == null || destroyedUids == null || destroyedUids.Count == 0)
+            {
+                return;
+            }
+
+            for (int index = 0; index < destroyedUids.Count; index++)
+            {
+                if (player.TryConsumeCard(destroyedUids[index], out CardInstance removed))
+                {
+                    Publish(new CardConsumedEvent(
+                        player.Id,
+                        removed.Uid,
+                        removed.Definition.Id,
+                        "CombatDelete"));
                 }
             }
         }

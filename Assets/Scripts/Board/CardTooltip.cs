@@ -633,64 +633,7 @@ namespace ProjectArtOfAll.Board
 
         public static List<string> Glossary(CardDefinition card)
         {
-            List<string> lines = new List<string>();
-            string text = CardText.Description(card);
-            if (string.IsNullOrEmpty(text))
-            {
-                return lines;
-            }
-
-            if (text.Contains("中毒") || text.Contains("剧毒"))
-            {
-                lines.Add("中毒：每秒失去「层数」点生命，无视护盾。");
-            }
-
-            if (text.Contains("灼烧") || text.Contains("燃烧"))
-            {
-                lines.Add("灼烧：每 0.5 秒受到「层数」点伤害，随后层数 −1。");
-            }
-
-            if (text.Contains("再生"))
-            {
-                lines.Add("再生：每秒恢复「层数」点生命。");
-            }
-
-            if (text.Contains("护盾") || text.Contains("格挡"))
-            {
-                lines.Add("护盾：先于生命被扣除，战斗结束后清零。");
-            }
-
-            if (text.Contains("充能"))
-            {
-                lines.Add("充能：立刻把冷却读秒推进 N 秒。");
-            }
-
-            if (text.Contains("加速"))
-            {
-                lines.Add("加速：持续期间冷却读秒速度翻倍。");
-            }
-
-            if (text.Contains("缓速"))
-            {
-                lines.Add("缓速：持续期间冷却读秒速度减半。");
-            }
-
-            if (text.Contains("多重释放") || text.Contains("额外施放"))
-            {
-                lines.Add("多重释放：冷却走完后连续施放 N 次。");
-            }
-
-            if (text.Contains("摧毁"))
-            {
-                lines.Add("摧毁：本场战斗内不再生效。");
-            }
-
-            if (text.Contains("吸血"))
-            {
-                lines.Add("吸血：此珍宝造成主动攻击伤害时，回复等量生命。");
-            }
-
-            return lines;
+            return new List<string>(CardText.Glossary(card));
         }
     }
 

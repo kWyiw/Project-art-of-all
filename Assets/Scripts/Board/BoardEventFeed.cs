@@ -251,10 +251,16 @@ namespace ProjectArtOfAll.Board
                         + CardName(transformed.FromCardId) + "】被转化为【"
                         + CardName(transformed.ToCardId) + "】";
                 case CardConsumedEvent consumed:
+                    if (string.Equals(consumed.Reason, "CombatDelete", System.StringComparison.Ordinal))
+                    {
+                        return "玩家 " + (consumed.PlayerId + 1) + " 的【"
+                            + CardName(consumed.CardId) + "】在战斗中被删除";
+                    }
+
                     return string.Equals(consumed.Reason, "BlackMarket", System.StringComparison.Ordinal)
-                        ? "玩家 " + (consumed.PlayerId + 1) + " 的黑市摧毁了【"
+                        ? "玩家 " + (consumed.PlayerId + 1) + " 的日内瓦自由港删除了【"
                             + CardName(consumed.CardId) + "】"
-                        : "玩家 " + (consumed.PlayerId + 1) + " 的粉碎机吃掉了【"
+                        : "玩家 " + (consumed.PlayerId + 1) + " 的碎画展柜删除了【"
                             + CardName(consumed.CardId) + "】";
                 case CardSoldEvent sold:
                     return "玩家 " + (sold.PlayerId + 1) + " 卖掉【" + CardName(sold.CardId)

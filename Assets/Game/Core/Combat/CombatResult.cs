@@ -9,6 +9,7 @@ namespace ProjectArtOfAll.Core.Combat
     {
         private static readonly IReadOnlyDictionary<int, int> EmptyCardValueGains =
             new ReadOnlyDictionary<int, int>(new Dictionary<int, int>());
+        private static readonly IReadOnlyList<int> EmptyCardUids = Array.Empty<int>();
 
         public CombatResult(
             int winnerPlayerId,
@@ -26,7 +27,9 @@ namespace ProjectArtOfAll.Core.Combat
             int rightNonCombatRollBonusCharges = 0,
             int activeCombatTicks = -1,
             IReadOnlyDictionary<int, int> leftCardValueGains = null,
-            IReadOnlyDictionary<int, int> rightCardValueGains = null)
+            IReadOnlyDictionary<int, int> rightCardValueGains = null,
+            IReadOnlyList<int> leftDestroyedCardUids = null,
+            IReadOnlyList<int> rightDestroyedCardUids = null)
         {
             WinnerPlayerId = winnerPlayerId;
             Reason = reason;
@@ -44,6 +47,8 @@ namespace ProjectArtOfAll.Core.Combat
             RightNonCombatRollBonusCharges = rightNonCombatRollBonusCharges;
             LeftCardValueGains = leftCardValueGains ?? EmptyCardValueGains;
             RightCardValueGains = rightCardValueGains ?? EmptyCardValueGains;
+            LeftDestroyedCardUids = leftDestroyedCardUids ?? EmptyCardUids;
+            RightDestroyedCardUids = rightDestroyedCardUids ?? EmptyCardUids;
         }
 
         private string releasedRightDisplayName;
@@ -64,6 +69,8 @@ namespace ProjectArtOfAll.Core.Combat
         public int RightNonCombatRollBonusCharges { get; }
         public IReadOnlyDictionary<int, int> LeftCardValueGains { get; }
         public IReadOnlyDictionary<int, int> RightCardValueGains { get; }
+        public IReadOnlyList<int> LeftDestroyedCardUids { get; }
+        public IReadOnlyList<int> RightDestroyedCardUids { get; }
         /// <summary>战前快照：表现层据此画出双方的战斗栏。</summary>
         public BattleSnapshot Battle { get; internal set; }
 

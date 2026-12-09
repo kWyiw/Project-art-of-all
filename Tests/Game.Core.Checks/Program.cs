@@ -929,9 +929,39 @@ namespace ProjectArtOfAll.Core.Checks
             CardDefinition recyclerCard = catalog.Get("id019");
             IReadOnlyList<string> recyclerLines = CardDesignText.Lines(recyclerCard);
             Assert(recyclerLines.Count == 2 &&
+                   recyclerLines[0] == "被动1：所有装配栏中的废料珍宝获得多重释放1。" &&
+                   !recyclerLines[0].Contains("（") &&
                    CardText.LineActivationScope(recyclerCard, recyclerLines[0]) == EffectActivationScope.EquippedOnly &&
                    CardText.LineActivationScope(recyclerCard, recyclerLines[1]) == EffectActivationScope.Always,
-                "Recycler must mark its combat aura as 装配时生效 and its shard bonus as 随时生效.");
+                "Recycler must mark its combat aura as 装配时生效 and its shard bonus as 随时生效 without inline parenthetical explanation.");
+            Assert(CardDesignText.Lines(catalog.Get("id019+"))[0] == "被动1：所有装配栏中的废料珍宝获得多重释放1。",
+                "Upgraded recycler must use the same clarified line 1.");
+            Assert(CardText.Glossary(recyclerCard).Contains("多重释放：冷却走完后连续施放 N 次。"),
+                "Recycler glossary must include 多重释放 after removing the inline explanation.");
+
+            // 删除词条统一校验（id001/id013/id060/id079/id080）。
+            Assert(CardDesignText.Lines(catalog.Get("id001"))[1].Contains("删除") &&
+                   CardDesignText.Lines(catalog.Get("id001+"))[1].Contains("删除") &&
+                   CardText.BoardNote(catalog.Get("id001")).Contains("删除") &&
+                   CardDesignText.Lines(catalog.Get("id060"))[1].Contains("删除") &&
+                   CardText.BoardNote(catalog.Get("id060")).Contains("删除"),
+                "Shredder (id001) and BlackMarket (id060) must describe their removal as 删除.");
+            foreach (string deleteCardId in new[] { "id001", "id001+", "id013", "id013+", "id060", "id079", "id079+", "id080" })
+            {
+                IReadOnlyList<string> deleteGlossary = CardText.Glossary(catalog.Get(deleteCardId));
+                Assert(deleteGlossary.Contains("删除：将指定珍宝移出你的栏位。") &&
+                       !deleteGlossary.Contains("摧毁：本场战斗内不再生效。") &&
+                       !deleteGlossary.Contains("永久摧毁：永久移出本局，战后不会恢复。") &&
+                       !deleteGlossary.Contains("再生：每秒恢复「层数」点生命。"),
+                    $"Card {deleteCardId} glossary must explain 删除 without legacy 摧毁/永久摧毁 or false 再生.");
+            }
+            Assert(CardDesignText.Lines(catalog.Get("id080"))[0] ==
+                   "主动：随机恢复己方 1 张本轮内被删除的珍宝，并对敌人造成1D50伤害。" &&
+                   CardDesignText.Lines(catalog.Get("id080"))[1] ==
+                   "被动：战斗中双方每有一张珍宝被摧毁，自身本场战斗伤害骰值+5修正。",
+                "Super repair (id080) must match the updated active/passive design text.");
+            Assert(CardText.Effect(catalog.Get("id013").ActiveEffects[2]) == "自身 删除此珍宝",
+                "DestroySelf effect text must use 删除 instead of legacy 销毁/摧毁.");
 
             Assert(CardText.DescriptionWithActivation(luckyDieCard).Contains("<b>随时生效</b>"),
                 "DescriptionWithActivation must append bold 随时生效 tag.");
@@ -1096,11 +1126,30 @@ namespace ProjectArtOfAll.Core.Checks
                 !suffixMod.Contains("<b>修正</b>"),
                 "修正+x must bold +x without bolding 修正.");
 
+            // 「不再生效」等「不再...」非状态词不能误匹配成绿色「再生」，真正的「再生」必须正常着色。
+            string destroyGlossaryColored = CardKeywords.Colorize("摧毁：本场战斗内不再生效。");
+            Assert(destroyGlossaryColored.Contains("<b>摧毁</b>") &&
+                   !destroyGlossaryColored.Contains("<b>再生</b>") &&
+                   !destroyGlossaryColored.Contains(CardKeywords.RegenerationColor) &&
+                   destroyGlossaryColored.Contains("不再生效"),
+                "不再生效 must not colour 再生 as regeneration status.");
+            string mixedRegenColored = CardKeywords.Colorize("不再生效，获得1d4再生。");
+            Assert(mixedRegenColored.Contains("不再生效") &&
+                   mixedRegenColored.Contains("<b>再生</b>") &&
+                   mixedRegenColored.Contains(CardKeywords.RegenerationColor),
+                "Actual 再生 status must still be coloured when 不再生效 also appears.");
+            Assert(CardKeywords.MatchAt("不再生效", 1) == null &&
+                   !CardKeywords.ContainsKeyword("不再生效", "再生") &&
+                   CardKeywords.ContainsKeyword("获得1d4再生", "再生"),
+                "MatchAt and ContainsKeyword must ignore 再生 inside 不再生效.");
+            Assert(CardKeywords.Colorize("删除预备栏最左侧的废料").Contains("<b>删除</b>"),
+                "删除 must colour as a keyword.");
+
             // 每张牌的每段效果 / 光环 / 被动文案，只要提到状态词就必须至少着色一次。
             string[] mustColour =
             {
                 "伤害", "护盾", "中毒", "剧毒", "燃烧", "灼烧", "再生", "治疗",
-                "充能", "加速", "缓速", "额外施放", "摧毁", "骰数", "骰值"
+                "充能", "加速", "缓速", "额外施放", "删除", "摧毁", "骰数", "骰值"
             };
 
             foreach (CardDefinition card in CardDatabase.Instance.All)
@@ -7922,6 +7971,51 @@ namespace ProjectArtOfAll.Core.Checks
                 "超级修复 must repair destroyed ally treasure and emit CardRepairedEvent.");
             Assert(repairSim.Left.Cards[1].BattleDamageDiceModifier == 10,
                 $"超级修复 must gain +5 damage modifier per destroyed treasure across both sides (expected 10, got {repairSim.Left.Cards[1].BattleDamageDiceModifier}).");
+
+            // 8) 战斗内删除回写棋盘：id013 在战斗中自毁且未被超级修复恢复时，战后从棋盘层栏位移除（不给碎片），且之后可再次获取；
+            //    若同场战斗内被超级修复恢复，则战后保留在栏位中。
+            MapGraph combatDeleteGraph = MapGraph.Create(
+                new[]
+                {
+                    new MapNode(0, TileType.Home, 0, 1),
+                    new MapNode(1, TileType.Monster, -1, 2),
+                    new MapNode(2, TileType.Home, 1, 3),
+                    new MapNode(3, TileType.Home, 2, 4),
+                    new MapNode(4, TileType.Home, 3, 0)
+                },
+                playerCount: 4);
+            MatchController deleteMatch = new MatchController(combatDeleteGraph, 20261240UL);
+            MatchPlayerState deletePlayer = deleteMatch.State.CurrentPlayer;
+            int shardsBefore = deletePlayer.Shards;
+            CardInstance soloMolotov = new CardInstance(9870, catalog.Get("id013"));
+            Assert(deletePlayer.TryAddCard(soloMolotov, equipIfPossible: true),
+                "Molotov must equip for combat delete test.");
+            deleteMatch.Submit(new DebugRollCommand(deletePlayer.Id, 1));
+            deleteMatch.Submit(new MoveCommand(deletePlayer.Id, deferCombat: false));
+            Assert(deletePlayer.FindCard(soloMolotov.Uid) == null,
+                "Unrepaired id013 destroyed in combat must be removed from board slots after combat.");
+            CombatResolvedEvent deleteResolved = deleteMatch.Events.History.OfType<CombatResolvedEvent>().Last();
+            Assert(!deleteMatch.Events.History.OfType<CardSoldEvent>().Any() &&
+                   deletePlayer.Shards == shardsBefore + deleteResolved.Settlement.Attacker.ShardsDelta,
+                "Removing a card via combat delete must not grant sale shards.");
+            Assert(deleteMatch.Events.History.OfType<CardConsumedEvent>()
+                    .Any(evt => evt.CardUid == soloMolotov.Uid && evt.Reason == "CombatDelete"),
+                "Combat delete must emit CardConsumedEvent with CombatDelete reason.");
+            Assert(deletePlayer.TryAddCard(new CardInstance(9871, catalog.Get("id013")), equipIfPossible: false),
+                "A deleted card must still be acquirable again later.");
+
+            MatchController repairedMatch = new MatchController(combatDeleteGraph, 20261241UL);
+            MatchPlayerState repairedPlayer = repairedMatch.State.CurrentPlayer;
+            repairedPlayer.Level = 5;
+            CardInstance pairedMolotov = new CardInstance(9872, catalog.Get("id013"));
+            CardInstance pairedRepair = new CardInstance(9873, catalog.Get("id080"));
+            Assert(repairedPlayer.TryAddCard(pairedMolotov, equipIfPossible: true) &&
+                   repairedPlayer.TryAddCard(pairedRepair, equipIfPossible: true),
+                "Molotov and super repair must both equip for repair retention test.");
+            repairedMatch.Submit(new DebugRollCommand(repairedPlayer.Id, 1));
+            repairedMatch.Submit(new MoveCommand(repairedPlayer.Id, deferCombat: false));
+            Assert(repairedPlayer.FindCard(pairedMolotov.Uid) != null,
+                "id013 repaired by id080 during combat must remain on the board after combat.");
         }
 
         private static void Assert(bool condition, string message)

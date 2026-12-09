@@ -47,6 +47,7 @@ namespace ProjectArtOfAll.Core.Cards
                 { "充能", CooldownColor },
                 { "加速", CooldownColor },
                 { "缓速", SlowColor },
+                { "删除", MutedColor },
                 { "摧毁", MutedColor },
                 { "销毁", MutedColor },
                 { "价值", ShieldColor },
@@ -296,6 +297,37 @@ namespace ProjectArtOfAll.Core.Cards
             return true;
         }
 
+        public static bool ContainsKeyword(string text, string keyword)
+        {
+            if (string.IsNullOrEmpty(text) || string.IsNullOrEmpty(keyword))
+            {
+                return false;
+            }
+
+            for (int index = 0; index < text.Length; index++)
+            {
+                if (TryMatchSignedNumberBeforeModifier(text, index, out int numberLen, out _) ||
+                    TryMatchDiceExpression(text, index, out _, out numberLen))
+                {
+                    index += numberLen - 1;
+                    continue;
+                }
+
+                string matched = MatchAt(text, index);
+                if (matched != null)
+                {
+                    if (string.Equals(matched, keyword, StringComparison.Ordinal))
+                    {
+                        return true;
+                    }
+
+                    index += matched.Length - 1;
+                }
+            }
+
+            return false;
+        }
+
         public static string MatchAt(string text, int index)
         {
             if (string.IsNullOrEmpty(text) || index < 0 || index >= text.Length)
@@ -306,13 +338,28 @@ namespace ProjectArtOfAll.Core.Cards
             for (int order = 0; order < Keywords.Length; order++)
             {
                 string keyword = Keywords[order];
-                if (string.CompareOrdinal(text, index, keyword, 0, keyword.Length) == 0)
+                if (string.CompareOrdinal(text, index, keyword, 0, keyword.Length) == 0 &&
+                    IsValidKeywordMatch(text, index, keyword))
                 {
                     return keyword;
                 }
             }
 
             return null;
+        }
+
+        private static bool IsValidKeywordMatch(string text, int index, string keyword)
+        {
+            if (string.Equals(keyword, "再生", StringComparison.Ordinal))
+            {
+                // 排除「不再生效」「不再生成」等「不再 + 生...」的非状态词误匹配。
+                if (index > 0 && text[index - 1] == '不')
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         private static string[] BuildKeywords()

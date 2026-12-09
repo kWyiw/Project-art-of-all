@@ -239,7 +239,7 @@ namespace ProjectArtOfAll.Core.Cards
                         amount,
                         "修正");
                 case EffectOp.DestroySelf:
-                    body = "销毁自身";
+                    body = "删除此珍宝";
                     break;
                 case EffectOp.ModifyValue:
                     body = string.Concat("价值+", amount);
@@ -286,10 +286,10 @@ namespace ProjectArtOfAll.Core.Cards
                         Seconds(effect.DurationTicks));
                     break;
                 case EffectOp.DestroySelfAndHealPercent:
-                    body = string.Concat("摧毁此珍宝并恢复 ", amount, "% 最大生命");
+                    body = string.Concat("删除此珍宝并恢复 ", amount, "% 最大生命");
                     break;
                 case EffectOp.RepairCard:
-                    body = string.Concat("修复 ", amount, " 张被摧毁的珍宝");
+                    body = string.Concat("修复 ", amount, " 张被删除的珍宝");
                     break;
                 case EffectOp.ApplyRandomDebuff:
                     body = string.Concat("随机施加 ", amount, " 层减益效果");
@@ -493,7 +493,7 @@ namespace ProjectArtOfAll.Core.Cards
             switch (card?.BaseId)
             {
                 case "id001":
-                    return "棋盘层：每场战斗开始吃掉预备栏最左侧的一张废料，自身骰数永久 +1。";
+                    return "棋盘层：每场战斗开始删除预备栏最左侧的一张废料，自身骰数永久 +1。";
                 case "id020":
                     return "棋盘层：每回合结束生成一张「淡水」。";
                 case "id019":
@@ -547,7 +547,7 @@ namespace ProjectArtOfAll.Core.Cards
                         ? "棋盘层：每当你的回合开始时，随机生成 1 张 1c 珍宝，其价值 +2。"
                         : "棋盘层：每当你的回合开始时，随机生成 1 张 1c 珍宝，其价值 +1。";
                 case "id060":
-                    return "棋盘层：每当你的回合结束时，永久摧毁预备栏最左侧的珍宝，根据其大小获得 2/4/6 碎片。";
+                    return "棋盘层：每当你的回合结束时，删除预备栏最左侧的珍宝，根据其大小获得 2/4/6 碎片。";
                 case "id061":
                     return card.IsUpgraded
                         ? "棋盘层：每次在商店消费，其价值 +2。"
@@ -993,6 +993,69 @@ namespace ProjectArtOfAll.Core.Cards
             return string.Join("\n", parts);
         }
 
+        /// <summary>悬停窗底部的词条解释：区分战斗内临时「摧毁」与棋盘层「永久摧毁」。</summary>
+        public static IReadOnlyList<string> Glossary(CardDefinition card)
+        {
+            List<string> lines = new List<string>();
+            string text = Description(card);
+            if (string.IsNullOrEmpty(text))
+            {
+                return lines;
+            }
+
+            if (text.Contains("中毒") || text.Contains("剧毒"))
+            {
+                lines.Add("中毒：每秒失去「层数」点生命，无视护盾。");
+            }
+
+            if (text.Contains("灼烧") || text.Contains("燃烧"))
+            {
+                lines.Add("灼烧：每 0.5 秒受到「层数」点伤害，随后层数 −1。");
+            }
+
+            if (CardKeywords.ContainsKeyword(text, "再生"))
+            {
+                lines.Add("再生：每秒恢复「层数」点生命。");
+            }
+
+            if (text.Contains("护盾") || text.Contains("格挡"))
+            {
+                lines.Add("护盾：先于生命被扣除，战斗结束后清零。");
+            }
+
+            if (text.Contains("充能"))
+            {
+                lines.Add("充能：立刻把冷却读秒推进 N 秒。");
+            }
+
+            if (text.Contains("加速"))
+            {
+                lines.Add("加速：持续期间冷却读秒速度翻倍。");
+            }
+
+            if (text.Contains("缓速"))
+            {
+                lines.Add("缓速：持续期间冷却读秒速度减半。");
+            }
+
+            if (text.Contains("多重释放") || text.Contains("额外施放"))
+            {
+                lines.Add("多重释放：冷却走完后连续施放 N 次。");
+            }
+
+            if (CardKeywords.ContainsKeyword(text, "删除"))
+            {
+                lines.Add("删除：将指定珍宝移出你的栏位。");
+            }
+
+            if (text.Contains("吸血"))
+            {
+                lines.Add("吸血：此珍宝造成主动攻击伤害时，回复等量生命。");
+            }
+
+            return lines;
+        }
+
         public static EffectActivationScope LineActivationScope(CardDefinition card, string line)
         {
             if (card == null || string.IsNullOrWhiteSpace(line))
@@ -1191,7 +1254,7 @@ namespace ProjectArtOfAll.Core.Cards
                    line.Contains("行动掷骰") ||
                    line.Contains("经过的任何地块") ||
                    line.Contains("每次战斗后") ||
-                   line.Contains("摧毁你预备栏") ||
+                   line.Contains("删除你预备栏") ||
                    line.Contains("价值+") ||
                    line.Contains("价值根据");
         }
