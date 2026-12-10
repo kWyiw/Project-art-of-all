@@ -178,7 +178,10 @@ namespace ProjectArtOfAll.Board
                 : Color.Lerp(tierColor, InkBlack, 0.28f);
 
             AddSwatch(tierColor);
-            AddText("Title", card.DisplayName, FontSize(17), InkBlack, FontStyle.Bold, 2f * UiScale,
+            string titleText = string.IsNullOrEmpty(card.DisplayName)
+                ? string.Empty
+                : card.DisplayName.Replace("\r", string.Empty).Replace("\n", string.Empty);
+            AddText("Title", titleText, FontSize(17), InkBlack, FontStyle.Bold, 2f * UiScale,
                 contentWidth - SwatchSize - SwatchGap - BadgeWidth,
                 SwatchSize + SwatchGap, TextAnchor.MiddleLeft, 24f * UiScale);
             AddBadge(card.SlotSize.ToString() + "c", accentColor);

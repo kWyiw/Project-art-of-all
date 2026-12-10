@@ -176,6 +176,9 @@ namespace ProjectArtOfAll.UI
 
         private void BindServiceEvents()
         {
+            LobbyState.Changed -= OnLobbyUpdated;
+            LobbyState.Changed += OnLobbyUpdated;
+
             SteamLobbyService service = SteamLobbyService.InstanceOrNull;
             if (service == null)
             {
@@ -190,6 +193,8 @@ namespace ProjectArtOfAll.UI
 
         private void UnbindServiceEvents()
         {
+            LobbyState.Changed -= OnLobbyUpdated;
+
             SteamLobbyService service = SteamLobbyService.InstanceOrNull;
             if (service == null)
             {
@@ -1464,6 +1469,8 @@ namespace ProjectArtOfAll.UI
             }
 
             SteamLobbyService.Instance.RequestCharacter(seatIndex, target.Id);
+            BindServiceEvents();
+            RefreshAll();
         }
 
         private void OnAddCpuClicked()

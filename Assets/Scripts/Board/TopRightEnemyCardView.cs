@@ -339,7 +339,10 @@ namespace ProjectArtOfAll.Board
                         : displayName);
             }
 
-            SetPortrait(null, placeholderLabel: string.Empty);
+            Sprite monsterPortrait = (isBoss || isUnknownHealth)
+                ? CharacterCatalog.LoadSprite(CharacterCatalog.Boss1PortraitPath)
+                : null;
+            SetPortrait(monsterPortrait, placeholderLabel: string.Empty);
 
             if (lvTagText != null)
             {

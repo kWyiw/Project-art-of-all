@@ -42,6 +42,7 @@ namespace ProjectArtOfAll.Board
         private const float PortraitOffscreenPadding = 80f;
         private const float RedHoodFaceNormX = 0.45f;
         private const float AstronautFaceNormX = 0.50f;
+        private const float BossFaceNormX = 0.48f;
 
         private const string RedHoodIllustrationPath = "Standees/RedHood/red_hood_illustration";
         private const string AstronautIllustrationPath = "Standees/AstronautGirl/astronaut_girl_illustration";
@@ -522,7 +523,9 @@ namespace ProjectArtOfAll.Board
             float hudWidth = rootRect != null && rootRect.rect.width > 1f ? rootRect.rect.width : 1920f;
             float sideSpace = Mathf.Max(220f, (hudWidth - CardBandController.BaseBandWidth) * 0.5f);
             float midline = sideSpace * 0.5f;
-            float faceNormX = CharacterCatalog.Get(LobbyState.GetCharacterId(pendingRightPlayerId)).FaceNormX;
+            float faceNormX = pendingRightPlayerId >= 0
+                ? CharacterCatalog.Get(LobbyState.GetCharacterId(pendingRightPlayerId)).FaceNormX
+                : BossFaceNormX;
             float faceOffset = (0.5f - faceNormX) * PortraitWidth;
             return -midline + faceOffset;
         }
@@ -544,19 +547,18 @@ namespace ProjectArtOfAll.Board
                 leftPortraitRoot.anchoredPosition = new Vector2(startX, PortraitBottomOffset);
             }
 
-            // 右侧：2/3/4P 直接调用 2/3/4P 立绘，脸部对齐卡槽右沿与右边缘中线；野怪先留空
-            hasRightPortrait = pendingRightPlayerId >= 0;
+            // 右侧：2/3/4P 直接调用 2/3/4P 立绘，Boss / ??? 调用 Boss 立绘，普通野怪留空
+            Sprite rightSprite = ResolveRightIllustration();
+            hasRightPortrait = rightSprite != null;
             if (rightPortraitRoot != null)
             {
                 if (hasRightPortrait)
                 {
-                    Sprite rightSprite = ResolvePlayerIllustration(pendingRightPlayerId);
-                    hasRightPortrait = rightSprite != null;
-                    rightPortraitRoot.gameObject.SetActive(hasRightPortrait);
+                    rightPortraitRoot.gameObject.SetActive(true);
                     if (rightPortraitImage != null)
                     {
                         rightPortraitImage.sprite = rightSprite;
-                        rightPortraitImage.enabled = hasRightPortrait;
+                        rightPortraitImage.enabled = true;
                     }
 
                     float startX = PortraitWidth * 0.5f + PortraitOffscreenPadding;
@@ -1365,6 +1367,21 @@ namespace ProjectArtOfAll.Board
             labelText.raycastTarget = false;
 
             return btn;
+        }
+
+        private Sprite ResolveRightIllustration()
+        {
+            if (pendingRightPlayerId >= 0)
+            {
+                return ResolvePlayerIllustration(pendingRightPlayerId);
+            }
+
+            if (pendingRightIsBoss || pendingRightIsUnknown)
+            {
+                return CharacterCatalog.LoadSprite(CharacterCatalog.Boss1IllustrationPath);
+            }
+
+            return null;
         }
 
         private static Sprite ResolvePlayerIllustration(int playerId)

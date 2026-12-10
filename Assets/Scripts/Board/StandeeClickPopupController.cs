@@ -295,6 +295,7 @@ namespace ProjectArtOfAll.Board
 
             Transform standeeRoot = token.transform.Find("AstronautGirlStandee")
                 ?? token.transform.Find("RedHoodStandee")
+                ?? token.transform.Find("StasisStandee")
                 ?? token.transform;
 
             Renderer[] renderers = standeeRoot.GetComponentsInChildren<Renderer>(false);

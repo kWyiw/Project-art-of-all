@@ -1359,7 +1359,7 @@ namespace ProjectArtOfAll.UI
                 new Vector2(6f, 0f),
                 tierColor);
 
-            // 标题前 10x10 色块 + 牌名 + 右上尺寸角标（与 CardTooltip 一致）
+            // 标题前 10x10 色块 + 牌名 + 左栏内紧凑 xc 角标（不侵入右侧 ArtPeek）
             AddBar(
                 tile,
                 "Swatch",
@@ -1369,22 +1369,32 @@ namespace ProjectArtOfAll.UI
                 new Vector2(28f, -20f),
                 tierColor);
 
-            AddText(tile, "Name", card.DisplayName, 36f, 11f, 330f, 28f,
-                20, FontStyle.Bold, TextAnchor.MiddleLeft, InkBlack);
+            Text nameText = AddText(tile, "Name", card.DisplayName, 36f, 11f, 168f, 28f,
+                19, FontStyle.Bold, TextAnchor.MiddleLeft, InkBlack);
 
-            AddBar(
+            float badgeStartX = 36f + Mathf.Min(nameText.preferredWidth, 148f) + 10f;
+            float sizeWidth = 36f;
+            float acqWidth = 64f;
+
+            RectTransform sizeBg = AddBar(
                 tile,
                 "SizeBadge",
-                new Vector2(1f, 1f),
-                new Vector2(1f, 1f),
-                new Vector2(-68f, -35f),
-                new Vector2(-14f, -13f),
+                new Vector2(0f, 1f),
+                new Vector2(0f, 1f),
+                new Vector2(badgeStartX, -35f),
+                new Vector2(badgeStartX + sizeWidth, -15f),
                 tierAccent);
-            AddText(tile, "Size", card.SlotSize + "c", 414f, 13f, 54f, 22f,
-                14, FontStyle.Bold, TextAnchor.MiddleCenter, PanelWhite);
+            Text sizeText = AddText(tile, "Size", card.SlotSize + "c", 0f, 0f, sizeWidth, 20f,
+                13, FontStyle.Bold, TextAnchor.MiddleCenter, PanelWhite);
+            RectTransform sizeTextRect = sizeText.rectTransform;
+            sizeTextRect.SetParent(sizeBg, false);
+            sizeTextRect.anchorMin = Vector2.zero;
+            sizeTextRect.anchorMax = Vector2.one;
+            sizeTextRect.offsetMin = Vector2.zero;
+            sizeTextRect.offsetMax = Vector2.zero;
 
             string metaText = string.Concat(CardText.Meta(card), " · 价值 ", card.Value.ToString());
-            AddText(tile, "Meta", metaText, 18f, 41f, 344f, 20f,
+            AddText(tile, "Meta", metaText, 18f, 41f, 224f, 20f,
                 12, FontStyle.Normal, TextAnchor.MiddleLeft, MutedText);
 
             Color acqInk;
@@ -1405,34 +1415,50 @@ namespace ProjectArtOfAll.UI
                     break;
             }
 
-            AddBar(
+            float acqX = badgeStartX + sizeWidth + 6f;
+            RectTransform acqRect = AddBar(
                 tile,
                 "AcqBadge",
-                new Vector2(1f, 1f),
-                new Vector2(1f, 1f),
-                new Vector2(-94f, -61f),
-                new Vector2(-14f, -41f),
+                new Vector2(0f, 1f),
+                new Vector2(0f, 1f),
+                new Vector2(acqX, -35f),
+                new Vector2(acqX + acqWidth, -15f),
                 acqBg);
-            AddText(
+            Text acqText = AddText(
                 tile,
                 "Acquisition",
                 CardCatalogMetadata.AcquisitionLabel(acquisition),
-                388f,
-                41f,
-                80f,
+                0f,
+                0f,
+                acqWidth,
                 20f,
                 11,
                 FontStyle.Bold,
                 TextAnchor.MiddleCenter,
                 acqInk);
+            RectTransform acqTextRect = acqText.rectTransform;
+            acqTextRect.SetParent(acqRect, false);
+            acqTextRect.anchorMin = Vector2.zero;
+            acqTextRect.anchorMax = Vector2.one;
+            acqTextRect.offsetMin = Vector2.zero;
+            acqTextRect.offsetMax = Vector2.zero;
 
+            // 分割线仅留在左栏内部（左侧 24px 墨黑短锚点 + 右侧细灰线），不横穿右侧卡图
+            AddBar(
+                tile,
+                "DividerAccent",
+                new Vector2(0f, 1f),
+                new Vector2(0f, 1f),
+                new Vector2(18f, -69f),
+                new Vector2(42f, -66f),
+                InkBlack);
             AddBar(
                 tile,
                 "Divider",
                 new Vector2(0f, 1f),
-                new Vector2(1f, 1f),
-                new Vector2(18f, -68f),
-                new Vector2(-14f, -67f),
+                new Vector2(0f, 1f),
+                new Vector2(42f, -68f),
+                new Vector2(238f, -67f),
                 DividerGray);
 
             AddText(tile, "Type", CardText.TagList(card.Tags), 18f, 72f, 448f, 20f,
@@ -1444,7 +1470,7 @@ namespace ProjectArtOfAll.UI
                 summary = summary.Substring(0, 90) + "…";
             }
 
-            float bodyWidth = (acquireHandler != null || combatSimMode) ? 344f : 448f;
+            float bodyWidth = (acquireHandler != null || combatSimMode) ? 344f : 368f;
             Text bodyText = AddText(
                 tile,
                 "Body",
@@ -1458,6 +1484,66 @@ namespace ProjectArtOfAll.UI
                 TextAnchor.UpperLeft,
                 BodyInk);
             bodyText.supportRichText = true;
+
+            // 右侧大幅面局部裁切预览（上下右三边顶格不留白，置于文字与角标底层）
+            Sprite peekSprite = null;
+            Color peekTint = Color.white;
+            CardPresentationCatalog catalog = CardPresentationRuntime.Catalog;
+            if (catalog != null && catalog.TryGetEntry(card.BaseId, out CardPresentationCatalog.CardPresentationEntry entry))
+            {
+                peekSprite = card.IsUpgraded && entry.upgradedArtSprite != null
+                    ? entry.upgradedArtSprite
+                    : entry.artSprite;
+                peekTint = entry.artTint;
+            }
+
+            bool hasCustomArt = peekSprite != null;
+            if (!hasCustomArt)
+            {
+                peekSprite = CardArtLibrary.For(card.SlotSize);
+            }
+
+            if (peekSprite != null)
+            {
+                RectTransform peekBox = CreateRect("ArtPeek", tile);
+                // 放在 Edge 色带之后、文字与角标之下
+                peekBox.SetSiblingIndex(1);
+                peekBox.anchorMin = new Vector2(0.52f, 0f);
+                peekBox.anchorMax = new Vector2(1f, 1f);
+                peekBox.offsetMin = Vector2.zero;
+                peekBox.offsetMax = Vector2.zero;
+                peekBox.gameObject.AddComponent<RectMask2D>();
+
+                RectTransform artRect = CreateRect("Art", peekBox);
+                artRect.anchorMin = new Vector2(0.5f, 0.5f);
+                artRect.anchorMax = new Vector2(0.5f, 0.5f);
+                artRect.pivot = new Vector2(0.5f, 0.5f);
+                // 大幅放大并向右下顶格裁切，形成利落的局部切片感
+                artRect.sizeDelta = new Vector2(280f, 240f);
+                artRect.anchoredPosition = new Vector2(14f, -6f);
+
+                Image peekImage = artRect.gameObject.AddComponent<Image>();
+                peekImage.sprite = peekSprite;
+                peekImage.preserveAspect = true;
+                peekImage.raycastTarget = false;
+                peekImage.color = hasCustomArt
+                    ? peekTint
+                    : new Color(1f, 1f, 1f, 0.45f);
+
+                RectTransform scrimRect = CreateRect("ArtScrim", peekBox);
+                scrimRect.anchorMin = Vector2.zero;
+                scrimRect.anchorMax = Vector2.one;
+                scrimRect.offsetMin = Vector2.zero;
+                scrimRect.offsetMax = Vector2.zero;
+
+                Image scrimImage = scrimRect.gameObject.AddComponent<Image>();
+                scrimImage.raycastTarget = false;
+                scrimImage.color = new Color(
+                    PanelWhite.r,
+                    PanelWhite.g,
+                    PanelWhite.b,
+                    hasCustomArt ? 0.42f : 0.70f);
+            }
 
             if (combatSimMode && combatSim != null)
             {
@@ -1735,7 +1821,7 @@ namespace ProjectArtOfAll.UI
             return text;
         }
 
-        private void AddBar(
+        private RectTransform AddBar(
             Transform parent,
             string name,
             Vector2 anchorMin,
@@ -1752,6 +1838,7 @@ namespace ProjectArtOfAll.UI
             Image image = rect.gameObject.AddComponent<Image>();
             image.color = color;
             image.raycastTarget = false;
+            return rect;
         }
 
         private static RectTransform CreateRect(string name, Transform parent)

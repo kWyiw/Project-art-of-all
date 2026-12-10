@@ -52,7 +52,10 @@ namespace ProjectArtOfAll.Flow
         public const string RedHoodId = "red_hood";
         public const string AstronautYellowId = "astronaut_yellow";
         public const string AstronautPurpleId = "astronaut_purple";
+        public const string StasisId = "stasis";
         public const string AstronautGreenId = "astronaut_green";
+        public const string Boss1IllustrationPath = "Bosses/boss1_illustration";
+        public const string Boss1PortraitPath = "Bosses/boss1_portrait";
 
         private static readonly List<CharacterSpec> Characters = new List<CharacterSpec>
         {
@@ -81,17 +84,17 @@ namespace ProjectArtOfAll.Flow
                 "AstronautGirlStandee",
                 "AstronautGirlStandee_Model"),
             new CharacterSpec(
-                AstronautPurpleId,
-                "宇航员 · 紫",
-                "Standees/AstronautGirl/PF_AstronautGirlStandee_Purple",
-                "Standees/AstronautGirl/astronaut_girl_illustration",
-                "Standees/AstronautGirl/astronaut_girl_portrait",
+                StasisId,
+                "观星者",
+                "Standees/Stasis/PF_StasisStandee",
+                "Standees/Stasis/stasis_illustration",
+                "Standees/Stasis/stasis_portrait",
                 new Color(0.56f, 0.34f, 0.82f, 1f),
                 new Color(0.68f, 0.42f, 1.0f, 1f),
-                "IEx-A//Astro",
+                "IEx-A//Stasis",
                 0.50f,
-                "AstronautGirlStandee",
-                "AstronautGirlStandee_Model"),
+                "StasisStandee",
+                "StasisStandee_Model"),
             new CharacterSpec(
                 AstronautGreenId,
                 "宇航员 · 绿",
@@ -154,6 +157,11 @@ namespace ProjectArtOfAll.Flow
         {
             CharacterSpec spec = Get(characterId);
             return LoadSpriteCached(spec.IllustrationPath);
+        }
+
+        public static Sprite LoadSprite(string resourcePath)
+        {
+            return LoadSpriteCached(resourcePath);
         }
 
         private static Sprite LoadSpriteCached(string resourcePath)

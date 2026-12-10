@@ -65,6 +65,8 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
+            RemoveOtherStandees(token.transform, visualObjectName);
+
             Transform existing = token.transform.Find(visualObjectName);
             if (existing != null)
             {
@@ -248,6 +250,31 @@ namespace ProjectArtOfAll.Board
             }
 
             return bounds;
+        }
+
+        private static void RemoveOtherStandees(Transform tokenRoot, string keepName)
+        {
+            if (tokenRoot == null)
+            {
+                return;
+            }
+
+            string[] knownStandees = { "RedHoodStandee", "AstronautGirlStandee", "StasisStandee" };
+            for (int index = 0; index < knownStandees.Length; index++)
+            {
+                string name = knownStandees[index];
+                if (string.Equals(name, keepName, System.StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                Transform other = tokenRoot.Find(name);
+                if (other != null)
+                {
+                    other.gameObject.SetActive(false);
+                    Object.Destroy(other.gameObject);
+                }
+            }
         }
     }
 }

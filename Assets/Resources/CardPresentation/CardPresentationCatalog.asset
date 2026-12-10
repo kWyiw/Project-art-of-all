@@ -16,25 +16,25 @@ MonoBehaviour:
   - cardId: id001
     displayName: "\u788E\u753B\u5C55\u67DC"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 3faa1b7593d4428eac4fe6cc0e02afce, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
-    intro: 
+    intro: "\u652F\u79BB\u7834\u788E\u7684\u827A\u672F"
     artNote: 
   - cardId: id002
     displayName: "\u6CD5\u62C9\u7B2C\u53D1\u7535\u673A"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: ad4d948613d14670932c52348e59c18a, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u4EBA\u7C7B\u5BF9\u7535\u78C1\u7684\u5C0F\u5C0F\u63A2\u7D22"
@@ -42,12 +42,12 @@ MonoBehaviour:
   - cardId: id003
     displayName: "\u65AD\u81C2\u77F3\u818F"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 05e6965c45e431c45889a814ad7d6b06, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u597D\u50CF\u6765\u81EA\u4E00\u5EA7\u8457\u540D\u7684\u96D5\u5851"
@@ -55,12 +55,12 @@ MonoBehaviour:
   - cardId: id004
     displayName: "\u7269\u7406\u5B66\u5723\u5251"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 4eea76d2a9eab374b9568a6a0ccabe1b, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u663E\u7136\u53EA\u662F\u4E00\u628A\u64AC\u68CD"
@@ -68,12 +68,12 @@ MonoBehaviour:
   - cardId: id005
     displayName: 
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 9bf731fa35a0480b95bc4851ebc94db3, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u968F\u5904\u53EF\u89C1\u7684\u81F4\u547D\u6B66\u5668"
@@ -81,12 +81,12 @@ MonoBehaviour:
   - cardId: id006
     displayName: "\u5E9F\u5F03\u753B\u6846"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 2f7dbf137f554235960123c99f8a1323, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u4E5F\u53EF\u4EE5\u7528\u6765\u9632\u8EAB"
@@ -94,12 +94,12 @@ MonoBehaviour:
   - cardId: id007
     displayName: "\u6838\u5B50\u5E9F\u6C34"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 0ca10bf7c4011c846b8e1099e4822b92, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u5357\u6781\u6218\u4E89\u4E4B\u540E\u968F\u5904\u53EF\u89C1"
@@ -107,12 +107,12 @@ MonoBehaviour:
   - cardId: id008
     displayName: "\u62A5\u5E9F\u6CB9\u6876"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 21bf2ab2a2fa4a5bb3d7972fa94b2608, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u5927\u6982\u5DF2\u7ECF\u4E0D\u80FD\u518D\u7528\u4E86"
@@ -120,12 +120,12 @@ MonoBehaviour:
   - cardId: id009
     displayName: "\u5851\u80F6\u8986\u819C"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: f3e56e259e7f4c1e82c1122c3dc0b843, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u65F6\u95F4\u6C89\u79EF\u4E4B\u4E0A"
@@ -133,12 +133,12 @@ MonoBehaviour:
   - cardId: id010
     displayName: "\u706B\u4E4B\u5899"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: a4e2ba2a9d7428e439e11f300642da28, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u795E\u79D8\u7684\u70ED\u91CF"
@@ -146,12 +146,12 @@ MonoBehaviour:
   - cardId: id011
     displayName: "\u5931\u8272\u953B\u9020\u77F3"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 175d195a4c0c1254c99d962a897675e1, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u6572\u6572\u6253\u6253"
@@ -159,12 +159,12 @@ MonoBehaviour:
   - cardId: id012
     displayName: "\u7EB8\u80F6\u5E26"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: ac493e1a522377147833d713f51837b0, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u6495\u6389\u7684\u65F6\u5019\u5343\u4E07\u5C0F\u5FC3"
@@ -172,12 +172,12 @@ MonoBehaviour:
   - cardId: id013
     displayName: "\u6C7D\u6CB9\u71C3\u70E7\u74F6"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: e9202cbdee79e4548ba7331219903a93, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u9020\u53CD\u7684\u667A\u6167"
@@ -185,12 +185,12 @@ MonoBehaviour:
   - cardId: id014
     displayName: "\u7164\u6CB9\u6253\u706B\u673A"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: aafb2774bf537534b9c18be888a3f6df, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u501F\u4E2A\u706B\uFF1F"
@@ -198,12 +198,12 @@ MonoBehaviour:
   - cardId: id015
     displayName: "\u5E9F\u54C1\u706B\u5806"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 08e285d4e03743a98844c26e76aed98b, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u71C3\u8D77\u67F4\u85AA"
@@ -211,12 +211,12 @@ MonoBehaviour:
   - cardId: id016
     displayName: "\u8FC7\u671F\u51E1\u58EB\u6797"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 28c1c148408a27b40b59ca9a4b3d3317, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u4E0D\u5F71\u54CD\u4F7F\u7528"
@@ -224,12 +224,12 @@ MonoBehaviour:
   - cardId: id017
     displayName: "\u5C0F\u74F6\u80F6\u6C34"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 0200a45a910d4066a425e7b4fa191a6c, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u4E0D\u53EA\u80FD\u7C98\u4F4F\u753B\u5E03"
@@ -237,12 +237,12 @@ MonoBehaviour:
   - cardId: id018
     displayName: "\u878D\u8721\u55B7\u67AA"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: f79c7bf31b2744eda36b678b50461ce8, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u5C0F\u5FC3\u70ED\u8721"
@@ -250,12 +250,12 @@ MonoBehaviour:
   - cardId: id019
     displayName: "\u6C99\u9F99\u843D\u9009\u5C55"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: ae58581a31fd4c898785d9a4e0dae1cf, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u827A\u672F\u7684\u4E8C\u56DE\u6218"
@@ -263,12 +263,12 @@ MonoBehaviour:
   - cardId: id020
     displayName: "\u5E9F\u6C34\u6EE4\u82AF"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 598ad6c6a26e43c1967f930b9dd9785b, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u66FE\u7ECF\u7684\u62A2\u624B\u8D27"
@@ -276,12 +276,12 @@ MonoBehaviour:
   - cardId: id021
     displayName: "\u6DE1\u6C34"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 07c1140c7ece4d56b197d0d644fdc94a, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u5DF2\u8FBE\u5230\u996E\u7528\u6C34\u6807\u51C6"
@@ -289,12 +289,12 @@ MonoBehaviour:
   - cardId: id022
     displayName: "\u5E9F\u5F03\u82F9\u679C\u7BB1"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: a2c097839efc4a29a5f018704668aaa0, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u6709\u65F6\u4F1A\u8BA9\u4EBA\u4E0B\u610F\u8BC6\u505C\u7559"
@@ -302,12 +302,12 @@ MonoBehaviour:
   - cardId: id023
     displayName: "\u751C\u6CC9\u6C34"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: f4e073264a69435f9a8ed3ff98cbbde3, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u4E3A\u4EC0\u4E48\u662F\u751C\u7684\uFF1F"
@@ -315,12 +315,12 @@ MonoBehaviour:
   - cardId: id024
     displayName: 
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: af20916027424689b563028a7e88b80a, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u80FD\u91CF\u5DE8\u5927"
@@ -328,12 +328,12 @@ MonoBehaviour:
   - cardId: id025
     displayName: "\u5C0F\u5757\u5723\u997C"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: bc1a4ddd1c3546ee871683d86dc5f1cc, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u5B97\u6559\u4E4B\u529B"
@@ -341,12 +341,12 @@ MonoBehaviour:
   - cardId: id026
     displayName: 
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 6b230a5a9a7344b6b69849fd66967b90, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u786C\u3001\u771F\u7684\u5F88\u786C"
@@ -354,12 +354,12 @@ MonoBehaviour:
   - cardId: id027
     displayName: "\u94DC\u9523\u70E7"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 5166d1609f2a43a3a4ab40b9e2f0da69, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u5355\u72EC\u5403\u6216\u8BB8\u4F1A\u564E\u4F4F"
@@ -367,12 +367,12 @@ MonoBehaviour:
   - cardId: id028
     displayName: 
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: f1da1f32f5e044c4946db26c11b4fac7, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u63B0\u5F00\u6709\u597D\u8FD0"
@@ -380,12 +380,12 @@ MonoBehaviour:
   - cardId: id029
     displayName: "\u523B\u8033\u67CF\u6D1B\u65AF"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: b13c03304e74443aa239f524b230d0e2, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u5B83\u6216\u8BB8\u997F\u4E86"
@@ -393,12 +393,12 @@ MonoBehaviour:
   - cardId: id030
     displayName: "\u4E94\u5934\u9CA8\u6807\u672C"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: c8e59ff5126d4d55a33ea2e03a9a3fbe, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u4E94\u5934\u9CA8\u2026\u2026\uFF1F"
@@ -406,12 +406,12 @@ MonoBehaviour:
   - cardId: id031
     displayName: "\u62C6\u4FE1\u5200"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: a18c4109f9da4dc0bdea26041448a9e7, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u81EA\u6253\u9020\u51FA\u90A3\u5929\u8D77\u5C31\u6CA1\u62C6\u8FC7\u4FE1"
@@ -419,12 +419,12 @@ MonoBehaviour:
   - cardId: id032
     displayName: PENPEN
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: ba42263836e86d14a9e7a17deb7147b7, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u4E00\u53EA\u5947\u602A\u7684\u4F01\u9E45"
@@ -432,12 +432,12 @@ MonoBehaviour:
   - cardId: id033
     displayName: "\u8854\u5C3E\u86C7\u6807\u672C"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: a9a4c68f389de1f478bfc91f71a84f6c, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u62D3\u6251\u5B66\u4E0A\u5E76\u4E0D\u6210\u7ACB"
@@ -445,12 +445,12 @@ MonoBehaviour:
   - cardId: id034
     displayName: "\u94F6\u8272\u6218\u8F66"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 88d6f2ba57234642bd82734255bb1831, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "Silver Chariot\uFF01"
@@ -458,12 +458,12 @@ MonoBehaviour:
   - cardId: id035
     displayName: "\u516D\u516D\u5927\u987A"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 99cf8066ae744dd59e0dc52390ea047c, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u6C11\u4FD7\u5B66\u7684\u529B\u91CF"
@@ -471,12 +471,12 @@ MonoBehaviour:
   - cardId: id036
     displayName: "\u9540\u91D1\u5341\u5B57\u67B6"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: ec84e79ffd23d9744911651d2f67e067, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u5B83\u4F1A\u6709\u7528\u7684"
@@ -484,12 +484,12 @@ MonoBehaviour:
   - cardId: id037
     displayName: "\u9508\u8680\u5200\u7247"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 2398e6d117c74202a13af5e4dc2dd709, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u5176\u5B9E\u662F\u7834\u4F24\u98CE\u4E4B\u5203"
@@ -497,12 +497,12 @@ MonoBehaviour:
   - cardId: id038
     displayName: "\u6CFC\u6E85\u5E9F\u6DB2"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 589d51bf7bc24308aa7cf14cfa8b7cfa, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u5C0F\u5FC3\u4E2D\u6BD2"
@@ -510,12 +510,12 @@ MonoBehaviour:
   - cardId: id039
     displayName: "\u753B\u4E2D\u706B\u70AC"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: ea51047ddc52477f81636570982cc317, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u5E94\u8BE5\u4F1A\u4E00\u76F4\u4EAE\u4E0B\u53BB"
@@ -523,12 +523,12 @@ MonoBehaviour:
   - cardId: id040
     displayName: "\u94F6\u76D0"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: d7c700b72b4488040b70d49ce337be12, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u52A0\u4E00\u70B9\u603B\u4F1A\u6709\u7528"
@@ -536,12 +536,12 @@ MonoBehaviour:
   - cardId: id041
     displayName: "\u8840\u65CF\u8759\u8760"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: bf115993dad681d49823ff5491d5c7b1, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u6765\u81EA\u5F02\u65CF\u7684\u795E\u79D8\u529B\u91CF"
@@ -549,12 +549,12 @@ MonoBehaviour:
   - cardId: id042
     displayName: "\u5916\u7F6E\u5251\u6A0B"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 3c5676478e3d4e2da5c3cba9499a78a9, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u7C98\u4E0A\u5C31\u80FD\u7528\u7684\u8840\u69FD"
@@ -562,12 +562,12 @@ MonoBehaviour:
   - cardId: id043
     displayName: "\u8FBE\u6469\u514B\u91CC\u65AF\u4E4B\u5251"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 0527a6c3e7a4424681ff4563aa04e706, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u795E\u79D8\u5B66\u7684\u529B\u91CF"
@@ -575,12 +575,12 @@ MonoBehaviour:
   - cardId: id044
     displayName: "\u62C9\u666E\u62C9\u65AF\u5996"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 5e6e7997f2f043edb206197195a0b201, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u4EE4\u4EBA\u7422\u78E8\u4E0D\u900F"
@@ -588,12 +588,12 @@ MonoBehaviour:
   - cardId: id045
     displayName: "\u65E7\u6CB9\u952F"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 8f92d231b83d49f7b96ab0c11dbe217d, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u6211\u5DF2\u542F\u52A8 \u6211\u5DF2\u542F"
@@ -601,12 +601,12 @@ MonoBehaviour:
   - cardId: id046
     displayName: "\u5341\u5B57\u67B6\u94C1\u9489"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 8d8a354706364a7aa89475e1a31010c1, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u9489\u4F4F\u8FC7\u4E00\u4E9B\u8457\u540D\u4EBA\u7269"
@@ -614,12 +614,12 @@ MonoBehaviour:
   - cardId: id047
     displayName: "\u7C73\u65AF\u7279\u62C9\u4E4B\u76FE"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 335928e63ac541e08ede0b6ae0e63ed8, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u9F99\u7684\u6B66\u5668"
@@ -627,12 +627,12 @@ MonoBehaviour:
   - cardId: id048
     displayName: "\u62C9\u5965\u5B54\u5DE8\u50CF"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 1df125b49d544bea8b6d8fd6d4e9ed2a, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u5F53\u5FC3\u5DE8\u86C7"
@@ -640,12 +640,12 @@ MonoBehaviour:
   - cardId: id049
     displayName: "\u9ED1\u8272\u5149\u5203"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 1a71183a75f9e9242aa0152fa3558aa8, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u7EC6\u5C0F\u5374\u9510\u5229"
@@ -653,12 +653,12 @@ MonoBehaviour:
   - cardId: id050
     displayName: 
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 1e81d132cce34424a434db4f641bef69, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u5E38\u6709\u7684\u4E8B"
@@ -666,12 +666,12 @@ MonoBehaviour:
   - cardId: id051
     displayName: "\u65E0\u540D\u7279\u8C03"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 4fb3668a32c043cea3adbc4f00fe8815, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u5176\u5B9E\u4E0D\u597D\u559D"
@@ -679,12 +679,12 @@ MonoBehaviour:
   - cardId: id052
     displayName: "\u539F\u70B9\u51F6\u5668"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: bf20101d8f7f46b2a321e0a5266fb4da, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u827A\u672F\u7684\u5BF9\u51B3"
@@ -692,12 +692,12 @@ MonoBehaviour:
   - cardId: id053
     displayName: "\u761F\u75AB\u8868\u5F81"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 839c911e1e564390bebecaf1a4a1eb86, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u7981\u5FCC\u529B\u91CF\u7684\u4F53\u73B0"
@@ -705,12 +705,12 @@ MonoBehaviour:
   - cardId: id054
     displayName: "\u761F\u75AB\u4E4B\u6E90"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 9de3d6e86c9442109e68d9f248604f03, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u7981\u5FCC\u529B\u91CF\u7684\u6E90\u70B9"
@@ -718,12 +718,12 @@ MonoBehaviour:
   - cardId: id055
     displayName: 
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: a752e659633247a9825d375c27a10684, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u4E3A\u4EC0\u4E48\u8FD9\u91CC\u4F1A\u6709\u4E00\u8F86\u8D8A\u91CE\u8F66\uFF1F"
@@ -731,12 +731,12 @@ MonoBehaviour:
   - cardId: id056
     displayName: "\u8D2A\u5A6A\u4E4B\u5203"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: e9b6fc1fed8042138721dad18ec0f3c7, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u6253\u4EBA\u8FD8\u80FD\u7ED9\u94B1?"
@@ -744,12 +744,12 @@ MonoBehaviour:
   - cardId: id057
     displayName: "7\u53F7\u9AB0\u5B50"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: b223e233b7024a03878a55707776a6be, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u53E6\u4E00\u4E2A\u9AB0\u5B50\uFF1F"
@@ -757,12 +757,12 @@ MonoBehaviour:
   - cardId: id058
     displayName: "9\u53F7\u9AB0\u5B50"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 9b05e764a71a4737a45577dc9b12dc93, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u53C8\u4E00\u4E2A\u9AB0\u5B50\uFF1F"
@@ -770,12 +770,12 @@ MonoBehaviour:
   - cardId: id059
     displayName: "\u94F6\u8272\u5DE5\u5382"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: ab1e5cc6c3fe47fea4540a8fdf737a17, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u6CE2\u666E\u827A\u672F\u6E90\u81EA\u4E1D\u7F51\u5DE5\u574A"
@@ -783,12 +783,12 @@ MonoBehaviour:
   - cardId: id060
     displayName: "\u65E5\u5185\u74E6\u81EA\u7531\u6E2F"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 67bc7fe1f4c74bd39a2ec70ed9010fd1, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u5E87\u62A4\u4E0E\u67B7\u9501\u5E76\u5B58"
@@ -796,12 +796,12 @@ MonoBehaviour:
   - cardId: id061
     displayName: "\u5546\u5E97\u79EF\u5206\u5361"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: e53811aabd5135d4f8774d8ac8763fa1, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u8001\u677F\u5A18\u7684\u8BA4\u53EF"
@@ -809,12 +809,12 @@ MonoBehaviour:
   - cardId: id062
     displayName: "\u5546\u5E97\u4F1A\u5458\u5361"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: df6cff6efca083c4a894268cdff2da43, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u8001\u677F\u5A18\u7684\u53E6\u4E00\u4EFD\u8BA4\u53EF"
@@ -822,12 +822,12 @@ MonoBehaviour:
   - cardId: id063
     displayName: "\u8D4E\u7F6A\u94B1\u5323"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 55b8a19953bb8934d940a41a99ac52f5, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u4EBA\u7C7B\u5411\u4E0A\u5E1D\u8D4E\u4E70\u62EF\u6551"
@@ -835,12 +835,12 @@ MonoBehaviour:
   - cardId: id064
     displayName: "\u9540\u91D1\u94DC\u94B1"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 56136831430e17b4c8ed7cda8ec036c6, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u4E0A\u5E1D\u5411\u4EBA\u7C7B\u4FDD\u6301\u6C89\u9ED8"
@@ -848,12 +848,12 @@ MonoBehaviour:
   - cardId: id065
     displayName: "\u85CF\u54C1\u5323\u5B50"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: d86145800bc043e099ed9fa761951664, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u76F4\u63A5\u6254\u51FA\u53BB\u4E5F\u5F88\u5F3A"
@@ -861,12 +861,12 @@ MonoBehaviour:
   - cardId: id066
     displayName: "\u9540\u94F6\u950C\u5E01"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: ded36e56d63b448cb6d5e60b0d0c56f4, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u8282\u7EA6\u6210\u672C\u7684\u505A\u6CD5\uFF0C\u4F46\u662F\u4F9D\u65E7\u6709\u6548"
@@ -874,12 +874,12 @@ MonoBehaviour:
   - cardId: id067
     displayName: "\u4E8C\u91CD\u594F"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: e1224d14af1b4702834e623b52e9a1cc, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u53EF\u4EE5\u518D\u7528\u4E00\u6B21"
@@ -887,12 +887,12 @@ MonoBehaviour:
   - cardId: id068
     displayName: "\u8FBE\u5229\u7684\u94C3\u94DB"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: fc86f03876a14bee861e8820bfaab43e, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u8BB0\u5FC6\u8FC8\u5165\u6C38\u6052"
@@ -900,12 +900,12 @@ MonoBehaviour:
   - cardId: id069
     displayName: "\u8D1D\u5C3C\u6D85\u94C1\u9762"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 3fb9e975db9548649b340fec6ca3b1e0, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u6234\u4E0A\u53EF\u4E0D\u597D\u53D7"
@@ -913,12 +913,12 @@ MonoBehaviour:
   - cardId: id070
     displayName: "\u786B\u78FA\u6212\u6307"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 9f4504490b9b49feab58bf906305e7df, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u706B\u7130\u7684\u52A9\u71C3\u5242"
@@ -926,12 +926,12 @@ MonoBehaviour:
   - cardId: id071
     displayName: "\u91D1\u8272\u4F11\u6B62\u7B26"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: f765ff5d914d409f8836ba7cac123c16, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u5728\u6B64\u505C\u7559"
@@ -939,12 +939,12 @@ MonoBehaviour:
   - cardId: id072
     displayName: "\u7EA2\u8272\u4F11\u6B62\u7B26"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 4519e93109324ef1838b425cdcc295bd, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u4E0B\u6B21\u505C\u7559"
@@ -952,12 +952,12 @@ MonoBehaviour:
   - cardId: id073
     displayName: "\u84DD\u8272\u4F11\u6B62\u7B26"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 177cddea5a2147abb59dc6d9339bac30, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u8FD9\u6B21\u505C\u7559"
@@ -965,12 +965,12 @@ MonoBehaviour:
   - cardId: id1001
     displayName: 
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: b77471f0fa244599a8e516f85b8efc23, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.14
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u201C\u590D\u82CF\u201D"
@@ -978,12 +978,12 @@ MonoBehaviour:
   - cardId: id1002
     displayName: 
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 9e7033b533194bb59ead91d7435711b6, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.14
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u201C\u529B\u91CF\u201D"
@@ -991,12 +991,12 @@ MonoBehaviour:
   - cardId: id1003
     displayName: 
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 3cd4854bb87e414eb352d1365a70bbbc, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.14
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u201C\u77E5\u8BC6\u201D"
@@ -1004,12 +1004,12 @@ MonoBehaviour:
   - cardId: id1004
     displayName: 
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 828b9d20c5da4fdcbd3d4e9d76f3537c, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.14
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u201C\u65E7\u7F6A\u201D"
@@ -1017,12 +1017,12 @@ MonoBehaviour:
   - cardId: id1005
     displayName: 
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 4dc140f5174041829553c1e1464c93f5, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.14
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u201C\u601D\u8003\u201D"
@@ -1030,12 +1030,12 @@ MonoBehaviour:
   - cardId: id1006
     displayName: 
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: f125cb64512f40728f01418c0370dbe0, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.14
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u201C\u81EA\u7136\u201D"
@@ -1043,12 +1043,12 @@ MonoBehaviour:
   - cardId: id1007
     displayName: 
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 6b1b90f6d6994263b1083fc36ed1d21b, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.14
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u201C\u903B\u8F91\u201D"
@@ -1056,12 +1056,12 @@ MonoBehaviour:
   - cardId: id1008
     displayName: 
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: a62e6c44fdec4e3883a42a3690e42b2a, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.14
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u201C\u81E3\u670D\u201D"
@@ -1069,12 +1069,12 @@ MonoBehaviour:
   - cardId: id074
     displayName: "\u5708\u5730\u516C\u6587"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 424fdf390f3e4f58b56c4eb52fad692c, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u4E00\u5F20\u79C1\u6709\u5316\u7684\u8BC1\u660E\u4E66"
@@ -1082,12 +1082,12 @@ MonoBehaviour:
   - cardId: id075
     displayName: "\u9ED1\u9F99\u5E7C\u5D3D"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 9ec954d5b918443a8edd2cd77b276a50, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u8D2A\u5A6A\u7684\u5929\u6027"
@@ -1095,12 +1095,12 @@ MonoBehaviour:
   - cardId: id076
     displayName: "13\u53F7\u9AB0\u5B50"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: fd7002a60e174a12b170a238a4477a06, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u8FD8\u6709\u591A\u5C11\u9AB0\u5B50?"
@@ -1108,12 +1108,12 @@ MonoBehaviour:
   - cardId: id077
     displayName: A.T.Filed
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 8443138ade384caf9f1132f61b1591bb, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u4E5F\u88AB\u53EB\u505A\u5FC3\u4E4B\u58C1"
@@ -1121,12 +1121,12 @@ MonoBehaviour:
   - cardId: id078
     displayName: 
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 990f00139bd949c193ce5aca98516cbe, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u6709\u94B1\u7684\u597D\u5904"
@@ -1134,12 +1134,12 @@ MonoBehaviour:
   - cardId: id079
     displayName: "\u4E0D\u5C48\u5370\u7AE0"
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: bc24b3c5836a423e874285d89f9dd7d4, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: "\u4E0A\u9762\u96D5\u523B\u7740\u4F60\u770B\u4E0D\u61C2\u7684\u7B26\u53F7"
@@ -1147,12 +1147,12 @@ MonoBehaviour:
   - cardId: id080
     displayName: 
     upgradedDisplayName: 
-    artSprite: {fileID: 0}
+    artSprite: {fileID: 21300000, guid: 572d652ff1574aaea90259bf87520172, type: 3}
     upgradedArtSprite: {fileID: 0}
     artTint: {r: 1, g: 1, b: 1, a: 1}
-    preserveAspect: 0
-    overrideScrimAlpha: 0
-    scrimAlpha: 0.58
+    preserveAspect: 1
+    overrideScrimAlpha: 1
+    scrimAlpha: 0.2
     overrideFrameColor: 0
     frameColor: {r: 0.93, g: 0.71, b: 0.28, a: 1}
     intro: 
