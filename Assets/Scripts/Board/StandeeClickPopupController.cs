@@ -293,9 +293,12 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
-            Transform standeeRoot = token.transform.Find("AstronautGirlStandee")
+            Transform standeeRoot = token.transform.Find("AstronautGirlStandee_Purple")
+                ?? token.transform.Find("AstronautGirlStandee_Green")
+                ?? token.transform.Find("AstronautGirlStandee")
                 ?? token.transform.Find("RedHoodStandee")
                 ?? token.transform.Find("StasisStandee")
+                ?? token.transform.Find("JackdwhStandee")
                 ?? token.transform;
 
             Renderer[] renderers = standeeRoot.GetComponentsInChildren<Renderer>(false);

@@ -53,6 +53,7 @@ namespace ProjectArtOfAll.Flow
         public const string AstronautYellowId = "astronaut_yellow";
         public const string AstronautPurpleId = "astronaut_purple";
         public const string StasisId = "stasis";
+        public const string JackdwhId = "jackdwh";
         public const string AstronautGreenId = "astronaut_green";
         public const string Boss1IllustrationPath = "Bosses/boss1_illustration";
         public const string Boss1PortraitPath = "Bosses/boss1_portrait";
@@ -72,29 +73,41 @@ namespace ProjectArtOfAll.Flow
                 "RedHoodStandee",
                 "RedHoodStandee_Model"),
             new CharacterSpec(
-                AstronautYellowId,
-                "宇航员 · 黄",
-                "Standees/AstronautGirl/PF_AstronautGirlStandee_Yellow",
+                AstronautPurpleId,
+                "宇航员 · 紫",
+                "Standees/AstronautGirl/PF_AstronautGirlStandee_Purple",
                 "Standees/AstronautGirl/astronaut_girl_illustration",
                 "Standees/AstronautGirl/astronaut_girl_portrait",
-                new Color(0.92f, 0.74f, 0.14f, 1f),
-                new Color(1.0f, 0.82f, 0.20f, 1f),
+                new Color(0.56f, 0.34f, 0.82f, 1f),
+                new Color(0.68f, 0.42f, 1.0f, 1f),
                 "IEx-A//Astro",
                 0.50f,
-                "AstronautGirlStandee",
-                "AstronautGirlStandee_Model"),
+                "AstronautGirlStandee_Purple",
+                "AstronautGirlStandee_Purple_Model"),
             new CharacterSpec(
                 StasisId,
                 "观星者",
                 "Standees/Stasis/PF_StasisStandee",
                 "Standees/Stasis/stasis_illustration",
                 "Standees/Stasis/stasis_portrait",
-                new Color(0.56f, 0.34f, 0.82f, 1f),
-                new Color(0.68f, 0.42f, 1.0f, 1f),
+                new Color(0.92f, 0.74f, 0.14f, 1f),
+                new Color(1.0f, 0.82f, 0.20f, 1f),
                 "IEx-A//Stasis",
                 0.50f,
                 "StasisStandee",
                 "StasisStandee_Model"),
+            new CharacterSpec(
+                JackdwhId,
+                "㳖晞",
+                "Standees/Jackdwh/PF_JackdwhStandee",
+                "Standees/Jackdwh/jackdwh_illustration",
+                "Standees/Jackdwh/jackdwh_portrait",
+                new Color(0.32f, 0.62f, 0.86f, 1f),
+                new Color(0.46f, 0.78f, 0.98f, 1f),
+                "IEx-A//Jackdwh",
+                0.50f,
+                "JackdwhStandee",
+                "JackdwhStandee_Model"),
             new CharacterSpec(
                 AstronautGreenId,
                 "宇航员 · 绿",
@@ -105,8 +118,8 @@ namespace ProjectArtOfAll.Flow
                 new Color(0.28f, 0.88f, 0.50f, 1f),
                 "IEx-A//Astro",
                 0.50f,
-                "AstronautGirlStandee",
-                "AstronautGirlStandee_Model")
+                "AstronautGirlStandee_Green",
+                "AstronautGirlStandee_Green_Model")
         };
 
         private static readonly Dictionary<string, Sprite> CachedSprites =

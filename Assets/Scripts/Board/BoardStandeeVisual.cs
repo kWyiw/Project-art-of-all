@@ -105,6 +105,10 @@ namespace ProjectArtOfAll.Board
             GameObject model = Object.Instantiate(prefab, anchor, false);
             model.name = modelObjectName;
             model.transform.localPosition = Vector3.zero;
+            if (string.Equals(visualObjectName, "JackdwhStandee", System.StringComparison.Ordinal))
+            {
+                EnsureJackdwhContourMeshes(model);
+            }
             Renderer[] renderers = model.GetComponentsInChildren<Renderer>(true);
             if (renderers.Length != 3)
             {
@@ -259,7 +263,15 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
-            string[] knownStandees = { "RedHoodStandee", "AstronautGirlStandee", "StasisStandee" };
+            string[] knownStandees =
+            {
+                "RedHoodStandee",
+                "AstronautGirlStandee",
+                "AstronautGirlStandee_Purple",
+                "AstronautGirlStandee_Green",
+                "StasisStandee",
+                "JackdwhStandee"
+            };
             for (int index = 0; index < knownStandees.Length; index++)
             {
                 string name = knownStandees[index];
@@ -273,6 +285,60 @@ namespace ProjectArtOfAll.Board
                 {
                     other.gameObject.SetActive(false);
                     Object.Destroy(other.gameObject);
+                }
+            }
+        }
+
+        private static void EnsureJackdwhContourMeshes(GameObject model)
+        {
+            if (model == null)
+            {
+                return;
+            }
+
+            Mesh[] meshes = Resources.LoadAll<Mesh>("Standees/Jackdwh/jackdwh_acrylic_standee");
+            if (meshes == null || meshes.Length == 0)
+            {
+                return;
+            }
+
+            Mesh acrylicMesh = null;
+            Mesh printMesh = null;
+            for (int i = 0; i < meshes.Length; i++)
+            {
+                Mesh m = meshes[i];
+                if (m == null)
+                {
+                    continue;
+                }
+
+                if (m.name.IndexOf("Acrylic_Panel", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    acrylicMesh = m;
+                }
+                else if (m.name.IndexOf("Illustration_Plane", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    printMesh = m;
+                }
+            }
+
+            if (acrylicMesh != null)
+            {
+                Transform acrylic = model.transform.Find("Acrylic_Panel");
+                MeshFilter mf = acrylic != null ? acrylic.GetComponent<MeshFilter>() : null;
+                if (mf != null)
+                {
+                    mf.sharedMesh = acrylicMesh;
+                }
+            }
+
+            if (printMesh != null)
+            {
+                Transform print = model.transform.Find("Illustration_Plane");
+                MeshFilter mf = print != null ? print.GetComponent<MeshFilter>() : null;
+                if (mf != null)
+                {
+                    mf.sharedMesh = printMesh;
                 }
             }
         }
