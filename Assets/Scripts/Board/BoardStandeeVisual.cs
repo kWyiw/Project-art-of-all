@@ -23,6 +23,8 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
+            Quaternion? unifiedRotation = ResolveUnifiedStandeeRotation(tokensByPlayer, boardCamera);
+
             for (int playerId = 0; playerId < LobbyState.SeatCount; playerId++)
             {
                 if (!tokensByPlayer.TryGetValue(playerId, out BoardPlayerToken token) ||
@@ -47,8 +49,41 @@ namespace ProjectArtOfAll.Board
                     playerId,
                     spec.VisualObjectName,
                     spec.ModelObjectName,
-                    spec.StandeePrefabPath);
+                    spec.StandeePrefabPath,
+                    unifiedRotation);
             }
+        }
+
+        private static Quaternion? ResolveUnifiedStandeeRotation(
+            IReadOnlyDictionary<int, BoardPlayerToken> tokensByPlayer,
+            Camera boardCamera)
+        {
+            if (tokensByPlayer == null ||
+                !tokensByPlayer.TryGetValue(0, out BoardPlayerToken p1Token) ||
+                p1Token == null)
+            {
+                return null;
+            }
+
+            CharacterSpec p1Spec = CharacterCatalog.Get(LobbyState.GetCharacterId(0));
+            Transform existingP1 = p1Token.transform.Find(p1Spec.VisualObjectName)
+                ?? p1Token.transform.Find("RedHoodStandee");
+            if (existingP1 != null)
+            {
+                return existingP1.rotation;
+            }
+
+            if (boardCamera != null)
+            {
+                Vector3 direction = boardCamera.transform.position - p1Token.transform.position;
+                direction.y = 0f;
+                if (direction.sqrMagnitude > 0.0001f)
+                {
+                    return Quaternion.LookRotation(direction.normalized);
+                }
+            }
+
+            return null;
         }
 
         private static void ApplyStandeeForPlayer(
@@ -57,7 +92,8 @@ namespace ProjectArtOfAll.Board
             int playerId,
             string visualObjectName,
             string modelObjectName,
-            string prefabResourcePath)
+            string prefabResourcePath,
+            Quaternion? unifiedRotation)
         {
             if (!tokensByPlayer.TryGetValue(playerId, out BoardPlayerToken token) ||
                 token == null)
@@ -70,6 +106,16 @@ namespace ProjectArtOfAll.Board
             Transform existing = token.transform.Find(visualObjectName);
             if (existing != null)
             {
+                if (unifiedRotation.HasValue)
+                {
+                    existing.rotation = unifiedRotation.Value;
+                }
+
+                if (string.Equals(visualObjectName, "JackdwhStandee", System.StringComparison.Ordinal))
+                {
+                    EnsureJackdwhContourMeshes(existing.gameObject);
+                }
+
                 ConfigureMaterialPresentation(existing.gameObject);
                 return;
             }
@@ -143,7 +189,12 @@ namespace ProjectArtOfAll.Board
             model.transform.localScale *= uniformScale;
             bounds = CalculateBounds(model);
 
-            if (boardCamera != null)
+            if (unifiedRotation.HasValue)
+            {
+                anchor.rotation = unifiedRotation.Value;
+                bounds = CalculateBounds(model);
+            }
+            else if (boardCamera != null)
             {
                 Vector3 direction = boardCamera.transform.position - anchor.position;
                 direction.y = 0f;
