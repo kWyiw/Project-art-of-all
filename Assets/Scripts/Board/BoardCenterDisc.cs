@@ -13,6 +13,132 @@ namespace ProjectArtOfAll.Board
         public const float EdgeGap = 0.14f;
         public const float RadiusFill = 0.94f;
         public const float MinimumRadius = 1f;
+        public const int CylinderSegments = 256;
+
+        private static Mesh cachedCylinderMesh;
+
+        /// <summary>
+        /// 返回与 Unity 内置 Cylinder 同尺寸（半径 0.5、高度 2.0）的高面数平滑圆柱网格，
+        /// 消除中心圆盘 / 地面圆柱的 20 边锯齿。
+        /// </summary>
+        public static Mesh GetHighResCylinderMesh()
+        {
+            if (cachedCylinderMesh != null)
+            {
+                return cachedCylinderMesh;
+            }
+
+            int count = CylinderSegments;
+            const float radius = 0.5f;
+            const float halfHeight = 1f;
+
+            int sideVerts = (count + 1) * 2;
+            int capVerts = (count + 1) + 1; // 中心 + 环边
+            int totalVerts = sideVerts + capVerts * 2;
+
+            Vector3[] vertices = new Vector3[totalVerts];
+            Vector3[] normals = new Vector3[totalVerts];
+            Vector2[] uvs = new Vector2[totalVerts];
+            int[] triangles = new int[count * 12];
+
+            // 侧面：平滑径向法线
+            int sideStart = 0;
+            for (int i = 0; i <= count; i++)
+            {
+                float u = (float)i / count;
+                float angle = Mathf.PI * 2f * u;
+                float cos = Mathf.Cos(angle);
+                float sin = Mathf.Sin(angle);
+                Vector3 normal = new Vector3(cos, 0f, sin);
+
+                int topIdx = sideStart + i * 2;
+                int botIdx = topIdx + 1;
+                vertices[topIdx] = new Vector3(cos * radius, halfHeight, sin * radius);
+                vertices[botIdx] = new Vector3(cos * radius, -halfHeight, sin * radius);
+                normals[topIdx] = normal;
+                normals[botIdx] = normal;
+                uvs[topIdx] = new Vector2(u, 1f);
+                uvs[botIdx] = new Vector2(u, 0f);
+            }
+
+            int tri = 0;
+            for (int i = 0; i < count; i++)
+            {
+                int topCurr = sideStart + i * 2;
+                int botCurr = topCurr + 1;
+                int topNext = topCurr + 2;
+                int botNext = botCurr + 2;
+
+                triangles[tri++] = botCurr;
+                triangles[tri++] = topCurr;
+                triangles[tri++] = topNext;
+
+                triangles[tri++] = botCurr;
+                triangles[tri++] = topNext;
+                triangles[tri++] = botNext;
+            }
+
+            // 顶面：独立 (0, 1, 0) 法线保持锐利圆边
+            int topCenterIdx = sideVerts;
+            vertices[topCenterIdx] = new Vector3(0f, halfHeight, 0f);
+            normals[topCenterIdx] = Vector3.up;
+            uvs[topCenterIdx] = new Vector2(0.5f, 0.5f);
+            int topRingStart = topCenterIdx + 1;
+            for (int i = 0; i <= count; i++)
+            {
+                float angle = Mathf.PI * 2f * i / count;
+                float cos = Mathf.Cos(angle);
+                float sin = Mathf.Sin(angle);
+                int idx = topRingStart + i;
+                vertices[idx] = new Vector3(cos * radius, halfHeight, sin * radius);
+                normals[idx] = Vector3.up;
+                uvs[idx] = new Vector2(0.5f + cos * 0.5f, 0.5f + sin * 0.5f);
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                triangles[tri++] = topCenterIdx;
+                triangles[tri++] = topRingStart + i + 1;
+                triangles[tri++] = topRingStart + i;
+            }
+
+            // 底面：独立 (0, -1, 0) 法线
+            int botCenterIdx = topRingStart + count + 1;
+            vertices[botCenterIdx] = new Vector3(0f, -halfHeight, 0f);
+            normals[botCenterIdx] = Vector3.down;
+            uvs[botCenterIdx] = new Vector2(0.5f, 0.5f);
+            int botRingStart = botCenterIdx + 1;
+            for (int i = 0; i <= count; i++)
+            {
+                float angle = Mathf.PI * 2f * i / count;
+                float cos = Mathf.Cos(angle);
+                float sin = Mathf.Sin(angle);
+                int idx = botRingStart + i;
+                vertices[idx] = new Vector3(cos * radius, -halfHeight, sin * radius);
+                normals[idx] = Vector3.down;
+                uvs[idx] = new Vector2(0.5f + cos * 0.5f, 0.5f + sin * 0.5f);
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                triangles[tri++] = botCenterIdx;
+                triangles[tri++] = botRingStart + i;
+                triangles[tri++] = botRingStart + i + 1;
+            }
+
+            Mesh mesh = new Mesh
+            {
+                name = "BoardCenterCylinder_HighRes",
+                hideFlags = HideFlags.DontSave
+            };
+            mesh.vertices = vertices;
+            mesh.normals = normals;
+            mesh.uv = uvs;
+            mesh.triangles = triangles;
+            mesh.RecalculateBounds();
+            cachedCylinderMesh = mesh;
+            return mesh;
+        }
 
         public static readonly Color BaseColor =
             new Color(0.38f, 0.33f, 0.29f, 1f);
@@ -131,6 +257,12 @@ namespace ProjectArtOfAll.Board
                 {
                     Object.DestroyImmediate(collider);
                 }
+            }
+
+            MeshFilter meshFilter = disc.GetComponent<MeshFilter>();
+            if (meshFilter != null)
+            {
+                meshFilter.sharedMesh = GetHighResCylinderMesh();
             }
 
             MeshRenderer rendererComponent = disc.GetComponent<MeshRenderer>();

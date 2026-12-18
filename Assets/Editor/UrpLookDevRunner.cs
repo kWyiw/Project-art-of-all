@@ -271,13 +271,14 @@ namespace ProjectArtOfAll.EditorTools
             SerializedProperty settingsProp = so.FindProperty("m_Settings");
             if (settingsProp != null)
             {
-                SetFloatIfPresent(settingsProp, "Intensity", 0.25f);
-                SetFloatIfPresent(settingsProp, "Radius", 0.22f);
-                SetFloatIfPresent(settingsProp, "DirectLightingStrength", 0.25f);
-                SetFloatIfPresent(settingsProp, "Falloff", 80f);
+                SetFloatIfPresent(settingsProp, "Intensity", 0.95f);
+                SetFloatIfPresent(settingsProp, "Radius", 0.55f);
+                SetFloatIfPresent(settingsProp, "DirectLightingStrength", 0.5f);
+                SetFloatIfPresent(settingsProp, "Falloff", 100f);
                 SetBoolIfPresent(settingsProp, "Downsample", false);
                 SetBoolIfPresent(settingsProp, "AfterOpaque", false);
                 SetIntIfPresent(settingsProp, "Source", 1);
+                SetIntIfPresent(settingsProp, "NormalSamples", 2);
                 so.ApplyModifiedPropertiesWithoutUndo();
             }
 

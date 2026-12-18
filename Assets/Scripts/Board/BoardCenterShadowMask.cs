@@ -22,8 +22,8 @@ namespace ProjectArtOfAll.Board
         [SerializeField, Min(0.001f)] private float innerDiameter = 6.1f;
         [SerializeField, Min(0.002f)] private float outerDiameter = 6.6f;
         [SerializeField, Min(0.01f)] private float shadowHeight = 8f;
-        [SerializeField, Range(MinimumSegments, 256)]
-        private int segments = 96;
+        [SerializeField, Range(MinimumSegments, 512)]
+        private int segments = 256;
 
         [Header("Shadow Gradient")]
         [SerializeField, Range(0f, 1f)] private float topAlpha = 0.04f;

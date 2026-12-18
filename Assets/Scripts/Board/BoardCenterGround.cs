@@ -45,26 +45,14 @@ namespace ProjectArtOfAll.Board
         [ContextMenu("Use Transform Scale")]
         public void PrepareTransformScaleEditing()
         {
+            MeshFilter meshFilter = GetComponent<MeshFilter>();
+            if (meshFilter != null)
+            {
+                meshFilter.sharedMesh = BoardCenterDisc.GetHighResCylinderMesh();
+            }
+
             if (!legacySizeApplied)
             {
-                MeshFilter meshFilter = GetComponent<MeshFilter>();
-                GameObject primitive =
-                    GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                Mesh primitiveMesh = primitive.GetComponent<MeshFilter>().sharedMesh;
-                if (Application.isPlaying)
-                {
-                    Destroy(primitive);
-                }
-                else
-                {
-                    DestroyImmediate(primitive);
-                }
-
-                if (meshFilter != null)
-                {
-                    meshFilter.sharedMesh = primitiveMesh;
-                }
-
                 transform.localScale = new Vector3(
                     Mathf.Max(0.01f, legacyDiameter),
                     Mathf.Max(0.001f, legacyThickness) * 0.5f,
@@ -94,6 +82,12 @@ namespace ProjectArtOfAll.Board
         [ContextMenu("Apply Ground Material")]
         public void ApplyMaterial()
         {
+            MeshFilter meshFilter = GetComponent<MeshFilter>();
+            if (meshFilter != null)
+            {
+                meshFilter.sharedMesh = BoardCenterDisc.GetHighResCylinderMesh();
+            }
+
             MeshRenderer renderer = GetComponent<MeshRenderer>();
             if (groundMaterial == null)
             {

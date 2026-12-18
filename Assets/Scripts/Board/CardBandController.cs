@@ -409,8 +409,10 @@ namespace ProjectArtOfAll.Board
         {
             float top = HandleHeight;
             float rowHeight = (bandHeight - top) * 0.5f;
-            float rowWidth = root.rect.width > 1f ? root.rect.width : root.sizeDelta.x;
+            // 直接使用目标宽高而非延迟一帧的 rect，避免首帧或退出战斗瞬间算出错误的槽位宽高比。
+            float rowWidth = root.sizeDelta.x > 1f ? root.sizeDelta.x : BaseBandWidth;
             float sellWidth = Mathf.Round(rowWidth * (88f / 1180f));
+            float innerWidth = Mathf.Max(160f, rowWidth - sellWidth * 2f);
 
             // 上排为手牌区（战斗栏），下排为背包，上下紧贴且左右紧贴撕毁块，撑满高度。
             float battleTop = top;
@@ -450,7 +452,8 @@ namespace ProjectArtOfAll.Board
             }
 
             root.Find("Handle")?.SetAsLastSibling();
-            slotWidth = CellWidthFor(bagRow.rect.width, 10);
+            layoutRowHeight = Mathf.Max(40f, rowHeight);
+            slotWidth = CellWidthFor(innerWidth, 10);
         }
 
         private RectTransform CreateRow(RectTransform parent, string name)
@@ -666,9 +669,13 @@ namespace ProjectArtOfAll.Board
 
         private int ResolveRowWidthMilli(RectTransform row)
         {
-            float rowWidth = row != null && row.rect.width >= 1f
-                ? row.rect.width
-                : root != null ? root.rect.width : 0f;
+            float rowWidth = SlotWidth * 10f + SlotGap * 9f;
+            if (rowWidth < 1f)
+            {
+                rowWidth = row != null && row.rect.width >= 1f
+                    ? row.rect.width
+                    : root != null ? root.rect.width : 0f;
+            }
             return Mathf.RoundToInt(rowWidth * 1000f);
         }
 
@@ -738,11 +745,7 @@ namespace ProjectArtOfAll.Board
             bool inBattle,
             int cellCount)
         {
-            float rowWidth = row.rect.width;
-            if (rowWidth < 1f)
-            {
-                rowWidth = root.rect.width;
-            }
+            float rowWidth = SlotWidth * cellCount + SlotGap * Mathf.Max(0, cellCount - 1);
 
             BuildSlotCells(row, cellBucket, rowWidth, cellCount, inBattle);
             if (inBattle)
@@ -806,7 +809,7 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
-            float rowHeight = row.rect.height > 1f ? row.rect.height : BaseCardHeight * scale;
+            float rowHeight = CardHeight;
             if (inBattle)
             {
                 CardBandSceneView.BuildCenteredBattleTrackWithLockedWings(
@@ -856,8 +859,9 @@ namespace ProjectArtOfAll.Board
             CardRowRenderer.AddFramedBorder(parent, color, thickness, tick);
         }
 
-        /// <summary>当前这一行的单格宽度，由 <see cref="CellWidthFor"/> 按行宽算出来后写入。</summary>
+        /// <summary>当前这一行的单格宽度与高度，由 <see cref="LayoutRows"/> 按目标行宽/高算出后写入。</summary>
         private float slotWidth = BaseSlotWidth;
+        private float layoutRowHeight = BaseCardHeight;
 
         private float SlotWidth => slotWidth;
 
@@ -881,8 +885,8 @@ namespace ProjectArtOfAll.Board
         }
 
         private float CardHeight =>
-            bagRow != null && bagRow.rect.height > 1f
-                ? bagRow.rect.height
+            layoutRowHeight > 1f
+                ? layoutRowHeight
                 : BaseCardHeight * scale;
         private float SlotGap => BaseSlotGap * scale;
 

@@ -20,8 +20,8 @@ namespace ProjectArtOfAll.Board
         [SerializeField, Min(0.01f)] private float innerDiameter = 6.5f;
         [SerializeField, Min(0.02f)] private float outerDiameter = 8.9f;
         [SerializeField, Min(0.01f)] private float ringHeight = 0.24f;
-        [SerializeField, Range(MinimumSegments, 256)]
-        private int segments = 96;
+        [SerializeField, Range(MinimumSegments, 512)]
+        private int segments = 384;
 
         [Header("Material")]
         [SerializeField] private Material ringMaterial;
@@ -163,6 +163,7 @@ namespace ProjectArtOfAll.Board
             int count = Mathf.Max(MinimumSegments, segments);
             float halfHeight = Mathf.Max(0.005f, ringHeight * 0.5f);
             Vector3[] vertices = new Vector3[count * 24];
+            Vector3[] normals = new Vector3[count * 24];
             int[] triangles = new int[count * 24];
             int vertex = 0;
             int triangle = 0;
@@ -171,22 +172,12 @@ namespace ProjectArtOfAll.Board
             {
                 float angle = Mathf.PI * 2f * index / count;
                 float nextAngle = Mathf.PI * 2f * (index + 1) / count;
-                Vector3 inner = new Vector3(
-                    Mathf.Cos(angle) * innerRadius,
-                    0f,
-                    Mathf.Sin(angle) * innerRadius);
-                Vector3 innerNext = new Vector3(
-                    Mathf.Cos(nextAngle) * innerRadius,
-                    0f,
-                    Mathf.Sin(nextAngle) * innerRadius);
-                Vector3 outer = new Vector3(
-                    Mathf.Cos(angle) * outerRadius,
-                    0f,
-                    Mathf.Sin(angle) * outerRadius);
-                Vector3 outerNext = new Vector3(
-                    Mathf.Cos(nextAngle) * outerRadius,
-                    0f,
-                    Mathf.Sin(nextAngle) * outerRadius);
+                Vector3 radial = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                Vector3 radialNext = new Vector3(Mathf.Cos(nextAngle), 0f, Mathf.Sin(nextAngle));
+                Vector3 inner = radial * innerRadius;
+                Vector3 innerNext = radialNext * innerRadius;
+                Vector3 outer = radial * outerRadius;
+                Vector3 outerNext = radialNext * outerRadius;
 
                 Vector3 innerTop = inner + Vector3.up * halfHeight;
                 Vector3 innerNextTop = innerNext + Vector3.up * halfHeight;
@@ -199,89 +190,128 @@ namespace ProjectArtOfAll.Board
 
                 AddTriangle(
                     vertices,
+                    normals,
                     triangles,
                     ref vertex,
                     ref triangle,
                     outerTop,
                     innerTop,
-                    innerNextTop);
+                    innerNextTop,
+                    Vector3.up,
+                    Vector3.up,
+                    Vector3.up);
                 AddTriangle(
                     vertices,
+                    normals,
                     triangles,
                     ref vertex,
                     ref triangle,
                     outerTop,
                     innerNextTop,
-                    outerNextTop);
+                    outerNextTop,
+                    Vector3.up,
+                    Vector3.up,
+                    Vector3.up);
                 AddTriangle(
                     vertices,
+                    normals,
                     triangles,
                     ref vertex,
                     ref triangle,
                     outerBottom,
                     outerNextBottom,
-                    innerNextBottom);
+                    innerNextBottom,
+                    Vector3.down,
+                    Vector3.down,
+                    Vector3.down);
                 AddTriangle(
                     vertices,
+                    normals,
                     triangles,
                     ref vertex,
                     ref triangle,
                     outerBottom,
                     innerNextBottom,
-                    innerBottom);
+                    innerBottom,
+                    Vector3.down,
+                    Vector3.down,
+                    Vector3.down);
                 AddTriangle(
                     vertices,
+                    normals,
                     triangles,
                     ref vertex,
                     ref triangle,
                     outerBottom,
                     outerTop,
-                    outerNextTop);
+                    outerNextTop,
+                    radial,
+                    radial,
+                    radialNext);
                 AddTriangle(
                     vertices,
+                    normals,
                     triangles,
                     ref vertex,
                     ref triangle,
                     outerBottom,
                     outerNextTop,
-                    outerNextBottom);
+                    outerNextBottom,
+                    radial,
+                    radialNext,
+                    radialNext);
                 AddTriangle(
                     vertices,
+                    normals,
                     triangles,
                     ref vertex,
                     ref triangle,
                     innerBottom,
                     innerNextTop,
-                    innerTop);
+                    innerTop,
+                    -radial,
+                    -radialNext,
+                    -radial);
                 AddTriangle(
                     vertices,
+                    normals,
                     triangles,
                     ref vertex,
                     ref triangle,
                     innerBottom,
                     innerNextBottom,
-                    innerNextTop);
+                    innerNextTop,
+                    -radial,
+                    -radialNext,
+                    -radialNext);
             }
 
             mesh.Clear();
             mesh.vertices = vertices;
+            mesh.normals = normals;
             mesh.triangles = triangles;
-            mesh.RecalculateNormals();
             mesh.RecalculateBounds();
         }
 
         private static void AddTriangle(
             Vector3[] vertices,
+            Vector3[] normals,
             int[] triangles,
             ref int vertex,
             ref int triangle,
             Vector3 a,
             Vector3 b,
-            Vector3 c)
+            Vector3 c,
+            Vector3 na,
+            Vector3 nb,
+            Vector3 nc)
         {
             vertices[vertex] = a;
             vertices[vertex + 1] = b;
             vertices[vertex + 2] = c;
+            normals[vertex] = na;
+            normals[vertex + 1] = nb;
+            normals[vertex + 2] = nc;
             triangles[triangle] = vertex;
             triangles[triangle + 1] = vertex + 1;
             triangles[triangle + 2] = vertex + 2;

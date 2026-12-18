@@ -33,13 +33,13 @@ namespace ProjectArtOfAll.Board
         }
 
         /// <summary>按尺寸铺默认占位图。</summary>
-        public static bool Attach(Transform parent, int slotSize, Color plateColor, float inset = 2f)
+        public static bool Attach(Transform parent, int slotSize, Color plateColor, float inset = 0f)
         {
             return AttachInternal(parent, null, slotSize, plateColor, inset);
         }
 
         /// <summary>按卡牌定义铺定制卡图、多词条覆层与暗角遮罩。</summary>
-        public static bool Attach(Transform parent, CardDefinition card, Color plateColor, float inset = 2f)
+        public static bool Attach(Transform parent, CardDefinition card, Color plateColor, float inset = 0f)
         {
             int slotSize = card != null ? card.SlotSize : 1;
             return AttachInternal(parent, card, slotSize, plateColor, inset);

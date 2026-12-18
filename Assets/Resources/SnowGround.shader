@@ -30,10 +30,12 @@ Shader "ProjectArtOfAll/SnowGround"
             #pragma fragment frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile _ _SHADOWS_SOFT
+            #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/CommonMaterial.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/AmbientOcclusion.hlsl"
 
             struct Attributes
             {
@@ -84,26 +86,29 @@ Shader "ProjectArtOfAll/SnowGround"
                 half3 V = GetWorldSpaceNormalizeViewDir(input.positionWS);
                 Light mainLight = GetMainLight(input.shadowCoord);
 
+                float2 screenUV = GetNormalizedScreenSpaceUV(input.positionHCS);
+                AmbientOcclusionFactor aoFactor = GetScreenSpaceAmbientOcclusion(screenUV);
+
                 half ndotl = saturate(dot(N, mainLight.direction));
                 half lightFactor = ndotl * mainLight.shadowAttenuation;
 
                 // Soft snow wrap + cool ice-blue shadow tint
-                half3 litSnow = _BaseColor.rgb * mainLight.color;
-                half3 shadedSnow = _BaseColor.rgb * _ShadowTint.rgb;
+                half3 litSnow = _BaseColor.rgb * mainLight.color * aoFactor.directAmbientOcclusion;
+                half3 shadedSnow = _BaseColor.rgb * _ShadowTint.rgb * aoFactor.indirectAmbientOcclusion;
                 half3 baseSnow = lerp(shadedSnow, litSnow, smoothstep(0.0, 0.75, lightFactor));
 
                 // Powdery snow rim sheen
                 half fresnel = pow(1.0h - saturate(dot(N, V)), _RimPower);
-                half3 rim = _RimColor.rgb * fresnel * _RimStrength;
+                half3 rim = _RimColor.rgb * fresnel * _RimStrength * aoFactor.indirectAmbientOcclusion;
 
                 // Subtle crystalline snow sparkles on lit surface
                 float2 cell = floor(input.positionWS.xz * _SparkleDensity);
                 float rnd = Hash21(cell);
                 half sparkleMask = step(0.985, rnd) * lightFactor;
                 half3 H = normalize(mainLight.direction + V);
-                half glint = pow(saturate(dot(N, H)), 12.0h) * sparkleMask * _SparkleStrength;
+                half glint = pow(saturate(dot(N, H)), 12.0h) * sparkleMask * _SparkleStrength * aoFactor.directAmbientOcclusion;
 
-                half3 ambient = SampleSH(N) * 0.25h * _BaseColor.rgb;
+                half3 ambient = SampleSH(N) * 0.25h * _BaseColor.rgb * aoFactor.indirectAmbientOcclusion;
                 return half4(baseSnow + rim + glint + ambient, 1.0h);
             }
             ENDHLSL
