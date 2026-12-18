@@ -439,7 +439,12 @@ namespace ProjectArtOfAll.Environment
 
         private static Material CreateWallMaterial()
         {
-            Shader shader = Shader.Find("Standard");
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+            if (shader == null)
+            {
+                shader = Shader.Find("Standard");
+            }
+
             if (shader == null)
             {
                 shader = Shader.Find("Legacy Shaders/Diffuse");
@@ -452,12 +457,21 @@ namespace ProjectArtOfAll.Environment
                 globalIlluminationFlags = MaterialGlobalIlluminationFlags.None
             };
 
-            if (material.HasProperty("_Color"))
+            Color wallColor = new Color(0.74f, 0.77f, 0.81f, 1f);
+            if (material.HasProperty("_BaseColor"))
             {
-                material.SetColor("_Color", new Color(0.74f, 0.77f, 0.81f, 1f));
+                material.SetColor("_BaseColor", wallColor);
+            }
+            else if (material.HasProperty("_Color"))
+            {
+                material.SetColor("_Color", wallColor);
             }
 
-            if (material.HasProperty("_Glossiness"))
+            if (material.HasProperty("_Smoothness"))
+            {
+                material.SetFloat("_Smoothness", 0.18f);
+            }
+            else if (material.HasProperty("_Glossiness"))
             {
                 material.SetFloat("_Glossiness", 0.18f);
             }

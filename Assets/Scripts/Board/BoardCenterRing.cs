@@ -34,14 +34,26 @@ namespace ProjectArtOfAll.Board
 
         private void OnEnable()
         {
-            Rebuild();
-        }
-
-        private void Start()
-        {
-            if (Application.isPlaying)
+            if (generatedMesh == null)
             {
                 Rebuild();
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (generatedMesh != null)
+            {
+                if (Application.isPlaying)
+                {
+                    Destroy(generatedMesh);
+                }
+                else
+                {
+                    DestroyImmediate(generatedMesh);
+                }
+
+                generatedMesh = null;
             }
         }
 

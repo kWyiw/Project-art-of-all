@@ -136,7 +136,7 @@ namespace ProjectArtOfAll.Board
             }
 
             System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
-            BoardGameplayController gameplay = FindObjectOfType<BoardGameplayController>();
+            BoardGameplayController gameplay = ResolveGameplayController();
             int localPlayerId = gameplay != null && gameplay.HumanPlayer != null
                 ? gameplay.HumanPlayer.Id
                 : -1;
@@ -174,6 +174,19 @@ namespace ProjectArtOfAll.Board
             OpenPopupAt(player, hitToken, Input.mousePosition);
         }
 
+        private BoardGameplayController cachedGameplay;
+        private Canvas cachedHudCanvas;
+
+        private BoardGameplayController ResolveGameplayController()
+        {
+            if (cachedGameplay == null)
+            {
+                cachedGameplay = FindObjectOfType<BoardGameplayController>();
+            }
+
+            return cachedGameplay;
+        }
+
         private MatchPlayerState ResolvePlayerState(int playerId)
         {
             if (hudController == null)
@@ -181,7 +194,7 @@ namespace ProjectArtOfAll.Board
                 return null;
             }
 
-            BoardGameplayController gameplay = FindObjectOfType<BoardGameplayController>();
+            BoardGameplayController gameplay = ResolveGameplayController();
             if (gameplay == null)
             {
                 return null;
@@ -345,10 +358,14 @@ namespace ProjectArtOfAll.Board
             }
 
             Camera uiCam = null;
-            Canvas canvas = hudRect.GetComponentInParent<Canvas>();
-            if (canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay)
+            if (cachedHudCanvas == null && hudRect != null)
             {
-                uiCam = canvas.worldCamera;
+                cachedHudCanvas = hudRect.GetComponentInParent<Canvas>();
+            }
+
+            if (cachedHudCanvas != null && cachedHudCanvas.renderMode != RenderMode.ScreenSpaceOverlay)
+            {
+                uiCam = cachedHudCanvas.worldCamera;
             }
 
             float minX = float.PositiveInfinity;
@@ -485,10 +502,14 @@ namespace ProjectArtOfAll.Board
         {
             scale = DefaultPopupScale;
             Camera uiCam = null;
-            Canvas canvas = hudRect.GetComponentInParent<Canvas>();
-            if (canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay)
+            if (cachedHudCanvas == null && hudRect != null)
             {
-                uiCam = canvas.worldCamera;
+                cachedHudCanvas = hudRect.GetComponentInParent<Canvas>();
+            }
+
+            if (cachedHudCanvas != null && cachedHudCanvas.renderMode != RenderMode.ScreenSpaceOverlay)
+            {
+                uiCam = cachedHudCanvas.worldCamera;
             }
 
             RectTransformUtility.ScreenPointToLocalPointInRectangle(

@@ -198,7 +198,8 @@ namespace ProjectArtOfAll.Core.Combat
             CombatantRuntime target,
             int amount,
             bool ignoresShield,
-            bool isCardAttack = false)
+            bool isCardAttack = false,
+            bool deferLethalChecks = false)
         {
             if (amount < 0)
             {
@@ -261,14 +262,9 @@ namespace ProjectArtOfAll.Core.Combat
 
             if (target.Health <= 0)
             {
-                if (revivePauseRemainingTicks == 0)
+                if (!deferLethalChecks)
                 {
-                    if (TryTriggerLethalSave(target))
-                    {
-                        return;
-                    }
-
-                    TryBeginRevive(target);
+                    ResolveLethalCheck(target);
                 }
 
                 return;
@@ -625,8 +621,30 @@ namespace ProjectArtOfAll.Core.Combat
             int penaltyIndex = (combatClockTicks - TimeoutStartTick) /
                                TimeoutIntervalTicks + 1;
             int damage = (penaltyIndex + 9) / 10;
-            ApplyDamage(-1, left, damage, false);
-            ApplyDamage(-1, right, damage, false);
+            ApplyDamage(-1, left, damage, false, deferLethalChecks: true);
+            ApplyDamage(-1, right, damage, false, deferLethalChecks: true);
+            ResolveLethalCheck(left, ignoreRevivePause: true);
+            ResolveLethalCheck(right, ignoreRevivePause: true);
+        }
+
+        private void ResolveLethalCheck(CombatantRuntime target, bool ignoreRevivePause = false)
+        {
+            if (target == null || target.Health > 0)
+            {
+                return;
+            }
+
+            if (!ignoreRevivePause && revivePauseRemainingTicks != 0)
+            {
+                return;
+            }
+
+            if (TryTriggerLethalSave(target))
+            {
+                return;
+            }
+
+            TryBeginRevive(target);
         }
 
         internal void NotifyCardDestroyed(CombatantRuntime owner, CombatCardRuntime card)

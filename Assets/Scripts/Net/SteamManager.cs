@@ -22,6 +22,14 @@ namespace ProjectArtOfAll.Net
         public static bool IsInitialized => initialized;
         public static string LastInitFailureReason => lastInitFailureReason;
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            instance = null;
+            initialized = false;
+            lastInitFailureReason = string.Empty;
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Bootstrap()
         {

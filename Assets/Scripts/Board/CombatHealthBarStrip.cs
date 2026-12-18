@@ -169,11 +169,28 @@ namespace ProjectArtOfAll.Board
             SetValues(health, maxHealth, shield);
         }
 
+        private bool hasAppliedValues;
+        private bool lastUnknownHealthMode;
+
         public void SetValues(int currentHealth, int maxHp, int currentShield)
         {
-            maxHealth = Mathf.Max(1, maxHp);
-            health = Mathf.Clamp(currentHealth, 0, maxHealth);
-            shield = Mathf.Max(0, currentShield);
+            int clampedMax = Mathf.Max(1, maxHp);
+            int clampedHealth = Mathf.Clamp(currentHealth, 0, clampedMax);
+            int clampedShield = Mathf.Max(0, currentShield);
+            if (hasAppliedValues &&
+                clampedHealth == health &&
+                clampedMax == maxHealth &&
+                clampedShield == shield &&
+                unknownHealthMode == lastUnknownHealthMode)
+            {
+                return;
+            }
+
+            maxHealth = clampedMax;
+            health = clampedHealth;
+            shield = clampedShield;
+            hasAppliedValues = true;
+            lastUnknownHealthMode = unknownHealthMode;
 
             float hpRatio = unknownHealthMode
                 ? 1f

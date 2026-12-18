@@ -23,6 +23,8 @@ namespace ProjectArtOfAll.Net
         public const string MemberKeyChar = "char";
         public const string MemberKeySeat = "seat";
         public const string MemberKeyReq = "req";
+        public const string MemberKeyReqSeat = "req_seat";
+        public const string MemberKeyReqChar = "req_char";
 
         [Serializable]
         private sealed class LobbySeatWire
@@ -65,9 +67,16 @@ namespace ProjectArtOfAll.Net
         private readonly Dictionary<int, ulong> disconnectedMatchSeats = new Dictionary<int, ulong>();
 
         private bool coldStartChecked;
-        private int localRequestNonce;
+        private int localSeatRequestNonce;
+        private int localCharRequestNonce;
         private string pendingGuestCharRequest = string.Empty;
         private string lastAppliedSeatsJson = string.Empty;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            instance = null;
+        }
 
         public static SteamLobbyService Instance => EnsureInstance();
         public static SteamLobbyService InstanceOrNull => instance;
@@ -90,6 +99,7 @@ namespace ProjectArtOfAll.Net
         public event Action<ulong, int, string> MatchStartRequested;
         public event Action<int> SeatDisconnectedInMatch;
         public event Action<int, CSteamID> SeatReconnectedInMatch;
+        public event Action HostLeftInMatch;
 
         public static SteamLobbyService EnsureInstance()
         {
@@ -478,15 +488,15 @@ namespace ProjectArtOfAll.Net
                 return;
             }
 
-            localRequestNonce++;
+            localSeatRequestNonce++;
             SteamMatchmaking.SetLobbyMemberData(
                 CurrentLobbyId,
                 MemberKeySeat,
                 targetSeat.ToString(CultureInfo.InvariantCulture));
             SteamMatchmaking.SetLobbyMemberData(
                 CurrentLobbyId,
-                MemberKeyReq,
-                localRequestNonce.ToString(CultureInfo.InvariantCulture));
+                MemberKeyReqSeat,
+                localSeatRequestNonce.ToString(CultureInfo.InvariantCulture));
         }
 
         public void RequestCharacter(int seatIndex, string characterId)
@@ -525,12 +535,12 @@ namespace ProjectArtOfAll.Net
             }
 
             pendingGuestCharRequest = characterId;
-            localRequestNonce++;
+            localCharRequestNonce++;
             SteamMatchmaking.SetLobbyMemberData(CurrentLobbyId, MemberKeyChar, characterId);
             SteamMatchmaking.SetLobbyMemberData(
                 CurrentLobbyId,
-                MemberKeyReq,
-                localRequestNonce.ToString(CultureInfo.InvariantCulture));
+                MemberKeyReqChar,
+                localCharRequestNonce.ToString(CultureInfo.InvariantCulture));
         }
 
         public void RequestToggleReady()
@@ -936,8 +946,14 @@ namespace ProjectArtOfAll.Net
                 SteamMatchmaking.SetLobbyMemberData(lobbyId, MemberKeyChar, string.Empty);
                 SteamMatchmaking.SetLobbyMemberData(lobbyId, MemberKeySeat, string.Empty);
                 SteamMatchmaking.SetLobbyMemberData(lobbyId, MemberKeyReq, "0");
+                SteamMatchmaking.SetLobbyMemberData(lobbyId, MemberKeyReqSeat, "0");
+                SteamMatchmaking.SetLobbyMemberData(lobbyId, MemberKeyReqChar, "0");
                 ApplyLobbyDataFromSteam(lobbyId);
-                OpenWaitingRoomOnStartMenu();
+                if (!MatchStartTriggered)
+                {
+                    OpenWaitingRoomOnStartMenu();
+                }
+
                 JoinedOrCreatedLobby?.Invoke();
             }
 
@@ -980,10 +996,88 @@ namespace ProjectArtOfAll.Net
                 if (SteamMatchmaking.GetLobbyOwner(CurrentLobbyId) == SteamUser.GetSteamID())
                 {
                     IsHost = true;
-                    StatusMessage = "原房主已离开，你已接管房主权限。";
+                    if (IsMatchInProgress)
+                    {
+                        StatusMessage = "房主已离开，当前对局无法继续。";
+                        NoticeRaised?.Invoke(StatusMessage);
+                        HostLeftInMatch?.Invoke();
+                    }
+                    else
+                    {
+                        MigrateLobbyHostSeatsToLocal();
+                        StatusMessage = "原房主已离开，你已接管房主权限。";
+                        NoticeRaised?.Invoke(StatusMessage);
+                    }
+
                     LobbyStateUpdated?.Invoke();
                 }
             }
+        }
+
+        private void MigrateLobbyHostSeatsToLocal()
+        {
+            handledSeatNonces.Clear();
+            handledCharNonces.Clear();
+            ulong localId = SteamManager.IsInitialized ? SteamUser.GetSteamID().m_SteamID : 0UL;
+            for (int index = 0; index < LobbyState.SeatCount; index++)
+            {
+                LobbySeatWire seat = hostSeats[index];
+                if (seat == null)
+                {
+                    ResetHostSeatToEmpty(index);
+                    continue;
+                }
+
+                if (seat.kind == (int)LobbySeatKind.RemoteHuman)
+                {
+                    if (!ulong.TryParse(seat.steamId, NumberStyles.Integer, CultureInfo.InvariantCulture, out ulong sid))
+                    {
+                        ResetHostSeatToEmpty(index);
+                        continue;
+                    }
+
+                    if (sid == localId)
+                    {
+                        seat.kind = (int)LobbySeatKind.LocalHuman;
+                        seat.ready = true;
+                    }
+                    else if (!IsMemberInCurrentLobby(new CSteamID(sid)))
+                    {
+                        ResetHostSeatToEmpty(index);
+                    }
+                }
+                else if (seat.kind == (int)LobbySeatKind.LocalHuman)
+                {
+                    if (ulong.TryParse(seat.steamId, NumberStyles.Integer, CultureInfo.InvariantCulture, out ulong sid) &&
+                        sid != 0UL &&
+                        sid != localId &&
+                        !IsMemberInCurrentLobby(new CSteamID(sid)))
+                    {
+                        ResetHostSeatToEmpty(index);
+                    }
+                }
+            }
+
+            if (localId != 0UL && FindSeatBySteamId(localId) < 0)
+            {
+                int slot = FindFirstEmptyHostSeat();
+                if (slot < 0)
+                {
+                    slot = 0;
+                }
+
+                LobbySeatWire seat = hostSeats[slot];
+                seat.kind = (int)LobbySeatKind.LocalHuman;
+                seat.steamId = localId.ToString(CultureInfo.InvariantCulture);
+                seat.displayName = SteamFriends.GetFriendPersonaName(new CSteamID(localId)) ?? "房主";
+                seat.ready = true;
+                if (string.IsNullOrEmpty(seat.characterId))
+                {
+                    seat.characterId = PickFirstAvailableHostCharacter(excludeSeat: slot);
+                }
+            }
+
+            PushHostSeatsToLobby();
         }
 
         private void HandleHostMemberEntered(CSteamID memberId)
@@ -1004,6 +1098,9 @@ namespace ProjectArtOfAll.Net
                         return;
                     }
                 }
+
+                // 局中拒绝非断线席位的新成员顶替正在运行的 CPU 席位。
+                return;
             }
 
             if (FindSeatBySteamId(memberId.m_SteamID) >= 0)
@@ -1097,15 +1194,17 @@ namespace ProjectArtOfAll.Net
             }
 
             bool dirty = false;
-            string reqNonce = SteamMatchmaking.GetLobbyMemberData(CurrentLobbyId, memberId, MemberKeyReq) ?? string.Empty;
+            string reqSeatNonce = SteamMatchmaking.GetLobbyMemberData(CurrentLobbyId, memberId, MemberKeyReqSeat) ?? string.Empty;
+            string reqCharNonce = SteamMatchmaking.GetLobbyMemberData(CurrentLobbyId, memberId, MemberKeyReqChar) ?? string.Empty;
             string reqSeatStr = SteamMatchmaking.GetLobbyMemberData(CurrentLobbyId, memberId, MemberKeySeat) ?? string.Empty;
             string reqChar = SteamMatchmaking.GetLobbyMemberData(CurrentLobbyId, memberId, MemberKeyChar) ?? string.Empty;
             string reqReadyStr = SteamMatchmaking.GetLobbyMemberData(CurrentLobbyId, memberId, MemberKeyReady) ?? string.Empty;
 
-            if (!string.IsNullOrEmpty(reqNonce) &&
-                (!handledSeatNonces.TryGetValue(memberId.m_SteamID, out string lastSeatNonce) || lastSeatNonce != reqNonce))
+            if (!string.IsNullOrEmpty(reqSeatNonce) &&
+                reqSeatNonce != "0" &&
+                (!handledSeatNonces.TryGetValue(memberId.m_SteamID, out string lastSeatNonce) || lastSeatNonce != reqSeatNonce))
             {
-                handledSeatNonces[memberId.m_SteamID] = reqNonce;
+                handledSeatNonces[memberId.m_SteamID] = reqSeatNonce;
                 if (int.TryParse(reqSeatStr, NumberStyles.Integer, CultureInfo.InvariantCulture, out int targetSeat) &&
                     targetSeat >= 0 &&
                     targetSeat < LobbyState.SeatCount &&
@@ -1118,10 +1217,11 @@ namespace ProjectArtOfAll.Net
                 }
             }
 
-            if (!string.IsNullOrEmpty(reqNonce) &&
-                (!handledCharNonces.TryGetValue(memberId.m_SteamID, out string lastCharNonce) || lastCharNonce != reqNonce))
+            if (!string.IsNullOrEmpty(reqCharNonce) &&
+                reqCharNonce != "0" &&
+                (!handledCharNonces.TryGetValue(memberId.m_SteamID, out string lastCharNonce) || lastCharNonce != reqCharNonce))
             {
-                handledCharNonces[memberId.m_SteamID] = reqNonce;
+                handledCharNonces[memberId.m_SteamID] = reqCharNonce;
                 if (!string.IsNullOrEmpty(reqChar) &&
                     CharacterCatalog.Find(reqChar) != null &&
                     !string.Equals(hostSeats[seatIdx].characterId, reqChar, StringComparison.Ordinal))
@@ -1207,6 +1307,7 @@ namespace ProjectArtOfAll.Net
 
             MatchStartTriggered = true;
             IsMatchInProgress = true;
+            HasPendingOpenOverlay = false;
             string resolvedMapId = string.IsNullOrEmpty(mapId) ? MapCatalog.SweetRingId : mapId;
             GameSession.PrepareOnlineMatch(seed, startingPlayer, resolvedMapId);
             MatchStartRequested?.Invoke(seed, startingPlayer, resolvedMapId);

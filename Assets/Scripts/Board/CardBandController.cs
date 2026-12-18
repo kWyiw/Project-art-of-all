@@ -896,92 +896,33 @@ namespace ProjectArtOfAll.Board
             System.Collections.Generic.IReadOnlyList<CardSlot> slots,
             int column)
         {
-            GameObject widget = new GameObject(
-                "Card_" + card.Definition.Id,
-                typeof(RectTransform),
-                typeof(Image),
-                typeof(CanvasGroup));
-            RectTransform rect = widget.GetComponent<RectTransform>();
-            rect.SetParent(row, false);
-            rect.anchorMin = new Vector2(0f, 1f);
-            rect.anchorMax = new Vector2(0f, 1f);
-            rect.pivot = new Vector2(0f, 1f);
-            rect.sizeDelta = new Vector2(width, CardHeight);
-            rect.anchoredPosition = new Vector2(x, 0f);
             Color plateColor = inBattle ? BattleColor : BagColor;
-            widget.GetComponent<Image>().color = plateColor;
-            CardArtLibrary.Attach(widget.transform, card.Definition, plateColor);
-
-            RectTransform shadeRect = inBattle && isCombatMode
-                ? CombatCardRuntime.AttachCooldownShade(widget.transform)
-                : null;
-
-            float thickness = Mathf.Max(2f, 2.2f * scale);
-            AddFramedBorder(
-                widget.transform,
-                CardArtLibrary.ResolveFrameColor(card.Definition, FrameColor(card.Definition.SlotSize)),
-                thickness,
-                13f * scale);
+            string bonus = null;
             if (inBattle)
             {
                 int ownerWins = isCombatMode
                     ? combatOverrideWins
                     : (lastPlayer != null ? lastPlayer.Wins : 0);
                 int ownerRegen = isCombatMode ? combatOwnerRegeneration : 0;
-                string bonus = CardRowRenderer.BonusBadge(slots, card.Uid, ownerWins, ownerRegen);
-                if (bonus != null)
-                {
-                    AddBonusBadge(widget.transform, width, bonus);
-                }
+                bonus = CardRowRenderer.BonusBadge(slots, card.Uid, ownerWins, ownerRegen);
             }
 
-            int fontSize = Mathf.RoundToInt(12f * Mathf.Min(scale, 1.25f));
-            bool multilineName = !string.IsNullOrEmpty(card.Definition.DisplayName) &&
-                                 card.Definition.DisplayName.IndexOf('\n') >= 0;
-            float nameHeight = multilineName ? (fontSize + 4f) * 2f + 2f : fontSize + 8f;
-            float metaOffsetY = multilineName ? (-11f - fontSize * 2f - 10f) : (-11f - fontSize - 12f);
-            Text name = BoardHudOverlayFactory.CreateText(
-                widget.transform,
-                "Name",
-                card.Definition.DisplayName,
-                font,
-                fontSize,
-                FontStyle.Bold,
-                new Vector2(9f, -11f),
-                new Vector2(width - 18f, nameHeight),
-                TextAnchor.UpperLeft);
-            name.color = TextColor;
-            name.lineSpacing = 1.05f;
-            name.resizeTextForBestFit = true;
-            name.resizeTextMinSize = 8;
-            name.resizeTextMaxSize = fontSize;
+            CardFaceOptions faceOptions = CardFaceOptions.DefaultSlotCard(
+                "Card_" + card.Definition.Id,
+                width,
+                CardHeight,
+                new Vector2(x, 0f),
+                plateColor,
+                TextColor,
+                scale);
+            faceOptions.BonusBadge = bonus;
+            faceOptions.AttachCooldownShade = inBattle && isCombatMode;
+            faceOptions.IncludeBodyPlaceholder = true;
 
-            Text meta = BoardHudOverlayFactory.CreateText(
-                widget.transform,
-                "Meta",
-                CardText.FaceMeta(card.Definition),
-                font,
-                Mathf.Max(9, fontSize - 2),
-                FontStyle.Normal,
-                new Vector2(9f, metaOffsetY),
-                new Vector2(width - 18f, (fontSize + 4f) * 2.4f),
-                TextAnchor.UpperLeft);
-            meta.color = TextColor;
-            meta.lineSpacing = 1.2f;
-            meta.horizontalOverflow = HorizontalWrapMode.Wrap;
-            meta.verticalOverflow = VerticalWrapMode.Overflow;
-
-            // 卡面不写效果：完整效果只在悬停信息窗里显示（CardTooltip 用设计稿原文）。
-            BoardHudOverlayFactory.CreateText(
-                widget.transform,
-                "Body",
-                string.Empty,
-                font,
-                Mathf.Max(10, fontSize - 5),
-                FontStyle.Normal,
-                new Vector2(10f, -(8f + fontSize * 2f + 22f)),
-                new Vector2(width - 20f, CardHeight - fontSize * 2f - 46f),
-                TextAnchor.UpperLeft);
+            CardFaceParts face = CardFaceBuilder.Build(row, card.Definition, font, faceOptions);
+            GameObject widget = face.Root;
+            RectTransform rect = face.Rect;
+            RectTransform shadeRect = face.ShadeRect;
 
             CardBandDragHandler drag = widget.AddComponent<CardBandDragHandler>();
             drag.Bind(this, card, inBattle);

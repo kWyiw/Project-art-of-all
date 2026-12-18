@@ -24,7 +24,7 @@ namespace ProjectArtOfAll.Board
         private Vector3 originalIconRestScale;
         private bool originalIconInitiallyActive;
         private Transform questionIconTransform;
-        private UnityEngine.UI.Text questionIconLabel;
+        private TextMesh questionIconMesh;
         private Vector3 questionRestPos;
         private Vector3 questionRestScale;
 
@@ -42,6 +42,10 @@ namespace ProjectArtOfAll.Board
         private void Awake()
         {
             EnsureRenderer();
+            if (!endgamePresentation)
+            {
+                enabled = false;
+            }
         }
 
         public void Configure(
@@ -120,13 +124,15 @@ namespace ProjectArtOfAll.Board
 
             questionIconTransform = BoardTileIconVisual.EnsureEndgameQuestionIcon(
                 this,
-                out questionIconLabel);
+                out questionIconMesh);
             if (questionIconTransform != null)
             {
                 questionRestPos = questionIconTransform.localPosition;
                 questionRestScale = questionIconTransform.localScale;
                 questionIconTransform.gameObject.SetActive(false);
             }
+
+            enabled = true;
         }
 
         private void Update()
@@ -197,17 +203,18 @@ namespace ProjectArtOfAll.Board
                     questionRestScale,
                     easeOut);
 
-                if (questionIconLabel != null)
+                if (questionIconMesh != null)
                 {
                     Color ink = QuestionInkColor;
                     ink.a = Mathf.SmoothStep(0f, 1f, emergeLinear);
-                    questionIconLabel.color = ink;
+                    questionIconMesh.color = ink;
                 }
             }
 
             if (endgameElapsed >= Mathf.Max(TileWhiteFadeDuration, QuestionEmergeDelay + QuestionEmergeDuration))
             {
                 endgameTransitionComplete = true;
+                enabled = false;
             }
         }
 

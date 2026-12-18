@@ -9,6 +9,7 @@ Shader "ProjectArtOfAll/BoardCenterShadow"
     {
         Tags
         {
+            "RenderPipeline" = "UniversalPipeline"
             "Queue" = "Transparent"
             "RenderType" = "Transparent"
             "IgnoreProjector" = "True"
@@ -20,40 +21,45 @@ Shader "ProjectArtOfAll/BoardCenterShadow"
 
         Pass
         {
-            CGPROGRAM
+            Name "BoardCenterShadowUnlit"
+            Tags { "LightMode" = "UniversalForward" }
+
+            HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
-            #include "UnityCG.cginc"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
-            struct appdata
+            struct Attributes
             {
-                float4 vertex : POSITION;
-                float4 color : COLOR;
+                float4 positionOS : POSITION;
+                half4 color : COLOR;
             };
 
-            struct v2f
+            struct Varyings
             {
-                float4 vertex : SV_POSITION;
-                float4 color : COLOR;
+                float4 positionHCS : SV_POSITION;
+                half4 color : COLOR;
             };
 
-            float4 _Color;
+            CBUFFER_START(UnityPerMaterial)
+                half4 _Color;
+            CBUFFER_END
 
-            v2f vert(appdata input)
+            Varyings vert(Attributes input)
             {
-                v2f output;
-                output.vertex = UnityObjectToClipPos(input.vertex);
+                Varyings output;
+                output.positionHCS = TransformObjectToHClip(input.positionOS.xyz);
                 output.color = input.color * _Color;
                 return output;
             }
 
-            fixed4 frag(v2f input) : SV_Target
+            half4 frag(Varyings input) : SV_Target
             {
                 return input.color;
             }
-            ENDCG
+            ENDHLSL
         }
     }
 
-    Fallback "Sprites/Default"
+    Fallback "Universal Render Pipeline/Unlit"
 }

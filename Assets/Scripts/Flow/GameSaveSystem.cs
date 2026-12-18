@@ -88,7 +88,17 @@ namespace ProjectArtOfAll.Flow
             }
         }
 
-        public static string SaveDirectoryPath => Path.Combine(PackageRootDirectory, SaveFolderName);
+        public static string SaveDirectoryPath
+        {
+            get
+            {
+#if (UNITY_ANDROID || UNITY_IOS || UNITY_WEBGL) && !UNITY_EDITOR
+                return Path.Combine(Application.persistentDataPath, SaveFolderName);
+#else
+                return Path.Combine(PackageRootDirectory, SaveFolderName);
+#endif
+            }
+        }
 
         public static string SaveFilePath => Path.Combine(SaveDirectoryPath, SaveFileName);
 
@@ -155,7 +165,25 @@ namespace ProjectArtOfAll.Flow
             GameMode mode = Enum.IsDefined(typeof(GameMode), saveData.GameMode)
                 ? (GameMode)saveData.GameMode
                 : GameMode.Normal;
-            GameSession.RestoreForResume(mode, saveData.MapId, saveData.LobbySeats);
+            List<LobbySeatSaveData> seatsToRestore = saveData.LobbySeats;
+            if (seatsToRestore == null || seatsToRestore.Count != LobbyState.SeatCount)
+            {
+                seatsToRestore = new List<LobbySeatSaveData>(LobbyState.SeatCount);
+                int humanSeat = saveData.HumanSeat >= 0 && saveData.HumanSeat < LobbyState.SeatCount
+                    ? saveData.HumanSeat
+                    : 0;
+                for (int index = 0; index < LobbyState.SeatCount; index++)
+                {
+                    seatsToRestore.Add(new LobbySeatSaveData
+                    {
+                        Kind = index == humanSeat ? (int)LobbySeatKind.LocalHuman : (int)LobbySeatKind.Cpu,
+                        CharacterId = saveData.Match.Players[index].CharacterId ?? string.Empty,
+                        Ready = true
+                    });
+                }
+            }
+
+            GameSession.RestoreForResume(mode, saveData.MapId, seatsToRestore);
         }
 
         public static bool SaveMatch(GameSaveData saveData)
@@ -265,6 +293,34 @@ namespace ProjectArtOfAll.Flow
                     player.Id != playerIndex ||
                     !AreSlotsValid(player.BagSlots) ||
                     !AreSlotsValid(player.BattleSlots))
+                {
+                    return false;
+                }
+            }
+
+            if (saveData.LobbySeats != null && saveData.LobbySeats.Count != 0)
+            {
+                if (saveData.LobbySeats.Count != LobbyState.SeatCount)
+                {
+                    return false;
+                }
+
+                bool hasAnyOccupied = false;
+                for (int index = 0; index < saveData.LobbySeats.Count; index++)
+                {
+                    LobbySeatSaveData seat = saveData.LobbySeats[index];
+                    if (seat == null || !Enum.IsDefined(typeof(LobbySeatKind), seat.Kind))
+                    {
+                        return false;
+                    }
+
+                    if (seat.Kind != (int)LobbySeatKind.Empty)
+                    {
+                        hasAnyOccupied = true;
+                    }
+                }
+
+                if (!hasAnyOccupied)
                 {
                     return false;
                 }

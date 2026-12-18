@@ -24,6 +24,7 @@ namespace ProjectArtOfAll.Board
             }
 
             Quaternion? unifiedRotation = ResolveUnifiedStandeeRotation(tokensByPlayer, boardCamera);
+            BoardTileView[] cachedSceneTiles = null;
 
             for (int playerId = 0; playerId < LobbyState.SeatCount; playerId++)
             {
@@ -50,7 +51,8 @@ namespace ProjectArtOfAll.Board
                     spec.VisualObjectName,
                     spec.ModelObjectName,
                     spec.StandeePrefabPath,
-                    unifiedRotation);
+                    unifiedRotation,
+                    ref cachedSceneTiles);
             }
         }
 
@@ -86,6 +88,9 @@ namespace ProjectArtOfAll.Board
             return null;
         }
 
+        private static readonly Dictionary<Material, Material> AcrylicSharedMaterialCache =
+            new Dictionary<Material, Material>();
+
         private static void ApplyStandeeForPlayer(
             IReadOnlyDictionary<int, BoardPlayerToken> tokensByPlayer,
             Camera boardCamera,
@@ -93,7 +98,8 @@ namespace ProjectArtOfAll.Board
             string visualObjectName,
             string modelObjectName,
             string prefabResourcePath,
-            Quaternion? unifiedRotation)
+            Quaternion? unifiedRotation,
+            ref BoardTileView[] cachedSceneTiles)
         {
             if (!tokensByPlayer.TryGetValue(playerId, out BoardPlayerToken token) ||
                 token == null)
@@ -134,7 +140,7 @@ namespace ProjectArtOfAll.Board
             }
 
             Renderer blockRenderer = token.GetComponent<Renderer>();
-            float standingSurfaceY = ResolveStandingSurfaceY(token, blockRenderer);
+            float standingSurfaceY = ResolveStandingSurfaceY(token, blockRenderer, ref cachedSceneTiles);
             if (blockRenderer != null)
             {
                 blockRenderer.enabled = false;
@@ -232,8 +238,22 @@ namespace ProjectArtOfAll.Board
 
                 if (acrylic)
                 {
-                    Material material = renderer.material;
-                    material.renderQueue = (int)RenderQueue.Transparent - 1;
+                    Material shared = renderer.sharedMaterial;
+                    if (shared != null)
+                    {
+                        if (!AcrylicSharedMaterialCache.TryGetValue(shared, out Material cachedMat) || cachedMat == null)
+                        {
+                            cachedMat = new Material(shared)
+                            {
+                                name = shared.name + "_AcrylicQueue",
+                                renderQueue = (int)RenderQueue.Transparent - 1,
+                                hideFlags = HideFlags.DontSave
+                            };
+                            AcrylicSharedMaterialCache[shared] = cachedMat;
+                        }
+
+                        renderer.sharedMaterial = cachedMat;
+                    }
                 }
 
                 if (renderer.GetComponent<Collider>() == null)
@@ -245,12 +265,17 @@ namespace ProjectArtOfAll.Board
 
         private static float ResolveStandingSurfaceY(
             BoardPlayerToken token,
-            Renderer blockRenderer)
+            Renderer blockRenderer,
+            ref BoardTileView[] cachedSceneTiles)
         {
-            BoardTileView[] tiles = Object.FindObjectsOfType<BoardTileView>();
-            for (int index = 0; index < tiles.Length; index++)
+            if (cachedSceneTiles == null)
             {
-                BoardTileView tile = tiles[index];
+                cachedSceneTiles = Object.FindObjectsOfType<BoardTileView>();
+            }
+
+            for (int index = 0; index < cachedSceneTiles.Length; index++)
+            {
+                BoardTileView tile = cachedSceneTiles[index];
                 if (tile == null ||
                     tile.gameObject.scene != token.gameObject.scene ||
                     tile.Row != token.CurrentRow ||
@@ -375,7 +400,7 @@ namespace ProjectArtOfAll.Board
 
             if (acrylicMesh != null)
             {
-                Transform acrylic = model.transform.Find("Acrylic_Panel");
+                Transform acrylic = FindDescendantByName(model.transform, "Acrylic_Panel");
                 MeshFilter mf = acrylic != null ? acrylic.GetComponent<MeshFilter>() : null;
                 if (mf != null)
                 {
@@ -385,13 +410,38 @@ namespace ProjectArtOfAll.Board
 
             if (printMesh != null)
             {
-                Transform print = model.transform.Find("Illustration_Plane");
+                Transform print = FindDescendantByName(model.transform, "Illustration_Plane");
                 MeshFilter mf = print != null ? print.GetComponent<MeshFilter>() : null;
                 if (mf != null)
                 {
                     mf.sharedMesh = printMesh;
                 }
             }
+        }
+
+        private static Transform FindDescendantByName(Transform root, string targetName)
+        {
+            if (root == null)
+            {
+                return null;
+            }
+
+            Transform direct = root.Find(targetName);
+            if (direct != null)
+            {
+                return direct;
+            }
+
+            for (int i = 0; i < root.childCount; i++)
+            {
+                Transform found = FindDescendantByName(root.GetChild(i), targetName);
+                if (found != null)
+                {
+                    return found;
+                }
+            }
+
+            return null;
         }
     }
 }

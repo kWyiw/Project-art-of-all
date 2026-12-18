@@ -1215,33 +1215,16 @@ namespace ProjectArtOfAll.UI
             }
 
             float width = Mathf.Max(1, card.SlotSize) * (CodexSimCardBandView.CombatBandWidth / CodexSimCardBandView.TotalCapacity);
-            GameObject go = new GameObject("SimDragGhost", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
-            go.transform.SetParent(transform, false);
-            RectTransform rect = go.GetComponent<RectTransform>();
-            rect.anchorMin = new Vector2(0.5f, 0.5f);
-            rect.anchorMax = new Vector2(0.5f, 0.5f);
-            rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.sizeDelta = new Vector2(width, CodexSimCardBandView.RowHeight);
-
-            Image img = go.GetComponent<Image>();
-            img.color = new Color(0.98f, 0.97f, 0.93f, 0.96f);
-            img.raycastTarget = false;
-
-            Outline outline = go.AddComponent<ProjectArtOfAll.UI.PixelOutline>();
-            outline.effectColor = CardRowRenderer.FrameColor(card.SlotSize);
-            outline.effectDistance = new Vector2(2.5f, -2.5f);
-
-            CanvasGroup cg = go.GetComponent<CanvasGroup>();
-            cg.blocksRaycasts = false;
-            cg.interactable = false;
-            cg.alpha = 0.92f;
-
-            AddLabel(rect, "Name", card.DisplayName, 10f, 8f, width - 20f, 26f, 16, FontStyle.Bold, TextAnchor.UpperLeft, InkBlack);
-            Text ghostMeta = AddLabel(rect, "Meta", CardText.FaceMeta(card), 10f, 34f, width - 20f, 44f, 12, FontStyle.Normal, TextAnchor.UpperLeft, BodyInk);
-            ghostMeta.lineSpacing = 1.1f;
-
-            rect.SetAsLastSibling();
-            dragGhost = go;
+            CardFaceOptions ghostOptions = CardFaceOptions.DefaultDragGhost(
+                "SimDragGhost",
+                width,
+                CodexSimCardBandView.RowHeight,
+                new Color(0.98f, 0.97f, 0.93f, 0.96f),
+                InkBlack,
+                0.92f);
+            CardFaceParts face = CardFaceBuilder.Build(transform, card, font, ghostOptions);
+            face.Rect.SetAsLastSibling();
+            dragGhost = face.Root;
         }
 
         private void MoveGhost(PointerEventData eventData)

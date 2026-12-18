@@ -161,6 +161,12 @@ namespace ProjectArtOfAll.Core.Match
             }
 
             MatchPlayerState player = controller.State.CurrentPlayer;
+            if (TryHandleAuxiliaryPhase(player))
+            {
+                TotalDecisions++;
+                return true;
+            }
+
             CpuObservation observation = CpuObservation.Capture(controller);
             CpuDecision decision = brains[player.Id].Decide(observation);
 
@@ -329,6 +335,30 @@ namespace ProjectArtOfAll.Core.Match
                 stall);
         }
 
+        private bool TryHandleAuxiliaryPhase(MatchPlayerState player)
+        {
+            switch (controller.State.Phase)
+            {
+                case MatchPhase.AwaitCombatPrep:
+                    controller.Submit(new ResolvePendingCombatCommand(player.Id));
+                    seats[player.Id].Decisions++;
+                    return true;
+                case MatchPhase.AwaitHomeUpgrade:
+                    controller.Submit(new HomeUpgradeCommand(player.Id, HomeUpgradeChoice.Auto));
+                    seats[player.Id].Decisions++;
+                    return true;
+                case MatchPhase.AwaitEventTarget:
+                    int targetNodeId = controller.State.Map.Nodes
+                        .Select(node => node.Id)
+                        .First(nodeId => nodeId != player.CurrentNode);
+                    controller.Submit(new EventTeleportCommand(player.Id, targetNodeId));
+                    seats[player.Id].Decisions++;
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
         /// <summary>Gets the match moving again after a rejected command.</summary>
         private void RecoverFromFailure()
         {
@@ -364,6 +394,12 @@ namespace ProjectArtOfAll.Core.Match
                         .Select(node => node.Id)
                         .First(nodeId => nodeId != controller.State.CurrentPlayer.CurrentNode);
                     controller.Submit(new EventTeleportCommand(playerId, targetNodeId));
+                    break;
+                case MatchPhase.AwaitCombatPrep:
+                    controller.Submit(new ResolvePendingCombatCommand(playerId));
+                    break;
+                case MatchPhase.AwaitHomeUpgrade:
+                    controller.Submit(new HomeUpgradeCommand(playerId, HomeUpgradeChoice.Auto));
                     break;
             }
         }

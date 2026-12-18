@@ -468,7 +468,7 @@ namespace ProjectArtOfAll.Core.Cards
                 TagList(card.Tags));
         }
 
-        /// <summary>两行卡面摘要：第一行「尺寸 · 冷却」，第二行「标签」，避免 1c 卡面水平溢出。</summary>
+        /// <summary>两行卡面摘要：第一行「冷却」，第二行「标签」（宽度已由卡面尺寸与边框体现）。</summary>
         public static string FaceMeta(CardDefinition card)
         {
             if (card == null)
@@ -477,8 +477,6 @@ namespace ProjectArtOfAll.Core.Cards
             }
 
             return string.Concat(
-                card.SlotSize.ToString(),
-                "c · ",
                 Cooldown(card),
                 "\n",
                 TagList(card.Tags));

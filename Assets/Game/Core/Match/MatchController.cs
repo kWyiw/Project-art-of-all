@@ -375,6 +375,18 @@ namespace ProjectArtOfAll.Core.Match
                 hash = Util.StableHash.Add(hash, pendingCombat.HasPendingEndgame ? 1L : 0L);
             }
 
+            hash = Util.StableHash.Add(hash, currentCandidates.Count);
+            for (int index = 0; index < currentCandidates.Count; index++)
+            {
+                MovementCandidate candidate = currentCandidates[index];
+                hash = Util.StableHash.Add(hash, candidate.TargetNodeId);
+                hash = Util.StableHash.Add(hash, candidate.Path.Count);
+                for (int pathIndex = 0; pathIndex < candidate.Path.Count; pathIndex++)
+                {
+                    hash = Util.StableHash.Add(hash, candidate.Path[pathIndex]);
+                }
+            }
+
             return hash;
         }
 
@@ -521,38 +533,39 @@ namespace ProjectArtOfAll.Core.Match
             bool isWarpDestination = false;
             int arrivalNode = player.CurrentNode;
             MapNode arrival = graph.GetNode(arrivalNode);
-            if (!State.IsEndgameActive && arrival.TileType == TileType.Warp)
-            {
-                int warpTarget = SelectWarpTarget(arrivalNode);
-                if (warpTarget != arrivalNode)
-                {
-                    Publish(
-                        new PlayerTeleportedEvent(
-                            player.Id,
-                            arrivalNode,
-                            warpTarget));
-                    player.CurrentNode = warpTarget;
-                    player.LastArrivalNode = graph.NormalArrivalNode(warpTarget);
-                    arrivalNode = warpTarget;
-                    isWarpDestination = true;
-                    arrival = graph.GetNode(arrivalNode);
-                }
-            }
 
+            // 传送格上若存在其他玩家且触发遭遇战，先结算 PvP 战斗再传送；否则立即传送。
             bool shouldTriggerPvp =
                 !State.IsEndgameActive &&
-                !isWarpDestination &&
                 command.TargetNodeId.HasValue &&
                 player.CurrentNode == command.TargetNodeId.Value &&
                 !command.AvoidEncounter;
             List<MatchPlayerState> pvpDefenders = shouldTriggerPvp
                 ? FindPlayerEncounterDefenders(player.Id, player.CurrentNode)
                 : new List<MatchPlayerState>();
+
+            if (pvpDefenders.Count == 0)
+            {
+                isWarpDestination = TryWarpPlayer(player, ref arrivalNode, ref arrival);
+            }
+
             bool shouldTriggerEndgameCombat =
                 State.IsEndgameActive && player.Level >= 6;
             bool shouldTriggerMonster = State.IsEndgameActive
                 ? shouldTriggerEndgameCombat
                 : (!isWarpDestination && MatchState.IsMonsterTile(arrival.TileType));
+
+            // 怪物格 / Boss 格（以及触发 PvP 而延迟传送的传送格）上的到达类陷阱先于战斗生效，
+            // 确保提示与效果在开战前结算，且不会在战后重复扣费或被传送跳过。
+            bool arrivalTrapsTriggered = false;
+            if (!State.IsEndgameActive &&
+                !isWarpDestination &&
+                (MatchState.IsMonsterTile(arrival.TileType) ||
+                 (pvpDefenders.Count > 0 && arrival.TileType == TileType.Warp)))
+            {
+                TriggerArrivalTraps(player, arrival.Id);
+                arrivalTrapsTriggered = true;
+            }
 
             if (command.DeferCombat && (pvpDefenders.Count > 0 || shouldTriggerMonster))
             {
@@ -602,6 +615,18 @@ namespace ProjectArtOfAll.Core.Match
                 {
                     ResolvePlayerEncounterWithDefender(player, pvpDefender);
                 }
+
+                if (!isWarpDestination &&
+                    !State.IsEndgameActive &&
+                    State.Phase != MatchPhase.Finished &&
+                    arrival.TileType == TileType.Warp)
+                {
+                    isWarpDestination = TryWarpPlayer(player, ref arrivalNode, ref arrival);
+                    if (isWarpDestination)
+                    {
+                        arrivalTrapsTriggered = false;
+                    }
+                }
             }
 
             ResolveArrivalEffect(
@@ -609,7 +634,8 @@ namespace ProjectArtOfAll.Core.Match
                 arrival,
                 isWarpDestination,
                 command.UpgradeChoice,
-                command.DeferHomeUpgrade);
+                command.DeferHomeUpgrade,
+                skipArrivalTraps: arrivalTrapsTriggered);
 
             if (State.Phase != MatchPhase.AwaitNorma &&
                 State.Phase != MatchPhase.AwaitReward &&
@@ -680,10 +706,22 @@ namespace ProjectArtOfAll.Core.Match
         private void HandleShopAction(ShopActionCommand command)
         {
             ValidateCurrentPlayer(command.PlayerId);
-            if (State.Phase != MatchPhase.AwaitShop || CurrentShop == null)
+            if (State.Phase != MatchPhase.AwaitShop)
             {
                 throw new InvalidOperationException(
                     $"ShopActionCommand is invalid during phase {State.Phase}.");
+            }
+
+            if (CurrentShop == null)
+            {
+                if (command.Action == ShopActionType.Leave)
+                {
+                    EndCurrentTurn();
+                    return;
+                }
+
+                throw new InvalidOperationException(
+                    $"ShopActionCommand is invalid during phase {State.Phase} (no active shop).");
             }
 
             MatchPlayerState player = State.CurrentPlayer;
@@ -1197,7 +1235,7 @@ namespace ProjectArtOfAll.Core.Match
 
             int projectedBagFree = LoadoutRules.BagCapacity -
                 (actor.BagCardWidth + cardMovingToBag.Definition.SlotSize);
-            int projectedBattleFree = actor.Level <= 5
+            int projectedBattleFree = actor.Level <= 6
                 ? Math.Max(0, LoadoutRules.GetBattleCapacity(actor.Level) -
                     (actor.BattleCardWidth - cardMovingToBag.Definition.SlotSize))
                 : 0;
@@ -1405,7 +1443,8 @@ namespace ProjectArtOfAll.Core.Match
             MapNode arrival,
             bool isWarpDestination,
             HomeUpgradeChoice upgradeChoice = HomeUpgradeChoice.Auto,
-            bool deferHomeUpgrade = false)
+            bool deferHomeUpgrade = false,
+            bool skipArrivalTraps = false)
         {
             if (State.IsEndgameActive)
             {
@@ -1423,7 +1462,10 @@ namespace ProjectArtOfAll.Core.Match
                 return;
             }
 
-            TriggerArrivalTraps(player, arrival.Id);
+            if (!skipArrivalTraps)
+            {
+                TriggerArrivalTraps(player, arrival.Id);
+            }
             switch (arrival.TileType)
             {
                 case TileType.Home:
@@ -2378,10 +2420,15 @@ namespace ProjectArtOfAll.Core.Match
                 arrival.TileType != TileType.Monster &&
                 arrival.TileType != TileType.Boss)
             {
+                int resolvedArrivalNode = arrival.Id;
+                bool warpedAfterCombat = TryWarpPlayer(
+                    attacker,
+                    ref resolvedArrivalNode,
+                    ref arrival);
                 ResolveArrivalEffect(
                     attacker,
                     arrival,
-                    isWarpDestination: false,
+                    isWarpDestination: warpedAfterCombat,
                     pending.UpgradeChoice,
                     pending.DeferHomeUpgrade);
             }
@@ -3005,6 +3052,34 @@ namespace ProjectArtOfAll.Core.Match
         /// R-TILE-008：目标从全图其他所有传送格中随机取，排除当前格。
         /// 只有 1 个传送格时不传送（地图校验要求至少 2 个）。
         /// </summary>
+        private bool TryWarpPlayer(
+            MatchPlayerState player,
+            ref int arrivalNode,
+            ref MapNode arrival)
+        {
+            if (State.IsEndgameActive || arrival.TileType != TileType.Warp)
+            {
+                return false;
+            }
+
+            int warpTarget = SelectWarpTarget(arrivalNode);
+            if (warpTarget == arrivalNode)
+            {
+                return false;
+            }
+
+            Publish(
+                new PlayerTeleportedEvent(
+                    player.Id,
+                    arrivalNode,
+                    warpTarget));
+            player.CurrentNode = warpTarget;
+            player.LastArrivalNode = graph.NormalArrivalNode(warpTarget);
+            arrivalNode = warpTarget;
+            arrival = graph.GetNode(arrivalNode);
+            return true;
+        }
+
         private int SelectWarpTarget(int sourceNodeId)
         {
             int[] candidates = graph.Nodes
@@ -3772,6 +3847,7 @@ namespace ProjectArtOfAll.Core.Match
             CurrentPendingCombat = null;
             if (!snapshot.HasPendingCombat || snapshot.PendingCombat == null)
             {
+                RepairIncompleteWaitPhaseAfterRestore();
                 return;
             }
 
@@ -3824,6 +3900,23 @@ namespace ProjectArtOfAll.Core.Match
             }
 
             RefreshPendingCombatInfo();
+            RepairIncompleteWaitPhaseAfterRestore();
+        }
+
+        private void RepairIncompleteWaitPhaseAfterRestore()
+        {
+            if (State.Phase == MatchPhase.AwaitShop && CurrentShop == null)
+            {
+                EndCurrentTurn();
+            }
+            else if (State.Phase == MatchPhase.AwaitEventTarget && CurrentEvent == null)
+            {
+                FinishEvent(State.CurrentPlayer, pendingEventOptionIndex, pendingEventShardCost);
+            }
+            else if (State.Phase == MatchPhase.AwaitCombatPrep && pendingCombat == null)
+            {
+                EndCurrentTurn();
+            }
         }
 
         private static CardSlotSnapshot CreateCardSlotSnapshot(CardSlot slot)

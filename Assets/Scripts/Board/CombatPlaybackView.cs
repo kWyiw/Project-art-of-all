@@ -213,8 +213,15 @@ namespace ProjectArtOfAll.Board
             RefreshMeters();
             RefreshClock();
             ApplySpeed(speed);
-            StartCoroutine(Run());
+            if (playbackRunRoutine != null)
+            {
+                StopCoroutine(playbackRunRoutine);
+            }
+
+            playbackRunRoutine = StartCoroutine(Run());
         }
+
+        private Coroutine playbackRunRoutine;
 
         private float CanvasWidth()
         {

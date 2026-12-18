@@ -76,6 +76,12 @@ namespace ProjectArtOfAll.Core.Match
                             .First(nodeId => nodeId != player.CurrentNode);
                         controller.Submit(new EventTeleportCommand(player.Id, targetNodeId));
                         break;
+                    case MatchPhase.AwaitCombatPrep:
+                        controller.Submit(new ResolvePendingCombatCommand(player.Id));
+                        break;
+                    case MatchPhase.AwaitHomeUpgrade:
+                        controller.Submit(new HomeUpgradeCommand(player.Id, HomeUpgradeChoice.Auto));
+                        break;
                 }
 
                 if (controller.State.TurnNumber != turnBeforeAction ||

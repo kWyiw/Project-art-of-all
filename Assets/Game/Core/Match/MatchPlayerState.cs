@@ -274,6 +274,8 @@ namespace ProjectArtOfAll.Core.Match
             hash = StableHash.Add(hash, Name);
             hash = StableHash.Add(hash, CharacterId ?? string.Empty);
             hash = StableHash.Add(hash, CurrentNode);
+            hash = StableHash.Add(hash, LastArrivalNode);
+            hash = StableHash.Add(hash, HasMoved ? 1L : 0L);
             hash = StableHash.Add(hash, HomeNode);
             hash = StableHash.Add(hash, Level);
             hash = StableHash.Add(hash, Shards);
@@ -388,7 +390,7 @@ namespace ProjectArtOfAll.Core.Match
                     }
 
                     int bagFree = Math.Max(0, LoadoutRules.BagCapacity - BagCardWidth);
-                    int battleFree = Level <= 5
+                    int battleFree = Level <= 6
                         ? Math.Max(0, LoadoutRules.GetBattleCapacity(Level) - BattleCardWidth)
                         : 0;
                     List<int> neededSizes = new List<int>();
@@ -440,7 +442,7 @@ namespace ProjectArtOfAll.Core.Match
 
                     int unitSize = option.SlotSize;
                     int bagSlotsAvailable = Math.Max(0, LoadoutRules.BagCapacity - BagCardWidth) / unitSize;
-                    int battleSlotsAvailable = Level <= 5
+                    int battleSlotsAvailable = Level <= 6
                         ? Math.Max(0, LoadoutRules.GetBattleCapacity(Level) - BattleCardWidth) / unitSize
                         : 0;
                     return bagSlotsAvailable + battleSlotsAvailable >= option.Count;
@@ -457,7 +459,7 @@ namespace ProjectArtOfAll.Core.Match
                 default:
                     return option.CardWidth <= 0 ||
                            LoadoutRules.FitsInBag(BagCardWidth, option.CardWidth) ||
-                           (Level <= 5 && cards.CanFitInBattle(LoadoutRules.GetBattleCapacity(Level), option.CardWidth));
+                           (Level <= 6 && cards.CanFitInBattle(LoadoutRules.GetBattleCapacity(Level), option.CardWidth));
             }
         }
 

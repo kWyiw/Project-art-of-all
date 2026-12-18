@@ -18,7 +18,7 @@ namespace ProjectArtOfAll.Board
         private const string MeshName = "BoardOuterBorder_Generated";
 
         [Header("Dimensions")]
-        [SerializeField] private bool solid = true;
+        [SerializeField] private bool solid = false;
         [SerializeField, Min(0.01f)] private float borderWidth = 0.75f;
         [SerializeField, Min(0.01f)] private float borderHeight = 23.8f;
         [SerializeField, Min(0.01f)] private float cellPitch = BoardMapBuilder.GridCellSize;
@@ -184,7 +184,8 @@ namespace ProjectArtOfAll.Board
 
             if (borderMaterial == null)
             {
-                Shader shader = Shader.Find("Standard");
+                Shader shader = Shader.Find("Universal Render Pipeline/Lit")
+                    ?? Shader.Find("Standard");
                 if (shader != null)
                 {
                     borderMaterial = new Material(shader)
@@ -332,41 +333,196 @@ namespace ProjectArtOfAll.Board
                 return true;
             }
 
-            Vector3[] vertices = new Vector3[count * 24];
-            int[] triangles = new int[count * 24];
-            int vertex = 0;
-            int triangle = 0;
+            BuildDirectPerTileBorderMesh(
+                mesh,
+                occupied,
+                gridRows,
+                gridCols,
+                minRow,
+                minCol,
+                originX,
+                originZ,
+                pitch,
+                halfFootprint,
+                width,
+                bottomY,
+                topY);
+            return true;
+        }
 
-            for (int index = 0; index < count; index++)
+        private static void BuildDirectPerTileBorderMesh(
+            Mesh mesh,
+            bool[,] occupied,
+            int gridRows,
+            int gridCols,
+            int minRow,
+            int minCol,
+            float originX,
+            float originZ,
+            float pitch,
+            float halfFootprint,
+            float width,
+            float bottomY,
+            float topY)
+        {
+            float halfPitch = pitch * 0.5f;
+            List<Vector3> verts = new List<Vector3>();
+            List<int> tris = new List<int>();
+
+            for (int gr = 1; gr < gridRows - 1; gr++)
             {
-                int next = (index + 1) % count;
+                for (int gc = 1; gc < gridCols - 1; gc++)
+                {
+                    if (!occupied[gr, gc])
+                    {
+                        continue;
+                    }
 
-                Vector3 a0Bot = new Vector3(inner[index].x, bottomY, inner[index].y);
-                Vector3 a1Bot = new Vector3(inner[next].x, bottomY, inner[next].y);
-                Vector3 b0Bot = new Vector3(outer[index].x, bottomY, outer[index].y);
-                Vector3 b1Bot = new Vector3(outer[next].x, bottomY, outer[next].y);
+                    float cx = originX + (minCol + gc - 1) * pitch;
+                    float cz = originZ - (minRow + gr - 1) * pitch;
 
-                Vector3 a0Top = new Vector3(inner[index].x, topY, inner[index].y);
-                Vector3 a1Top = new Vector3(inner[next].x, topY, inner[next].y);
-                Vector3 b0Top = new Vector3(outer[index].x, topY, outer[index].y);
-                Vector3 b1Top = new Vector3(outer[next].x, topY, outer[next].y);
+                    // North edge (+Z)
+                    if (!occupied[gr - 1, gc])
+                    {
+                        float leftExt = !occupied[gr, gc - 1]
+                            ? halfFootprint + width
+                            : (occupied[gr - 1, gc - 1] ? halfFootprint : halfPitch);
+                        float rightExt = !occupied[gr, gc + 1]
+                            ? halfFootprint + width
+                            : (occupied[gr - 1, gc + 1] ? halfFootprint : halfPitch);
+                        AddBox(
+                            verts,
+                            tris,
+                            cx - leftExt,
+                            cx + rightExt,
+                            bottomY,
+                            topY,
+                            cz + halfFootprint,
+                            cz + halfFootprint + width);
+                    }
 
-                // Top face (+Y)
-                AddQuad(vertices, triangles, ref vertex, ref triangle, b0Top, b1Top, a1Top, a0Top);
-                // Bottom face (-Y)
-                AddQuad(vertices, triangles, ref vertex, ref triangle, b0Bot, a0Bot, a1Bot, b1Bot);
-                // Outer wall (outward)
-                AddQuad(vertices, triangles, ref vertex, ref triangle, b1Bot, b1Top, b0Top, b0Bot);
-                // Inner wall (inward toward tiles)
-                AddQuad(vertices, triangles, ref vertex, ref triangle, a0Bot, a0Top, a1Top, a1Bot);
+                    // South edge (-Z)
+                    if (!occupied[gr + 1, gc])
+                    {
+                        float leftExt = !occupied[gr, gc - 1]
+                            ? halfFootprint + width
+                            : (occupied[gr + 1, gc - 1] ? halfFootprint : halfPitch);
+                        float rightExt = !occupied[gr, gc + 1]
+                            ? halfFootprint + width
+                            : (occupied[gr + 1, gc + 1] ? halfFootprint : halfPitch);
+                        AddBox(
+                            verts,
+                            tris,
+                            cx - leftExt,
+                            cx + rightExt,
+                            bottomY,
+                            topY,
+                            cz - halfFootprint - width,
+                            cz - halfFootprint);
+                    }
+
+                    // East edge (+X)
+                    if (!occupied[gr, gc + 1])
+                    {
+                        float bottomExt = !occupied[gr + 1, gc]
+                            ? halfFootprint
+                            : (occupied[gr + 1, gc + 1] ? halfFootprint : halfPitch);
+                        float topExt = !occupied[gr - 1, gc]
+                            ? halfFootprint
+                            : (occupied[gr - 1, gc + 1] ? halfFootprint : halfPitch);
+                        AddBox(
+                            verts,
+                            tris,
+                            cx + halfFootprint,
+                            cx + halfFootprint + width,
+                            bottomY,
+                            topY,
+                            cz - bottomExt,
+                            cz + topExt);
+                    }
+
+                    // West edge (-X)
+                    if (!occupied[gr, gc - 1])
+                    {
+                        float bottomExt = !occupied[gr + 1, gc]
+                            ? halfFootprint
+                            : (occupied[gr + 1, gc - 1] ? halfFootprint : halfPitch);
+                        float topExt = !occupied[gr - 1, gc]
+                            ? halfFootprint
+                            : (occupied[gr - 1, gc - 1] ? halfFootprint : halfPitch);
+                        AddBox(
+                            verts,
+                            tris,
+                            cx - halfFootprint - width,
+                            cx - halfFootprint,
+                            bottomY,
+                            topY,
+                            cz - bottomExt,
+                            cz + topExt);
+                    }
+                }
             }
 
             mesh.Clear();
-            mesh.vertices = vertices;
-            mesh.triangles = triangles;
+            mesh.SetVertices(verts);
+            mesh.SetTriangles(tris, 0);
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
-            return true;
+        }
+
+        private static void AddBox(
+            List<Vector3> verts,
+            List<int> tris,
+            float minX,
+            float maxX,
+            float minY,
+            float maxY,
+            float minZ,
+            float maxZ)
+        {
+            Vector3 p000 = new Vector3(minX, minY, minZ);
+            Vector3 p100 = new Vector3(maxX, minY, minZ);
+            Vector3 p101 = new Vector3(maxX, minY, maxZ);
+            Vector3 p001 = new Vector3(minX, minY, maxZ);
+
+            Vector3 p010 = new Vector3(minX, maxY, minZ);
+            Vector3 p110 = new Vector3(maxX, maxY, minZ);
+            Vector3 p111 = new Vector3(maxX, maxY, maxZ);
+            Vector3 p011 = new Vector3(minX, maxY, maxZ);
+
+            // Top (+Y)
+            AddBoxQuad(verts, tris, p011, p111, p110, p010);
+            // Bottom (-Y)
+            AddBoxQuad(verts, tris, p000, p100, p101, p001);
+            // North (+Z)
+            AddBoxQuad(verts, tris, p101, p111, p011, p001);
+            // South (-Z)
+            AddBoxQuad(verts, tris, p000, p010, p110, p100);
+            // East (+X)
+            AddBoxQuad(verts, tris, p100, p110, p111, p101);
+            // West (-X)
+            AddBoxQuad(verts, tris, p001, p011, p010, p000);
+        }
+
+        private static void AddBoxQuad(
+            List<Vector3> verts,
+            List<int> tris,
+            Vector3 a,
+            Vector3 b,
+            Vector3 c,
+            Vector3 d)
+        {
+            int v = verts.Count;
+            verts.Add(a);
+            verts.Add(b);
+            verts.Add(c);
+            verts.Add(d);
+            tris.Add(v);
+            tris.Add(v + 1);
+            tris.Add(v + 2);
+            tris.Add(v);
+            tris.Add(v + 2);
+            tris.Add(v + 3);
         }
 
         private static void BuildSolidMesh(

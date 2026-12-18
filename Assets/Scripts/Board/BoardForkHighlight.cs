@@ -66,7 +66,7 @@ namespace ProjectArtOfAll.Board
                     continue;
                 }
 
-                Transform plate = plateTransforms[index];
+                Transform plate = plateTransforms[used];
                 Vector3 tileScale = tile.transform.lossyScale;
                 Vector3 tilePosition = tile.transform.position;
                 plate.position = new Vector3(
@@ -86,9 +86,17 @@ namespace ProjectArtOfAll.Board
                 Color color = colors != null && index < colors.Count
                     ? colors[index]
                     : Color.white;
-                plateColors[index] = color;
+                plateColors[used] = color;
                 plate.gameObject.SetActive(true);
                 used++;
+            }
+
+            for (int index = used; index < plateTransforms.Count; index++)
+            {
+                if (plateTransforms[index] != null)
+                {
+                    plateTransforms[index].gameObject.SetActive(false);
+                }
             }
 
             visibleCount = used;

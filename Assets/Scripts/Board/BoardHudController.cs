@@ -670,31 +670,45 @@ namespace ProjectArtOfAll.Board
 
         private void ApplyDeveloperMode()
         {
+            bool devToolsEnabled = GameSettings.DeveloperMode;
 #if UNITY_EDITOR
-            bool enabled = GameSettings.DeveloperMode;
-            EnsureDeveloperCodexButton();
-            EnsureDeveloperEventButton();
+            bool testUiEnabled = devToolsEnabled;
 #else
-            bool enabled = false;
+            bool testUiEnabled = false;
 #endif
+            // 编辑器与 build 包体共享同一位置的「图鉴」（拿牌）和「事件」（唤起事件）按钮。
+            if (devToolsEnabled || developerCodexButton != null)
+            {
+                EnsureDeveloperCodexButton();
+            }
+
+            if (devToolsEnabled || developerEventButton != null)
+            {
+                EnsureDeveloperEventButton();
+            }
+
             if (testUiButton != null)
             {
-                testUiButton.gameObject.SetActive(enabled);
+                testUiButton.gameObject.SetActive(testUiEnabled);
             }
 
             if (developerCodexButton != null)
             {
-                developerCodexButton.gameObject.SetActive(enabled);
+                developerCodexButton.gameObject.SetActive(devToolsEnabled);
             }
 
             if (developerEventButton != null)
             {
-                developerEventButton.gameObject.SetActive(enabled);
+                developerEventButton.gameObject.SetActive(devToolsEnabled);
             }
 
-            if (!enabled)
+            if (!testUiEnabled)
             {
                 SetTestUiVisible(false);
+            }
+
+            if (!devToolsEnabled)
+            {
                 developerCodex?.Hide();
                 developerEventPicker?.Hide();
             }
@@ -1452,6 +1466,7 @@ namespace ProjectArtOfAll.Board
 
             forkArrowsVisible = true;
             activeForkChoices = choices;
+            hasForkCameraSnapshot = false;
             forkSelectionHandler = onSelected;
 
             forkArrowLayer.gameObject.SetActive(true);
@@ -1608,21 +1623,59 @@ namespace ProjectArtOfAll.Board
             }
         }
 
+        private Canvas cachedForkArrowCanvas;
+        private RectTransform[] cachedForkArrowRects;
+        private Camera cachedMainCamera;
+        private Matrix4x4 lastForkCameraVp;
+        private int lastForkChoicesVersion;
+        private bool hasForkCameraSnapshot;
+        private RectTransform cachedTooltipCanvasRect;
+
         private void UpdateForkArrowPositions()
         {
             if (forkArrowLayer == null ||
                 forkArrowButtons == null ||
                 activeForkChoices == null)
             {
+                hasForkCameraSnapshot = false;
                 return;
             }
 
-            Canvas canvas = forkArrowLayer.GetComponentInParent<Canvas>();
-            Camera uiCamera = canvas != null &&
-                canvas.renderMode != RenderMode.ScreenSpaceOverlay
-                    ? canvas.worldCamera
+            if (cachedForkArrowCanvas == null)
+            {
+                cachedForkArrowCanvas = forkArrowLayer.GetComponentInParent<Canvas>();
+            }
+
+            Camera uiCamera = cachedForkArrowCanvas != null &&
+                cachedForkArrowCanvas.renderMode != RenderMode.ScreenSpaceOverlay
+                    ? cachedForkArrowCanvas.worldCamera
                     : null;
-            Camera worldCamera = Camera.main;
+
+            if (cachedMainCamera == null || !cachedMainCamera.isActiveAndEnabled)
+            {
+                cachedMainCamera = Camera.main;
+            }
+
+            Camera worldCamera = cachedMainCamera;
+            if (worldCamera != null)
+            {
+                Matrix4x4 vp = worldCamera.projectionMatrix * worldCamera.worldToCameraMatrix;
+                if (hasForkCameraSnapshot &&
+                    lastForkChoicesVersion == activeForkChoices.Count &&
+                    vp == lastForkCameraVp)
+                {
+                    return;
+                }
+
+                lastForkCameraVp = vp;
+                lastForkChoicesVersion = activeForkChoices.Count;
+                hasForkCameraSnapshot = true;
+            }
+
+            if (cachedForkArrowRects == null || cachedForkArrowRects.Length != forkArrowButtons.Length)
+            {
+                cachedForkArrowRects = new RectTransform[forkArrowButtons.Length];
+            }
 
             for (int index = 0; index < forkArrowButtons.Length; index++)
             {
@@ -1662,8 +1715,17 @@ namespace ProjectArtOfAll.Board
                     continue;
                 }
 
-                RectTransform rect = button.GetComponent<RectTransform>();
-                rect.localPosition = new Vector3(localPoint.x, localPoint.y, 0f);
+                RectTransform rect = cachedForkArrowRects[index];
+                if (rect == null)
+                {
+                    rect = button.GetComponent<RectTransform>();
+                    cachedForkArrowRects[index] = rect;
+                }
+
+                if (rect != null)
+                {
+                    rect.localPosition = new Vector3(localPoint.x, localPoint.y, 0f);
+                }
 
                 if (forkArrowDirectionIcons != null &&
                     index < forkArrowDirectionIcons.Length &&
@@ -1733,6 +1795,7 @@ namespace ProjectArtOfAll.Board
         private void DeactivateForkUiImmediate()
         {
             activeForkChoices = null;
+            hasForkCameraSnapshot = false;
             if (forkArrowButtons != null)
             {
                 foreach (Button button in forkArrowButtons)
@@ -2610,11 +2673,13 @@ namespace ProjectArtOfAll.Board
                         {
                             onAccepted?.Invoke();
                         },
-                        () =>
-                        {
-                            ExitCombatCornerMode();
-                            onIgnored?.Invoke();
-                        },
+                        onIgnored != null
+                            ? (Action)(() =>
+                            {
+                                ExitCombatCornerMode();
+                                onIgnored();
+                            })
+                            : null,
                         ignoreLabel,
                         subtitle,
                         onCountdownStart: () =>
@@ -2790,6 +2855,17 @@ namespace ProjectArtOfAll.Board
             modalDimOverlay.SetActive(false);
         }
 
+        private bool HasAnyActiveModalOverlay()
+        {
+            return IsOverlayActive(encounterOverlay) ||
+                   (homeStopView != null && IsOverlayActive(homeStopView.Overlay)) ||
+                   (normaChoiceView != null && IsOverlayActive(normaChoiceView.Overlay)) ||
+                   (rewardView != null && IsOverlayActive(rewardView.Overlay)) ||
+                   (shopView != null && IsOverlayActive(shopView.Overlay)) ||
+                   (eventView != null && IsOverlayActive(eventView.Overlay)) ||
+                   (combatResultView != null && IsOverlayActive(combatResultView.Overlay));
+        }
+
         private void SyncActiveModalLayering()
         {
             if (!Application.isPlaying || modalDimOverlay == null || !modalDimOverlay.activeSelf)
@@ -2797,14 +2873,7 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
-            bool anyActive = false;
-            foreach (GameObject _ in ActiveModalOverlays())
-            {
-                anyActive = true;
-                break;
-            }
-
-            if (!anyActive)
+            if (!HasAnyActiveModalOverlay())
             {
                 RefreshModalLayering();
                 return;
@@ -2812,8 +2881,12 @@ namespace ProjectArtOfAll.Board
 
             if (cardTooltip != null && cardTooltip.gameObject.activeSelf)
             {
-                RectTransform tooltipCanvas = CardTooltipHost.CanvasRect(transform);
-                Transform targetParent = tooltipCanvas != null ? (Transform)tooltipCanvas : transform;
+                if (cachedTooltipCanvasRect == null)
+                {
+                    cachedTooltipCanvasRect = CardTooltipHost.CanvasRect(transform);
+                }
+
+                Transform targetParent = cachedTooltipCanvasRect != null ? (Transform)cachedTooltipCanvasRect : transform;
                 if (cardTooltip.transform.parent != targetParent)
                 {
                     cardTooltip.transform.SetParent(targetParent, false);
@@ -3293,9 +3366,12 @@ namespace ProjectArtOfAll.Board
 
             if (cachedState != null)
             {
+                MatchPlayerState localPlayer =
+                    boardGameplay != null ? boardGameplay.HumanPlayer : null;
+                MatchPlayerState shownPlayer = localPlayer ?? cachedState.CurrentPlayer;
                 ResolveTopLeftPlayerCard()?.Refresh(
-                    cachedState.CurrentPlayer,
-                    GetDisplayedWins(cachedState.CurrentPlayer));
+                    shownPlayer,
+                    GetDisplayedWins(shownPlayer));
             }
 
             RestoreNormalHudLayering();
@@ -3436,6 +3512,11 @@ namespace ProjectArtOfAll.Board
             }
         }
 
+        private RectTransform cachedSettingsButtonRect;
+        private RectTransform cachedPauseButtonRect;
+        private RectTransform cachedTileToggleButtonRect;
+        private RectTransform cachedDiceButtonRect;
+
         private void TickCombatCornerSlide()
         {
             if (!Application.isPlaying)
@@ -3444,7 +3525,8 @@ namespace ProjectArtOfAll.Board
             }
 
             float target = combatCornerActive ? 1f : 0f;
-            if (!combatCornerActive && combatCornerSlideT <= 0f)
+            if ((!combatCornerActive && combatCornerSlideT <= 0f) ||
+                (combatCornerActive && combatCornerSlideT >= 1f))
             {
                 return;
             }
@@ -3463,10 +3545,14 @@ namespace ProjectArtOfAll.Board
             float cornerY = Mathf.Lerp(-TopRightMargin, TopRightHiddenY, eased);
             if (globalSettingsButton != null)
             {
-                RectTransform settingsRect = globalSettingsButton.GetComponent<RectTransform>();
-                if (settingsRect != null)
+                if (cachedSettingsButtonRect == null)
                 {
-                    settingsRect.anchoredPosition = new Vector2(
+                    cachedSettingsButtonRect = globalSettingsButton.GetComponent<RectTransform>();
+                }
+
+                if (cachedSettingsButtonRect != null)
+                {
+                    cachedSettingsButtonRect.anchoredPosition = new Vector2(
                         -TopRightMargin,
                         cornerY);
                 }
@@ -3474,10 +3560,14 @@ namespace ProjectArtOfAll.Board
 
             if (globalPauseButton != null)
             {
-                RectTransform pauseRect = globalPauseButton.GetComponent<RectTransform>();
-                if (pauseRect != null)
+                if (cachedPauseButtonRect == null)
                 {
-                    pauseRect.anchoredPosition = new Vector2(
+                    cachedPauseButtonRect = globalPauseButton.GetComponent<RectTransform>();
+                }
+
+                if (cachedPauseButtonRect != null)
+                {
+                    cachedPauseButtonRect.anchoredPosition = new Vector2(
                         -(TopRightMargin + TopRightButtonSize + TopRightButtonGap),
                         cornerY);
                 }
@@ -3485,10 +3575,14 @@ namespace ProjectArtOfAll.Board
 
             if (tileIconToggleButton != null)
             {
-                RectTransform toggleRect = tileIconToggleButton.GetComponent<RectTransform>();
-                if (toggleRect != null)
+                if (cachedTileToggleButtonRect == null)
                 {
-                    toggleRect.anchoredPosition = new Vector2(
+                    cachedTileToggleButtonRect = tileIconToggleButton.GetComponent<RectTransform>();
+                }
+
+                if (cachedTileToggleButtonRect != null)
+                {
+                    cachedTileToggleButtonRect.anchoredPosition = new Vector2(
                         -(TopRightMargin + (TopRightButtonSize + TopRightButtonGap) * 2f),
                         cornerY);
                 }
@@ -3496,10 +3590,14 @@ namespace ProjectArtOfAll.Board
 
             if (diceButton != null)
             {
-                RectTransform diceRect = diceButton.GetComponent<RectTransform>();
-                if (diceRect != null)
+                if (cachedDiceButtonRect == null)
                 {
-                    diceRect.anchoredPosition = new Vector2(
+                    cachedDiceButtonRect = diceButton.GetComponent<RectTransform>();
+                }
+
+                if (cachedDiceButtonRect != null)
+                {
+                    cachedDiceButtonRect.anchoredPosition = new Vector2(
                         -24f,
                         Mathf.Lerp(24f, DiceHiddenY, eased));
                 }
@@ -3517,6 +3615,11 @@ namespace ProjectArtOfAll.Board
             float target = avgActive ? 1f : 0f;
 
             if (!avgActive && avgHudTransitionT <= 0f && !avgHudSnapshotTaken)
+            {
+                return;
+            }
+
+            if (avgActive && avgHudSnapshotTaken && avgHudTransitionT >= 1f)
             {
                 return;
             }
@@ -4164,6 +4267,22 @@ namespace ProjectArtOfAll.Board
 
             warpFadeGroup.alpha = 0f;
             warpFadeGroup.gameObject.SetActive(false);
+        }
+
+        public void HideWarpFadeImmediate()
+        {
+            if (warpFadeGroup == null)
+            {
+                return;
+            }
+
+            warpFadeGroup.alpha = 0f;
+            warpFadeGroup.gameObject.SetActive(false);
+        }
+
+        public void HideCombatCountdown()
+        {
+            combatIntroOverlay?.HideImmediate();
         }
 
         private void EnsureQuickPauseOverlay()
@@ -5314,6 +5433,9 @@ namespace ProjectArtOfAll.Board
                 shopView.Overlay.SetActive(false);
             }
 
+            shopBuyHandler = null;
+            shopRerollHandler = null;
+            shopLeaveHandler = null;
             CardTooltipHost.Hide();
             RefreshModalLayering();
         }

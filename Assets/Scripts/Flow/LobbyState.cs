@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using ProjectArtOfAll.Core.Match;
+using UnityEngine;
 
 namespace ProjectArtOfAll.Flow
 {
@@ -123,6 +124,13 @@ namespace ProjectArtOfAll.Flow
 
         /// <summary>Raised after any change, so the ready-room screen can repaint.</summary>
         public static event Action Changed;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            seats = null;
+            Changed = null;
+        }
 
         public static IReadOnlyList<LobbySeat> Seats
         {

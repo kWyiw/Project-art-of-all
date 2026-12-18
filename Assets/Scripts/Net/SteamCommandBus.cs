@@ -80,6 +80,7 @@ namespace ProjectArtOfAll.Net
                     immediateEndgameBossOnFirstLevelSix: true,
                     characterIds: characterIds);
                 lobbyService.SeatReconnectedInMatch += OnSeatReconnected;
+                lobbyService.SeatDisconnectedInMatch += OnSeatDisconnected;
             }
         }
 
@@ -341,6 +342,13 @@ namespace ProjectArtOfAll.Net
             }
             catch (Exception ex)
             {
+                // 战前准备期临界点晚到的 Ready 命令属于良性竞态，静默忽略以免客户端误清移动/提交锁。
+                if (command is CombatPrepReadyCommand &&
+                    hostAuthMatch.State.Phase != MatchPhase.AwaitCombatPrep)
+                {
+                    return;
+                }
+
                 if (isLocalSender)
                 {
                     CommandRejected?.Invoke(ex.Message);
@@ -512,6 +520,21 @@ namespace ProjectArtOfAll.Net
             SendSnapshotToMember(memberId);
         }
 
+        private void OnSeatDisconnected(int seatIndex)
+        {
+            if (!presentationLocked || !presentationExpectedAckSeats.Remove(seatIndex))
+            {
+                return;
+            }
+
+            presentationAckSeats.Remove(seatIndex);
+            if (presentationExpectedAckSeats.Count == 0 ||
+                presentationExpectedAckSeats.IsSubsetOf(presentationAckSeats))
+            {
+                ReleasePresentationLock();
+            }
+        }
+
         private void SendSnapshotToMember(CSteamID target)
         {
             if (!IsHost || hostAuthMatch == null || !target.IsValid())
@@ -576,6 +599,7 @@ namespace ProjectArtOfAll.Net
             if (IsHost && lobbyService != null)
             {
                 lobbyService.SeatReconnectedInMatch -= OnSeatReconnected;
+                lobbyService.SeatDisconnectedInMatch -= OnSeatDisconnected;
             }
 
             committedQueue.Clear();

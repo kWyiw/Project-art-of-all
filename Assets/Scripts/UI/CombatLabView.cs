@@ -886,32 +886,16 @@ namespace ProjectArtOfAll.UI
             HideGhost();
             dragCard = card;
 
-            RectTransform ghost = CreateRect("DragGhost", root);
-            ghost.anchorMin = new Vector2(0.5f, 0.5f);
-            ghost.anchorMax = new Vector2(0.5f, 0.5f);
-            ghost.pivot = new Vector2(0.5f, 0.5f);
-            ghost.sizeDelta = new Vector2(WidthOf(card), CardHeight);
-
-            Image image = ghost.gameObject.AddComponent<Image>();
-            image.color = leftTint ? LeftTint : RightTint;
-            image.raycastTarget = false;
-
-            CanvasGroup group = ghost.gameObject.AddComponent<CanvasGroup>();
-            group.blocksRaycasts = false;
-            group.interactable = false;
-            group.alpha = 0.94f;
-
-            CardRowRenderer.AddFramedBorder(
-                ghost, CardRowRenderer.FrameColor(card.SlotSize), 2f, 9f);
-            AddText(ghost, "Name", card.DisplayName, 10f, 8f, WidthOf(card) - 20f, 30f,
-                17, FontStyle.Bold, TextAnchor.MiddleLeft, TextColor);
-            AddText(ghost, "Meta", CardText.FaceMeta(card), 10f, 40f, WidthOf(card) - 20f, 42f,
-                12, FontStyle.Normal, TextAnchor.UpperLeft, MutedText);
-            AddText(ghost, "Slots", card.SlotSize + "c", 10f, 102f, 40f, 20f,
-                13, FontStyle.Bold, TextAnchor.MiddleLeft, CardRowRenderer.FrameColor(card.SlotSize));
-
-            ghost.SetAsLastSibling();
-            ghostObject = ghost.gameObject;
+            CardFaceOptions ghostOptions = CardFaceOptions.DefaultDragGhost(
+                "DragGhost",
+                WidthOf(card),
+                CardHeight,
+                leftTint ? LeftTint : RightTint,
+                TextColor,
+                0.94f);
+            CardFaceParts face = CardFaceBuilder.Build(root, card, font, ghostOptions);
+            face.Rect.SetAsLastSibling();
+            ghostObject = face.Root;
         }
 
         private void MoveGhostTo(PointerEventData eventData)

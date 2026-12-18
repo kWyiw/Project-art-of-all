@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using ProjectArtOfAll.UI;
+using UnityEngine;
 using UnityEngine.SceneManagement;
 
 namespace ProjectArtOfAll.Flow
@@ -107,14 +108,10 @@ namespace ProjectArtOfAll.Flow
                 SelectedMapId = mapId;
             }
 
-            if (mode == GameMode.Normal)
+            LobbyState.Reset();
+            if (seats != null && seats.Count > 0)
             {
-                LobbyState.Reset();
                 LobbyState.RestoreSeats(seats);
-            }
-            else
-            {
-                LobbyState.Reset();
             }
         }
 
@@ -196,6 +193,16 @@ namespace ProjectArtOfAll.Flow
         }
 
         public static string CurrentModeLabel => ModeLabel(Mode);
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            IsOnlineMatch = false;
+            OnlineMatchSeed = 0;
+            OnlineStartingPlayer = 0;
+            Mode = GameMode.Normal;
+            ModeSelected = false;
+        }
 
         /// <summary>编辑器里直接开对局场景时也能有确定行为：默认正常模式。</summary>
         public static void Reset()

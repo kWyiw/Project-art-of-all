@@ -53,6 +53,7 @@ namespace ProjectArtOfAll.Flow
                     RenderSettings.ambientEquatorColor = new Color(0.36f, 0.38f, 0.40f, 1f);
                     RenderSettings.ambientGroundColor = new Color(0.20f, 0.19f, 0.17f, 1f);
                     RenderSettings.ambientIntensity = 1f;
+                    DynamicGI.UpdateEnvironment();
                 }
             }
         }

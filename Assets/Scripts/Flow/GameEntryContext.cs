@@ -18,6 +18,7 @@ namespace ProjectArtOfAll.Flow
             EntryAngleDegrees = normalized;
         }
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         public static void Reset()
         {
             EntryAngleDegrees = 90;

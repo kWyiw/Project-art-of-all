@@ -347,7 +347,10 @@ namespace ProjectArtOfAll.Board
                 return who + " 平局（" + result.EndSecond + " 秒）";
             }
 
-            return "玩家 " + (result.WinnerPlayerId + 1) + " 获胜（"
+            string winnerName = result.WinnerPlayerId >= 1000
+                ? defender
+                : "玩家 " + (result.WinnerPlayerId + 1);
+            return winnerName + " 获胜（"
                 + (result.WinnerPlayerId == combat.AttackerId ? "主动方赢" : "防守方赢")
                 + " · " + result.EndSecond + " 秒）";
         }

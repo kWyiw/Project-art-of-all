@@ -79,6 +79,7 @@ namespace ProjectArtOfAll.Core.Checks
                 CheckSevenNewTreasureCards();
                 CheckMatchSnapshotSaveAndRestore();
                 CheckMidTurnSnapshotRestore();
+                CheckBugfixRegressions();
                 Console.WriteLine("Game.Core checks passed.");
                 return 0;
             }
@@ -8058,6 +8059,135 @@ namespace ProjectArtOfAll.Core.Checks
             Assert(restoredRecall.State.RoundNumber == 2 &&
                    restoredRecall.State.Players[0].DeletedCardIdsThisRound.Count == 0,
                 "DeletedCardIdsThisRound must clear when advancing to the next round.");
+        }
+
+        private static void CheckBugfixRegressions()
+        {
+            // 1. 普通移动（DeferCombat = false）踩中带「私人领土」陷阱的怪物格只扣一次租金。
+            MapGraph trapGraph = MapGraph.Create(
+                new[]
+                {
+                    new MapNode(0, TileType.Home, 0, 1),
+                    new MapNode(1, TileType.Monster, -1, 2),
+                    new MapNode(2, TileType.Home, 1, 3),
+                    new MapNode(3, TileType.Warp, -1, 4),
+                    new MapNode(4, TileType.Home, 2, 5),
+                    new MapNode(5, TileType.Warp, -1, 6),
+                    new MapNode(6, TileType.Home, 3, 7),
+                    new MapNode(7, TileType.Neutral, -1, 0)
+                },
+                playerCount: 4);
+
+            MatchController monsterTrapMatch = new MatchController(trapGraph, 12345UL);
+            MatchPlayerState walker = monsterTrapMatch.State.CurrentPlayer;
+            walker.Shards = 10;
+            monsterTrapMatch.State.AddTrap(
+                1,
+                BoardTrapKind.PrivateTerritory,
+                ownerPlayerId: 1,
+                charges: 1,
+                amount: 3,
+                expiresAtRound: 5);
+            int trapTriggers = 0;
+            monsterTrapMatch.Events.Subscribe<BoardTrapTriggeredEvent>(0, _ => trapTriggers++);
+            monsterTrapMatch.Submit(new DebugRollCommand(walker.Id, 1));
+            monsterTrapMatch.Submit(new MoveCommand(walker.Id, deferCombat: false));
+            Assert(trapTriggers == 1,
+                $"PrivateTerritory on Monster tile must trigger exactly once (got {trapTriggers}).");
+
+            // 2. 传送格上触发 PvP 时，原传送格的到达陷阱仍须生效（且不重复）。
+            MatchController warpTrapMatch = new MatchController(trapGraph, 12346UL);
+            MatchPlayerState warpAttacker = warpTrapMatch.State.CurrentPlayer;
+            MatchPlayerState warpDefender = warpTrapMatch.State.Players[1];
+            warpAttacker.CurrentNode = 2;
+            warpDefender.CurrentNode = 3;
+            warpAttacker.Shards = 10;
+            warpTrapMatch.State.AddTrap(
+                3,
+                BoardTrapKind.PrivateTerritory,
+                ownerPlayerId: 2,
+                charges: 1,
+                amount: 2,
+                expiresAtRound: 5);
+            int warpTrapTriggers = 0;
+            warpTrapMatch.Events.Subscribe<BoardTrapTriggeredEvent>(0, e =>
+            {
+                if (e.NodeId == 3)
+                {
+                    warpTrapTriggers++;
+                }
+            });
+            warpTrapMatch.Submit(new DebugRollCommand(warpAttacker.Id, 1));
+            warpTrapMatch.Submit(new MoveCommand(
+                warpAttacker.Id,
+                targetNodeId: 3,
+                avoidEncounter: false,
+                deferCombat: false));
+            Assert(warpTrapTriggers == 1,
+                $"PrivateTerritory on Warp tile with PvP must trigger once (got {warpTrapTriggers}).");
+
+            // 3. 残缺快照（AwaitShop 但 Shop=null / AwaitCombatPrep 但 PendingCombat=null）恢复后不死锁。
+            MatchController shopRestoreBase = new MatchController(trapGraph, 12347UL);
+            MatchSnapshot brokenShop = shopRestoreBase.ExportSnapshot();
+            brokenShop.Phase = (int)MatchPhase.AwaitShop;
+            brokenShop.HasShop = false;
+            brokenShop.Shop = null;
+            MatchController repairedShop = MatchController.RestoreFromSnapshot(trapGraph, brokenShop);
+            Assert(repairedShop.State.Phase == MatchPhase.AwaitRoll,
+                $"Incomplete AwaitShop snapshot must recover to AwaitRoll (got {repairedShop.State.Phase}).");
+
+            MatchSnapshot brokenPrep = shopRestoreBase.ExportSnapshot();
+            brokenPrep.Phase = (int)MatchPhase.AwaitCombatPrep;
+            brokenPrep.HasPendingCombat = false;
+            brokenPrep.PendingCombat = null;
+            MatchController repairedPrep = MatchController.RestoreFromSnapshot(trapGraph, brokenPrep);
+            Assert(repairedPrep.State.Phase == MatchPhase.AwaitRoll,
+                $"Incomplete AwaitCombatPrep snapshot must recover to AwaitRoll (got {repairedPrep.State.Phase}).");
+
+            // 4. 开启 immediateEndgameBossOnFirstLevelSix 时，CpuMatchRunner 能处理 AwaitCombatPrep 不卡死。
+            MatchController bossCpuMatch = new MatchController(
+                trapGraph,
+                20261219UL,
+                startingPlayerId: 0,
+                immediateEndgameBossOnFirstLevelSix: true);
+            MatchPlayerState cpuHero = bossCpuMatch.State.Players[0];
+            cpuHero.Level = 5;
+            cpuHero.Norma = NormaType.Shard;
+            cpuHero.Shards = NormaRules.GetThreshold(5, NormaType.Shard);
+            cpuHero.CurrentNode = 7;
+            bossCpuMatch.Submit(new DebugRollCommand(cpuHero.Id, 1));
+            bossCpuMatch.Submit(new MoveCommand(cpuHero.Id, homeUpgradeChoice: HomeUpgradeChoice.SpendShards));
+            Assert(bossCpuMatch.State.Phase == MatchPhase.AwaitCombatPrep,
+                "Expected AwaitCombatPrep after immediate Lv.6 upgrade.");
+            CpuMatchRunner bossRunner = new CpuMatchRunner(bossCpuMatch, CpuDifficulty.Normal);
+            string cpuFailure;
+            Assert(bossRunner.Step(out cpuFailure),
+                "CpuMatchRunner must resolve AwaitCombatPrep: " + cpuFailure);
+
+            // 5. 多岔路地图 + 99 步调试掷骰下 MovementSolver 不爆炸卡死。
+            MapGraph forkGraph = MapGraph.Create(
+                new[]
+                {
+                    new MapNode(0, TileType.Home, 0, 1, 2),
+                    new MapNode(1, TileType.Neutral, -1, 3),
+                    new MapNode(2, TileType.Neutral, -1, 3),
+                    new MapNode(3, TileType.Home, 1, 4, 5),
+                    new MapNode(4, TileType.Neutral, -1, 6),
+                    new MapNode(5, TileType.Neutral, -1, 6),
+                    new MapNode(6, TileType.Home, 2, 7, 8),
+                    new MapNode(7, TileType.Neutral, -1, 0),
+                    new MapNode(8, TileType.Home, 3, 0)
+                },
+                playerCount: 4);
+            var largeCandidates = MovementSolver.FindStopCandidates(
+                forkGraph,
+                0,
+                0,
+                -1,
+                99,
+                new Dictionary<int, int> { { 0, 0 }, { 1, 3 }, { 2, 6 }, { 3, 7 } });
+            Assert(largeCandidates.Count > 0, "Large debug roll must still return stop candidates quickly.");
+            Console.WriteLine("[bugfix-regressions] traps, warp-pvp, snapshot-recovery, cpu-prep, 99-step ok");
         }
 
         private static void Assert(bool condition, string message)

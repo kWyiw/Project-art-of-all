@@ -242,9 +242,18 @@ namespace ProjectArtOfAll.View
                     forkZoomSmoothTime,
                     Mathf.Infinity,
                     Time.unscaledDeltaTime);
-                if (Mathf.Abs(boardCamera.orthographicSize - targetSize) <= 0.01f)
+                bool sizeSettled = Mathf.Abs(boardCamera.orthographicSize - targetSize) <= 0.01f;
+                bool focusSettled = !savedManualView ||
+                    (groundFocus - savedGroundFocus).sqrMagnitude <= 0.0004f;
+                if (sizeSettled && focusSettled)
                 {
                     boardCamera.orthographicSize = targetSize;
+                    if (savedManualView)
+                    {
+                        groundFocus = savedGroundFocus;
+                        ClampGroundFocus();
+                    }
+
                     restoringForkZoom = false;
                     forkZoomVelocity = 0f;
                     restoreFocusVelocity = Vector3.zero;
@@ -428,6 +437,8 @@ namespace ProjectArtOfAll.View
             {
                 isDragging = true;
                 manualView = true;
+                restoringForkZoom = false;
+                restoreFocusVelocity = Vector3.zero;
                 previousMousePosition = Input.mousePosition;
                 return;
             }
@@ -471,9 +482,10 @@ namespace ProjectArtOfAll.View
 
             if (hasScenePreviewOrthographicSize)
             {
-                fullMapOrthographicSize = Mathf.Max(
-                    minimumZoom,
-                    scenePreviewOrthographicSize);
+                float previewSize = Mathf.Max(minimumZoom, scenePreviewOrthographicSize);
+                fullMapOrthographicSize = hasMapBounds
+                    ? Mathf.Max(previewSize, CalculateFullMapOrthographicSize())
+                    : previewSize;
             }
             else if (!hasMapBounds)
             {

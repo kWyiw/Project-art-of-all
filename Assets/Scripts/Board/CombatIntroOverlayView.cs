@@ -182,11 +182,14 @@ namespace ProjectArtOfAll.Board
             pendingRightPlayerId = defender.Id;
             pendingRightLabel = $"玩家 {defender.Id + 1}";
             pendingRightIsBoss = false;
+            pendingRightIsUnknown = false;
+            pendingAllowSkip = true;
 
             onPromptAccepted = onAccepted;
             onPromptIgnored = onIgnored;
             onCountdownStarted = onCountdownStart;
             onCountdownCompleted = null;
+            onCountdownSkipped = null;
 
             state = IntroState.Prompt;
             scrimElapsed = 0f;
@@ -577,8 +580,24 @@ namespace ProjectArtOfAll.Board
             }
         }
 
+        private bool portraitsSlideSettled;
+        private Image cachedCountdownProgressFillImage;
+        private int lastCountdownSec = -1;
+        private int lastCountdownCenti = -1;
+        private bool lastCountdownLocked;
+        private bool countdownVisualInitialized;
+
         private void TickPortraitsSlide(float dt)
         {
+            if (slideElapsed <= 0f)
+            {
+                portraitsSlideSettled = false;
+            }
+            else if (portraitsSlideSettled)
+            {
+                return;
+            }
+
             if (slideElapsed < PortraitSlideDuration)
             {
                 slideElapsed = Mathf.Min(PortraitSlideDuration, slideElapsed + dt);
@@ -598,6 +617,11 @@ namespace ProjectArtOfAll.Board
                 float startX = PortraitWidth * 0.5f + PortraitOffscreenPadding;
                 float endX = ComputeRightTargetX();
                 rightPortraitRoot.anchoredPosition = new Vector2(Mathf.Lerp(startX, endX, t), PortraitBottomOffset);
+            }
+
+            if (slideElapsed >= PortraitSlideDuration)
+            {
+                portraitsSlideSettled = true;
             }
         }
 
@@ -742,21 +766,22 @@ namespace ProjectArtOfAll.Board
             int sec = totalCentis / 100;
             int centi = totalCentis % 100;
             bool locked = remainingSeconds <= CardAdjustmentLockSeconds;
+            bool lockedChanged = !countdownVisualInitialized || locked != lastCountdownLocked;
 
             Color digitColor = locked ? CombatCrimson : InkBlack;
 
-            if (countdownSecondsText != null)
+            if (countdownSecondsText != null && (!countdownVisualInitialized || sec != lastCountdownSec || lockedChanged))
             {
                 countdownSecondsText.text = sec.ToString("D2");
                 countdownSecondsText.color = digitColor;
             }
 
-            if (countdownColonText != null)
+            if (countdownColonText != null && lockedChanged)
             {
                 countdownColonText.color = digitColor;
             }
 
-            if (countdownMillisText != null)
+            if (countdownMillisText != null && (!countdownVisualInitialized || centi != lastCountdownCenti || lockedChanged))
             {
                 countdownMillisText.text = centi.ToString("D2");
                 countdownMillisText.color = digitColor;
@@ -766,20 +791,29 @@ namespace ProjectArtOfAll.Board
             {
                 float ratio = Mathf.Clamp01(remainingSeconds / CountdownDuration);
                 countdownProgressFill.anchorMax = new Vector2(ratio, 1f);
-                Image fillImg = countdownProgressFill.GetComponent<Image>();
-                if (fillImg != null)
+                if (cachedCountdownProgressFillImage == null)
                 {
-                    fillImg.color = locked ? CombatCrimson : TacticalYellow;
+                    cachedCountdownProgressFillImage = countdownProgressFill.GetComponent<Image>();
+                }
+
+                if (cachedCountdownProgressFillImage != null && lockedChanged)
+                {
+                    cachedCountdownProgressFillImage.color = locked ? CombatCrimson : TacticalYellow;
                 }
             }
 
-            if (countdownHintText != null)
+            if (countdownHintText != null && lockedChanged)
             {
                 countdownHintText.text = locked
                     ? "最后 2 秒无法调整珍宝 · 战斗即将开始"
                     : "可调整珍宝 · 最后 2 秒锁定";
                 countdownHintText.color = locked ? CombatCrimson : MutedSlate;
             }
+
+            lastCountdownSec = sec;
+            lastCountdownCenti = centi;
+            lastCountdownLocked = locked;
+            countdownVisualInitialized = true;
         }
 
         private void HandleAcceptClicked()

@@ -288,6 +288,12 @@ namespace ProjectArtOfAll.Board
                     commandBus.SnapshotSyncReceived += OnSnapshotSyncReceived;
                     SteamLobbyService.Instance.SeatDisconnectedInMatch += OnOnlineSeatDisconnected;
                     SteamLobbyService.Instance.SeatReconnectedInMatch += OnOnlineSeatReconnected;
+                    SteamLobbyService.Instance.HostLeftInMatch += OnOnlineHostLeft;
+                    if (!commandBus.IsHost)
+                    {
+                        // 客机刚挂载 SteamCommandBus 时主动请求一次快照，防止重连期间房主推送的快照丢失。
+                        commandBus.RequestSnapshotSync();
+                    }
                 }
                 else
                 {
@@ -520,6 +526,15 @@ namespace ProjectArtOfAll.Board
                 standees.Add(new StandeeIntroTarget(token, restPosition, enabledRenderers));
             }
 
+            activeOpeningState = new OpeningAnimationState(
+                outerBorder,
+                outerBorderRest,
+                boardRoot,
+                boardRootRest,
+                centerDisc,
+                centerDiscRest,
+                standees);
+
             playingOpeningAnimation = true;
             isMoving = true;
             cameraController?.SetFollowTarget(null);
@@ -538,6 +553,76 @@ namespace ProjectArtOfAll.Board
                 centerDiscDropOffset,
                 standees));
             return true;
+        }
+
+        private sealed class OpeningAnimationState
+        {
+            public OpeningAnimationState(
+                Transform outerBorder,
+                Vector3 outerBorderRest,
+                Transform boardRoot,
+                Vector3 boardRootRest,
+                Transform centerDisc,
+                Vector3 centerDiscRest,
+                List<StandeeIntroTarget> standees)
+            {
+                OuterBorder = outerBorder;
+                OuterBorderRest = outerBorderRest;
+                BoardRoot = boardRoot;
+                BoardRootRest = boardRootRest;
+                CenterDisc = centerDisc;
+                CenterDiscRest = centerDiscRest;
+                Standees = standees;
+            }
+
+            public Transform OuterBorder { get; }
+            public Vector3 OuterBorderRest { get; }
+            public Transform BoardRoot { get; }
+            public Vector3 BoardRootRest { get; }
+            public Transform CenterDisc { get; }
+            public Vector3 CenterDiscRest { get; }
+            public List<StandeeIntroTarget> Standees { get; }
+        }
+
+        private OpeningAnimationState activeOpeningState;
+
+        private void AbortAndRestoreOpeningAnimation()
+        {
+            if (activeOpeningState != null)
+            {
+                if (activeOpeningState.OuterBorder != null)
+                {
+                    activeOpeningState.OuterBorder.localPosition = activeOpeningState.OuterBorderRest;
+                }
+
+                if (activeOpeningState.BoardRoot != null)
+                {
+                    activeOpeningState.BoardRoot.localPosition = activeOpeningState.BoardRootRest;
+                }
+
+                if (activeOpeningState.CenterDisc != null)
+                {
+                    activeOpeningState.CenterDisc.localPosition = activeOpeningState.CenterDiscRest;
+                }
+
+                List<StandeeIntroTarget> standees = activeOpeningState.Standees;
+                if (standees != null)
+                {
+                    for (int index = 0; index < standees.Count; index++)
+                    {
+                        StandeeIntroTarget entry = standees[index];
+                        SetStandeeRenderersEnabled(entry.Renderers, true);
+                        if (entry.Token != null)
+                        {
+                            entry.Token.transform.position = entry.RestPosition;
+                        }
+                    }
+                }
+
+                activeOpeningState = null;
+            }
+
+            playingOpeningAnimation = false;
         }
 
         private Vector3 ResolveCenterDiscRestLocalPosition(
@@ -780,6 +865,7 @@ namespace ProjectArtOfAll.Board
                 }
             }
 
+            activeOpeningState = null;
             playingOpeningAnimation = false;
             isMoving = false;
             ActivateCurrentPlayer();
@@ -1660,7 +1746,8 @@ namespace ProjectArtOfAll.Board
                             }
                             UpdateHudStatus("停下开战  ·  玩家 " + (defender.Id + 1).ToString());
                         }
-                        else if (!canStopAtHome || movingPlayer.Level >= 6)
+                        else if ((!canStopAtHome || movingPlayer.Level >= 6) &&
+                                 !match.CanVoluntarilyStopAt(movingPlayer, currentNode, match.State.LastRoll))
                         {
                             continue;
                         }
@@ -2098,7 +2185,60 @@ namespace ProjectArtOfAll.Board
                     }
                 }
 
+                PlayerTeleportedEvent postCombatTeleport = combatEvents
+                    .OfType<PlayerTeleportedEvent>()
+                    .LastOrDefault(e => e.PlayerId == playerId);
+                if (postCombatTeleport != null)
+                {
+                    yield return PlayPostCombatWarpTransition(postCombatTeleport, movingPlayer);
+                }
+
                 ResetDeferredEventPump();
+            }
+        }
+
+        private PlayerTeleportedEvent onlinePendingCombatTeleport;
+
+        private IEnumerator PlayPostCombatWarpTransition(
+            PlayerTeleportedEvent teleport,
+            MatchPlayerState movingPlayer)
+        {
+            if (teleport == null || movingPlayer == null)
+            {
+                yield break;
+            }
+
+            UpdateHudStatus(string.Concat(
+                "传送 ",
+                NodeLabel(teleport.FromNodeId),
+                " → ",
+                NodeLabel(teleport.ToNodeId)));
+
+            if (hud != null)
+            {
+                yield return hud.FadeOutForWarp(1f);
+            }
+            else
+            {
+                yield return new WaitForSeconds(1f);
+            }
+
+            if (tokensByPlayer.TryGetValue(movingPlayer.Id, out BoardPlayerToken token) && token != null)
+            {
+                Vector2Int warpCell = UnityMapGraphFactory.CellFromNodeId(teleport.ToNodeId);
+                token.SetBoardCell(warpCell.x, warpCell.y);
+            }
+
+            SynchronizeTokensFromCore(true);
+            cameraController?.NotifyPlayerMoved();
+
+            if (hud != null)
+            {
+                yield return hud.FadeInFromWarp(1f);
+            }
+            else
+            {
+                yield return new WaitForSeconds(1f);
             }
         }
 
@@ -2924,6 +3064,7 @@ namespace ProjectArtOfAll.Board
                             .FirstOrDefault(nodeId => nodeId != player.CurrentNode);
                         if (isOnlineMatch)
                         {
+                            cpuActionInFlight = true;
                             commandBus.RequestCommand(new EventTeleportCommand(player.Id, targetNode));
                             return;
                         }
@@ -3414,6 +3555,7 @@ namespace ProjectArtOfAll.Board
             hud?.HideShop();
             hud?.HideEvent();
             ResolveDeferredCorePhase();
+            SynchronizeTokensFromCore(true);
             isMoving = false;
             automaticTurn = false;
             hud?.SetDiceInteractable(
@@ -4446,6 +4588,10 @@ namespace ProjectArtOfAll.Board
                     RequestOrSubmitCommand(new EquipCardCommand(actor.Id, decision.CardUid));
                     UpdateHudStatus();
                     break;
+                case CpuAction.ChooseEvent:
+                    RequestOrSubmitCommand(new EventChoiceCommand(actor.Id, decision.Index));
+                    UpdateHudStatus();
+                    break;
             }
         }
 
@@ -4559,6 +4705,7 @@ namespace ProjectArtOfAll.Board
             {
                 lobby.SeatDisconnectedInMatch -= OnOnlineSeatDisconnected;
                 lobby.SeatReconnectedInMatch -= OnOnlineSeatReconnected;
+                lobby.HostLeftInMatch -= OnOnlineHostLeft;
             }
         }
 
@@ -4961,14 +5108,41 @@ namespace ProjectArtOfAll.Board
                     List<GameEvent> moveEvents = match.Events.History.Skip(eventStart).ToList();
                     StartCoroutine(PresentCommittedMoveRoutine(moveCmd, moveEvents));
                     break;
-                case ResolvePendingCombatCommand _:
-                    MatchPlayerState combatAttacker = match.State.CurrentPlayer;
+                case ResolvePendingCombatCommand resolveCmd:
                     List<GameEvent> combatEvents = match.Events.History.Skip(eventStart).ToList();
+                    int attackerId = resolveCmd.PlayerId;
+                    CombatResolvedEvent firstResolved = combatEvents.OfType<CombatResolvedEvent>().FirstOrDefault();
+                    if (firstResolved != null && firstResolved.AttackerId >= 0 && firstResolved.AttackerId < match.State.Players.Count)
+                    {
+                        attackerId = firstResolved.AttackerId;
+                    }
+
+                    MatchPlayerState combatAttacker =
+                        attackerId >= 0 && attackerId < match.State.Players.Count
+                            ? match.State.Players[attackerId]
+                            : match.State.CurrentPlayer;
                     onlinePendingCombatSlices = DeferCombatSlices(combatEvents, eventStart, combatAttacker);
+                    onlinePendingCombatTeleport = combatEvents
+                        .OfType<PlayerTeleportedEvent>()
+                        .LastOrDefault(e => combatAttacker != null && e.PlayerId == combatAttacker.Id);
                     onlinePendingCombatCompleted = true;
                     onlineAwaitingCombatResolution = false;
                     hud?.RefreshCardBand(HumanPlayer);
                     UpdateHudStatus();
+                    break;
+                case ShopActionCommand shopCmd:
+                    hud?.RefreshCardBand(HumanPlayer);
+                    if (shopCmd.Action != ShopActionType.Leave &&
+                        match.State.Phase == MatchPhase.AwaitShop &&
+                        match.CurrentShop != null)
+                    {
+                        RefreshShopPanel();
+                        UpdateHudStatus();
+                    }
+                    else
+                    {
+                        FinishDeferredPhase(null);
+                    }
                     break;
                 case CombatPrepReadyCommand _:
                     UpdateHudStatus();
@@ -5234,6 +5408,7 @@ namespace ProjectArtOfAll.Board
 
                 onlinePendingCombatCompleted = false;
                 onlinePendingCombatSlices = null;
+                onlinePendingCombatTeleport = null;
                 onlineAwaitingCombatResolution = true;
 
                 bool localIsAttacker = IsLocalHumanSeat(movingPlayer);
@@ -5451,6 +5626,13 @@ namespace ProjectArtOfAll.Board
                     }
                 }
 
+                PlayerTeleportedEvent postCombatTeleport = onlinePendingCombatTeleport;
+                onlinePendingCombatTeleport = null;
+                if (postCombatTeleport != null)
+                {
+                    yield return PlayPostCombatWarpTransition(postCombatTeleport, movingPlayer);
+                }
+
                 ResetDeferredEventPump();
             }
 
@@ -5554,6 +5736,8 @@ namespace ProjectArtOfAll.Board
             }
 
             StopAllCoroutines();
+            bool interruptedOpening = playingOpeningAnimation || activeOpeningState != null;
+            AbortAndRestoreOpeningAnimation();
             onlineCombatLoopRunning = false;
             homeUpgradePromptRunning = false;
 
@@ -5588,6 +5772,8 @@ namespace ProjectArtOfAll.Board
             onlineAwaitingCombatResolution = false;
             onlinePendingCombatCompleted = false;
             onlinePendingCombatSlices = null;
+            onlinePendingCombatTeleport = null;
+            pendingOnlineCountdownDefenderId = -1;
             localPreAnimatedMovePlayerId = -1;
             deferVictoryOverlay = false;
             observedTurnNumber = match.State.TurnNumber;
@@ -5618,9 +5804,18 @@ namespace ProjectArtOfAll.Board
             hud?.HideNormaChoice();
             hud?.HideForkChoices();
             hud?.HideHomeStopPrompt();
+            hud?.HideCombatCountdown();
+            hud?.HideWarpFadeImmediate();
             hud?.HideEncounter();
             hud?.ExitCombatCornerMode();
             SynchronizeTokensFromCore(true);
+            if (interruptedOpening && centerIndicator != null && match != null)
+            {
+                centerIndicator.Reveal(
+                    match.State.RoundNumber,
+                    match.State.MonsterPhase,
+                    match.State.IsEndgameActive);
+            }
             hud?.RefreshCardBand(HumanPlayer);
             ActivateCurrentPlayer();
             ResumeOnlineStateAfterSnapshot();
@@ -5672,6 +5867,17 @@ namespace ProjectArtOfAll.Board
             onlinePresentationRunning = false;
             ResolveDeferredCorePhase();
             ActivateCurrentPlayer();
+        }
+
+        private void OnOnlineHostLeft()
+        {
+            if (!isOnlineMatch)
+            {
+                return;
+            }
+
+            UpdateHudStatus("房主已离开，正在返回主菜单...");
+            GameSession.BackToMenu();
         }
 
         private void OnOnlineSeatDisconnected(int seatIndex)

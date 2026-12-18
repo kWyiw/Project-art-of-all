@@ -677,9 +677,24 @@ namespace ProjectArtOfAll.Board
             SyncTransformToCamera();
         }
 
+        private Camera cachedFallbackCamera;
+        private Vector3 lastSyncedCameraForward;
+        private Vector3 lastSyncedAnchorWorld;
+        private bool hasSyncedTransform;
+
         private void SyncTransformToCamera()
         {
-            Camera cam = targetCamera != null ? targetCamera : Camera.main;
+            Camera cam = targetCamera;
+            if (cam == null)
+            {
+                if (cachedFallbackCamera == null || !cachedFallbackCamera.isActiveAndEnabled)
+                {
+                    cachedFallbackCamera = Camera.main;
+                }
+
+                cam = cachedFallbackCamera;
+            }
+
             if (cam == null)
             {
                 return;
@@ -690,7 +705,19 @@ namespace ProjectArtOfAll.Board
                 worldCanvas.worldCamera = cam;
             }
 
-            Vector3 flatForward = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up);
+            Vector3 camForward = cam.transform.forward;
+            if (hasSyncedTransform &&
+                (camForward - lastSyncedCameraForward).sqrMagnitude <= 0.000001f &&
+                (anchorWorld - lastSyncedAnchorWorld).sqrMagnitude <= 0.000001f)
+            {
+                return;
+            }
+
+            lastSyncedCameraForward = camForward;
+            lastSyncedAnchorWorld = anchorWorld;
+            hasSyncedTransform = true;
+
+            Vector3 flatForward = Vector3.ProjectOnPlane(camForward, Vector3.up);
             if (flatForward.sqrMagnitude < 0.0001f)
             {
                 flatForward = Vector3.ProjectOnPlane(cam.transform.up, Vector3.up);

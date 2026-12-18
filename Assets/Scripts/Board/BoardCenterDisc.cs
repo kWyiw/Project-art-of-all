@@ -139,7 +139,8 @@ namespace ProjectArtOfAll.Board
                 Material material = Resources.Load<Material>(MaterialResourcePath);
                 if (material == null)
                 {
-                    Shader shader = Shader.Find("Standard");
+                    Shader shader = Shader.Find("Universal Render Pipeline/Lit")
+                        ?? Shader.Find("Standard");
                     if (shader != null)
                     {
                         material = new Material(shader)

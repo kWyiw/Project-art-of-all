@@ -192,6 +192,24 @@ namespace ProjectArtOfAll.Board
         [SerializeField] private Text bodyLabel;
         [SerializeField] private CanvasGroup group;
         private BoardGameplayController gameplay;
+        private static readonly RaycastHit[] RaycastBuffer = new RaycastHit[64];
+        private static readonly string[] HomePlayerTitles =
+        {
+            "家 · P1",
+            "家 · P2",
+            "家 · P3",
+            "家 · P4"
+        };
+
+        private readonly Dictionary<Collider, BoardTileView> tileByCollider =
+            new Dictionary<Collider, BoardTileView>(64);
+        private BoardGameplayController cachedTileSource;
+        private int cachedTileCount = -1;
+        private BoardTileView lastShownTile;
+        private bool lastIsEndgame;
+        private bool lastBossEncounter;
+        private Vector3 lastMousePosition = new Vector3(float.NaN, float.NaN, 0f);
+
         private Image tileSwatch;
         private Canvas parentCanvas;
         private bool styleApplied;
@@ -249,6 +267,9 @@ namespace ProjectArtOfAll.Board
         public void Bind(BoardGameplayController controller)
         {
             gameplay = controller;
+            cachedTileSource = null;
+            cachedTileCount = -1;
+            tileByCollider.Clear();
             ApplyArknightsStyle();
         }
 
@@ -444,89 +465,100 @@ namespace ProjectArtOfAll.Board
             Show(tile);
         }
 
-        /// <summary>检测视线最先命中的地块表面；仅当命中顶面时才显示介绍，悬停侧面不触发且不穿透。</summary>
+        private void EnsureTileColliderCache()
+        {
+            if (gameplay == null)
+            {
+                return;
+            }
+
+            IReadOnlyCollection<BoardTileView> tiles = gameplay.Tiles;
+            int count = tiles != null ? tiles.Count : 0;
+            if (cachedTileSource == gameplay &&
+                cachedTileCount == count &&
+                tileByCollider.Count > 0)
+            {
+                return;
+            }
+
+            tileByCollider.Clear();
+            cachedTileSource = gameplay;
+            cachedTileCount = count;
+            if (tiles == null)
+            {
+                return;
+            }
+
+            foreach (BoardTileView candidate in tiles)
+            {
+                if (candidate == null)
+                {
+                    continue;
+                }
+
+                Collider collider = candidate.GetComponent<Collider>();
+                if (collider != null)
+                {
+                    tileByCollider[collider] = candidate;
+                }
+            }
+        }
+
+        /// <summary>检测视线最先命中的地块表面；仅当命中顶面且未被立绘遮挡时才显示介绍，悬停侧面不触发且不穿透。</summary>
         private bool TryFindTileAt(Camera camera, out BoardTileView tile)
         {
             tile = null;
-            IReadOnlyCollection<BoardTileView> tiles = gameplay.Tiles;
-            if (tiles == null || tiles.Count == 0)
+            EnsureTileColliderCache();
+            if (tileByCollider.Count == 0)
             {
                 return false;
             }
 
             Ray ray = camera.ScreenPointToRay(Input.mousePosition);
-            float closestDistance = float.MaxValue;
-            bool closestOnTopFace = false;
-            foreach (BoardTileView candidate in tiles)
+            int hitCount = Physics.RaycastNonAlloc(ray, RaycastBuffer, RaycastMaxDistance);
+            if (hitCount <= 0)
             {
-                if (candidate == null || !candidate.gameObject.activeInHierarchy)
+                return false;
+            }
+
+            float closestTileDistance = float.MaxValue;
+            float closestStandeeDistance = float.MaxValue;
+            bool closestOnTopFace = false;
+
+            for (int index = 0; index < hitCount; index++)
+            {
+                RaycastHit hit = RaycastBuffer[index];
+                Collider hitCollider = hit.collider;
+                if (hitCollider == null)
                 {
                     continue;
                 }
 
-                float hitDistance;
-                bool hitTopFace;
-                Collider collider = candidate.GetComponent<Collider>();
-                if (collider != null && collider.enabled)
+                if (tileByCollider.TryGetValue(hitCollider, out BoardTileView candidate))
                 {
-                    if (!collider.Raycast(ray, out RaycastHit hit, RaycastMaxDistance))
+                    if (candidate != null &&
+                        candidate.gameObject.activeInHierarchy &&
+                        hit.distance < closestTileDistance)
                     {
-                        continue;
+                        closestTileDistance = hit.distance;
+                        tile = candidate;
+                        closestOnTopFace = Vector3.Dot(hit.normal, candidate.transform.up) > TopNormalThreshold;
                     }
-
-                    hitDistance = hit.distance;
-                    hitTopFace = Vector3.Dot(hit.normal, candidate.transform.up) > TopNormalThreshold;
                 }
-                else
+                else if (hit.distance < closestStandeeDistance &&
+                         hitCollider.GetComponentInParent<BoardPlayerToken>() != null)
                 {
-                    Renderer renderer = candidate.GetComponent<Renderer>();
-                    Bounds bounds = renderer != null
-                        ? renderer.bounds
-                        : new Bounds(candidate.transform.position, candidate.transform.lossyScale);
-                    if (!bounds.IntersectRay(ray, out hitDistance) || hitDistance < 0f)
-                    {
-                        continue;
-                    }
-
-                    hitTopFace = ray.GetPoint(hitDistance).y >= bounds.max.y - 0.02f;
-                }
-
-                if (hitDistance < closestDistance)
-                {
-                    closestDistance = hitDistance;
-                    tile = candidate;
-                    closestOnTopFace = hitTopFace;
+                    closestStandeeDistance = hit.distance;
                 }
             }
 
-            if (!closestOnTopFace || tile == null || IsOccludedByStandee(ray, closestDistance))
+            if (tile == null || !closestOnTopFace || closestStandeeDistance < closestTileDistance)
             {
                 tile = null;
                 return false;
             }
 
             return true;
-        }
-
-        private static bool IsOccludedByStandee(Ray ray, float maxDistance)
-        {
-            RaycastHit[] hits = Physics.RaycastAll(ray, maxDistance);
-            if (hits == null || hits.Length == 0)
-            {
-                return false;
-            }
-
-            for (int index = 0; index < hits.Length; index++)
-            {
-                Collider hitCollider = hits[index].collider;
-                if (hitCollider != null &&
-                    hitCollider.GetComponentInParent<BoardPlayerToken>() != null)
-                {
-                    return true;
-                }
-            }
-
-            return false;
         }
 
         private void Show(BoardTileView tile)
@@ -546,52 +578,74 @@ namespace ProjectArtOfAll.Board
                 !isEndgame &&
                 gameplay.CurrentMonsterPhase == MonsterPhase.Late &&
                 MatchState.IsMonsterTile(tile.TileType);
-            string title = isEndgame
-                ? "?"
-                : TitleOf(
-                    tile.TileType,
-                    tile.OwnerPlayerId,
-                    bossEncounter);
-            string body = isEndgame
-                ? "终局异变地块：踩上后将与「???」作战，最大战斗时长 40 秒。"
-                : BodyOf(tile.TileType, bossEncounter);
-            bool textChanged = false;
-            if (titleLabel.text != title)
-            {
-                titleLabel.text = title;
-                textChanged = true;
-            }
+            bool contentChanged =
+                !visible ||
+                tile != lastShownTile ||
+                isEndgame != lastIsEndgame ||
+                bossEncounter != lastBossEncounter;
 
-            if (bodyLabel != null && bodyLabel.text != body)
+            if (contentChanged)
             {
-                bodyLabel.text = body;
-                textChanged = true;
-            }
-
-            if (tileSwatch != null)
-            {
-                tileSwatch.color = isEndgame
-                    ? Color.white
-                    : SwatchColorOf(tile.TileType, bossEncounter);
-            }
-
-            if (textChanged || !visible)
-            {
-                ResizeToFit();
-            }
-
-            if (!visible)
-            {
-                if (group != null)
+                string title = isEndgame
+                    ? "?"
+                    : TitleOf(
+                        tile.TileType,
+                        tile.OwnerPlayerId,
+                        bossEncounter);
+                string body = isEndgame
+                    ? "终局异变地块：踩上后将与「???」作战，最大战斗时长 40 秒。"
+                    : BodyOf(tile.TileType, bossEncounter);
+                bool textChanged = false;
+                if (titleLabel.text != title)
                 {
-                    group.alpha = 1f;
+                    titleLabel.text = title;
+                    textChanged = true;
                 }
 
-                visible = true;
+                if (bodyLabel != null && bodyLabel.text != body)
+                {
+                    bodyLabel.text = body;
+                    textChanged = true;
+                }
+
+                if (tileSwatch != null)
+                {
+                    Color targetColor = isEndgame
+                        ? Color.white
+                        : SwatchColorOf(tile.TileType, bossEncounter);
+                    if (tileSwatch.color != targetColor)
+                    {
+                        tileSwatch.color = targetColor;
+                    }
+                }
+
+                if (textChanged || !visible)
+                {
+                    ResizeToFit();
+                }
+
+                if (!visible)
+                {
+                    if (group != null)
+                    {
+                        group.alpha = 1f;
+                    }
+
+                    visible = true;
+                }
+
+                root.SetAsLastSibling();
+                lastShownTile = tile;
+                lastIsEndgame = isEndgame;
+                lastBossEncounter = bossEncounter;
             }
 
-            root.SetAsLastSibling();
-            PlaceAt(Input.mousePosition);
+            Vector3 mousePos = Input.mousePosition;
+            if (contentChanged || (mousePos - lastMousePosition).sqrMagnitude > 0.01f)
+            {
+                lastMousePosition = mousePos;
+                PlaceAt(mousePos);
+            }
         }
 
         private void ResizeToFit()
@@ -704,6 +758,8 @@ namespace ProjectArtOfAll.Board
             }
 
             visible = false;
+            lastShownTile = null;
+            lastMousePosition = new Vector3(float.NaN, float.NaN, 0f);
         }
 
         public static string TitleOf(
@@ -719,6 +775,11 @@ namespace ProjectArtOfAll.Board
             switch (type)
             {
                 case TileType.Home:
+                    if (ownerPlayerId >= 0 && ownerPlayerId < HomePlayerTitles.Length)
+                    {
+                        return HomePlayerTitles[ownerPlayerId];
+                    }
+
                     return ownerPlayerId >= 0
                         ? "家 · P" + (ownerPlayerId + 1)
                         : "家";

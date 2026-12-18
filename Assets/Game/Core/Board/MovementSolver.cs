@@ -37,6 +37,8 @@ namespace ProjectArtOfAll.Core.Board
             Dictionary<int, List<int>> occupants = BuildOccupants(playerNodeIds);
             List<MovementCandidate> candidates = new List<MovementCandidate>();
             List<int> path = new List<int>();
+            HashSet<(int nodeId, int prevNodeId, int stepsLeft)> visitedLargeSearch =
+                remainingSteps > 12 ? new HashSet<(int, int, int)>() : null;
 
             Walk(
                 graph,
@@ -49,7 +51,8 @@ namespace ProjectArtOfAll.Core.Board
                 canStopAtEvent,
                 canStopAnywhere,
                 path,
-                candidates);
+                candidates,
+                visitedLargeSearch);
 
             return candidates
                 .OrderBy(candidate => candidate.Steps)
@@ -78,6 +81,7 @@ namespace ProjectArtOfAll.Core.Board
             graph.GetNode(startNodeId);
             List<IReadOnlyList<int>> paths = new List<IReadOnlyList<int>>();
             List<int> current = new List<int>();
+            int maxPaths = steps > 12 ? 4096 : int.MaxValue;
             WalkPaths(
                 graph,
                 startNodeId,
@@ -85,7 +89,8 @@ namespace ProjectArtOfAll.Core.Board
                 steps,
                 forcedFirstNodeId,
                 current,
-                paths);
+                paths,
+                maxPaths);
 
             return paths
                 .OrderBy(path => string.Join(",", path))
@@ -146,9 +151,16 @@ namespace ProjectArtOfAll.Core.Board
             bool canStopAtEvent,
             bool canStopAnywhere,
             List<int> path,
-            List<MovementCandidate> candidates)
+            List<MovementCandidate> candidates,
+            HashSet<(int nodeId, int prevNodeId, int stepsLeft)> visitedLargeSearch)
         {
             if (stepsLeft == 0)
+            {
+                return;
+            }
+
+            if (visitedLargeSearch != null &&
+                !visitedLargeSearch.Add((currentNodeId, previousNodeId, stepsLeft)))
             {
                 return;
             }
@@ -185,7 +197,8 @@ namespace ProjectArtOfAll.Core.Board
                     canStopAtEvent,
                     canStopAnywhere,
                     path,
-                    candidates);
+                    candidates,
+                    visitedLargeSearch);
 
                 path.RemoveAt(path.Count - 1);
             }
@@ -198,8 +211,14 @@ namespace ProjectArtOfAll.Core.Board
             int stepsLeft,
             int forcedFirstNodeId,
             List<int> currentPath,
-            List<IReadOnlyList<int>> paths)
+            List<IReadOnlyList<int>> paths,
+            int maxPaths)
         {
+            if (paths.Count >= maxPaths)
+            {
+                return;
+            }
+
             if (stepsLeft == 0)
             {
                 paths.Add(Array.AsReadOnly(currentPath.ToArray()));
@@ -213,6 +232,11 @@ namespace ProjectArtOfAll.Core.Board
                          forcedFirstNodeId,
                          currentPath.Count))
             {
+                if (paths.Count >= maxPaths)
+                {
+                    return;
+                }
+
                 currentPath.Add(next);
                 WalkPaths(
                     graph,
@@ -221,7 +245,8 @@ namespace ProjectArtOfAll.Core.Board
                     stepsLeft - 1,
                     forcedFirstNodeId,
                     currentPath,
-                    paths);
+                    paths,
+                    maxPaths);
                 currentPath.RemoveAt(currentPath.Count - 1);
             }
         }

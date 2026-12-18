@@ -210,7 +210,7 @@ namespace ProjectArtOfAll.Core.Match
         private CpuDecision PlanEquip(CpuObservation observation)
         {
             int remaining = observation.BattleCapacity - observation.BattleWidth;
-            if (observation.Level > 5 || remaining <= 0 || observation.Bag.Count == 0)
+            if (observation.Level > 6 || remaining <= 0 || observation.Bag.Count == 0)
             {
                 return null;
             }
@@ -438,7 +438,7 @@ namespace ProjectArtOfAll.Core.Match
                 return true;
             }
 
-            return observation.Level <= 5 &&
+            return observation.Level <= 6 &&
                    observation.BattleWidth + size <= observation.BattleCapacity;
         }
 

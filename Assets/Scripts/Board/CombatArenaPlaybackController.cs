@@ -165,9 +165,13 @@ namespace ProjectArtOfAll.Board
         {
             selfSide?.Strip?.ClearPopups();
             foeSide?.Strip?.ClearPopups();
+            cardBand?.ForceExitCombatImmediate();
+            enemyBand?.HideImmediate();
+            introOverlay?.HideImmediate();
             timeline.Clear();
             appliedResult = null;
             runningRoutine = null;
+            onFinished = null;
         }
 
         private IEnumerator RunRoutine(bool selfIsLeftInBattle)
@@ -235,8 +239,6 @@ namespace ProjectArtOfAll.Board
                     ? revivePauseStartTick - totalPausedTicks
                     : Math.Max(0, currentTick - totalPausedTicks);
 
-                RefreshStrip(selfSide);
-                RefreshStrip(foeSide);
                 introOverlay?.UpdateCombatStrip(
                     effectiveCombatTick / (float)TicksPerSecond,
                     totalDisplaySeconds,

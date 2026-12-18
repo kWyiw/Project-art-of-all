@@ -118,7 +118,7 @@ namespace ProjectArtOfAll.Board
             }
         }
 
-        /// <summary>画一张卡：尺寸边框 + 价值角标 + 名字/数值/效果。</summary>
+        /// <summary>画一张卡：统一走 <see cref="CardFaceBuilder"/>。</summary>
         public GameObject AddCard(
             RectTransform row,
             CardInstance card,
@@ -126,84 +126,20 @@ namespace ProjectArtOfAll.Board
             float width,
             string bonusBadge)
         {
-            GameObject widget = new GameObject(
-                "Card_" + card.Definition.Id,
-                typeof(RectTransform),
-                typeof(Image),
-                typeof(CanvasGroup));
-            RectTransform rect = widget.GetComponent<RectTransform>();
-            rect.SetParent(row, false);
-            rect.anchorMin = new Vector2(0f, 1f);
-            rect.anchorMax = new Vector2(0f, 1f);
-            rect.pivot = new Vector2(0f, 1f);
-            rect.sizeDelta = new Vector2(width, CardHeight);
+            Color plateColor = InBattle ? BattleColor : BagColor;
             // 和空槽位对齐：槽位画在 -TopInset，卡也画在 -TopInset，
             // 否则卡片会高出卡牌栏位一截。
-            rect.anchoredPosition = new Vector2(x, -TopInset);
-            Color plateColor = InBattle ? BattleColor : BagColor;
-            widget.GetComponent<Image>().color = plateColor;
-            CardArtLibrary.Attach(widget.transform, card.Definition, plateColor);
-
-            float thickness = Mathf.Max(2f, 2.2f * Scale);
-            AddFramedBorder(
-                widget.transform,
-                CardArtLibrary.ResolveFrameColor(card.Definition, FrameColor(card.Definition.SlotSize)),
-                thickness,
-                13f * Scale);
-            if (!string.IsNullOrEmpty(bonusBadge))
-            {
-                AddBonusBadge(widget.transform, width, bonusBadge);
-            }
-
-            int fontSize = Mathf.RoundToInt(12f * Mathf.Min(Scale, 1.25f));
-            bool multilineName = !string.IsNullOrEmpty(card.Definition.DisplayName) &&
-                                 card.Definition.DisplayName.IndexOf('\n') >= 0;
-            float nameHeight = multilineName ? (fontSize + 4f) * 2f + 2f : fontSize + 8f;
-            float metaOffsetY = multilineName ? (-11f - fontSize * 2f - 10f) : (-11f - fontSize - 12f);
-            Text name = BoardHudOverlayFactory.CreateText(
-                widget.transform,
-                "Name",
-                card.Definition.DisplayName,
-                font,
-                fontSize,
-                FontStyle.Bold,
-                new Vector2(9f, -11f),
-                new Vector2(width - 18f, nameHeight),
-                TextAnchor.UpperLeft);
-            name.color = TextColor;
-            name.lineSpacing = 1.05f;
-            name.resizeTextForBestFit = true;
-            name.resizeTextMinSize = 8;
-            name.resizeTextMaxSize = fontSize;
-
-            Text meta = BoardHudOverlayFactory.CreateText(
-                widget.transform,
-                "Meta",
-                CardText.FaceMeta(card.Definition),
-                font,
-                Mathf.Max(9, fontSize - 2),
-                FontStyle.Normal,
-                new Vector2(9f, metaOffsetY),
-                new Vector2(width - 18f, (fontSize + 4f) * 2.4f),
-                TextAnchor.UpperLeft);
-            meta.color = TextColor;
-            meta.lineSpacing = 1.2f;
-            meta.horizontalOverflow = HorizontalWrapMode.Wrap;
-            meta.verticalOverflow = VerticalWrapMode.Overflow;
-
-            // 卡面不写效果：完整效果只在悬停信息窗里显示（CardTooltip 用设计稿原文）。
-            BoardHudOverlayFactory.CreateText(
-                widget.transform,
-                "Body",
-                string.Empty,
-                font,
-                Mathf.Max(10, fontSize - 5),
-                FontStyle.Normal,
-                new Vector2(10f, -(8f + fontSize * 2f + 22f)),
-                new Vector2(width - 20f, CardHeight - fontSize * 2f - 46f),
-                TextAnchor.UpperLeft);
-
-            return widget;
+            CardFaceOptions options = CardFaceOptions.DefaultSlotCard(
+                "Card_" + card.Definition.Id,
+                width,
+                CardHeight,
+                new Vector2(x, -TopInset),
+                plateColor,
+                TextColor,
+                Scale);
+            options.BonusBadge = bonusBadge;
+            options.IncludeBodyPlaceholder = true;
+            return CardFaceBuilder.Build(row, card.Definition, font, options).Root;
         }
 
         /// <summary>尺寸决定边框颜色：1c 铜、2c 青钢、3c 金。</summary>

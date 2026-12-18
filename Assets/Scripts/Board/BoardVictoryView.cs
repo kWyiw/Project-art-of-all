@@ -616,6 +616,18 @@ namespace ProjectArtOfAll.Board
             }
 
             animElapsed += Time.unscaledDeltaTime;
+            float totalDuration = Mathf.Max(
+                BackdropFadeDuration,
+                Mathf.Max(
+                    0.04f + PanelPopDuration,
+                    Mathf.Max(0.12f + GoldRuleDuration, 0.18f + ContentFadeDuration)));
+            if (animElapsed >= totalDuration)
+            {
+                ApplyAnimation(totalDuration);
+                isShowing = false;
+                return;
+            }
+
             ApplyAnimation(animElapsed);
         }
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using UnityEngine;
 
 namespace ProjectArtOfAll.Flow
 {
@@ -88,7 +89,7 @@ namespace ProjectArtOfAll.Flow
                 "Map2",
                 "甜点回廊",
                 "手绘方格环带 · 36 格",
-                "照着草图逐格复刻：11 × 9 的方格上摆出一圈环带，四个角各有一个家，左右两条侧环由三格拐角接回主环，紫色传送门两两相对。",
+                "照着草图逐格复刻：11 × 9 的方格上摆出一圈环带，四个角各有一个家，左右两条侧环由三格拐角接回主环，紫色传送门随机互传。",
                 BoardMapKind.SweetRing,
                 36,
                 useCenterVisuals: true,
@@ -144,6 +145,12 @@ namespace ProjectArtOfAll.Flow
             }
 
             return null;
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            selectedId = ClassicId;
         }
 
         public static void Reset()

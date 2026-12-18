@@ -577,73 +577,22 @@ namespace ProjectArtOfAll.Board
             bool attachCooldownShade,
             CardText.CardModifierContext modifiers)
         {
-            GameObject widget = new GameObject(
+            CardFaceOptions faceOptions = CardFaceOptions.DefaultSlotCard(
                 "EnemyCard_" + card.Definition.Id,
-                typeof(RectTransform),
-                typeof(Image),
-                typeof(CanvasGroup));
-            RectTransform rect = widget.GetComponent<RectTransform>();
-            rect.SetParent(battleRow, false);
-            rect.anchorMin = new Vector2(0f, 1f);
-            rect.anchorMax = new Vector2(0f, 1f);
-            rect.pivot = new Vector2(0f, 1f);
-            rect.sizeDelta = new Vector2(width, RowHeight);
-            rect.anchoredPosition = new Vector2(x, 0f);
+                width,
+                RowHeight,
+                new Vector2(x, 0f),
+                BattlePlateColor,
+                TextColor,
+                1f);
+            faceOptions.BonusBadge = bonus;
+            faceOptions.AttachCooldownShade = attachCooldownShade;
 
-            Image plate = widget.GetComponent<Image>();
-            plate.color = BattlePlateColor;
-            plate.raycastTarget = true;
-            CardArtLibrary.Attach(widget.transform, card.Definition, BattlePlateColor);
-
-            RectTransform shadeRect = attachCooldownShade
-                ? CombatCardRuntime.AttachCooldownShade(widget.transform)
-                : null;
-
-            CardRowRenderer.AddFramedBorder(
-                widget.transform,
-                CardArtLibrary.ResolveFrameColor(card.Definition, FrameColor(card.Definition.SlotSize)),
-                2.2f,
-                13f);
-            if (!string.IsNullOrEmpty(bonus))
-            {
-                AddBonusBadge(widget.transform, width, bonus);
-            }
-
-            const int fontSize = 12;
-            bool multilineName = !string.IsNullOrEmpty(card.Definition.DisplayName) &&
-                                 card.Definition.DisplayName.IndexOf('\n') >= 0;
-            float nameHeight = multilineName ? (fontSize + 4f) * 2f + 2f : fontSize + 8f;
-            float metaOffsetY = multilineName ? (-11f - fontSize * 2f - 10f) : (-11f - fontSize - 12f);
-            Text name = BoardHudOverlayFactory.CreateText(
-                widget.transform,
-                "Name",
-                card.Definition.DisplayName,
-                font,
-                fontSize,
-                FontStyle.Bold,
-                new Vector2(9f, -11f),
-                new Vector2(width - 18f, nameHeight),
-                TextAnchor.UpperLeft);
-            name.color = TextColor;
-            name.lineSpacing = 1.05f;
-            name.resizeTextForBestFit = true;
-            name.resizeTextMinSize = 8;
-            name.resizeTextMaxSize = fontSize;
-
-            Text meta = BoardHudOverlayFactory.CreateText(
-                widget.transform,
-                "Meta",
-                CardText.FaceMeta(card.Definition),
-                font,
-                fontSize - 2,
-                FontStyle.Normal,
-                new Vector2(9f, metaOffsetY),
-                new Vector2(width - 18f, (fontSize + 4f) * 2.4f),
-                TextAnchor.UpperLeft);
-            meta.color = TextColor;
-            meta.lineSpacing = 1.2f;
-            meta.horizontalOverflow = HorizontalWrapMode.Wrap;
-            meta.verticalOverflow = VerticalWrapMode.Overflow;
+            CardFaceParts face = CardFaceBuilder.Build(battleRow, card.Definition, font, faceOptions);
+            GameObject widget = face.Root;
+            RectTransform rect = face.Rect;
+            Image plate = face.PlateImage;
+            RectTransform shadeRect = face.ShadeRect;
 
             RectTransform canvasRect = CardTooltipHost.CanvasRect(transform);
             if (canvasRect != null)
