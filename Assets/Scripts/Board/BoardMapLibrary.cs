@@ -161,6 +161,13 @@ namespace ProjectArtOfAll.Board
             }
 
             EnsureDefaults();
+            if (string.Equals(mapId, MapCatalog.SweetRingNewId, StringComparison.Ordinal))
+            {
+                return Registry.TryGetValue(MapCatalog.SweetRingId, out BoardMapDefinition alias)
+                    ? alias
+                    : null;
+            }
+
             return Registry.TryGetValue(mapId, out BoardMapDefinition definition)
                 ? definition
                 : null;

@@ -71,19 +71,10 @@ namespace ProjectArtOfAll.Flow
     {
         public const string ClassicId = "classic";
         public const string SweetRingId = "sweet-ring";
+        public const string SweetRingNewId = "sweet-ring-new";
 
         private static readonly List<BoardMapInfo> Maps = new List<BoardMapInfo>
         {
-            new BoardMapInfo(
-                ClassicId,
-                "Map1",
-                "经典广场",
-                "12 × 12 棋盘 · 68 格",
-                "四角各有一个家，8 个三岔口把棋盘切成环线；商店、奖励、怪物与传送门交错分布。",
-                BoardMapKind.Classic,
-                68,
-                useCenterVisuals: false,
-                playOpeningAnimation: false),
             new BoardMapInfo(
                 SweetRingId,
                 "Map2",
@@ -93,10 +84,20 @@ namespace ProjectArtOfAll.Flow
                 BoardMapKind.SweetRing,
                 36,
                 useCenterVisuals: true,
+                playOpeningAnimation: true),
+            new BoardMapInfo(
+                SweetRingNewId,
+                "map2new",
+                "甜点回廊 · 展台新版",
+                "极简美术馆展台 · 36 格",
+                "甜点回廊的极简美术馆展台视觉升级版：包含精密表盘白环、下沉建筑阶梯、展厅分缝外坪与动态光效。",
+                BoardMapKind.SweetRing,
+                36,
+                useCenterVisuals: true,
                 playOpeningAnimation: true)
         };
 
-        private static string selectedId = ClassicId;
+        private static string selectedId = SweetRingId;
 
         public static IReadOnlyList<BoardMapInfo> All => Maps;
 
@@ -150,12 +151,12 @@ namespace ProjectArtOfAll.Flow
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
         {
-            selectedId = ClassicId;
+            selectedId = SweetRingId;
         }
 
         public static void Reset()
         {
-            selectedId = ClassicId;
+            selectedId = SweetRingId;
         }
     }
 }

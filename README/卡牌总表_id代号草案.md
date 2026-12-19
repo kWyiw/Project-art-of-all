@@ -1,6 +1,6 @@
 # 卡牌总表（id 代号）
 
-> 依据 Alpha 0.0.5 实际生效代码（`CardDatabase.AllDefinitions`）导出，共 **154 张**：88 张基础牌 + 66 张升级牌。
+> 依据 Alpha 0.0.7 实际生效代码（`CardDatabase.AllDefinitions`）导出，共 **154 张**：88 张基础牌 + 66 张升级牌；88 张基础牌已在 `CardPresentationCatalog.asset` 中全部绑定实装卡图。
 > 名称采用游戏内实际显示名：读取 `CardPresentationCatalog.asset` 的覆写，未覆写的牌使用 `CardDefinition` 默认名；升级牌未单独覆写时显示为「基础实装名 + `+`」。
 > 代号规则：
 > - `idxxx`：玩家**可以获取**的卡牌，按实装顺序编号 `id001`–`id080`。

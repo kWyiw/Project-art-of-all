@@ -144,6 +144,10 @@ namespace ProjectArtOfAll.Board
         private MatchController match;
         private BoardForkHighlight forkHighlight;
         private BoardCenterIndicator centerIndicator;
+        private BoardCenterPhaseRing centerPhaseRing;
+        private BoardTurnHighlightRig turnHighlightRig;
+        private BoardWarpEffects warpEffects;
+        private BoardGalleryAtmosphereVfx atmosphereVfx;
         private readonly List<BoardTileView> forkTargetTiles =
             new List<BoardTileView>();
         private readonly List<Color> forkTargetColors = new List<Color>();
@@ -235,6 +239,10 @@ namespace ProjectArtOfAll.Board
                 ? UnityMapGraphFactory.BuildFromDefinition(bakedMapRules)
                 : UnityMapGraphFactory.Build(tilesByNode.Values);
             forkHighlight = BoardForkHighlight.Create(transform);
+            centerPhaseRing = GetComponentInChildren<BoardCenterPhaseRing>(true);
+            turnHighlightRig = GetComponentInChildren<BoardTurnHighlightRig>(true);
+            warpEffects = GetComponentInChildren<BoardWarpEffects>(true);
+            atmosphereVfx = GetComponentInChildren<BoardGalleryAtmosphereVfx>(true);
 
             bool isResumedMatch = false;
             isOnlineMatch = GameSession.IsOnlineMatch &&
@@ -371,6 +379,7 @@ namespace ProjectArtOfAll.Board
                     match.State.RoundNumber,
                     match.State.MonsterPhase,
                     match.State.IsEndgameActive);
+                SyncStagePhaseVfx(forcePulse: true);
             }
 
             ActivateCurrentPlayer();
@@ -395,6 +404,7 @@ namespace ProjectArtOfAll.Board
                 match.State.RoundNumber,
                 match.State.MonsterPhase,
                 match.State.IsEndgameActive);
+            SyncStagePhaseVfx(forcePulse: true);
         }
 
         private Transform ResolveOpeningBoardRoot()
@@ -537,6 +547,7 @@ namespace ProjectArtOfAll.Board
 
             playingOpeningAnimation = true;
             isMoving = true;
+            turnHighlightRig?.SetVisible(false);
             cameraController?.SetFollowTarget(null);
             hud?.SetDiceInteractable(false);
             hud?.ShowCards(HumanPlayer);
@@ -798,6 +809,7 @@ namespace ProjectArtOfAll.Board
                     match.State.RoundNumber,
                     match.State.MonsterPhase,
                     match.State.IsEndgameActive);
+                SyncStagePhaseVfx(forcePulse: true);
             }
 
             if (pauseBeforeStandees > 0f)
@@ -974,6 +986,35 @@ namespace ProjectArtOfAll.Board
 
                 cameraController.SetMapBounds(bounds, overviewFocus);
             }
+        }
+
+        private void SyncStagePhaseVfx(bool forcePulse = false)
+        {
+            if (match == null)
+            {
+                return;
+            }
+
+            centerPhaseRing?.SetState(
+                match.State.RoundNumber,
+                match.State.MonsterPhase,
+                match.State.IsEndgameActive,
+                forcePulse);
+            atmosphereVfx?.SetPhase(
+                match.State.MonsterPhase,
+                match.State.IsEndgameActive);
+        }
+
+        private void TriggerWarpBurstVfx(PlayerTeleportedEvent teleport)
+        {
+            if (warpEffects == null || teleport == null)
+            {
+                return;
+            }
+
+            tilesByNode.TryGetValue(teleport.FromNodeId, out BoardTileView fromTile);
+            tilesByNode.TryGetValue(teleport.ToNodeId, out BoardTileView toTile);
+            warpEffects.PlayWarpBurst(fromTile, toTile);
         }
 
         private void RefreshCenterRuntimeVisuals()
@@ -1954,6 +1995,7 @@ namespace ProjectArtOfAll.Board
                 .LastOrDefault();
             if (teleport != null)
             {
+                TriggerWarpBurstVfx(teleport);
                 // R-MOVE-006：只有移动结束后停在这格才传送；目标在其余传送格里随机。
                 UpdateHudStatus(string.Concat(
                     "传送 ",
@@ -2207,6 +2249,8 @@ namespace ProjectArtOfAll.Board
             {
                 yield break;
             }
+
+            TriggerWarpBurstVfx(teleport);
 
             UpdateHudStatus(string.Concat(
                 "传送 ",
@@ -3907,6 +3951,7 @@ namespace ProjectArtOfAll.Board
             if (match == null || match.IsFinished)
             {
                 hud?.SetDiceInteractable(false);
+                turnHighlightRig?.SetVisible(false);
                 return;
             }
 
@@ -3914,6 +3959,7 @@ namespace ProjectArtOfAll.Board
                 match.State.RoundNumber,
                 match.State.MonsterPhase,
                 match.State.IsEndgameActive);
+            SyncStagePhaseVfx();
 
             MatchPlayerState actor = match.State.CurrentPlayer;
             if (humanSeat < 0)
@@ -3928,6 +3974,8 @@ namespace ProjectArtOfAll.Board
             {
                 return;
             }
+
+            turnHighlightRig?.SetActiveToken(activeToken, actor.Id, !playingOpeningAnimation);
 
             cameraController?.SetFollowTarget(
                 cameraFollowEnabled ? activeToken.transform : null);
@@ -4607,6 +4655,7 @@ namespace ProjectArtOfAll.Board
                 match.State.RoundNumber,
                 match.State.MonsterPhase,
                 match.State.IsEndgameActive);
+            SyncStagePhaseVfx();
             if (hud == null)
             {
                 return;
@@ -5231,6 +5280,7 @@ namespace ProjectArtOfAll.Board
             int playerId = moveCmd.PlayerId;
             MatchPlayerState movingPlayer = match.State.Players[playerId];
             tokensByPlayer.TryGetValue(playerId, out activeToken);
+            turnHighlightRig?.SetActiveToken(activeToken, playerId, !playingOpeningAnimation);
             cameraController?.SetFollowTarget(
                 cameraFollowEnabled && activeToken != null ? activeToken.transform : null);
 
@@ -5266,6 +5316,7 @@ namespace ProjectArtOfAll.Board
                 .LastOrDefault();
             if (teleport != null)
             {
+                TriggerWarpBurstVfx(teleport);
                 UpdateHudStatus($"传送 {NodeLabel(teleport.FromNodeId)} → {NodeLabel(teleport.ToNodeId)}");
                 if (hud != null)
                 {

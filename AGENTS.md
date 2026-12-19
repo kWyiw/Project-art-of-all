@@ -4,8 +4,8 @@
 
 ## 0. 三十秒版本
 
-- 这是一个 **Unity 2022.3.62f2c1 + Built-in 管线** 的桌面游戏原型：外圈是「大富翁式」棋盘（掷骰、逆时针走、地块结算、商店/奖励/事件/陷阱），棋盘下面常驻一条**双栏卡槽带**（预备栏 + 装配栏，拖拽摆位），走到怪物格就进**自动战斗**（按冷却自动施放，战斗回放有血条与跳字）。
-- 玩法与数值的唯一权威是 **`README/` 下的分层规则书（00–06 层，见 `README/README.md`）** 和 **`卡牌设计稿/第一套卡牌.txt`、`第二套卡牌.txt`**。代码是文档的实现；改行为先改文档，再改代码。
+- 这是一个 **Unity 2022.3.62f2 + URP 14.0.12** 的 4 人桌面派对游戏原型：外圈是「大富翁式」棋盘（掷骰、逆时针走、地块结算、商店/奖励/事件/陷阱），棋盘下面常驻一条**双栏卡槽带**（预备栏 + 装配栏，拖拽摆位），走到怪物格或与他人停在同格时进入**自动战斗**（按冷却自动施放，战斗回放有血条与跳字），支持单机（1 人 + 3 CPU）与 Steam 好友联机。
+- 玩法、联机、渲染、UI 与 AVG 剧情的唯一权威是 **`README/` 下的分层规则书（00–08 层 + `AVG剧情系统.md`，见 `README/README.md`）**。代码是文档的最终事实来源；改行为同步改代码、测试与对应分层规则书。
 - 内核（`Assets/Game/Core/`）**不依赖 UnityEngine**（asmdef 里 `noEngineReferences: true`），可以用纯 `dotnet` 编译、跑测试、跑模拟。UI 与场景在 `Assets/Scripts/`。
 - 所有验证都能在命令行完成，见第 3 节。**没有跑过验证就不要说「改好了」。**
 
@@ -32,15 +32,18 @@ Assets/Game/Core/          内核（无 UnityEngine 依赖，唯一有 asmdef �
   Match/                   对局主控（MatchController）、玩家状态、CPU、事件格、陷阱、棋盘层经济
   Commands/ Events/ Rng/ Util/
 Assets/Scripts/            Unity 层
-  Board/                   棋盘视图与 HUD（BoardGameplayController 是局内总控）
-  UI/                      StartMenu / 战斗模拟页（CombatLabView）
-  Flow/ View/ Player/ Environment/
-Assets/Editor/             烘焙工具、预览脚本、回归探针
-Assets/Scenes/             StartMenu / Map1 / Map2 / MainGame / ready room
-Tests/Game.Core.Checks/    内核断言（`dotnet run`，3000+ 行，唯一的测试入口）
+  Board/                   棋盘视图、立牌/中心视觉与 HUD（BoardGameplayController 是局内总控）
+  UI/                      StartMenu / OnlineRoomOverlayView / 图鉴与战斗模拟 / 全局设置
+  Net/                     Steamworks.NET 好友大厅与 P2P 房主权威命令总线
+  AVG/                     独立过场与局内叠层双托管 AVG 剧情播放器
+  Flow/ View/ Player/ Environment/  流程状态、相机、实验性 ready room 环境脚本
+Assets/Editor/             烘焙工具、URP LookDev、立牌构建、预览脚本、回归探针、打包后处理
+Assets/Scenes/             StartMenu / Map1 / Map2 / avg player / ready room（实验性）
+Assets/Settings/           URP 14.0.12 Pipeline / Renderer(SSAO) / GlobalVolume
+Tests/Game.Core.Checks/    内核断言（`dotnet run`，62 项检查，唯一的测试入口）
 Tools/CompileChecks/       两个编译检查工程（第 3 节）
 Tools/MatchSim|BalanceSim/ 无头对局 / 数值模拟
-README/                    现行规则书 00–06 + 内容规则书（唯一权威；见 README/README.md）
+README/                    现行规则书 00–08 + AVG剧情系统 + 内容规则书（唯一权威；见 README/README.md）
 规则书/                    旧规则书（历史归档，见下；现行规则见 README/）
 卡牌设计稿/第一套卡牌.txt   第一套卡牌的权威文案与数值
 卡牌设计稿/第二套卡牌.txt   第二套卡牌的权威文案与数值
@@ -115,18 +118,16 @@ git -c http.schannelCheckRevoke=false -c http.sslVerify=false push origin main
 - **别用 `git commit -am`**（会把 Unity 改写的项目设置带进去，也不会带上新文件的 `.meta`）。
 - `_tmp/` 已忽略，日志与预览图不用提交。
 
-## 8. 当前状态（HEAD = `49aacf5`）
+## 8. 当前状态（Alpha 0.0.7，详见 `README/README.md`）
 
-已具备：棋盘与四家回合、逆行走向与力直格、自家停步选择、路过/停住他人都能选开战或避开、岔路高亮预测落点、商店/奖励/事件（探险委托 + 神秘饮料）/陷阱（铁丝网 + 路障）、51 张基础卡表 + 43 张融合升级、卡牌图鉴（尺寸/类型/获取方式筛选）、战斗模拟 94 张完整卡池、棋盘层成长、战斗回放血条与状态数字条、卡槽带拖拽与悬停窗、局内弹窗让位卡槽带、CPU 四家自动对局、无头模拟工具。
+已具备：URP 14.0.12 渲染与 4 个自定义 Shader、Map2 棋盘中心视觉与 5 角色亚克力立牌 + 点击浮窗、154 条卡牌定义（88 基础 + 66 升级，88 张基础牌已全绑实装卡图，统一 `CardFaceBuilder` 卡面）、9 个事件与事件图鉴、珍宝图鉴与内置战斗模拟、10 阶段机与 6 级 `???` 终局战、战斗 7 秒准备与双端跳过、Steam 好友联机（房主权威 + 回合表现屏障 + 中途快照恢复 + 断线 CPU 托管）、AVG 序幕播放器（`avg player` + `story0.asset`）、62 项内核回归检查与无头模拟工具。
 
-已知缺口 / 可继续做的：
+已知缺口 / 注意事项（完整清单见各分层规则书）：
 
-- 联机**完全没做**（方案已经讨论过：主机权威 + Relay 最省事；内核可脱离 Unity 跑服务端；`ComputeHash` 可做校验）。
-- 「牌组无人机」卡组一览浮窗没做（早期调研里的 ②，只有悬停卡局内已能用）。
-- 音量/设置、存档、结算画面等主菜单周边仍是原型。
-- `README.md` 是早期的 GBK 编码设计稿，**别用 UTF-8 直接读**（会乱码）；玩法以 `规则书/` 为准。
-- 设计稿里以「（」开头的整行是写给实现者的解释，`CardDesignText.Lines` 已把它们滤掉；核对表用的是 `RawLines`。
-- 陷阱数值（铁丝网 2/3 回合、路障 3/4 次）与神秘饮料的碎片价是实现里定的，设计稿没有，改之前先问。
+- 联机已知缺口详见 `README/07-联机与大厅层.md` §5（初始房主换位/换角 Bug、局内无房主迁移、联机固定 `Map2`、测试 AppId `480`、无公开房间列表等）。
+- `ready room` 场景与 `LobbyScreen` 为**实验性内容**（未进构建列表，无主菜单入口）。
+- `Map1` 内圈 24 格按现行转向规则不可达且缺左上玩家卡；新开发一律以 `Map2` 为基准。
+- 工程根目录早期 `README.md` 与 `规则书/` / `README/old/` 均为历史归档，**不要当作现行规则参考**。
 
 ## 9. 和这个仓库的主人怎么协作
 

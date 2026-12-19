@@ -34,8 +34,7 @@ namespace ProjectArtOfAll.Board
                     continue;
                 }
 
-                bool isMap2 = string.Equals(
-                    token.gameObject.scene.name,
+                bool isMap2 = token.gameObject.scene.name.StartsWith(
                     "Map2",
                     System.StringComparison.OrdinalIgnoreCase);
                 if (!isMap2 && playerId != 0)

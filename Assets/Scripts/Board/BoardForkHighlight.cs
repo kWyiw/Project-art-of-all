@@ -23,7 +23,12 @@ namespace ProjectArtOfAll.Board
         private readonly List<MeshRenderer> plateRenderers = new List<MeshRenderer>();
         private readonly List<Color> plateColors = new List<Color>();
 
+        private bool useGalleryReticle;
+        private Mesh reticleQuadMesh;
         private int visibleCount;
+
+        private static readonly int ColorId = Shader.PropertyToID("_Color");
+        private static readonly int OpacityId = Shader.PropertyToID("_Opacity");
 
         public int VisibleCount => visibleCount;
 
@@ -76,11 +81,14 @@ namespace ProjectArtOfAll.Board
                 plate.rotation = Quaternion.identity;
                 // 父节点可能整体旋转/缩放（生成地图的 FitScale），所以按父级 lossyScale
                 // 反算 localScale，薄片在世界里始终等于地块尺寸的固定倍数。
+                float scaleFactor = useGalleryReticle ? 1.08f : PlateOverhang;
                 plate.localScale = new Vector3(
-                    Mathf.Abs(tileScale.x) * PlateOverhang /
+                    Mathf.Abs(tileScale.x) * scaleFactor /
                     Mathf.Max(0.0001f, Mathf.Abs(parentScale.x)),
-                    PlateThickness / Mathf.Max(0.0001f, Mathf.Abs(parentScale.y)),
-                    Mathf.Abs(tileScale.z) * PlateOverhang /
+                    useGalleryReticle
+                        ? 1f / Mathf.Max(0.0001f, Mathf.Abs(parentScale.y))
+                        : PlateThickness / Mathf.Max(0.0001f, Mathf.Abs(parentScale.y)),
+                    Mathf.Abs(tileScale.z) * scaleFactor /
                     Mathf.Max(0.0001f, Mathf.Abs(parentScale.z)));
 
                 Color color = colors != null && index < colors.Count
@@ -118,20 +126,39 @@ namespace ProjectArtOfAll.Board
 
         private void BuildPlates()
         {
-            Shader shader = Shader.Find("Sprites/Default");
-            if (shader == null)
+            Shader galleryShader = Shader.Find("ProjectArtOfAll/GalleryTileOverlay");
+            bool hasGalleryStage = transform.parent != null &&
+                transform.parent.GetComponentInChildren<BoardGalleryOuterStage>(true) != null;
+            useGalleryReticle = hasGalleryStage && galleryShader != null;
+
+            Shader shader = useGalleryReticle
+                ? galleryShader
+                : (Shader.Find("Sprites/Default") ?? Shader.Find("Unlit/Color"));
+
+            if (useGalleryReticle)
             {
-                shader = Shader.Find("Unlit/Color");
+                reticleQuadMesh = BuildFlatQuadMesh();
             }
 
             for (int index = 0; index < MaxPlates; index++)
             {
-                GameObject plate = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                plate.name = "ForkHighlight" + index;
-                Collider collider = plate.GetComponent<Collider>();
-                if (collider != null)
+                GameObject plate;
+                if (useGalleryReticle)
                 {
-                    Object.Destroy(collider);
+                    plate = new GameObject("ForkHighlight" + index);
+                    MeshFilter mf = plate.AddComponent<MeshFilter>();
+                    mf.sharedMesh = reticleQuadMesh;
+                    plate.AddComponent<MeshRenderer>();
+                }
+                else
+                {
+                    plate = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    plate.name = "ForkHighlight" + index;
+                    Collider collider = plate.GetComponent<Collider>();
+                    if (collider != null)
+                    {
+                        Object.Destroy(collider);
+                    }
                 }
 
                 plate.transform.SetParent(transform, false);
@@ -152,6 +179,29 @@ namespace ProjectArtOfAll.Board
                 plateRenderers.Add(renderer);
                 plateColors.Add(Color.white);
             }
+        }
+
+        private static Mesh BuildFlatQuadMesh()
+        {
+            Mesh m = new Mesh { name = "ForkReticleQuad", hideFlags = HideFlags.DontSave };
+            m.vertices = new[]
+            {
+                new Vector3(-0.5f, 0f, -0.5f),
+                new Vector3(-0.5f, 0f,  0.5f),
+                new Vector3( 0.5f, 0f,  0.5f),
+                new Vector3( 0.5f, 0f, -0.5f),
+            };
+            m.normals = new[] { Vector3.up, Vector3.up, Vector3.up, Vector3.up };
+            m.uv = new[]
+            {
+                new Vector2(0f, 0f),
+                new Vector2(0f, 1f),
+                new Vector2(1f, 1f),
+                new Vector2(1f, 0f),
+            };
+            m.triangles = new[] { 0, 1, 2, 0, 2, 3 };
+            m.RecalculateBounds();
+            return m;
         }
 
         private void Update()
@@ -177,8 +227,18 @@ namespace ProjectArtOfAll.Board
                 }
 
                 Color color = plateColors[index];
-                color.a = alpha;
-                renderer.sharedMaterial.color = color;
+                if (useGalleryReticle)
+                {
+                    // HDR boost on optical reticle frame so corners gently catch Bloom
+                    Color hdr = new Color(color.r * 1.45f, color.g * 1.45f, color.b * 1.45f, 1f);
+                    renderer.sharedMaterial.SetColor(ColorId, hdr);
+                    renderer.sharedMaterial.SetFloat(OpacityId, Mathf.Lerp(0.80f, 1.05f, wave));
+                }
+                else
+                {
+                    color.a = alpha;
+                    renderer.sharedMaterial.color = color;
+                }
             }
         }
 
@@ -189,8 +249,16 @@ namespace ProjectArtOfAll.Board
                 MeshRenderer renderer = plateRenderers[index];
                 if (renderer != null && renderer.sharedMaterial != null)
                 {
-                    Destroy(renderer.sharedMaterial);
+                    if (Application.isPlaying) Destroy(renderer.sharedMaterial);
+                    else DestroyImmediate(renderer.sharedMaterial);
                 }
+            }
+
+            if (reticleQuadMesh != null)
+            {
+                if (Application.isPlaying) Destroy(reticleQuadMesh);
+                else DestroyImmediate(reticleQuadMesh);
+                reticleQuadMesh = null;
             }
 
             plateRenderers.Clear();
