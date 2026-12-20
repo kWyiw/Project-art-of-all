@@ -23,6 +23,23 @@ namespace ProjectArtOfAll.Core.Combat
         /// <summary>被动之间可以互相触发，超过这个深度就丢弃后续触发，防止反馈环。</summary>
         private const int MaxPassiveDepth = 8;
 
+        private readonly struct PendingRevive
+        {
+            public PendingRevive(
+                CombatantRuntime side,
+                CombatCardRuntime card,
+                string replacementCardId)
+            {
+                Side = side;
+                Card = card;
+                ReplacementCardId = replacementCardId;
+            }
+
+            public CombatantRuntime Side { get; }
+            public CombatCardRuntime Card { get; }
+            public string ReplacementCardId { get; }
+        }
+
         private readonly BattleSnapshot battleSnapshot;
         private readonly CombatantRuntime left;
         private readonly CombatantRuntime right;
@@ -32,9 +49,8 @@ namespace ProjectArtOfAll.Core.Combat
         private readonly bool isEndgameAnomaly;
         private int combatClockTicks;
         private int revivePauseRemainingTicks;
-        private CombatantRuntime revivingSide;
-        private CombatCardRuntime revivingCard;
-        private string revivingReplacementCardId;
+        private CombatEndReason? pendingPostReviveKnockoutReason;
+        private readonly List<PendingRevive> pendingRevives = new List<PendingRevive>();
         private int passiveDepth;
         private int rightDamageTaken;
 
@@ -103,13 +119,20 @@ namespace ProjectArtOfAll.Core.Combat
                 if (revivePauseRemainingTicks == 0)
                 {
                     CompletePendingRevive();
+                    CombatEndReason postReviveReason =
+                        pendingPostReviveKnockoutReason ?? CombatEndReason.Knockout;
+                    pendingPostReviveKnockoutReason = null;
+                    if (TryFinishFromKnockout(postReviveReason))
+                    {
+                        return;
+                    }
                 }
 
                 Tick++;
                 return;
             }
 
-            if (Tick >= HardDrawTick)
+            if (combatClockTicks >= HardDrawTick || Tick >= HardDrawTick + 1200)
             {
                 FinishBattle(
                     isEndgameAnomaly ? left.PlayerId : -1,
@@ -131,6 +154,8 @@ namespace ProjectArtOfAll.Core.Combat
             {
                 if (revivePauseRemainingTicks > 0)
                 {
+                    pendingPostReviveKnockoutReason = CombatEndReason.Knockout;
+                    combatClockTicks++;
                     Tick++;
                 }
 
@@ -142,6 +167,8 @@ namespace ProjectArtOfAll.Core.Combat
             {
                 if (revivePauseRemainingTicks > 0)
                 {
+                    pendingPostReviveKnockoutReason = CombatEndReason.Knockout;
+                    combatClockTicks++;
                     Tick++;
                 }
 
@@ -153,6 +180,8 @@ namespace ProjectArtOfAll.Core.Combat
             {
                 if (revivePauseRemainingTicks > 0)
                 {
+                    pendingPostReviveKnockoutReason = CombatEndReason.Knockout;
+                    combatClockTicks++;
                     Tick++;
                 }
 
@@ -164,6 +193,8 @@ namespace ProjectArtOfAll.Core.Combat
             {
                 if (revivePauseRemainingTicks > 0)
                 {
+                    pendingPostReviveKnockoutReason = CombatEndReason.Knockout;
+                    combatClockTicks++;
                     Tick++;
                 }
 
@@ -173,8 +204,15 @@ namespace ProjectArtOfAll.Core.Combat
             if (!isEndgameAnomaly)
             {
                 ResolveTimeoutPenalty();
-                if (TryFinishFromKnockout(CombatEndReason.TimeoutKnockout))
+                if (revivePauseRemainingTicks > 0 || TryFinishFromKnockout(CombatEndReason.TimeoutKnockout))
                 {
+                    if (revivePauseRemainingTicks > 0)
+                    {
+                        pendingPostReviveKnockoutReason = CombatEndReason.TimeoutKnockout;
+                        combatClockTicks++;
+                        Tick++;
+                    }
+
                     return;
                 }
             }
@@ -193,7 +231,7 @@ namespace ProjectArtOfAll.Core.Combat
             return Result;
         }
 
-        internal void ApplyDamage(
+        internal int ApplyDamage(
             int sourcePlayerId,
             CombatantRuntime target,
             int amount,
@@ -267,7 +305,7 @@ namespace ProjectArtOfAll.Core.Combat
                     ResolveLethalCheck(target);
                 }
 
-                return;
+                return actualDamage;
             }
 
             if (actualDamage > 0)
@@ -279,6 +317,8 @@ namespace ProjectArtOfAll.Core.Combat
                     CardTag.None,
                     triggerAmount: actualDamage);
             }
+
+            return actualDamage;
         }
 
         internal void ApplyPoison(CombatantRuntime target, int amount)
@@ -286,7 +326,15 @@ namespace ProjectArtOfAll.Core.Combat
             target.Poison = Math.Min(
                 MaxStatusLayers,
                 target.Poison + Math.Max(0, amount));
+            int beforeMax = target.MaximumHealth;
             target.RefreshMaximumHealth(auraResolver.GetMaxHealthBonus(target));
+            if (target.MaximumHealth != beforeMax)
+            {
+                Publish(new MaxHealthChangedEvent(
+                    target.PlayerId,
+                    target.MaximumHealth,
+                    target.Health));
+            }
         }
 
         internal void ApplyBurn(CombatantRuntime target, int amount)
@@ -354,8 +402,16 @@ namespace ProjectArtOfAll.Core.Combat
                 target.Health));
         }
 
-        internal void ApplyHealing(CombatantRuntime target, int amount)
+        internal void ApplyHealing(
+            CombatantRuntime target,
+            int amount,
+            bool allowFromZero = false)
         {
+            if (target == null || (!allowFromZero && target.Health <= 0))
+            {
+                return;
+            }
+
             int before = target.Health;
             target.Health = Math.Min(
                 target.MaximumHealth,
@@ -530,7 +586,10 @@ namespace ProjectArtOfAll.Core.Combat
             List<CombatCardRuntime> cards = source.Cards;
             for (int index = 0; index < cards.Count; index++)
             {
-                if (IsFinished || revivePauseRemainingTicks > 0)
+                if (IsFinished ||
+                    revivePauseRemainingTicks > 0 ||
+                    enemy.IsKnockedOut ||
+                    source.IsKnockedOut)
                 {
                     return;
                 }
@@ -548,7 +607,10 @@ namespace ProjectArtOfAll.Core.Combat
 
                 for (int cast = 0; cast < casts && !card.IsDestroyed; cast++)
                 {
-                    if (IsFinished || revivePauseRemainingTicks > 0)
+                    if (IsFinished ||
+                        revivePauseRemainingTicks > 0 ||
+                        enemy.IsKnockedOut ||
+                        source.IsKnockedOut)
                     {
                         return;
                     }
@@ -588,7 +650,7 @@ namespace ProjectArtOfAll.Core.Combat
             if (combatClockTicks > 0 && combatClockTicks % 60 == 0 && target.Poison > 0)
             {
                 ApplyDamage(-1, target, target.Poison, true);
-                if (revivePauseRemainingTicks > 0)
+                if (revivePauseRemainingTicks > 0 || target.IsKnockedOut)
                 {
                     return;
                 }
@@ -598,7 +660,7 @@ namespace ProjectArtOfAll.Core.Combat
             {
                 ApplyDamage(-1, target, target.Burn, false);
                 target.Burn = Math.Max(0, target.Burn - 1);
-                if (revivePauseRemainingTicks > 0)
+                if (revivePauseRemainingTicks > 0 || target.IsKnockedOut)
                 {
                     return;
                 }
@@ -691,7 +753,7 @@ namespace ProjectArtOfAll.Core.Combat
 
                     int percent = Math.Max(1, (int)passive.Effect.Amount.Constant);
                     int restore = Math.Max(1, target.MaximumHealth * percent / 100);
-                    ApplyHealing(target, restore);
+                    ApplyHealing(target, restore, allowFromZero: true);
                     return true;
                 }
             }
@@ -704,6 +766,14 @@ namespace ProjectArtOfAll.Core.Combat
             if (target == null)
             {
                 return false;
+            }
+
+            for (int existing = 0; existing < pendingRevives.Count; existing++)
+            {
+                if (ReferenceEquals(pendingRevives[existing].Side, target))
+                {
+                    return true;
+                }
             }
 
             for (int cardIndex = 0; cardIndex < target.Cards.Count; cardIndex++)
@@ -730,14 +800,16 @@ namespace ProjectArtOfAll.Core.Combat
                         continue;
                     }
 
-                    revivingSide = target;
-                    revivingCard = card;
-                    revivePauseRemainingTicks = Math.Max(1, passive.Effect.DurationTicks);
-                    revivingReplacementCardId = passive.Effect.ReplacementCardId;
+                    int pauseTicks = Math.Max(1, passive.Effect.DurationTicks);
+                    pendingRevives.Add(new PendingRevive(
+                        target,
+                        card,
+                        passive.Effect.ReplacementCardId));
+                    revivePauseRemainingTicks = Math.Max(revivePauseRemainingTicks, pauseTicks);
                     Publish(new CombatReviveStartedEvent(
                         target.PlayerId,
                         card.Instance.Uid,
-                        revivePauseRemainingTicks));
+                        pauseTicks));
                     return true;
                 }
             }
@@ -747,58 +819,73 @@ namespace ProjectArtOfAll.Core.Combat
 
         private void CompletePendingRevive()
         {
-            CombatantRuntime side = revivingSide;
-            CombatCardRuntime oldCard = revivingCard;
-            string replacementId = revivingReplacementCardId;
-            revivingSide = null;
-            revivingCard = null;
-            revivingReplacementCardId = null;
-
-            if (side == null || oldCard == null)
+            if (pendingRevives.Count == 0)
             {
                 return;
             }
 
-            bool hadDebuffs = side.Poison > 0 || side.Burn > 0;
-            side.Poison = 0;
-            side.Burn = 0;
-            side.RefreshMaximumHealth(auraResolver.GetMaxHealthBonus(side));
-            if (hadDebuffs)
+            List<PendingRevive> batch = new List<PendingRevive>(pendingRevives);
+            pendingRevives.Clear();
+
+            for (int idx = 0; idx < batch.Count; idx++)
             {
-                Publish(new CombatDebuffsClearedEvent(side.PlayerId));
+                CombatantRuntime side = batch[idx].Side;
+                CombatCardRuntime oldCard = batch[idx].Card;
+                string replacementId = batch[idx].ReplacementCardId;
+                if (side == null || oldCard == null)
+                {
+                    continue;
+                }
+
+                bool hadDebuffs = side.Poison > 0 || side.Burn > 0;
+                side.Poison = 0;
+                side.Burn = 0;
+                int beforeMaxHealth = side.MaximumHealth;
+                side.RefreshMaximumHealth(auraResolver.GetMaxHealthBonus(side));
+                if (side.MaximumHealth != beforeMaxHealth)
+                {
+                    Publish(new MaxHealthChangedEvent(
+                        side.PlayerId,
+                        side.MaximumHealth,
+                        side.Health));
+                }
+                if (hadDebuffs)
+                {
+                    Publish(new CombatDebuffsClearedEvent(side.PlayerId));
+                }
+
+                int beforeHealth = side.Health;
+                side.Health = side.MaximumHealth;
+                Publish(new HealthRestoredEvent(
+                    side.PlayerId,
+                    side.MaximumHealth,
+                    side.Health - beforeHealth));
+
+                int oldUid = oldCard.Instance.Uid;
+                int newUid = oldUid;
+                string resolvedId = oldCard.Definition.Id;
+                int column = oldCard.Column;
+
+                if (!string.IsNullOrEmpty(replacementId) &&
+                    CardDatabase.Instance.TryGet(replacementId, out CardDefinition replacementDef))
+                {
+                    newUid = side.AllocateReplacementUid();
+                    resolvedId = replacementDef.Id;
+                    CombatCardRuntime replacementRuntime = new CombatCardRuntime(
+                        new CardInstance(newUid, replacementDef),
+                        column);
+                    side.ReplaceCard(oldCard, replacementRuntime);
+                }
+
+                side.ResetAllCardCooldowns();
+                Publish(new CombatReviveCompletedEvent(
+                    side.PlayerId,
+                    oldUid,
+                    newUid,
+                    resolvedId,
+                    column,
+                    side.Health));
             }
-
-            int beforeHealth = side.Health;
-            side.Health = side.MaximumHealth;
-            Publish(new HealthRestoredEvent(
-                side.PlayerId,
-                side.MaximumHealth,
-                side.Health - beforeHealth));
-
-            int oldUid = oldCard.Instance.Uid;
-            int newUid = oldUid;
-            string resolvedId = oldCard.Definition.Id;
-            int column = oldCard.Column;
-
-            if (!string.IsNullOrEmpty(replacementId) &&
-                CardDatabase.Instance.TryGet(replacementId, out CardDefinition replacementDef))
-            {
-                newUid = side.AllocateReplacementUid();
-                resolvedId = replacementDef.Id;
-                CombatCardRuntime replacementRuntime = new CombatCardRuntime(
-                    new CardInstance(newUid, replacementDef),
-                    column);
-                side.ReplaceCard(oldCard, replacementRuntime);
-            }
-
-            side.ResetAllCardCooldowns();
-            Publish(new CombatReviveCompletedEvent(
-                side.PlayerId,
-                oldUid,
-                newUid,
-                resolvedId,
-                column,
-                side.Health));
         }
 
         private bool TryFinishFromKnockout(CombatEndReason reason)

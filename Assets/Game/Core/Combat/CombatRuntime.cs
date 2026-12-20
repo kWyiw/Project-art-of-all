@@ -278,7 +278,8 @@ namespace ProjectArtOfAll.Core.Combat
             BattleCooldownTicks = System.Math.Max(
                 Math.Max(1, minTicks),
                 BattleCooldownTicks - reductionTicks);
-            Cooldown.Reset(BattleCooldownTicks);
+            // 保留开战被动（如 id068）已经施加的加速/缓速状态，不调用 Reset 清空速度修饰。
+            Cooldown.SetInitialDurationPreserveSpeed(BattleCooldownTicks);
         }
     }
 }

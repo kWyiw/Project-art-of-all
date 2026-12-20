@@ -250,12 +250,6 @@ namespace ProjectArtOfAll.Core.Match
                     break;
 
                 case CpuAction.ChooseReward:
-                    if (decision.Index < 0)
-                    {
-                        throw new InvalidOperationException(
-                            "No reward fits in the player's Bag.");
-                    }
-
                     controller.Submit(new ChooseRewardCommand(playerId, decision.Index));
                     break;
 

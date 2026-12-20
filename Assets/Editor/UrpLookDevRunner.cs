@@ -30,13 +30,16 @@ namespace ProjectArtOfAll.EditorTools
             ConfigureRenderer("Assets/Settings/URP_Renderer.asset");
             VolumeProfile volumeProfile = EnsureGlobalVolumeProfile("Assets/Settings/URP_GlobalVolumeProfile.asset");
 
-            ConfigureSceneLighting(
-                "Assets/Scenes/Map1.unity",
-                new Color(1.0f, 0.97f, 0.92f, 1.0f),
-                1.12f,
-                new Vector3(46f, 10f, 0f),
-                0.72f,
-                volumeProfile);
+            if (System.IO.File.Exists("Assets/Scenes/Map1.unity"))
+            {
+                ConfigureSceneLighting(
+                    "Assets/Scenes/Map1.unity",
+                    new Color(1.0f, 0.97f, 0.92f, 1.0f),
+                    1.12f,
+                    new Vector3(46f, 10f, 0f),
+                    0.72f,
+                    volumeProfile);
+            }
 
             ConfigureSceneLighting(
                 "Assets/Scenes/Map2.unity",

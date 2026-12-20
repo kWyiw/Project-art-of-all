@@ -795,7 +795,30 @@ namespace ProjectArtOfAll.UI
 
             transitionMask.anchoredPosition = Vector2.zero;
             yield return null;
-            onCovered?.Invoke();
+
+            string activeSceneBefore = SceneManager.GetActiveScene().name;
+            try
+            {
+                onCovered?.Invoke();
+            }
+            catch (System.Exception exception)
+            {
+                Debug.LogError("[StartMenu] Transition callback failed: " + exception.Message);
+            }
+
+            // 若目标场景未能触发切换（或回调抛异常），主动撤下黑幕并恢复交互，防止主菜单永久黑屏锁死。
+            yield return null;
+            if (this != null &&
+                string.Equals(SceneManager.GetActiveScene().name, activeSceneBefore, System.StringComparison.Ordinal) &&
+                !SceneTransitionOverlay.IsActive)
+            {
+                if (transitionMask != null)
+                {
+                    transitionMask.gameObject.SetActive(false);
+                }
+
+                transitionPlaying = false;
+            }
         }
 
         public void HideModePanel()

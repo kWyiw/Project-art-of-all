@@ -24,7 +24,7 @@ namespace ProjectArtOfAll.Editor
             "Assets/Resources/Standees/RedHood/red_hood_illustration.png";
         private const string PrefabPath =
             "Assets/Resources/Standees/RedHood/PF_RedHoodStandee.prefab";
-        private const string Map1Path = "Assets/Scenes/Map1.unity";
+        private const string Map1Path = "Assets/Scenes/Map2.unity";
         private const string ResultPath = "_tmp/redhood-standee-v6.result.txt";
         private const string PreviewPath = "_tmp/redhood-standee-v6-preview.png";
         private const string MapFullPreviewPath = "_tmp/map1-standee-v6-full.png";

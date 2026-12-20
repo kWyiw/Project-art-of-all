@@ -249,6 +249,12 @@ namespace ProjectArtOfAll.Core.Match
             MatchPlayerState player)
         {
             MatchEventSession session = controller.CurrentEvent;
+            if (session == null)
+            {
+                controller.Submit(new EventChoiceCommand(player.Id, -1));
+                return;
+            }
+
             int bestIndex = -1;
             int bestPrice = int.MaxValue;
             int shardReserve = player.Level < 6 && player.Norma == NormaType.Shard

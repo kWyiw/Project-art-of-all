@@ -255,8 +255,23 @@ namespace ProjectArtOfAll.Core.Match
                 return;
             }
 
-            KillTimeStartRound = RoundNumber + 1;
-            KillTimeEndRound = KillTimeStartRound + rounds - 1;
+            int nextStart = RoundNumber + 1;
+            int nextEnd = nextStart + rounds - 1;
+            if (IsKillTimeActive)
+            {
+                // 杀戮时间已处于生效期时保留当前起始轮，只向后顺延结束轮，不得关闭本轮剩余玩家的杀戮时间。
+                KillTimeEndRound = System.Math.Max(KillTimeEndRound, nextEnd);
+                return;
+            }
+
+            if (KillTimeStartRound == nextStart && KillTimeEndRound >= nextStart)
+            {
+                KillTimeEndRound = System.Math.Max(KillTimeEndRound, nextEnd);
+                return;
+            }
+
+            KillTimeStartRound = nextStart;
+            KillTimeEndRound = nextEnd;
         }
 
         public ulong ComputeHash(ulong randomState)

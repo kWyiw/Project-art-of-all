@@ -103,6 +103,7 @@ namespace ProjectArtOfAll.Board
         private Action onCombatSkip;
 
         private IntroState state = IntroState.Hidden;
+        private bool startCountdownOnPromptAccept = true;
         private float scrimElapsed;
         private float slideElapsed;
         private float countdownRemaining;
@@ -170,7 +171,8 @@ namespace ProjectArtOfAll.Board
             Action onIgnored = null,
             string ignoreLabel = null,
             string subtitle = null,
-            Action onCountdownStart = null)
+            Action onCountdownStart = null,
+            bool startCountdownOnAccept = true)
         {
             if (attacker == null || defender == null)
             {
@@ -184,6 +186,7 @@ namespace ProjectArtOfAll.Board
             pendingRightIsBoss = false;
             pendingRightIsUnknown = false;
             pendingAllowSkip = true;
+            startCountdownOnPromptAccept = startCountdownOnAccept;
 
             onPromptAccepted = onAccepted;
             onPromptIgnored = onIgnored;
@@ -831,6 +834,14 @@ namespace ProjectArtOfAll.Board
             if (ignoreButton != null)
             {
                 ignoreButton.interactable = false;
+            }
+
+            if (!startCountdownOnPromptAccept)
+            {
+                Action accepted = onPromptAccepted;
+                HideImmediate();
+                accepted?.Invoke();
+                return;
             }
 
             onCountdownCompleted = onPromptAccepted;

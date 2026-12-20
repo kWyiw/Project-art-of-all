@@ -142,6 +142,11 @@ namespace ProjectArtOfAll.AVG
                 return null;
             }
 
+            // 若上一轮淡出尚未结束时重入播放，先释放前一次回调，避免调用方协程永久挂起。
+            Action previousCallback = player.oneShotFinishedCallback;
+            player.oneShotFinishedCallback = null;
+            previousCallback?.Invoke();
+
             player.oneShotFinishedCallback = onFinished;
             player.PlaySequence(sequence);
             return player;
@@ -1569,6 +1574,13 @@ namespace ProjectArtOfAll.AVG
                     "[AVG] Target scene '",
                     targetScene,
                     "' is missing from Build Settings."));
+                isTransitioningOut = false;
+                if (ActiveInstance == this)
+                {
+                    ActiveInstance = null;
+                }
+
+                CompleteInSceneOverlay();
                 return;
             }
 

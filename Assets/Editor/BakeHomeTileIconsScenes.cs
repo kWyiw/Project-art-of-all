@@ -58,7 +58,11 @@ namespace ProjectArtOfAll.Editor
             int totalBaked = 0;
             try
             {
-                totalBaked += BakeScene(Map1Path, materials);
+                if (System.IO.File.Exists(Map1Path))
+                {
+                    totalBaked += BakeScene(Map1Path, materials);
+                }
+
                 totalBaked += BakeScene(Map2Path, materials);
             }
             finally

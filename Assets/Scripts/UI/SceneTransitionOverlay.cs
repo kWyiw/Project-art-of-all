@@ -32,7 +32,9 @@ namespace ProjectArtOfAll.UI
 
         public static bool Play(string sceneName, Action beforeLoad)
         {
-            if (active != null || string.IsNullOrEmpty(sceneName))
+            if (active != null ||
+                string.IsNullOrEmpty(sceneName) ||
+                !Application.CanStreamedLevelBeLoaded(sceneName))
             {
                 return false;
             }
@@ -239,30 +241,43 @@ namespace ProjectArtOfAll.UI
             EnsureMask();
             float offscreenOffset = coverWidth + FeatherWidth;
 
-            beforeLoad?.Invoke();
+            try
+            {
+                beforeLoad?.Invoke();
+            }
+            catch (Exception exception)
+            {
+                Debug.LogError("[SceneTransition] beforeLoad failed: " + exception.Message);
+                active = null;
+                Destroy(gameObject);
+                yield break;
+            }
+
             AsyncOperation loading = SceneManager.LoadSceneAsync(
                 sceneName,
                 LoadSceneMode.Single);
-            if (loading != null)
+            if (loading == null)
             {
-                loading.allowSceneActivation = false;
+                Debug.LogError("[SceneTransition] Failed to load scene: " + sceneName);
+                active = null;
+                Destroy(gameObject);
+                yield break;
             }
+
+            loading.allowSceneActivation = false;
 
             yield return Slide(offscreenOffset, 0f);
             yield return new WaitForSecondsRealtime(HoldDuration);
 
-            if (loading != null)
+            while (loading.progress < 0.9f)
             {
-                while (loading.progress < 0.9f)
-                {
-                    yield return null;
-                }
+                yield return null;
+            }
 
-                loading.allowSceneActivation = true;
-                while (!loading.isDone)
-                {
-                    yield return null;
-                }
+            loading.allowSceneActivation = true;
+            while (!loading.isDone)
+            {
+                yield return null;
             }
 
             yield return null;

@@ -42,6 +42,7 @@ namespace ProjectArtOfAll.Net
         [Serializable]
         private sealed class LobbySeatsWire
         {
+            public int revision;
             public List<LobbySeatWire> seats = new List<LobbySeatWire>();
         }
 
@@ -69,8 +70,10 @@ namespace ProjectArtOfAll.Net
         private bool coldStartChecked;
         private int localSeatRequestNonce;
         private int localCharRequestNonce;
+        private int hostSeatsRevision;
         private string pendingGuestCharRequest = string.Empty;
         private string lastAppliedSeatsJson = string.Empty;
+        private ulong matchHostSteamId;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
@@ -87,6 +90,7 @@ namespace ProjectArtOfAll.Net
         public bool IsCreatingOrJoining { get; private set; }
         public bool IsMatchInProgress { get; private set; }
         public bool MatchStartTriggered { get; private set; }
+        public bool HasHostLeftInMatch { get; private set; }
         public bool HasPendingOpenOverlay { get; set; }
         public string StatusMessage { get; private set; } = string.Empty;
 
@@ -224,6 +228,8 @@ namespace ProjectArtOfAll.Net
             IsCreatingOrJoining = true;
             IsMatchInProgress = false;
             MatchStartTriggered = false;
+            HasHostLeftInMatch = false;
+            matchHostSteamId = 0UL;
             StatusMessage = "正在创建 Steam 好友房间…";
             LobbyStateUpdated?.Invoke();
 
@@ -266,6 +272,8 @@ namespace ProjectArtOfAll.Net
             IsCreatingOrJoining = true;
             IsMatchInProgress = false;
             MatchStartTriggered = false;
+            HasHostLeftInMatch = false;
+            matchHostSteamId = 0UL;
             HasPendingOpenOverlay = true;
             StatusMessage = "正在加入好友房间…";
             SteamMatchmaking.JoinLobby(lobbyId);
@@ -335,7 +343,9 @@ namespace ProjectArtOfAll.Net
             IsCreatingOrJoining = false;
             IsMatchInProgress = false;
             MatchStartTriggered = false;
+            HasHostLeftInMatch = false;
             HasPendingOpenOverlay = false;
+            matchHostSteamId = 0UL;
             pendingGuestCharRequest = string.Empty;
             lastAppliedSeatsJson = string.Empty;
             StatusMessage = string.Empty;
@@ -551,7 +561,18 @@ namespace ProjectArtOfAll.Net
             }
 
             int localSeat = LobbyState.LocalHumanSeat;
-            bool nextReady = !LobbyState.Get(localSeat).Ready;
+            if (localSeat < 0 || localSeat >= LobbyState.SeatCount)
+            {
+                return;
+            }
+
+            LobbySeat seat = LobbyState.Get(localSeat);
+            if (seat == null || seat.Kind != LobbySeatKind.LocalHuman)
+            {
+                return;
+            }
+
+            bool nextReady = !seat.Ready;
             SteamMatchmaking.SetLobbyMemberData(CurrentLobbyId, MemberKeyReady, nextReady ? "1" : "0");
         }
 
@@ -718,6 +739,34 @@ namespace ProjectArtOfAll.Net
             return -1;
         }
 
+        /// <summary>
+        /// 查找指定 SteamId 归属的席位（包含断线托管期间 kind 暂改为 Cpu 但仍保留原 steamId 的席位）。
+        /// </summary>
+        private int FindSeatBySteamIdIncludingManagedCpu(ulong steamId)
+        {
+            if (steamId == 0UL)
+            {
+                return -1;
+            }
+
+            string key = steamId.ToString(CultureInfo.InvariantCulture);
+            for (int index = 0; index < LobbyState.SeatCount; index++)
+            {
+                LobbySeatWire wire = hostSeats[index];
+                if (wire == null || wire.kind == (int)LobbySeatKind.Empty)
+                {
+                    continue;
+                }
+
+                if (string.Equals(wire.steamId, key, StringComparison.Ordinal))
+                {
+                    return index;
+                }
+            }
+
+            return -1;
+        }
+
         private int FindFirstSeatForMatchStart()
         {
             for (int index = 0; index < LobbyState.SeatCount; index++)
@@ -804,7 +853,10 @@ namespace ProjectArtOfAll.Net
                 return;
             }
 
-            LobbySeatsWire wrapper = new LobbySeatsWire();
+            LobbySeatsWire wrapper = new LobbySeatsWire
+            {
+                revision = ++hostSeatsRevision
+            };
             for (int index = 0; index < LobbyState.SeatCount; index++)
             {
                 hostSeats[index].seatIndex = index;
@@ -846,7 +898,17 @@ namespace ProjectArtOfAll.Net
                 {
                     if (wire.kind == (int)LobbySeatKind.Cpu)
                     {
-                        kind = LobbySeatKind.Cpu;
+                        // 断线托管期间房主仍保留原玩家的 steamId；重连端在房主回写 RemoteHuman 之前
+                        // 就必须识别出自己的真实席位，防止 LocalHumanSeat 兜底落为房主席位 0。
+                        if (localSteamId != 0UL && parsedId == localSteamId)
+                        {
+                            kind = LobbySeatKind.LocalHuman;
+                            localSeatIndex = index;
+                        }
+                        else
+                        {
+                            kind = LobbySeatKind.Cpu;
+                        }
                     }
                     else if (wire.kind != (int)LobbySeatKind.Empty)
                     {
@@ -906,7 +968,7 @@ namespace ProjectArtOfAll.Net
 
             CSteamID localId = SteamUser.GetSteamID();
             InitHostSeatsArray();
-            hostSeats[0].kind = (int)LobbySeatKind.RemoteHuman; // wire uses non-Empty for human
+            hostSeats[0].kind = (int)LobbySeatKind.LocalHuman;
             hostSeats[0].steamId = localId.m_SteamID.ToString(CultureInfo.InvariantCulture);
             hostSeats[0].displayName = SteamFriends.GetPersonaName() ?? "房主";
             hostSeats[0].characterId = CharacterCatalog.RedHoodId;
@@ -949,6 +1011,12 @@ namespace ProjectArtOfAll.Net
                 SteamMatchmaking.SetLobbyMemberData(lobbyId, MemberKeyReqSeat, "0");
                 SteamMatchmaking.SetLobbyMemberData(lobbyId, MemberKeyReqChar, "0");
                 ApplyLobbyDataFromSteam(lobbyId);
+                if (!IsInLobby)
+                {
+                    // ApplyLobbyDataFromSteam 可能因局中陌生人拦截主动退房，必须中止后续切场景与打开房间界面。
+                    return;
+                }
+
                 if (!MatchStartTriggered)
                 {
                     OpenWaitingRoomOnStartMenu();
@@ -993,22 +1061,36 @@ namespace ProjectArtOfAll.Net
             }
             else
             {
-                if (SteamMatchmaking.GetLobbyOwner(CurrentLobbyId) == SteamUser.GetSteamID())
+                bool userLeft = (change & (EChatMemberStateChange.k_EChatMemberStateChangeLeft |
+                                           EChatMemberStateChange.k_EChatMemberStateChangeDisconnected |
+                                           EChatMemberStateChange.k_EChatMemberStateChangeKicked |
+                                           EChatMemberStateChange.k_EChatMemberStateChangeBanned)) != 0;
+                CSteamID currentOwner = SteamMatchmaking.GetLobbyOwner(CurrentLobbyId);
+                CSteamID localId = SteamUser.GetSteamID();
+
+                if (IsMatchInProgress)
                 {
-                    IsHost = true;
-                    if (IsMatchInProgress)
+                    bool hostLeft =
+                        (matchHostSteamId != 0UL &&
+                         ((userLeft && userChanged.m_SteamID == matchHostSteamId) ||
+                          (currentOwner.IsValid() && currentOwner.m_SteamID != matchHostSteamId))) ||
+                        currentOwner == localId;
+
+                    if (hostLeft && !HasHostLeftInMatch)
                     {
-                        StatusMessage = "房主已离开，当前对局无法继续。";
+                        HasHostLeftInMatch = true;
+                        StatusMessage = "房主已断开连接";
                         NoticeRaised?.Invoke(StatusMessage);
                         HostLeftInMatch?.Invoke();
+                        LobbyStateUpdated?.Invoke();
                     }
-                    else
-                    {
-                        MigrateLobbyHostSeatsToLocal();
-                        StatusMessage = "原房主已离开，你已接管房主权限。";
-                        NoticeRaised?.Invoke(StatusMessage);
-                    }
-
+                }
+                else if (currentOwner == localId)
+                {
+                    IsHost = true;
+                    MigrateLobbyHostSeatsToLocal();
+                    StatusMessage = "原房主已离开，你已接管房主权限。";
+                    NoticeRaised?.Invoke(StatusMessage);
                     LobbyStateUpdated?.Invoke();
                 }
             }
@@ -1050,10 +1132,16 @@ namespace ProjectArtOfAll.Net
                 {
                     if (ulong.TryParse(seat.steamId, NumberStyles.Integer, CultureInfo.InvariantCulture, out ulong sid) &&
                         sid != 0UL &&
-                        sid != localId &&
-                        !IsMemberInCurrentLobby(new CSteamID(sid)))
+                        sid != localId)
                     {
-                        ResetHostSeatToEmpty(index);
+                        if (!IsMemberInCurrentLobby(new CSteamID(sid)))
+                        {
+                            ResetHostSeatToEmpty(index);
+                        }
+                        else
+                        {
+                            seat.kind = (int)LobbySeatKind.RemoteHuman;
+                        }
                     }
                 }
             }
@@ -1289,6 +1377,24 @@ namespace ProjectArtOfAll.Net
             string startJson = SteamMatchmaking.GetLobbyData(lobbyId, KeyStart);
             if (!string.IsNullOrEmpty(startJson) && !MatchStartTriggered)
             {
+                if (!IsHost)
+                {
+                    ulong localId = SteamUser.GetSteamID().m_SteamID;
+                    int resolvedLocalSeat = FindSeatBySteamIdIncludingManagedCpu(localId);
+                    if (resolvedLocalSeat < 0)
+                    {
+                        // 局中受邀的非本局成员（无归属席位）不可落位为 0 号房主进入棋盘。
+                        if (!string.IsNullOrEmpty(seatsJson))
+                        {
+                            LeaveLobby();
+                            StatusMessage = "该对局已经开始，无法中途加入。";
+                            NoticeRaised?.Invoke(StatusMessage);
+                        }
+
+                        return;
+                    }
+                }
+
                 MatchStartWire startWire = JsonUtility.FromJson<MatchStartWire>(startJson);
                 if (startWire != null &&
                     ulong.TryParse(startWire.seed, NumberStyles.Integer, CultureInfo.InvariantCulture, out ulong seed))
@@ -1307,7 +1413,11 @@ namespace ProjectArtOfAll.Net
 
             MatchStartTriggered = true;
             IsMatchInProgress = true;
+            HasHostLeftInMatch = false;
             HasPendingOpenOverlay = false;
+            matchHostSteamId = SteamManager.IsInitialized && CurrentLobbyId.IsValid()
+                ? SteamMatchmaking.GetLobbyOwner(CurrentLobbyId).m_SteamID
+                : 0UL;
             string resolvedMapId = string.IsNullOrEmpty(mapId) ? MapCatalog.SweetRingId : mapId;
             GameSession.PrepareOnlineMatch(seed, startingPlayer, resolvedMapId);
             MatchStartRequested?.Invoke(seed, startingPlayer, resolvedMapId);

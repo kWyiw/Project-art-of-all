@@ -102,6 +102,12 @@ namespace ProjectArtOfAll.Flow
 
         public static string SaveFilePath => Path.Combine(SaveDirectoryPath, SaveFileName);
 
+        private static string FallbackSaveDirectoryPath =>
+            Path.Combine(Application.persistentDataPath, SaveFolderName);
+
+        private static string FallbackSaveFilePath =>
+            Path.Combine(FallbackSaveDirectoryPath, SaveFileName);
+
         public static bool HasPendingLoad => pendingLoadSave != null;
 
         public static void ClearPendingLoad()
@@ -124,10 +130,42 @@ namespace ProjectArtOfAll.Flow
         public static bool TryLoadResumableSave(out GameSaveData saveData)
         {
             saveData = null;
-            string path = SaveFilePath;
-            if (!File.Exists(path))
+            string primaryPath = SaveFilePath;
+            string fallbackPath = FallbackSaveFilePath;
+            bool samePath = string.Equals(primaryPath, fallbackPath, StringComparison.OrdinalIgnoreCase);
+
+            // 先读取主目录与回退目录的最新有效存档（含已通关存档），防止主目录写完通关档后回退目录旧未通关档幽灵复活。
+            GameSaveData primary = TryReadValidSaveFrom(primaryPath, out DateTime primaryUtc);
+            DateTime fallbackUtc = DateTime.MinValue;
+            GameSaveData fallback = samePath
+                ? null
+                : TryReadValidSaveFrom(fallbackPath, out fallbackUtc);
+
+            GameSaveData latest;
+            if (primary != null && fallback != null)
+            {
+                latest = fallbackUtc > primaryUtc ? fallback : primary;
+            }
+            else
+            {
+                latest = primary ?? fallback;
+            }
+
+            if (!IsResumable(latest))
             {
                 return false;
+            }
+
+            saveData = latest;
+            return true;
+        }
+
+        private static GameSaveData TryReadValidSaveFrom(string path, out DateTime savedUtc)
+        {
+            savedUtc = DateTime.MinValue;
+            if (string.IsNullOrEmpty(path) || !File.Exists(path))
+            {
+                return null;
             }
 
             try
@@ -135,22 +173,30 @@ namespace ProjectArtOfAll.Flow
                 string json = File.ReadAllText(path);
                 if (string.IsNullOrWhiteSpace(json))
                 {
-                    return false;
+                    return null;
                 }
 
                 GameSaveData parsed = JsonUtility.FromJson<GameSaveData>(json);
-                if (!IsResumable(parsed))
+                if (!IsValidMatchSave(parsed))
                 {
-                    return false;
+                    return null;
                 }
 
-                saveData = parsed;
-                return true;
+                if (!DateTime.TryParse(
+                        parsed.SavedAtUtc,
+                        CultureInfo.InvariantCulture,
+                        DateTimeStyles.RoundtripKind,
+                        out savedUtc))
+                {
+                    savedUtc = File.GetLastWriteTimeUtc(path);
+                }
+
+                return parsed;
             }
             catch (Exception exception)
             {
-                Debug.LogWarning("[Save] Failed to read save file: " + exception.Message);
-                return false;
+                Debug.LogWarning("[Save] Failed to read save file '" + path + "': " + exception.Message);
+                return null;
             }
         }
 
@@ -196,13 +242,52 @@ namespace ProjectArtOfAll.Flow
             saveData.Version = CurrentVersion;
             saveData.SavedAtUtc = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture);
 
+            string json = JsonUtility.ToJson(saveData, true);
+            string primaryDir = SaveDirectoryPath;
+            string fallbackDir = FallbackSaveDirectoryPath;
+            bool distinctFallback = !string.Equals(primaryDir, fallbackDir, StringComparison.OrdinalIgnoreCase);
+            if (TryWriteSaveToDirectory(primaryDir, json, out Exception primaryError))
+            {
+                if (distinctFallback)
+                {
+                    try
+                    {
+                        string staleFallback = FallbackSaveFilePath;
+                        if (File.Exists(staleFallback))
+                        {
+                            File.Delete(staleFallback);
+                        }
+                    }
+                    catch (Exception)
+                    {
+                        // 忽略回退旧档清理失败，读档侧仍会按时间戳优先取主目录最新存档。
+                    }
+                }
+
+                return true;
+            }
+
+            // 安装目录无写权限（如 Windows Program Files / macOS App Translocation）时自动回退至用户数据目录，防止静默丢档。
+            if (distinctFallback &&
+                TryWriteSaveToDirectory(fallbackDir, json, out Exception fallbackError))
+            {
+                Debug.LogWarning(
+                    "[Save] Primary save directory not writable (" + primaryError.Message +
+                    "); saved to fallback path: " + fallbackDir);
+                return true;
+            }
+
+            Debug.LogError("[Save] Failed to write save file: " + primaryError.Message);
+            return false;
+        }
+
+        private static bool TryWriteSaveToDirectory(string dir, string json, out Exception error)
+        {
+            error = null;
             try
             {
-                string dir = SaveDirectoryPath;
                 Directory.CreateDirectory(dir);
-
-                string json = JsonUtility.ToJson(saveData, true);
-                string targetPath = SaveFilePath;
+                string targetPath = Path.Combine(dir, SaveFileName);
                 string tempPath = targetPath + ".tmp";
                 File.WriteAllText(tempPath, json);
                 File.Copy(tempPath, targetPath, overwrite: true);
@@ -216,7 +301,7 @@ namespace ProjectArtOfAll.Flow
             }
             catch (Exception exception)
             {
-                Debug.LogError("[Save] Failed to write save file: " + exception.Message);
+                error = exception;
                 return false;
             }
         }

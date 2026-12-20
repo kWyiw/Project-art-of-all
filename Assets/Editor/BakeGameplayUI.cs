@@ -34,11 +34,15 @@ namespace ProjectArtOfAll.Editor
                 return;
             }
 
-            BakeScene(Map1Path);
+            if (System.IO.File.Exists(Map1Path))
+            {
+                BakeScene(Map1Path);
+            }
+
             BakeScene(Map2Path);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            Debug.Log("[GameplayUI] Map1 and Map2 gameplay UI rebuilt as scene components.");
+            Debug.Log("[GameplayUI] Gameplay UI rebuilt as scene components.");
         }
 
         [MenuItem("Tools/Project Art of All/Validate Gameplay UI")]
@@ -49,7 +53,11 @@ namespace ProjectArtOfAll.Editor
                 return;
             }
 
-            ValidateScene(Map1Path);
+            if (System.IO.File.Exists(Map1Path))
+            {
+                ValidateScene(Map1Path);
+            }
+
             ValidateScene(Map2Path);
             Debug.Log("[GameplayUI] Validation passed.");
         }

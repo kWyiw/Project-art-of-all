@@ -149,23 +149,26 @@ namespace ProjectArtOfAll.Core.Combat
                     // 事件增益（R-EVT-003）：本场战斗的伤害加成只加在牌造成的伤害上，
                     // 中毒/灼烧的周期结算不加。
                     int dealtDamage = amount + owner.DamageBonus;
-                    simulation.ApplyDamage(
+                    int actualDamage = simulation.ApplyDamage(
                         owner.PlayerId,
                         target,
                         dealtDamage,
                         ignoresShield: effect.Operation == EffectOp.DealTrueDamage,
                         isCardAttack: true);
-                    if (auraResolver.HasLifesteal(owner, card))
+                    if (auraResolver.HasLifesteal(owner, card) && actualDamage > 0)
                     {
-                        simulation.ApplyHealing(owner, dealtDamage);
+                        simulation.ApplyHealing(owner, actualDamage);
                     }
 
-                    simulation.TriggerPassives(
-                        owner,
-                        card,
-                        PassiveTrigger.DamageDealt,
-                        card.Definition.Tags,
-                        triggerAmount: dealtDamage);
+                    if (actualDamage > 0)
+                    {
+                        simulation.TriggerPassives(
+                            owner,
+                            card,
+                            PassiveTrigger.DamageDealt,
+                            card.Definition.Tags,
+                            triggerAmount: actualDamage);
+                    }
                     break;
 
                 case EffectOp.GainShield:
@@ -246,7 +249,7 @@ namespace ProjectArtOfAll.Core.Combat
                 for (int i = 0; i < enemy.Cards.Count; i++)
                 {
                     CombatCardRuntime target = enemy.Cards[i];
-                    if (target.IsDestroyed)
+                    if (target.IsDestroyed || !target.Definition.IsActive)
                     {
                         continue;
                     }
@@ -263,7 +266,7 @@ namespace ProjectArtOfAll.Core.Combat
                 for (int i = 0; i < enemy.Cards.Count; i++)
                 {
                     CombatCardRuntime candidate = enemy.Cards[i];
-                    if (!candidate.IsDestroyed)
+                    if (!candidate.IsDestroyed && candidate.Definition.IsActive)
                     {
                         candidates.Add(candidate);
                     }
@@ -351,6 +354,7 @@ namespace ProjectArtOfAll.Core.Combat
                 {
                     CombatCardRuntime target = owner.Cards[i];
                     if (!target.IsDestroyed &&
+                        target.Definition.IsActive &&
                         (effect.RequiredTag == CardTag.None ||
                          target.Definition.HasTag(effect.RequiredTag)))
                     {
@@ -411,7 +415,8 @@ namespace ProjectArtOfAll.Core.Combat
                     {
                         CombatCardRuntime own = owner.Cards[index];
                         if (!own.IsDestroyed &&
-                            (effect.Target != EffectTarget.AllOwnActiveCards || own.Definition.IsActive))
+                            (effect.Target != EffectTarget.AllOwnActiveCards ||
+                             (own.Definition.IsActive && !ReferenceEquals(own, card))))
                         {
                             ChargeCard(simulation, owner, own, ticks, card);
                         }
@@ -424,6 +429,7 @@ namespace ProjectArtOfAll.Core.Combat
                     {
                         CombatCardRuntime neighbour = owner.Cards[index];
                         if (!neighbour.IsDestroyed &&
+                            neighbour.Definition.IsActive &&
                             neighbour.IsAdjacentTo(card) &&
                             (effect.RequiredTag == CardTag.None ||
                              neighbour.Definition.HasTag(effect.RequiredTag)))
@@ -439,6 +445,7 @@ namespace ProjectArtOfAll.Core.Combat
                     {
                         CombatCardRuntime neighbour = owner.Cards[index];
                         if (!neighbour.IsDestroyed &&
+                            neighbour.Definition.IsActive &&
                             neighbour.IsImmediatelyRightOf(card) &&
                             (effect.RequiredTag == CardTag.None ||
                              neighbour.Definition.HasTag(effect.RequiredTag)))
@@ -817,7 +824,8 @@ namespace ProjectArtOfAll.Core.Combat
                 auraResolver.GetDiceModifier(owner, card) +
                 card.BattleDiceModifier +
                 card.Instance.PermanentDiceModifier +
-                (effect.Operation == EffectOp.DealDamage
+                (effect.Operation == EffectOp.DealDamage ||
+                 effect.Operation == EffectOp.DealTrueDamage
                     ? card.BattleDamageDiceModifier + auraResolver.GetDamageDiceModifier(owner, card)
                     : 0) +
                 (effect.Operation == EffectOp.Heal

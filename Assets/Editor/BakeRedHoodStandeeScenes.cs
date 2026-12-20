@@ -83,7 +83,11 @@ namespace ProjectArtOfAll.Editor
             List<SceneBakeResult> results = new List<SceneBakeResult>();
             try
             {
-                results.Add(BakeScene(Map1Path));
+                if (System.IO.File.Exists(Map1Path))
+                {
+                    results.Add(BakeScene(Map1Path));
+                }
+
                 results.Add(BakeScene(Map2Path));
             }
             finally

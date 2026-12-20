@@ -49,6 +49,12 @@ namespace ProjectArtOfAll.Core.Combat
             RemainingTicks = Math.Max(0, cooldownTicks);
         }
 
+        public void SetInitialDurationPreserveSpeed(int cooldownTicks)
+        {
+            RemainingTicks = Math.Max(0, cooldownTicks);
+            speedAccumulator = 0L;
+        }
+
         public void HalveRemaining()
         {
             RemainingTicks /= 2;

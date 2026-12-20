@@ -1427,21 +1427,25 @@ namespace ProjectArtOfAll.UI
             else
             {
                 int localSeat = LobbyState.LocalHumanSeat;
-                bool isReady = localSeat >= 0 && LobbyState.Get(localSeat).Ready;
-                rightActionButton.interactable = online;
-                Color bgCol = !online
+                bool hasLocalSeat = localSeat >= 0 &&
+                                    localSeat < LobbyState.SeatCount &&
+                                    LobbyState.Get(localSeat).Kind == LobbySeatKind.LocalHuman;
+                bool isReady = hasLocalSeat && LobbyState.Get(localSeat).Ready;
+                bool canToggleReady = online && hasLocalSeat;
+                rightActionButton.interactable = canToggleReady;
+                Color bgCol = !canToggleReady
                     ? SoftPanelGray
                     : (isReady ? ReadyBg : TacticalYellow);
-                Color hoverCol = !online
+                Color hoverCol = !canToggleReady
                     ? SoftPanelGray
                     : (isReady ? new Color(0.80f, 0.93f, 0.84f, 1f) : TacticalYellowHover);
                 rightActionBg.color = bgCol;
                 ConfigureButtonColors(rightActionButton, bgCol, hoverCol, bgCol);
-                rightActionOutline.effectColor = !online
+                rightActionOutline.effectColor = !canToggleReady
                     ? DividerGray
                     : (isReady ? ReadyInk : InkBlack);
-                rightActionLabel.text = isReady ? "已预备 ✓" : "预备";
-                rightActionLabel.color = !online
+                rightActionLabel.text = !hasLocalSeat ? "同步中…" : (isReady ? "已预备 ✓" : "预备");
+                rightActionLabel.color = !canToggleReady
                     ? MutedSlate
                     : (isReady ? ReadyInk : InkBlack);
             }

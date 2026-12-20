@@ -103,7 +103,7 @@ public static class DeveloperModeProbe
     private static bool ProbeBoardControls()
     {
         EditorSceneManager.OpenScene(
-            "Assets/Scenes/Map1.unity",
+            "Assets/Scenes/Map2.unity",
             OpenSceneMode.Single);
         BoardHudController hud = UnityEngine.Object
             .FindObjectsOfType<BoardHudController>(true)

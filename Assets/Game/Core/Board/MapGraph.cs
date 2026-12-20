@@ -70,6 +70,11 @@ namespace ProjectArtOfAll.Core.Board
             return new MapGraph(nodes, playerCount, teleportGroups);
         }
 
+        public bool ContainsNode(int nodeId)
+        {
+            return nodesById.ContainsKey(nodeId);
+        }
+
         public MapNode GetNode(int nodeId)
         {
             if (!nodesById.TryGetValue(nodeId, out MapNode node))

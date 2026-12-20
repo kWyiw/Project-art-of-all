@@ -465,8 +465,9 @@ namespace ProjectArtOfAll.Core.Match
                     }
 
                     int landing = path[path.Count - 1];
-                    int occupant = -1;
-                    occupied.TryGetValue(landing, out occupant);
+                    int occupant = occupied.TryGetValue(landing, out int foundOccupant)
+                        ? foundOccupant
+                        : -1;
                     routes.Add(new CpuRoute(
                         -1,
                         path,

@@ -6,6 +6,7 @@ using ProjectArtOfAll.Core.Cards;
 using ProjectArtOfAll.Core.Combat;
 using ProjectArtOfAll.Core.Events;
 using ProjectArtOfAll.Core.Match;
+using ProjectArtOfAll.Flow;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -677,6 +678,12 @@ namespace ProjectArtOfAll.Board
         {
             while (!finished)
             {
+                if (!GameSession.IsOnlineMatch && Time.timeScale <= 0f)
+                {
+                    yield return null;
+                    continue;
+                }
+
                 if (!skipped)
                 {
                     clock += Time.unscaledDeltaTime * speed;
@@ -712,7 +719,19 @@ namespace ProjectArtOfAll.Board
             RefreshClock();
             RefreshChips();
             logLabel.text = string.Concat("战斗结束 · ", duration.ToString("0.0"), " 秒");
-            yield return new WaitForSecondsRealtime(0.85f);
+            float endWait = 0f;
+            while (endWait < 0.85f)
+            {
+                if (!GameSession.IsOnlineMatch && Time.timeScale <= 0f)
+                {
+                    yield return null;
+                    continue;
+                }
+
+                endWait += Time.unscaledDeltaTime;
+                yield return null;
+            }
+
             gameObject.SetActive(false);
             Action callback = onComplete;
             onComplete = null;

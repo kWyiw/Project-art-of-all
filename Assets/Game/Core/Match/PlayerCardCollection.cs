@@ -439,12 +439,23 @@ namespace ProjectArtOfAll.Core.Match
                 return false;
             }
 
+            if (!LoadoutRules.FitsInBag(BagWidth, card.Definition.SlotSize))
+            {
+                return false;
+            }
+
             int target = CardSlotRules.FindFreeColumn(
                 bagSlots,
                 card.Definition.SlotSize,
                 LoadoutRules.BagCapacity,
                 ignoreUid: cardUid);
-            return target >= 0 && TryMoveBetween(battleSlots, bagSlots, card, target);
+            if (target >= 0)
+            {
+                return TryMoveBetween(battleSlots, bagSlots, card, target);
+            }
+
+            // 背包剩余总宽度足够但空位碎片化时紧凑重排后再卸下，避免“空 5c 却卸不下 2c/3c 牌”。
+            return TryRepackWithCard(bagSlots, LoadoutRules.BagCapacity, card, battleSlots);
         }
 
         public bool TryRemove(int cardUid, out CardInstance removed)

@@ -42,7 +42,11 @@ namespace ProjectArtOfAll.Editor
                 return;
             }
 
-            PrepareMap1();
+            if (System.IO.File.Exists(Map1Path))
+            {
+                PrepareMap1();
+            }
+
             Scene map2 = PrepareMap2();
             if (!map2.IsValid())
             {
@@ -63,7 +67,11 @@ namespace ProjectArtOfAll.Editor
                 return;
             }
 
-            ValidateMapScene(Map1Path, MapCatalog.ClassicId, 68);
+            if (System.IO.File.Exists(Map1Path))
+            {
+                ValidateMapScene(Map1Path, MapCatalog.ClassicId, 68);
+            }
+
             ValidateMapScene(Map2Path, MapCatalog.SweetRingId, 36);
 
             ValidateBuildSettings();
@@ -1058,11 +1066,11 @@ namespace ProjectArtOfAll.Editor
                 }
             }
 
-            if (!enabled.Contains(Map1Path) ||
+            if ((System.IO.File.Exists(Map1Path) && !enabled.Contains(Map1Path)) ||
                 !enabled.Contains(Map2Path))
             {
                 throw new System.InvalidOperationException(
-                    "Map1 and Map2 must all be enabled in Build Settings.");
+                    "Active map scenes must be enabled in Build Settings.");
             }
         }
     }

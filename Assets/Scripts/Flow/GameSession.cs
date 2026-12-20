@@ -121,7 +121,14 @@ namespace ProjectArtOfAll.Flow
         public static void EnterLobby()
         {
             PrepareLobby();
-            SceneManager.LoadScene(LobbySceneName);
+            if (Application.CanStreamedLevelBeLoaded(LobbySceneName))
+            {
+                SceneManager.LoadScene(LobbySceneName);
+                return;
+            }
+
+            // 实验性 ready room 未纳入 Build Settings 时直接降级到已选棋盘，防止打包版黑屏。
+            StartMatch();
         }
 
         /// <summary>
@@ -153,7 +160,13 @@ namespace ProjectArtOfAll.Flow
         public static void ChooseMode(GameMode mode)
         {
             SelectMode(mode);
-            SceneManager.LoadScene(LobbySceneName);
+            if (Application.CanStreamedLevelBeLoaded(LobbySceneName))
+            {
+                SceneManager.LoadScene(LobbySceneName);
+                return;
+            }
+
+            StartMatch();
         }
 
         /// <summary>选地图页点「开始对局」：用当前选中的棋盘直接加载对应对局场景。</summary>

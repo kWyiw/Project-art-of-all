@@ -85,6 +85,7 @@ namespace ProjectArtOfAll.UI
         private int nextUid = 1;
         private bool busy;
         private GameObject ghostObject;
+        private static bool creatingAtRuntime;
         private CardDefinition dragCard;
         private bool dragging;
 
@@ -101,7 +102,17 @@ namespace ProjectArtOfAll.UI
             rect.offsetMin = Vector2.zero;
             rect.offsetMax = Vector2.zero;
 
-            CombatLabView view = rootObject.AddComponent<CombatLabView>();
+            creatingAtRuntime = true;
+            CombatLabView view;
+            try
+            {
+                view = rootObject.AddComponent<CombatLabView>();
+            }
+            finally
+            {
+                creatingAtRuntime = false;
+            }
+
             view.font = font;
             view.root = rect;
             view.Build();
@@ -110,6 +121,11 @@ namespace ProjectArtOfAll.UI
 
         private void Awake()
         {
+            if (creatingAtRuntime)
+            {
+                return;
+            }
+
             Bind();
         }
 
@@ -307,6 +323,9 @@ namespace ProjectArtOfAll.UI
 
         public void Hide()
         {
+            HideGhost();
+            dragging = false;
+            dragCard = null;
             CardTooltipHost.Hide();
             gameObject.SetActive(false);
         }

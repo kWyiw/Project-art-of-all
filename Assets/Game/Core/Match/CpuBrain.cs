@@ -314,7 +314,7 @@ namespace ProjectArtOfAll.Core.Match
         {
             if (observation.RewardChoices == null || observation.RewardChoices.Count == 0)
             {
-                return CpuDecision.Reward(0, "没有奖励可选");
+                return CpuDecision.Reward(-1, "没有奖励可选");
             }
 
             int bestIndex = -1;
@@ -700,7 +700,7 @@ namespace ProjectArtOfAll.Core.Match
                 CombatantSnapshot mine = new CombatantSnapshot(
                     observation.PlayerId,
                     observation.Level,
-                    observation.BattleCards.Select(card => card.Card).ToArray());
+                    observation.BattleCards.Select(card => card.Card.CloneForRuntime(0)).ToArray());
 
                 List<CardInstance> theirs = new List<CardInstance>();
                 int uid = 7000;

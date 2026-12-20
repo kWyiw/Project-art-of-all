@@ -208,6 +208,9 @@ namespace ProjectArtOfAll.Board
         private bool onlinePendingCombatCompleted;
         private bool onlineAwaitingCombatResolution;
         private bool onlineCombatLoopRunning;
+        private bool onlineHostDisconnected;
+        private float awaitingLocalCommitStartedAt = -1f;
+        private int inFlightCpuCommandPlayerId = -1;
         private bool homeUpgradePromptRunning;
         private bool isPlayingCombatPlayback;
         private List<DeferredCombatSlice> onlinePendingCombatSlices;
@@ -364,6 +367,14 @@ namespace ProjectArtOfAll.Board
             BindHud();
             SynchronizeTokensFromCore(true);
             InitializeCenterIndicator();
+            if (isOnlineMatch &&
+                SteamLobbyService.Instance != null &&
+                SteamLobbyService.Instance.HasHostLeftInMatch)
+            {
+                OnOnlineHostLeft();
+                return;
+            }
+
             if (!isResumedMatch && TryStartOpeningAnimation(selectedMap))
             {
                 return;
@@ -386,6 +397,18 @@ namespace ProjectArtOfAll.Board
             if (isResumedMatch)
             {
                 UpdateHudStatus($"已读档 · 第 {match.State.RoundNumber} 轮初始状态");
+                if (!isOnlineMatch && !match.IsFinished && match.State.Phase != MatchPhase.AwaitRoll)
+                {
+                    ResolveDeferredCorePhase();
+                    if (match.State.Phase == MatchPhase.AwaitMove &&
+                        !isMoving &&
+                        !awaitingLocalCommandCommit)
+                    {
+                        MatchPlayerState activePlayer = match.State.CurrentPlayer;
+                        automaticTurn = !IsHumanSeat(activePlayer);
+                        StartCoroutine(PlanAndSubmitMove(activePlayer.Id, match.State.LastRoll));
+                    }
+                }
             }
             else
             {
@@ -1094,8 +1117,9 @@ namespace ProjectArtOfAll.Board
         /// <summary>跨区移动 / 同排重排（R-TURN-002 免费动作）。</summary>
         public void SubmitCardMove(int cardUid, bool toBattle, int column)
         {
-            if (match == null || match.IsFinished)
+            if (match == null || match.IsFinished || onlineHostDisconnected || (isOnlineMatch && commandBus == null))
             {
+                hud?.RefreshCardBand(HumanPlayer);
                 return;
             }
 
@@ -1129,8 +1153,9 @@ namespace ProjectArtOfAll.Board
         /// <summary>两张或同总宽的相邻卡牌组互换位置（跨栏位或同栏位满容重排）。</summary>
         public void SubmitCardSwap(int cardUid, System.Collections.Generic.IReadOnlyList<int> targetCardUids)
         {
-            if (match == null || match.IsFinished)
+            if (match == null || match.IsFinished || onlineHostDisconnected || (isOnlineMatch && commandBus == null))
             {
+                hud?.RefreshCardBand(HumanPlayer);
                 return;
             }
 
@@ -1169,9 +1194,14 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
-            if (match.IsFinished)
+            if (match.IsFinished || onlineHostDisconnected || (isOnlineMatch && commandBus == null))
             {
-                hud?.SetMatchStatus("对局已经结束，不能再出售珍宝。");
+                if (match.IsFinished)
+                {
+                    hud?.SetMatchStatus("对局已经结束，不能再出售珍宝。");
+                }
+
+                hud?.RefreshCardBand(HumanPlayer);
                 return;
             }
 
@@ -1195,6 +1225,7 @@ namespace ProjectArtOfAll.Board
             catch (System.InvalidOperationException error)
             {
                 hud?.SetMatchStatus(string.Concat("出售失败：", error.Message));
+                hud?.RefreshCardBand(HumanPlayer);
                 return;
             }
 
@@ -1767,7 +1798,8 @@ namespace ProjectArtOfAll.Board
                                     fight = false;
                                     answered = true;
                                 },
-                                subtitle: passingBody))
+                                subtitle: passingBody,
+                                startCountdownOnAccept: !isOnlineMatch))
                         {
                             while (!answered)
                             {
@@ -1780,7 +1812,7 @@ namespace ProjectArtOfAll.Board
                             targetNodeId = current;
                             encounterNode = current;
                             avoidEncounter = false;
-                            countdownPlayedForDefenderId = defender.Id;
+                            countdownPlayedForDefenderId = isOnlineMatch ? -1 : defender.Id;
                             if (isHomeTile && !canStopAtHome)
                             {
                                 homeUpgradeChoice = HomeUpgradeChoice.Decline;
@@ -1843,7 +1875,8 @@ namespace ProjectArtOfAll.Board
                                 awaitingEncounterAcceptance = false;
                             },
                             "避开",
-                            encounterBody);
+                            encounterBody,
+                            startCountdownOnAccept: !isOnlineMatch);
                         while (awaitingEncounterAcceptance)
                         {
                             yield return null;
@@ -1858,7 +1891,7 @@ namespace ProjectArtOfAll.Board
                         else
                         {
                             targetNodeId = current;
-                            countdownPlayedForDefenderId = defender.Id;
+                            countdownPlayedForDefenderId = isOnlineMatch ? -1 : defender.Id;
                         }
                     }
                 }
@@ -1974,10 +2007,19 @@ namespace ProjectArtOfAll.Board
                 localPreAnimatedMovePlayerId = playerId;
                 pendingOnlineCountdownDefenderId = countdownPlayedForDefenderId;
                 // 本地预动画已经结束；必须释放移动锁，committed MoveCommand 才能被消费。
-                // awaitingLocalCommandCommit 仍会阻止玩家在权威提交前重复操作。
+                // 按命令归属方分别置本地人类锁或房主 CPU 锁，确保消费时精准解锁。
                 cameraController?.SetPlayerMoving(false);
                 isMoving = false;
-                awaitingLocalCommandCommit = true;
+                if (IsLocalHumanSeat(movingPlayer))
+                {
+                    awaitingLocalCommandCommit = true;
+                }
+                else if (commandBus.IsHost && IsCpuSeat(movingPlayer))
+                {
+                    cpuActionInFlight = true;
+                    inFlightCpuCommandPlayerId = playerId;
+                }
+
                 commandBus.RequestCommand(moveCommand);
                 yield break;
             }
@@ -2973,8 +3015,25 @@ namespace ProjectArtOfAll.Board
                             return;
                         }
 
-                        if (hud != null || isOnlineMatch)
+                        if (isOnlineMatch)
                         {
+                            if (!onlinePresentationRunning &&
+                                !isPlayingCombatPlayback &&
+                                !onlineCombatLoopRunning)
+                            {
+                                StartCoroutine(PresentCommittedPostUpgradeCombatRoutine(player.Id));
+                            }
+
+                            return;
+                        }
+
+                        if (hud != null)
+                        {
+                            if (!isMoving && !isPlayingCombatPlayback)
+                            {
+                                StartCoroutine(ResolveDeferredOfflineCombatPrepRoutine(player.Id));
+                            }
+
                             return;
                         }
 
@@ -3145,6 +3204,25 @@ namespace ProjectArtOfAll.Board
             }
         }
 
+        private IEnumerator ResolveDeferredOfflineCombatPrepRoutine(int playerId)
+        {
+            if (match == null ||
+                isMoving ||
+                isPlayingCombatPlayback ||
+                match.State.Phase != MatchPhase.AwaitCombatPrep ||
+                match.CurrentPendingCombat == null)
+            {
+                yield break;
+            }
+
+            isMoving = true;
+            deferVictoryOverlay = true;
+            MatchPlayerState movingPlayer = match.State.Players[playerId];
+            yield return ResolvePendingCombatLoop(playerId, movingPlayer, -1);
+            deferVictoryOverlay = false;
+            FinishDeferredPhase(null);
+        }
+
         private void OnNormaChosen(NormaType norma)
         {
             if (!awaitingNormaChoice ||
@@ -3171,6 +3249,11 @@ namespace ProjectArtOfAll.Board
             catch (InvalidOperationException exception)
             {
                 hud?.SetMatchStatus(string.Concat("Norma 选择失败：", exception.Message));
+                if (match.State.Phase == MatchPhase.AwaitNorma)
+                {
+                    ResolveDeferredCorePhase();
+                }
+
                 return;
             }
 
@@ -3599,6 +3682,12 @@ namespace ProjectArtOfAll.Board
             hud?.HideShop();
             hud?.HideEvent();
             ResolveDeferredCorePhase();
+            if (teleportTransitionRunning)
+            {
+                // 离线传送黑幕协程已接管棋子同步与回合解锁，不得在此提前放开 isMoving 锁。
+                return;
+            }
+
             SynchronizeTokensFromCore(true);
             isMoving = false;
             automaticTurn = false;
@@ -4147,7 +4236,7 @@ namespace ProjectArtOfAll.Board
 
         private void Update()
         {
-            if (!Application.isPlaying || match == null)
+            if (!Application.isPlaying || match == null || onlineHostDisconnected)
             {
                 return;
             }
@@ -4201,21 +4290,60 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
-            if (isMoving || onlinePresentationRunning || awaitingLocalCommandCommit ||
-                cpuActionInFlight || awaitingFork || awaitingRewardChoice ||
-                awaitingShop || awaitingEncounterAcceptance)
+            if (isOnlineMatch && commandBus != null && !commandBus.IsHost)
+            {
+                if (awaitingLocalCommandCommit)
+                {
+                    if (awaitingLocalCommitStartedAt < 0f)
+                    {
+                        awaitingLocalCommitStartedAt = Time.unscaledTime;
+                    }
+                    else if (Time.unscaledTime - awaitingLocalCommitStartedAt >= 38f)
+                    {
+                        // 客机命令请求超过房主 30s 表现屏障 + 网络缓冲仍无回包：主动拉取快照兜底，防止永久软锁。
+                        awaitingLocalCommitStartedAt = Time.unscaledTime;
+                        commandBus.RequestSnapshotSync();
+                    }
+                }
+                else
+                {
+                    awaitingLocalCommitStartedAt = -1f;
+                }
+            }
+
+            if (isMoving || teleportTransitionRunning || onlinePresentationRunning ||
+                awaitingLocalCommandCommit || cpuActionInFlight || awaitingFork ||
+                awaitingRewardChoice || awaitingShop || awaitingEncounterAcceptance)
             {
                 return;
             }
 
             MatchPlayerState actor = match.State.CurrentPlayer;
-            if (IsHumanSeat(actor) || match.State.Phase == MatchPhase.AwaitMove)
+            if (IsHumanSeat(actor))
             {
+                return;
+            }
+
+            if (match.State.Phase == MatchPhase.AwaitMove)
+            {
+                // 房主在开场动画/移动动画期间遇客机掉线时，待动画锁释放后由此处补接管托管 CPU 的移动。
+                if (isOnlineMatch && commandBus != null && commandBus.IsHost && IsCpuSeat(actor))
+                {
+                    automaticTurn = true;
+                    StartCoroutine(PlanAndSubmitMove(actor.Id, match.State.LastRoll));
+                }
+
                 return;
             }
 
             if (isOnlineMatch && !(commandBus.IsHost && IsCpuSeat(actor)))
             {
+                return;
+            }
+
+            if (!isOnlineMatch && (Time.timeScale <= 0f || (hud != null && hud.IsPaused)))
+            {
+                cpuActAfter = Mathf.Max(cpuActAfter, Time.unscaledTime + 0.15f);
                 return;
             }
 
@@ -4257,9 +4385,13 @@ namespace ProjectArtOfAll.Board
             if (turn != observedTurnNumber ||
                 current.Id != observedCurrentSeat)
             {
-                if (observedTurnNumber > lastPresentationAckTurn)
+                // 若慢客机一次跨越多回合追赶，确认目标取最新已结束回合 (turn - 1)，避免房主在中间回合再次卡满 30s 超时。
+                int completedTurn = turn > observedTurnNumber
+                    ? turn - 1
+                    : observedTurnNumber;
+                if (completedTurn > lastPresentationAckTurn)
                 {
-                    pendingPresentationAckTurn = observedTurnNumber;
+                    pendingPresentationAckTurn = Math.Max(pendingPresentationAckTurn, completedTurn);
                 }
 
                 observedTurnNumber = turn;
@@ -5046,7 +5178,27 @@ namespace ProjectArtOfAll.Board
         {
             if (isOnlineMatch)
             {
-                cpuActionInFlight = true;
+                if (CommandSerializer.TryGetPlayerId(command, out int pid) &&
+                    pid >= 0 &&
+                    pid < match.State.Players.Count)
+                {
+                    MatchPlayerState cmdPlayer = match.State.Players[pid];
+                    if (IsLocalHumanSeat(cmdPlayer))
+                    {
+                        awaitingLocalCommandCommit = true;
+                    }
+                    else if (commandBus.IsHost && IsCpuSeat(cmdPlayer))
+                    {
+                        cpuActionInFlight = true;
+                        inFlightCpuCommandPlayerId = pid;
+                    }
+                }
+                else
+                {
+                    cpuActionInFlight = true;
+                    inFlightCpuCommandPlayerId = -1;
+                }
+
                 commandBus.RequestCommand(command);
                 return;
             }
@@ -5069,7 +5221,10 @@ namespace ProjectArtOfAll.Board
                 }
 
                 commandBus.TryDequeueCommitted(out CommittedCommand committed);
-                ExecuteCommittedCommand(committed);
+                if (!ExecuteCommittedCommand(committed))
+                {
+                    break;
+                }
             }
         }
 
@@ -5099,12 +5254,12 @@ namespace ProjectArtOfAll.Board
             return !onlinePresentationRunning && !isMoving;
         }
 
-        private void ExecuteCommittedCommand(CommittedCommand committed)
+        private bool ExecuteCommittedCommand(CommittedCommand committed)
         {
             IMatchCommand cmd = committed.Command;
             if (cmd == null)
             {
-                return;
+                return true;
             }
 
             int eventStart = match.Events.History.Count;
@@ -5118,9 +5273,10 @@ namespace ProjectArtOfAll.Board
                 if (!commandBus.IsHost)
                 {
                     commandBus.RequestSnapshotSync();
+                    return false;
                 }
 
-                return;
+                return true;
             }
 
             if (committed.HasAuthoritativeHash)
@@ -5133,19 +5289,67 @@ namespace ProjectArtOfAll.Board
                     if (!commandBus.IsHost)
                     {
                         commandBus.RequestSnapshotSync();
+                        return false;
                     }
                 }
             }
 
-            awaitingLocalCommandCommit = false;
-            cpuActionInFlight = false;
-
+            // 免费卡槽命令与战前 Ready 信号不会占用本地真人主流程锁；
+            // 但若房主 CPU 通过 RequestOrSubmitCommand 发出了 EquipCard 等卡槽指令，仍须按归属释放 cpuActionInFlight。
             if (CommandSerializer.IsFreeCardCommand(cmd))
             {
+                if (commandBus != null &&
+                    commandBus.IsHost &&
+                    CommandSerializer.TryGetPlayerId(cmd, out int freePid) &&
+                    freePid >= 0 &&
+                    freePid < match.State.Players.Count &&
+                    (IsCpuSeat(match.State.Players[freePid]) || freePid == inFlightCpuCommandPlayerId))
+                {
+                    cpuActionInFlight = false;
+                    if (freePid == inFlightCpuCommandPlayerId)
+                    {
+                        inFlightCpuCommandPlayerId = -1;
+                    }
+                }
+
                 hud?.RefreshCardBand(HumanPlayer);
                 UpdateHudStatus();
                 RefreshActiveAcquisitionPanels();
-                return;
+                return true;
+            }
+
+            if (cmd is CombatPrepReadyCommand)
+            {
+                UpdateHudStatus();
+                return true;
+            }
+
+            if (CommandSerializer.TryGetPlayerId(cmd, out int cmdPlayerId) &&
+                cmdPlayerId >= 0 &&
+                cmdPlayerId < match.State.Players.Count)
+            {
+                MatchPlayerState cmdPlayer = match.State.Players[cmdPlayerId];
+                if (IsLocalHumanSeat(cmdPlayer))
+                {
+                    awaitingLocalCommandCommit = false;
+                }
+
+                if (commandBus != null &&
+                    commandBus.IsHost &&
+                    (IsCpuSeat(cmdPlayer) || cmdPlayerId == inFlightCpuCommandPlayerId))
+                {
+                    cpuActionInFlight = false;
+                    if (cmdPlayerId == inFlightCpuCommandPlayerId)
+                    {
+                        inFlightCpuCommandPlayerId = -1;
+                    }
+                }
+            }
+            else
+            {
+                awaitingLocalCommandCommit = false;
+                cpuActionInFlight = false;
+                inFlightCpuCommandPlayerId = -1;
             }
 
             switch (cmd)
@@ -5185,16 +5389,18 @@ namespace ProjectArtOfAll.Board
                         match.State.Phase == MatchPhase.AwaitShop &&
                         match.CurrentShop != null)
                     {
-                        RefreshShopPanel();
+                        // 仅本机行动方刷新/打开商店弹窗，防止远程玩家或 CPU 逛店时在观战端强弹无法关闭的商店窗。
+                        if (IsLocalHumanSeat(match.State.CurrentPlayer))
+                        {
+                            RefreshShopPanel();
+                        }
+
                         UpdateHudStatus();
                     }
                     else
                     {
                         FinishDeferredPhase(null);
                     }
-                    break;
-                case CombatPrepReadyCommand _:
-                    UpdateHudStatus();
                     break;
                 case HomeUpgradeCommand upgradeCmd:
                     hud?.RefreshCardBand(HumanPlayer);
@@ -5221,6 +5427,8 @@ namespace ProjectArtOfAll.Board
                     FinishDeferredPhase(null);
                     break;
             }
+
+            return true;
         }
 
         private void HandleCommittedRoll(int playerId, int eventStart)
@@ -5570,12 +5778,22 @@ namespace ProjectArtOfAll.Board
                             float readyDeadline = isEndgameBoss
                                 ? float.PositiveInfinity
                                 : prepDeadline;
+                            float nextReadyRetryAt = Time.unscaledTime + 3f;
                             while (match.CurrentPendingCombat != null &&
                                    !match.CurrentPendingCombat.AllReady)
                             {
                                 if (Time.unscaledTime >= readyDeadline)
                                 {
                                     break;
+                                }
+
+                                // 若 Ready 包因瞬断丢失，定期补发一次，避免终局战无限期僵死。
+                                if (localReadyId >= 0 &&
+                                    Time.unscaledTime >= nextReadyRetryAt &&
+                                    !match.CurrentPendingCombat.ReadyPlayerIds.Contains(localReadyId))
+                                {
+                                    nextReadyRetryAt = Time.unscaledTime + 3f;
+                                    commandBus.RequestCommand(new CombatPrepReadyCommand(localReadyId));
                                 }
 
                                 yield return null;
@@ -5602,7 +5820,8 @@ namespace ProjectArtOfAll.Board
                             yield return null;
                         }
 
-                        awaitingLocalCommandCommit = true;
+                        cpuActionInFlight = true;
+                        inFlightCpuCommandPlayerId = playerId;
                         commandBus.RequestCommand(new ResolvePendingCombatCommand(playerId));
                     }
                 }
@@ -5638,7 +5857,8 @@ namespace ProjectArtOfAll.Board
                         match.State.Phase == MatchPhase.AwaitCombatPrep)
                     {
                         hostTakeoverResolveRequested = true;
-                        awaitingLocalCommandCommit = true;
+                        cpuActionInFlight = true;
+                        inFlightCpuCommandPlayerId = playerId;
                         commandBus.RequestCommand(new ResolvePendingCombatCommand(playerId));
                     }
 
@@ -5812,7 +6032,9 @@ namespace ProjectArtOfAll.Board
             playingOpeningAnimation = false;
             automaticTurn = false;
             awaitingLocalCommandCommit = false;
+            awaitingLocalCommitStartedAt = -1f;
             cpuActionInFlight = false;
+            inFlightCpuCommandPlayerId = -1;
             awaitingFork = false;
             awaitingNormaChoice = false;
             awaitingRewardChoice = false;
@@ -5827,6 +6049,12 @@ namespace ProjectArtOfAll.Board
             pendingOnlineCountdownDefenderId = -1;
             localPreAnimatedMovePlayerId = -1;
             deferVictoryOverlay = false;
+            if (!match.IsFinished)
+            {
+                victoryShown = false;
+                hud?.HideVictory();
+            }
+
             observedTurnNumber = match.State.TurnNumber;
             observedCurrentSeat = match.State.CurrentPlayer.Id;
             // 房主可能正持有上一回合的表现锁；恢复后补一次确认，避免白等 30 秒超时。
@@ -5922,12 +6150,48 @@ namespace ProjectArtOfAll.Board
 
         private void OnOnlineHostLeft()
         {
-            if (!isOnlineMatch)
+            if (!isOnlineMatch || onlineHostDisconnected)
             {
                 return;
             }
 
-            UpdateHudStatus("房主已离开，正在返回主菜单...");
+            onlineHostDisconnected = true;
+            StopAllCoroutines();
+            playingOpeningAnimation = false;
+            isMoving = false;
+            teleportTransitionRunning = false;
+            isPlayingCombatPlayback = false;
+            onlinePresentationRunning = false;
+            onlineCombatLoopRunning = false;
+            onlineAwaitingCombatResolution = false;
+            awaitingLocalCommandCommit = false;
+            awaitingLocalCommitStartedAt = -1f;
+            cpuActionInFlight = false;
+            inFlightCpuCommandPlayerId = -1;
+            Time.timeScale = 1f;
+
+            if (commandBus != null)
+            {
+                commandBus.CommandRejected -= OnCommandRejected;
+                commandBus.SnapshotSyncReceived -= OnSnapshotSyncReceived;
+                commandBus.Dispose();
+                commandBus = null;
+            }
+
+            UpdateHudStatus("房主已断开连接");
+            if (hud != null)
+            {
+                hud.ShowHostDisconnectedModal(ExitOnlineMatchToMenu);
+            }
+            else
+            {
+                ExitOnlineMatchToMenu();
+            }
+        }
+
+        private void ExitOnlineMatchToMenu()
+        {
+            Time.timeScale = 1f;
             GameSession.BackToMenu();
         }
 
@@ -5968,8 +6232,11 @@ namespace ProjectArtOfAll.Board
                         }
                         break;
                     case MatchPhase.AwaitCombatPrep:
+                        // 若远端走格/传送动画尚在进行中，由 PresentCommittedMoveRoutine 结束时自然接管战斗准备，避免并发两条战斗协程。
                         if (match.CurrentPendingCombat != null &&
-                            !onlineCombatLoopRunning)
+                            !onlineCombatLoopRunning &&
+                            !onlinePresentationRunning &&
+                            !isMoving)
                         {
                             int attackerId = match.CurrentPendingCombat.AttackerId;
                             StartCoroutine(ResumeOnlineCombatAfterSnapshot(
@@ -5992,6 +6259,12 @@ namespace ProjectArtOfAll.Board
             }
 
             cpuBrains.Remove(seatIndex);
+            if (inFlightCpuCommandPlayerId == seatIndex)
+            {
+                cpuActionInFlight = false;
+                inFlightCpuCommandPlayerId = -1;
+            }
+
             UpdateHudStatus($"P{seatIndex + 1} 已重连，交回控制权");
             ActivateCurrentPlayer();
         }

@@ -1883,6 +1883,9 @@ namespace ProjectArtOfAll.Board
             CardHoverLift.ReleaseAll();
             if (dragging != null)
             {
+                bool draggedWasBagCard =
+                    draggingHandler != null &&
+                    bagWidgets.Contains(draggingHandler.gameObject);
                 if (draggingHandler != null)
                 {
                     draggingHandler.ResetAfterCancelledDrag();
@@ -1893,6 +1896,22 @@ namespace ProjectArtOfAll.Board
                 dragging = null;
                 draggingHandler = null;
                 HideSlotDropHighlight();
+
+                // BeginDrag 会把卡牌提到顶层画布；若切进战斗时正拖着预备栏卡牌，必须重建预备栏防止脱壳卡牌悬浮遮挡战斗画面。
+                if (draggedWasBagCard)
+                {
+                    ClearWidgets(bagWidgets);
+                    if (lastPlayer != null && bagRow != null)
+                    {
+                        RenderRow(
+                            bagRow,
+                            bagCells,
+                            bagWidgets,
+                            lastPlayer.BagSlots.ToList(),
+                            false,
+                            LoadoutRules.BagCapacity);
+                    }
+                }
             }
 
             if (collapsed)
@@ -2323,7 +2342,9 @@ namespace ProjectArtOfAll.Board
 
         public void OnBeginDrag(PointerEventData eventData)
         {
-            if (owner != null && owner.IsCardAdjustmentLocked)
+            if (eventData == null ||
+                eventData.button != PointerEventData.InputButton.Left ||
+                (owner != null && owner.IsCardAdjustmentLocked))
             {
                 return;
             }
@@ -2334,32 +2355,34 @@ namespace ProjectArtOfAll.Board
 
         public void OnDrag(PointerEventData eventData)
         {
-            if (owner != null && owner.IsCardAdjustmentLocked)
+            if (owner == null || !owner.IsDragging(this))
             {
-                if (owner.IsDragging(this))
-                {
-                    owner.CancelActiveDrag();
-                }
-
                 return;
             }
 
-            owner?.Drag(this, eventData);
+            if (owner.IsCardAdjustmentLocked)
+            {
+                owner.CancelActiveDrag();
+                return;
+            }
+
+            owner.Drag(this, eventData);
         }
 
         public void OnEndDrag(PointerEventData eventData)
         {
-            if (owner != null && owner.IsCardAdjustmentLocked)
+            if (owner == null || !owner.IsDragging(this))
             {
-                if (owner.IsDragging(this))
-                {
-                    owner.CancelActiveDrag();
-                }
-
                 return;
             }
 
-            owner?.EndDrag(this, eventData);
+            if (owner.IsCardAdjustmentLocked)
+            {
+                owner.CancelActiveDrag();
+                return;
+            }
+
+            owner.EndDrag(this, eventData);
         }
 
         public void OnPointerClick(PointerEventData eventData)

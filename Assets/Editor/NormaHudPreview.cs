@@ -22,7 +22,7 @@ public static class NormaHudPreview
     private const int Height = 900;
     private const int UiLayer = 5;
     private const string PreviewPath = "_tmp/norma_choice_preview.png";
-    private const string Map1Path = "Assets/Scenes/Map1.unity";
+    private const string Map1Path = "Assets/Scenes/Map2.unity";
 
     [MenuItem("Tools/Preview Norma Choice")]
     public static void RenderFromMenu()

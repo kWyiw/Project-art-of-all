@@ -61,7 +61,7 @@ namespace ProjectArtOfAll.Player
 
         private void OnApplicationFocus(bool hasFocus)
         {
-            if (hasFocus)
+            if (hasFocus && enabled)
             {
                 LockCursor();
             }

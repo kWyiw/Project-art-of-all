@@ -8187,7 +8187,357 @@ namespace ProjectArtOfAll.Core.Checks
                 99,
                 new Dictionary<int, int> { { 0, 0 }, { 1, 3 }, { 2, 6 }, { 3, 7 } });
             Assert(largeCandidates.Count > 0, "Large debug roll must still return stop candidates quickly.");
-            Console.WriteLine("[bugfix-regressions] traps, warp-pvp, snapshot-recovery, cpu-prep, 99-step ok");
+
+            // 6. 中毒在整秒扣至 0 血时，再生不得从 0 血将其拉活；且 id079（不屈之证）濒死保命仍正常触发。
+            CardDatabase db = CardDatabase.Instance;
+            CombatantSnapshot poisonAttacker = new CombatantSnapshot(
+                0,
+                1,
+                new[]
+                {
+                    new CardSlot(0, new CardInstance(101, db.Get("id007"))),
+                    new CardSlot(1, new CardInstance(102, db.Get("id007"))),
+                    new CardSlot(2, new CardInstance(103, db.Get("id007")))
+                },
+                maxHealth: 200);
+            CombatantSnapshot regenDefender = new CombatantSnapshot(
+                1,
+                1,
+                new[] { new CardSlot(0, new CardInstance(104, db.Get("id025"))) },
+                maxHealth: 15);
+            CombatSimulation poisonVsRegen = new CombatSimulation(
+                new BattleSnapshot(poisonAttacker, regenDefender),
+                42UL);
+            CombatResult poisonVsRegenResult = poisonVsRegen.RunToCompletion();
+            Assert(
+                poisonVsRegenResult.Reason == CombatEndReason.Knockout &&
+                poisonVsRegenResult.WinnerPlayerId == 0 &&
+                poisonVsRegenResult.EndTick < 1200,
+                $"Poison knockout must not be undone by regeneration (reason={poisonVsRegenResult.Reason}, endTick={poisonVsRegenResult.EndTick}).");
+
+            CombatantSnapshot lethalSaveDefender = new CombatantSnapshot(
+                1,
+                1,
+                new[] { new CardSlot(0, new CardInstance(105, db.Get("id079"))) },
+                maxHealth: 15);
+            CombatSimulation lethalSaveSim = new CombatSimulation(
+                new BattleSnapshot(poisonAttacker, lethalSaveDefender),
+                42UL);
+            bool savedFromPoison = false;
+            lethalSaveSim.Events.Subscribe<CardDestroyedEvent>(0, evt =>
+            {
+                if (evt.PlayerId == 1 && evt.CardUid == 105)
+                {
+                    savedFromPoison = true;
+                }
+            });
+            lethalSaveSim.RunToCompletion();
+            Assert(savedFromPoison, "id079 FirstLethal save must still trigger on lethal poison damage.");
+
+            // 7. CpuObservation 空地落点 OccupantPlayerId 必须为 -1，且 CpuBrain.Decide 不得篡改真实 id074 价值与状态哈希。
+            MatchController cpuReadonlyMatch = new MatchController(trapGraph, 12345UL);
+            cpuReadonlyMatch.Submit(new GrantCardCommand(0, "id005"));
+            if (cpuReadonlyMatch.State.Players[0].BattleCards.Count == 0)
+            {
+                cpuReadonlyMatch.Submit(new EquipCardCommand(0, cpuReadonlyMatch.State.Players[0].OwnedCards[0].Uid));
+            }
+
+            cpuReadonlyMatch.Submit(new DebugRollCommand(0, 1));
+            cpuReadonlyMatch.Submit(new MoveCommand(0, null, 0));
+            cpuReadonlyMatch.Submit(new GrantCardCommand(1, "id074"));
+            if (cpuReadonlyMatch.State.Players[1].BattleCards.Count == 0)
+            {
+                cpuReadonlyMatch.Submit(new EquipCardCommand(1, cpuReadonlyMatch.State.Players[1].OwnedCards[0].Uid));
+            }
+
+            CardInstance liveTerritoryCard = cpuReadonlyMatch.State.Players[1].BattleCards[0];
+            cpuReadonlyMatch.Submit(new DebugRollCommand(1, 2));
+            int territoryBefore = liveTerritoryCard.ValueBonus;
+            ulong hashBeforeDecide = cpuReadonlyMatch.ComputeStateHash();
+            CpuObservation cpuObs = CpuObservation.Capture(cpuReadonlyMatch);
+            foreach (CpuRoute route in cpuObs.Routes)
+            {
+                bool anyoneAtLanding = cpuReadonlyMatch.State.Players.Any(
+                    p => p.Id != 1 && p.CurrentNode == route.Landing.NodeId);
+                if (!anyoneAtLanding)
+                {
+                    Assert(
+                        route.OccupantPlayerId == -1,
+                        $"Empty landing node {route.Landing.NodeId} must report occupant -1 (got {route.OccupantPlayerId}).");
+                }
+            }
+
+            CpuBrain readonlyBrain = new CpuBrain(1, CpuPersonality.ForSeat(1, CpuDifficulty.Hard, 4), 999UL);
+            readonlyBrain.Decide(cpuObs);
+            Assert(
+                liveTerritoryCard.ValueBonus == territoryBefore &&
+                cpuReadonlyMatch.ComputeStateHash() == hashBeforeDecide,
+                "CpuBrain.Decide must not mutate live CardInstance values or match state hash.");
+
+            // 8. 敌方被同侧左侧卡牌击倒归零后，同 tick 后续 id013（燃烧瓶）不得继续施放自毁。
+            CardDefinition molotovDef = db.Get("id013");
+            CardDefinition sameCdDamage = db.AllDefinitions.First(d =>
+                d.IsActive &&
+                d.CooldownTicks == molotovDef.CooldownTicks &&
+                d.Id != "id013" &&
+                d.ActiveEffects.Any(e => e.Operation == EffectOp.DealDamage));
+            CombatantSnapshot overkillLeft = new CombatantSnapshot(
+                0,
+                6,
+                new[]
+                {
+                    new CardSlot(0, new CardInstance(201, sameCdDamage)),
+                    new CardSlot(sameCdDamage.SlotSize, new CardInstance(202, molotovDef))
+                },
+                maxHealth: 600);
+            CombatantSnapshot oneHpRight = new CombatantSnapshot(
+                1,
+                1,
+                Array.Empty<CardSlot>(),
+                maxHealth: 1);
+            CombatResult overkillResult = new CombatSimulation(
+                new BattleSnapshot(overkillLeft, oneHpRight),
+                77UL).RunToCompletion();
+            Assert(
+                !overkillResult.LeftDestroyedCardUids.Contains(202),
+                "id013 must not cast and self-destroy after enemy is already knocked out on the same tick.");
+
+            // 9. P1 #1：PvP 攻方持有 id053（瘟疫表征）时不得让刚被感染的守方当场二次反向传染，且与 Settlement 计数一致。
+            MatchController bioMatch = new MatchController(trapGraph, 555UL);
+            string[] oneCostIds = db.All
+                .Where(c => c.SlotSize == 1 && c.Id != "id053")
+                .Take(4)
+                .Select(c => c.Id)
+                .ToArray();
+            bioMatch.Submit(new GrantCardCommand(0, "id053"));
+            bioMatch.Submit(new GrantCardCommand(0, oneCostIds[0]));
+            bioMatch.Submit(new GrantCardCommand(0, oneCostIds[1]));
+            bioMatch.Submit(new GrantCardCommand(1, oneCostIds[2]));
+            bioMatch.Submit(new GrantCardCommand(1, oneCostIds[3]));
+            foreach (int pid in new[] { 0, 1 })
+            {
+                foreach (CardInstance c in bioMatch.State.Players[pid].BattleCards.ToArray())
+                {
+                    bioMatch.Submit(new UnequipCardCommand(pid, c.Uid));
+                }
+            }
+
+            int bioEvtStart = bioMatch.Events.History.Count;
+            bioMatch.Submit(new DebugRollCommand(0, 2));
+            bioMatch.Submit(new MoveCommand(0, 2, 0, deferCombat: false));
+            List<GameEvent> bioEvents = bioMatch.Events.History.Skip(bioEvtStart).ToList();
+            CombatResolvedEvent bioResolved = bioEvents.OfType<CombatResolvedEvent>().FirstOrDefault();
+            List<CardTransformedEvent> bioTransforms = bioEvents.OfType<CardTransformedEvent>().ToList();
+            Assert(
+                bioResolved != null &&
+                bioResolved.Settlement != null &&
+                bioResolved.Settlement.BiovirusTransformCount == 2 &&
+                bioTransforms.Count == 2,
+                $"Biovirus must transform exactly 2 cards once when only attacker owns id053 (reported={bioResolved?.Settlement?.BiovirusTransformCount}, actual={bioTransforms.Count}).");
+
+            // 10. P1 #2：杀戮时间激活期间再次触发不得关闭本轮剩余玩家的杀戮时间。
+            MatchController killTimeMatch = new MatchController(trapGraph, 777UL);
+            killTimeMatch.Submit(new SetPlayerStatsCommand(0, shards: 100));
+            MatchEventDefinition killEvent = MatchEventCatalog.All.First(e =>
+                e.Options.Any(o => o.Effect == EventEffectType.KillTime));
+            int killOptIdx = killEvent.Options.ToList().FindIndex(o => o.Effect == EventEffectType.KillTime);
+            killTimeMatch.Submit(new TriggerDeveloperEventCommand(0, killEvent.Kind));
+            killTimeMatch.Submit(new EventChoiceCommand(0, killOptIdx));
+            for (int t = 0; t < 4; t++)
+            {
+                int pid = killTimeMatch.State.CurrentPlayer.Id;
+                killTimeMatch.Submit(new DebugRollCommand(pid, 1));
+                killTimeMatch.Submit(new MoveCommand(pid, null, 0));
+            }
+
+            Assert(killTimeMatch.State.IsKillTimeActive, "KillTime must be active in round 2.");
+            killTimeMatch.Submit(new TriggerDeveloperEventCommand(0, killEvent.Kind));
+            killTimeMatch.Submit(new EventChoiceCommand(0, killOptIdx));
+            Assert(
+                killTimeMatch.State.IsKillTimeActive && killTimeMatch.State.KillTimeEndRound >= 5,
+                $"Re-triggering KillTime while active must keep current round active and extend end round (active={killTimeMatch.State.IsKillTimeActive}, start={killTimeMatch.State.KillTimeStartRound}, end={killTimeMatch.State.KillTimeEndRound}).");
+
+            // 11. P1 #3：id1005（外置脑）AllOwnActiveCards 充能不得给自己充能，实际 CD 必须保持 2s (120t)。
+            CombatantSnapshot brainOwner = new CombatantSnapshot(
+                0,
+                6,
+                new[]
+                {
+                    new CardSlot(0, new CardInstance(301, db.Get("id1005"))),
+                    new CardSlot(2, new CardInstance(302, db.Get("id005")))
+                },
+                maxHealth: 500);
+            CombatantSnapshot dummyRight = new CombatantSnapshot(
+                1,
+                6,
+                Array.Empty<CardSlot>(),
+                maxHealth: 500);
+            CombatResult brainResult = new CombatSimulation(
+                new BattleSnapshot(brainOwner, dummyRight),
+                88UL).RunToCompletion();
+            int[] brainCastTicks = brainResult.Timeline
+                .OfType<CardCastEvent>()
+                .Where(e => e.CardUid == 301)
+                .Select(e => (int)e.Tick)
+                .ToArray();
+            Assert(
+                brainCastTicks.Length >= 2 && brainCastTicks[1] - brainCastTicks[0] == 120,
+                $"id1005 must not charge itself; expected 120-tick interval (got {(brainCastTicks.Length >= 2 ? (brainCastTicks[1] - brainCastTicks[0]).ToString() : "n/a")}).");
+
+            // 12. P1 #4：双方同持 id1004 在超时惩罚同 tick 归零时，双方都必须完成复活，不得覆盖左方复活态。
+            CombatantSnapshot dualReviveLeft = new CombatantSnapshot(
+                0,
+                6,
+                new[] { new CardSlot(0, new CardInstance(401, db.Get("id1004"))) },
+                maxHealth: 100);
+            CombatantSnapshot dualReviveRight = new CombatantSnapshot(
+                1,
+                6,
+                new[] { new CardSlot(0, new CardInstance(402, db.Get("id1004"))) },
+                maxHealth: 100);
+            CombatResult dualReviveResult = new CombatSimulation(
+                new BattleSnapshot(dualReviveLeft, dualReviveRight),
+                99UL).RunToCompletion();
+            List<CombatReviveCompletedEvent> dualRevives = dualReviveResult.Timeline
+                .OfType<CombatReviveCompletedEvent>()
+                .ToList();
+            Assert(
+                dualRevives.Any(e => e.PlayerId == 0) && dualRevives.Any(e => e.PlayerId == 1),
+                $"Both sides holding id1004 must revive when knocked out on the same timeout tick (completed count={dualRevives.Count}).");
+
+            // 13. P2：id054（母体）受中毒刷新最大生命值必须发布 MaxHealthChangedEvent。
+            CombatantSnapshot motherRight = new CombatantSnapshot(
+                1,
+                3,
+                new[] { new CardSlot(0, new CardInstance(501, db.Get("id054"))) },
+                maxHealth: 250);
+            CombatSimulation motherSim = new CombatSimulation(
+                new BattleSnapshot(poisonAttacker, motherRight),
+                111UL);
+            CombatResult motherResult = motherSim.RunToCompletion();
+            Assert(
+                motherResult.Timeline.OfType<MaxHealthChangedEvent>().Any(e => e.PlayerId == 1 && e.MaximumHealth > 250),
+                "id054 max health increase on poison must emit MaxHealthChangedEvent for playback sync.");
+
+            // 14. P2：PlayerCardCollection.TryUnequip 在背包空位碎片化（剩 5c 分散单格）时可紧凑重排并成功卸下 2c 牌。
+            MatchController unequipMatch = new MatchController(trapGraph, 222UL);
+            unequipMatch.State.Players[0].Level = 3;
+            string[] fiveOneCost = db.All.Where(c => c.SlotSize == 1).Take(5).Select(c => c.Id).ToArray();
+            string twoCostId = db.All.First(c => c.SlotSize == 2).Id;
+            for (int i = 0; i < 5; i++)
+            {
+                unequipMatch.Submit(new GrantCardCommand(0, fiveOneCost[i]));
+            }
+
+            unequipMatch.Submit(new GrantCardCommand(0, twoCostId));
+            MatchPlayerState p0Unequip = unequipMatch.State.Players[0];
+            foreach (CardInstance c in p0Unequip.BattleCards.ToArray())
+            {
+                if (c.Definition.SlotSize == 1)
+                {
+                    unequipMatch.Submit(new UnequipCardCommand(0, c.Uid));
+                }
+            }
+
+            CardInstance twoCostInst = p0Unequip.OwnedCards.First(c => c.Definition.SlotSize == 2);
+            if (!p0Unequip.IsEquipped(twoCostInst))
+            {
+                unequipMatch.Submit(new EquipCardCommand(0, twoCostInst.Uid));
+            }
+
+            // 把 5 张 1c 牌分散放到背包 0, 2, 4, 6, 8 列，制造完全碎片化空位（剩余 5c，但无连续 2 格）。
+            List<CardInstance> bagOnes = p0Unequip.BagCards.Where(c => c.Definition.SlotSize == 1).Take(5).ToList();
+            for (int i = bagOnes.Count - 1; i >= 0; i--)
+            {
+                unequipMatch.Submit(new MoveCardCommand(0, bagOnes[i].Uid, toBattle: false, column: i * 2));
+            }
+
+            unequipMatch.Submit(new UnequipCardCommand(0, twoCostInst.Uid));
+            Assert(!p0Unequip.IsEquipped(twoCostInst), "TryUnequip must repack fragmented bag slots to unequip 2c card.");
+
+            // 15. P2：恢复空 AwaitReward、空 AwaitEvent 与缺怪 AwaitCombatPrep 快照均自动安全恢复至 AwaitRoll。
+            MatchSnapshot emptyRewardSnap = unequipMatch.ExportSnapshot();
+            emptyRewardSnap.Phase = (int)MatchPhase.AwaitReward;
+            emptyRewardSnap.RewardChoiceCardIds.Clear();
+            MatchController repairedReward = MatchController.RestoreFromSnapshot(trapGraph, emptyRewardSnap);
+            Assert(repairedReward.State.Phase == MatchPhase.AwaitRoll, "Empty AwaitReward snapshot must recover.");
+
+            MatchSnapshot emptyEventSnap = unequipMatch.ExportSnapshot();
+            emptyEventSnap.Phase = (int)MatchPhase.AwaitEvent;
+            emptyEventSnap.HasEvent = false;
+            emptyEventSnap.Event = null;
+            MatchController repairedEvent = MatchController.RestoreFromSnapshot(trapGraph, emptyEventSnap);
+            SimpleMatchAutoplayer.Run(repairedEvent, maximumTurns: 1);
+            Assert(repairedEvent.State.Phase == MatchPhase.AwaitRoll, "SimpleMatchAutoplayer must close empty AwaitEvent without NRE.");
+
+            MatchSnapshot emptyPrepSnap = unequipMatch.ExportSnapshot();
+            emptyPrepSnap.Phase = (int)MatchPhase.AwaitCombatPrep;
+            emptyPrepSnap.HasPendingCombat = true;
+            emptyPrepSnap.PendingCombat = new PendingCombatSnapshot { AttackerId = 0, ArrivalNodeId = 0 };
+            MatchController repairedEmptyPrep = MatchController.RestoreFromSnapshot(trapGraph, emptyPrepSnap);
+            Assert(repairedEmptyPrep.State.Phase == MatchPhase.AwaitRoll, "AwaitCombatPrep with no defender/monster must recover.");
+
+            // 16. P2：DeferCombat 备战期出售铁丝网不会回溯禁行刚到达此格的进攻方。
+            MatchController trapPrepMatch = new MatchController(trapGraph, 333UL);
+            trapPrepMatch.Submit(new GrantCardCommand(0, "id017")); // 铁丝网
+            CardInstance barbedWire = trapPrepMatch.State.Players[0].OwnedCards.First(c => c.Definition.BaseId == "id017");
+            trapPrepMatch.Submit(new DebugRollCommand(0, 2)); // 0 -> 2 (P1 home)
+            trapPrepMatch.Submit(new MoveCommand(0, 2, 0, deferCombat: true));
+            Assert(trapPrepMatch.State.Phase == MatchPhase.AwaitCombatPrep, "Expected AwaitCombatPrep on PvP tile.");
+            trapPrepMatch.Submit(new SellCardCommand(0, barbedWire.Uid));
+            trapPrepMatch.Submit(new ResolvePendingCombatCommand(0));
+            Assert(
+                trapPrepMatch.State.Players[0].ImmobileRounds == 0,
+                "Selling 铁丝网 during combat prep must not retroactively immobilize the attacker already on that tile.");
+
+            // 17. 复活暂停触发当拍必须递增 combatClockTicks，复活结束后的首拍不得立即重复结算同拍超时伤害；且单方复活/另一方已阵亡时必须立刻以原原因收尾。
+            CombatantSnapshot singleReviveLeft = new CombatantSnapshot(
+                0,
+                6,
+                new[] { new CardSlot(0, new CardInstance(601, db.Get("id1004"))) },
+                maxHealth: 100);
+            CombatantSnapshot noReviveRight = new CombatantSnapshot(
+                1,
+                6,
+                Array.Empty<CardSlot>(),
+                maxHealth: 100);
+            CombatResult singleReviveTimeoutResult = new CombatSimulation(
+                new BattleSnapshot(singleReviveLeft, noReviveRight),
+                123UL).RunToCompletion();
+            Assert(
+                singleReviveTimeoutResult.WinnerPlayerId == 0 &&
+                singleReviveTimeoutResult.Reason == CombatEndReason.TimeoutKnockout &&
+                singleReviveTimeoutResult.LeftHealth == 100,
+                $"Revive after mutual timeout must finish cleanly with full HP and TimeoutKnockout (winner={singleReviveTimeoutResult.WinnerPlayerId}, reason={singleReviveTimeoutResult.Reason}, leftHp={singleReviveTimeoutResult.LeftHealth}).");
+
+            // 18. 对开局免伤（id1008）且无盾的目标造成 0 点实际伤害时，不得触发 id037 的 DamageDealt 上毒。
+            CombatantSnapshot rustyLeft = new CombatantSnapshot(
+                0,
+                6,
+                new[]
+                {
+                    new CardSlot(0, new CardInstance(701, db.Get("id004"))), // 1s/fast weapon
+                    new CardSlot(1, new CardInstance(702, db.Get("id037")))  // 锈刃: DamageDealt -> poison
+                },
+                maxHealth: 500);
+            CombatantSnapshot immuneRight = new CombatantSnapshot(
+                1,
+                6,
+                new[] { new CardSlot(0, new CardInstance(703, db.Get("id1008"))) }, // 君王之戒: 前 5s 免生命伤害
+                maxHealth: 500);
+            CombatSimulation zeroDmgSim = new CombatSimulation(
+                new BattleSnapshot(rustyLeft, immuneRight),
+                456UL);
+            for (int t = 0; t < 290; t++)
+            {
+                zeroDmgSim.TickOnce();
+            }
+
+            Assert(
+                zeroDmgSim.Right.Poison == 0,
+                $"Dealing 0 actual damage to id1008 opening immunity must not trigger DamageDealt poison (got {zeroDmgSim.Right.Poison}).");
+
+            Console.WriteLine("[bugfix-regressions] traps, warp-pvp, snapshot-recovery, cpu-prep, 99-step, p0+p1+p2+audit-core ok");
         }
 
         private static void Assert(bool condition, string message)

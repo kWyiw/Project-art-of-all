@@ -90,6 +90,7 @@ namespace ProjectArtOfAll.Core.Match
         public bool MonsterBoss;
         public int UpgradeChoice;
         public bool DeferHomeUpgrade;
+        public bool ArrivalTrapsResolved;
         public List<int> ReadyPlayerIds = new List<int>();
 
         public string MonsterId;

@@ -127,7 +127,12 @@ namespace ProjectArtOfAll.Board
         private const float DiceHiddenY = -210f;
         private GameObject modalDimOverlay;
         private GameObject quickPauseDimOverlay;
+        private GameObject hostDisconnectedOverlay;
+        private Button hostDisconnectedExitButton;
+        private Action hostDisconnectedExitHandler;
         private BoardVictoryView victoryView;
+        public bool IsHostDisconnectedVisible =>
+            hostDisconnectedOverlay != null && hostDisconnectedOverlay.activeSelf;
         private CanvasGroup warpFadeGroup;
         private Button globalSettingsButton;
         private Button globalPauseButton;
@@ -135,6 +140,9 @@ namespace ProjectArtOfAll.Board
         private Image tileIconToggleBackground;
         private Image tileIconToggleGlyph;
         private bool isQuickPaused;
+        public bool IsPaused =>
+            !GameSession.IsOnlineMatch &&
+            (isQuickPaused || (pauseOverlay != null && pauseOverlay.IsOpen));
         private int activeDiceModifier;
         private bool hasRolledDiceResult;
         private int lastDiceResultValue;
@@ -728,6 +736,12 @@ namespace ProjectArtOfAll.Board
 
         private void Update()
         {
+            if (Application.isPlaying && IsHostDisconnectedVisible)
+            {
+                hostDisconnectedOverlay.transform.SetAsLastSibling();
+                return;
+            }
+
             if (Application.isPlaying && AvgStoryPlayer.IsAnyPlaying)
             {
                 if (Input.GetKeyDown(KeyCode.Escape) &&
@@ -2631,7 +2645,8 @@ namespace ProjectArtOfAll.Board
             Action onAccepted,
             Action onIgnored = null,
             string ignoreLabel = null,
-            string subtitle = null)
+            string subtitle = null,
+            bool startCountdownOnAccept = true)
         {
             if (attacker == null)
             {
@@ -2671,6 +2686,11 @@ namespace ProjectArtOfAll.Board
                         defender,
                         () =>
                         {
+                            if (!startCountdownOnAccept)
+                            {
+                                ExitCombatCornerMode();
+                            }
+
                             onAccepted?.Invoke();
                         },
                         onIgnored != null
@@ -2687,7 +2707,8 @@ namespace ProjectArtOfAll.Board
                             EnsureTopEnemyCardBand();
                             topEnemyCardBand?.ShowForPlayer(defender);
                             ArrangeCombatIntroLayering();
-                        });
+                        },
+                        startCountdownOnAccept: startCountdownOnAccept);
                     ArrangeCombatIntroLayering();
                     return true;
                 }
@@ -4329,7 +4350,7 @@ namespace ProjectArtOfAll.Board
 
         public void ToggleQuickPause()
         {
-            if (!Application.isPlaying)
+            if (!Application.isPlaying || GameSession.IsOnlineMatch)
             {
                 return;
             }
@@ -4752,7 +4773,7 @@ namespace ProjectArtOfAll.Board
                 pauseOverlay.SetSeed(boardGameplay.ActiveSeed, boardGameplay.UsesFixedSeed);
             }
 
-            Time.timeScale = 0f;
+            Time.timeScale = GameSession.IsOnlineMatch ? 1f : 0f;
             pauseOverlay.Show();
         }
 
@@ -5242,6 +5263,232 @@ namespace ProjectArtOfAll.Board
             RefreshModalLayering();
         }
 
+        /// <summary>
+        /// 联机房主断开连接时的强制退出弹窗：仅展示「房主已断开连接」及窗口右下角唯一「退出」按钮。
+        /// </summary>
+        public void ShowHostDisconnectedModal(Action onExit)
+        {
+            if (!Application.isPlaying)
+            {
+                onExit?.Invoke();
+                return;
+            }
+
+            SetDiceInteractable(false);
+            cardBand?.CancelActiveDrag();
+            CardTooltipHost.Hide();
+            HideForkChoices();
+            HideNormaChoice();
+            HideRewardChoices();
+            HideShop();
+            HideEvent();
+            HideEncounter();
+            if (combatPlayback != null)
+            {
+                combatPlayback.StopAllCoroutines();
+                combatPlayback.gameObject.SetActive(false);
+            }
+
+            if (combatResultView != null && combatResultView.Overlay != null)
+            {
+                combatResultView.Overlay.SetActive(false);
+            }
+
+            if (pauseOverlay != null && pauseOverlay.IsOpen)
+            {
+                pauseOverlay.Hide();
+            }
+
+            if (isQuickPaused)
+            {
+                isQuickPaused = false;
+                if (quickPauseDimOverlay != null)
+                {
+                    quickPauseDimOverlay.SetActive(false);
+                }
+            }
+
+            Time.timeScale = 1f;
+            EnsureHostDisconnectedOverlay();
+            hostDisconnectedExitHandler = onExit;
+            if (hostDisconnectedOverlay != null)
+            {
+                hostDisconnectedOverlay.SetActive(true);
+                hostDisconnectedOverlay.transform.SetAsLastSibling();
+            }
+
+            if (hostDisconnectedExitButton != null)
+            {
+                hostDisconnectedExitButton.interactable = true;
+                hostDisconnectedExitButton.Select();
+            }
+        }
+
+        private void EnsureHostDisconnectedOverlay()
+        {
+            if (hostDisconnectedOverlay != null)
+            {
+                return;
+            }
+
+            Font uiFont = HudFont != null ? HudFont : BoardHudOverlayFactory.CreateFont();
+            Font serifFont = ProjectArtOfAll.UI.DynamicFontGuard.GetSerifFont() ?? uiFont;
+
+            Color inkBlack = new Color(0.07f, 0.08f, 0.10f, 1f);
+            Color tacticalYellow = new Color(0.97f, 0.78f, 0.06f, 1f);
+            Color tacticalYellowHover = new Color(1f, 0.84f, 0.22f, 1f);
+            Color scrimColor = new Color(0.03f, 0.04f, 0.06f, 0.78f);
+
+            GameObject rootObj = new GameObject(
+                "HostDisconnectedOverlay",
+                typeof(RectTransform),
+                typeof(Image));
+            RectTransform rootRect = rootObj.GetComponent<RectTransform>();
+            rootRect.SetParent(transform, false);
+            rootRect.anchorMin = Vector2.zero;
+            rootRect.anchorMax = Vector2.one;
+            rootRect.offsetMin = Vector2.zero;
+            rootRect.offsetMax = Vector2.zero;
+
+            Image scrim = rootObj.GetComponent<Image>();
+            scrim.color = scrimColor;
+            scrim.raycastTarget = true;
+
+            GameObject panelObj = new GameObject(
+                "Panel",
+                typeof(RectTransform),
+                typeof(Image),
+                typeof(ProjectArtOfAll.UI.PixelOutline),
+                typeof(ProjectArtOfAll.UI.PixelShadow));
+            RectTransform panel = panelObj.GetComponent<RectTransform>();
+            panel.SetParent(rootRect, false);
+            panel.anchorMin = new Vector2(0.5f, 0.5f);
+            panel.anchorMax = new Vector2(0.5f, 0.5f);
+            panel.pivot = new Vector2(0.5f, 0.5f);
+            panel.anchoredPosition = Vector2.zero;
+            panel.sizeDelta = new Vector2(460f, 210f);
+
+            Image panelImg = panelObj.GetComponent<Image>();
+            panelImg.color = Color.white;
+            panelImg.raycastTarget = true;
+
+            Outline panelOutline = panelObj.GetComponent<Outline>();
+            panelOutline.effectColor = inkBlack;
+            panelOutline.effectDistance = new Vector2(2f, -2f);
+
+            Shadow panelShadow = panelObj.GetComponent<Shadow>();
+            panelShadow.effectColor = new Color(0f, 0f, 0f, 0.42f);
+            panelShadow.effectDistance = new Vector2(8f, -10f);
+
+            GameObject headerBar = BoardHudOverlayFactory.CreateBar(
+                panel,
+                "HeaderBar",
+                new Vector2(0f, 1f),
+                new Vector2(1f, 1f),
+                new Vector2(0f, -36f),
+                Vector2.zero,
+                inkBlack);
+            Text headerTag = BoardHudOverlayFactory.CreateText(
+                headerBar.transform,
+                "HeaderTag",
+                "ONLINE // DISCONNECTED",
+                serifFont,
+                13,
+                FontStyle.Bold,
+                new Vector2(18f, 0f),
+                new Vector2(360f, 36f),
+                TextAnchor.MiddleLeft);
+            headerTag.color = Color.white;
+
+            GameObject msgObj = new GameObject("Message", typeof(RectTransform), typeof(Text));
+            RectTransform msgRect = msgObj.GetComponent<RectTransform>();
+            msgRect.SetParent(panel, false);
+            msgRect.anchorMin = new Vector2(0f, 0.5f);
+            msgRect.anchorMax = new Vector2(1f, 0.5f);
+            msgRect.pivot = new Vector2(0.5f, 0.5f);
+            msgRect.anchoredPosition = new Vector2(0f, 8f);
+            msgRect.sizeDelta = new Vector2(-48f, 64f);
+            Text msgText = msgObj.GetComponent<Text>();
+            msgText.font = uiFont;
+            msgText.fontSize = 24;
+            msgText.fontStyle = FontStyle.Bold;
+            msgText.alignment = TextAnchor.MiddleCenter;
+            msgText.color = inkBlack;
+            msgText.raycastTarget = false;
+            msgText.text = "房主已断开连接";
+
+            // 窗口右下角唯一按钮：「退出」
+            GameObject btnObj = new GameObject(
+                "ExitButton",
+                typeof(RectTransform),
+                typeof(Image),
+                typeof(Button),
+                typeof(ProjectArtOfAll.UI.PixelOutline));
+            RectTransform btnRect = btnObj.GetComponent<RectTransform>();
+            btnRect.SetParent(panel, false);
+            btnRect.anchorMin = new Vector2(1f, 0f);
+            btnRect.anchorMax = new Vector2(1f, 0f);
+            btnRect.pivot = new Vector2(1f, 0f);
+            btnRect.anchoredPosition = new Vector2(-24f, 20f);
+            btnRect.sizeDelta = new Vector2(124f, 44f);
+
+            Image btnImg = btnObj.GetComponent<Image>();
+            btnImg.color = tacticalYellow;
+            btnImg.raycastTarget = true;
+
+            Outline btnOutline = btnObj.GetComponent<Outline>();
+            btnOutline.effectColor = inkBlack;
+            btnOutline.effectDistance = new Vector2(1.5f, -1.5f);
+
+            Button btn = btnObj.GetComponent<Button>();
+            btn.targetGraphic = btnImg;
+            ColorBlock colors = btn.colors;
+            colors.normalColor = Color.white;
+            colors.highlightedColor = tacticalYellowHover;
+            colors.pressedColor = new Color(0.88f, 0.70f, 0.04f, 1f);
+            colors.selectedColor = tacticalYellowHover;
+            btn.colors = colors;
+            btn.onClick.AddListener(() =>
+            {
+                if (hostDisconnectedExitButton != null)
+                {
+                    hostDisconnectedExitButton.interactable = false;
+                }
+
+                Action handler = hostDisconnectedExitHandler;
+                hostDisconnectedExitHandler = null;
+                handler?.Invoke();
+            });
+
+            GameObject btnLabelObj = new GameObject("Label", typeof(RectTransform), typeof(Text));
+            RectTransform btnLabelRect = btnLabelObj.GetComponent<RectTransform>();
+            btnLabelRect.SetParent(btnRect, false);
+            btnLabelRect.anchorMin = Vector2.zero;
+            btnLabelRect.anchorMax = Vector2.one;
+            btnLabelRect.offsetMin = Vector2.zero;
+            btnLabelRect.offsetMax = Vector2.zero;
+            Text btnLabel = btnLabelObj.GetComponent<Text>();
+            btnLabel.font = uiFont;
+            btnLabel.fontSize = 16;
+            btnLabel.fontStyle = FontStyle.Bold;
+            btnLabel.alignment = TextAnchor.MiddleCenter;
+            btnLabel.color = inkBlack;
+            btnLabel.raycastTarget = false;
+            btnLabel.text = "退出";
+
+            hostDisconnectedExitButton = btn;
+            hostDisconnectedOverlay = rootObj;
+            hostDisconnectedOverlay.SetActive(false);
+        }
+
+        public void HideVictory()
+        {
+            if (victoryView != null)
+            {
+                victoryView.gameObject.SetActive(false);
+            }
+        }
+
         /// <summary>升到 6 级并完成终局结算后触发的胜利结算弹窗。</summary>
         public void ShowVictory(
             float elapsedSeconds,
@@ -5299,7 +5546,7 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
-            eventChoiceHandler = null;
+            // 校验未通过时面板保持打开，回调由 HideEvent 统一清空，防止误点后全部按钮永久失灵。
             handler(index);
         }
 
@@ -5575,7 +5822,7 @@ namespace ProjectArtOfAll.Board
         private void OnRewardChosen(int index)
         {
             Action<int> handler = rewardChoiceHandler;
-            rewardChoiceHandler = null;
+            // 校验未通过时面板保持打开，回调由 HideRewardChoices 统一清空，防止误点后全部按钮永久失灵。
             handler?.Invoke(index);
         }
 

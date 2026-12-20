@@ -44,6 +44,8 @@ namespace ProjectArtOfAll.Net
 
         private int seq;
         private bool disposed;
+        private bool snapshotSyncPending;
+        private float nextSnapshotRetryAt;
         private bool presentationLocked;
         private int presentationTurnNumber = -1;
         private int presentationPlayerId = -1;
@@ -125,31 +127,35 @@ namespace ProjectArtOfAll.Net
                 kind = PacketCmdRequest,
                 commandJson = CommandSerializer.Serialize(command)
             };
-            SendPacket(hostId, packet);
+            if (!SendPacket(hostId, packet))
+            {
+                CommandRejected?.Invoke("命令发送失败，正在尝试重新同步。");
+                RequestSnapshotSync();
+            }
         }
 
         public bool TryPeekNextCommitted(out CommittedCommand committed)
         {
-            if (committedQueue.Count > 0)
+            if ((!IsHost && snapshotSyncPending) || committedQueue.Count == 0)
             {
-                committed = committedQueue.Peek();
-                return true;
+                committed = default;
+                return false;
             }
 
-            committed = default;
-            return false;
+            committed = committedQueue.Peek();
+            return true;
         }
 
         public bool TryDequeueCommitted(out CommittedCommand committed)
         {
-            if (committedQueue.Count > 0)
+            if ((!IsHost && snapshotSyncPending) || committedQueue.Count == 0)
             {
-                committed = committedQueue.Dequeue();
-                return true;
+                committed = default;
+                return false;
             }
 
-            committed = default;
-            return false;
+            committed = committedQueue.Dequeue();
+            return true;
         }
 
         public void RequestSnapshotSync()
@@ -165,6 +171,10 @@ namespace ProjectArtOfAll.Net
                 return;
             }
 
+            // 失步请求快照时立即丢弃旧的已提交命令队列，等待权威快照到达后再恢复消费。
+            committedQueue.Clear();
+            snapshotSyncPending = true;
+            nextSnapshotRetryAt = Time.unscaledTime + 2.5f;
             SendPacket(hostId, new NetPacket { kind = PacketSnapshotRequest });
         }
 
@@ -174,6 +184,16 @@ namespace ProjectArtOfAll.Net
             if (disposed || !SteamManager.IsInitialized)
             {
                 return;
+            }
+
+            if (!IsHost && snapshotSyncPending && Time.unscaledTime >= nextSnapshotRetryAt)
+            {
+                CSteamID hostId = lobbyService.GetHostSteamId();
+                if (hostId.IsValid())
+                {
+                    nextSnapshotRetryAt = Time.unscaledTime + 2.5f;
+                    SendPacket(hostId, new NetPacket { kind = PacketSnapshotRequest });
+                }
             }
 
             int count = SteamNetworkingMessages.ReceiveMessagesOnChannel(
@@ -233,6 +253,15 @@ namespace ProjectArtOfAll.Net
                         {
                             ProcessHostCommandRequest(sender, cmd, isLocalSender: false);
                         }
+                        else
+                        {
+                            Debug.LogWarning("[SteamBus] Failed to deserialize client command JSON; rejecting.");
+                            SendPacket(sender, new NetPacket
+                            {
+                                kind = PacketCmdReject,
+                                reason = "命令数据解析失败，请重新同步。"
+                            });
+                        }
 
                         break;
                     case PacketSnapshotRequest:
@@ -252,6 +281,11 @@ namespace ProjectArtOfAll.Net
             switch (packet.kind)
             {
                 case PacketCmdCommit:
+                    if (snapshotSyncPending)
+                    {
+                        break;
+                    }
+
                     if (CommandSerializer.TryDeserialize(packet.commandJson, out IMatchCommand committedCmd))
                     {
                         ulong expectedHash = 0UL;
@@ -271,6 +305,7 @@ namespace ProjectArtOfAll.Net
 
                     break;
                 case PacketSnapshotSync:
+                    snapshotSyncPending = false;
                     if (!string.IsNullOrEmpty(packet.snapshotJson))
                     {
                         MatchSnapshot snapshot = JsonUtility.FromJson<MatchSnapshot>(packet.snapshotJson);
@@ -552,18 +587,18 @@ namespace ProjectArtOfAll.Net
             SendPacket(target, packet);
         }
 
-        private static void SendPacket(CSteamID target, NetPacket packet)
+        private static bool SendPacket(CSteamID target, NetPacket packet)
         {
             if (!SteamManager.IsInitialized || !target.IsValid() || packet == null)
             {
-                return;
+                return false;
             }
 
             string json = JsonUtility.ToJson(packet);
             byte[] bytes = Encoding.UTF8.GetBytes(json);
             if (bytes.Length == 0)
             {
-                return;
+                return false;
             }
 
             SteamNetworkingIdentity identity = new SteamNetworkingIdentity();
@@ -575,12 +610,20 @@ namespace ProjectArtOfAll.Net
                 IntPtr ptr = Marshal.UnsafeAddrOfPinnedArrayElement(bytes, 0);
                 int flags = Constants.k_nSteamNetworkingSend_Reliable |
                             Constants.k_nSteamNetworkingSend_AutoRestartBrokenSession;
-                SteamNetworkingMessages.SendMessageToUser(
+                EResult sendResult = SteamNetworkingMessages.SendMessageToUser(
                     ref identity,
                     ptr,
                     (uint)bytes.Length,
                     flags,
                     Channel);
+                if (sendResult != EResult.k_EResultOK)
+                {
+                    Debug.LogWarning(
+                        $"[SteamBus] SendMessageToUser failed (kind={packet.kind}, bytes={bytes.Length}): {sendResult}");
+                    return false;
+                }
+
+                return true;
             }
             finally
             {

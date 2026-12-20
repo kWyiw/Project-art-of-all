@@ -5,6 +5,7 @@ using System.Linq;
 using ProjectArtOfAll.Core.Combat;
 using ProjectArtOfAll.Core.Events;
 using ProjectArtOfAll.Core.Match;
+using ProjectArtOfAll.Flow;
 using UnityEngine;
 
 namespace ProjectArtOfAll.Board
@@ -193,6 +194,12 @@ namespace ProjectArtOfAll.Board
             float wait = 0f;
             while (wait < RevealWaitSeconds && !skipped)
             {
+                if (!GameSession.IsOnlineMatch && Time.timeScale <= 0f)
+                {
+                    yield return null;
+                    continue;
+                }
+
                 wait += Time.unscaledDeltaTime;
                 cardBand?.TickCombatCards(0, Time.unscaledDeltaTime);
                 enemyBand?.TickCombatCards(0, Time.unscaledDeltaTime);
@@ -205,6 +212,12 @@ namespace ProjectArtOfAll.Board
 
             while (true)
             {
+                if (!GameSession.IsOnlineMatch && Time.timeScale <= 0f)
+                {
+                    yield return null;
+                    continue;
+                }
+
                 if (!skipped)
                 {
                     clock += Time.unscaledDeltaTime * speed;
@@ -262,6 +275,12 @@ namespace ProjectArtOfAll.Board
             float hold = 0f;
             while (hold < EndHoldSeconds)
             {
+                if (!GameSession.IsOnlineMatch && Time.timeScale <= 0f)
+                {
+                    yield return null;
+                    continue;
+                }
+
                 hold += Time.unscaledDeltaTime;
                 cardBand?.TickCombatCards(endTick, Time.unscaledDeltaTime);
                 enemyBand?.TickCombatCards(endTick, Time.unscaledDeltaTime);

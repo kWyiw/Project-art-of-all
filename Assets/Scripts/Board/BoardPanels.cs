@@ -571,6 +571,54 @@ namespace ProjectArtOfAll.Board
             }
 
             EnsureDeveloperToggle(panel);
+            SyncOnlineModeVisuals(panel);
+        }
+
+        private void SyncOnlineModeVisuals(Transform panel)
+        {
+            if (panel == null)
+            {
+                return;
+            }
+
+            bool online = ProjectArtOfAll.Flow.GameSession.IsOnlineMatch;
+            bool canRestart = !online &&
+                              UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex >= 0;
+
+            Transform restartBtn = panel.Find("Button_重开本局");
+            if (restartBtn != null)
+            {
+                restartBtn.gameObject.SetActive(canRestart);
+            }
+
+            Text standby = panel.Find("HeaderBar/StandbyTag")?.GetComponent<Text>();
+            if (standby != null)
+            {
+                standby.text = online ? "ONLINE" : "PAUSED";
+            }
+
+            Text hint = panel.Find("Hint")?.GetComponent<Text>();
+            if (hint != null)
+            {
+                hint.text = online ? "联机进行中 · 无法暂停时间" : "对局已暂停 · 选择操作";
+            }
+
+            Text saveHint = panel.Find("SaveHint")?.GetComponent<Text>();
+            if (saveHint != null)
+            {
+                saveHint.text = online
+                    ? "联机对局不写入本地存档，\n退出将直接离开当前房间。"
+                    : "每回合初自动记录进度，\n退回主界面后可继续本局。";
+            }
+
+            Button menuBtn = backToMenuButton != null
+                ? backToMenuButton
+                : panel.Find("Button_回主页面")?.GetComponent<Button>();
+            Text menuBtnLabel = menuBtn != null ? menuBtn.GetComponentInChildren<Text>(true) : null;
+            if (menuBtnLabel != null)
+            {
+                menuBtnLabel.text = online ? "退出联机回主页面" : "存档并回主页面";
+            }
         }
 
         private void RebuildUnifiedPanel()
@@ -1029,9 +1077,19 @@ namespace ProjectArtOfAll.Board
 
         private static void RestartScene()
         {
+            if (ProjectArtOfAll.Flow.GameSession.IsOnlineMatch)
+            {
+                return;
+            }
+
+            int buildIndex = UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex;
+            if (buildIndex < 0)
+            {
+                return;
+            }
+
             Time.timeScale = 1f;
-            UnityEngine.SceneManagement.SceneManager.LoadScene(
-                UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
+            UnityEngine.SceneManagement.SceneManager.LoadScene(buildIndex);
         }
 
         private static void QuitGame()

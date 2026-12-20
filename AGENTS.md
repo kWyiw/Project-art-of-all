@@ -124,7 +124,7 @@ git -c http.schannelCheckRevoke=false -c http.sslVerify=false push origin main
 
 已知缺口 / 注意事项（完整清单见各分层规则书）：
 
-- 联机已知缺口详见 `README/07-联机与大厅层.md` §5（初始房主换位/换角 Bug、局内无房主迁移、联机固定 `Map2`、测试 AppId `480`、无公开房间列表等）。
+- 联机已知缺口详见 `README/07-联机与大厅层.md` §5（局内无房主迁移、联机固定 `Map2`、测试 AppId `480`、无公开房间列表等）。
 - `ready room` 场景与 `LobbyScreen` 为**实验性内容**（未进构建列表，无主菜单入口）。
 - `Map1` 内圈 24 格按现行转向规则不可达且缺左上玩家卡；新开发一律以 `Map2` 为基准。
 - 工程根目录早期 `README.md` 与 `规则书/` / `README/old/` 均为历史归档，**不要当作现行规则参考**。

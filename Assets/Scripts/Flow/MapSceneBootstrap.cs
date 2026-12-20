@@ -11,7 +11,7 @@ namespace ProjectArtOfAll.Flow
     [DisallowMultipleComponent]
     public sealed class MapSceneBootstrap : MonoBehaviour
     {
-        [SerializeField] private string mapId = MapCatalog.ClassicId;
+        [SerializeField] private string mapId = MapCatalog.SweetRingId;
 
         public string MapId => mapId;
 
