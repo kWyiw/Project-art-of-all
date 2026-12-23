@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 66dab28d844337a4f818e7c17f569a0c, type: 3}
   m_Name: story0
   m_EditorClassIdentifier: 
-  targetSceneName: Map2
-  targetMapId: sweet-ring
+  targetSceneName: map2new
+  targetMapId: sweet-ring-new
   useSceneTransitionOverlay: 1
   bgmClip: {fileID: 8300000, guid: 5abb240b964fd421dfc1c096d834f02a, type: 3}
   bgmVolume: 0.5

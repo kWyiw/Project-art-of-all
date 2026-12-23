@@ -23,6 +23,7 @@ namespace ProjectArtOfAll.Flow
     {
         public const string Map1SceneName = "Map1";
         public const string Map2SceneName = "Map2";
+        public const string Map2NewSceneName = "map2new";
 
         /// <summary>主页面场景名（Build Settings 第 0 个）。</summary>
         public const string MenuSceneName = "StartMenu";
@@ -63,8 +64,36 @@ namespace ProjectArtOfAll.Flow
             set => MapCatalog.SelectedId = value;
         }
 
-        /// <summary>当前选择对应的实体地图场景。</summary>
-        public static string SelectedMapSceneName => MapCatalog.Selected.SceneName;
+        /// <summary>当前选择对应的可加载实体地图场景（若旧场景未纳入构建则自动回退到 map2new）。</summary>
+        public static string SelectedMapSceneName => ResolveLoadableMapSceneName(SelectedMapId);
+
+        /// <summary>
+        /// 解析指定地图 id 对应的可加载场景名：
+        /// 若目标场景未打包进 Build Settings（例如仅打 map2new 时读取旧版 sweet-ring 存档或联机参数），
+        /// 自动回退至已打包的 map2new 场景。
+        /// </summary>
+        public static string ResolveLoadableMapSceneName(string mapId)
+        {
+            BoardMapInfo map = MapCatalog.Get(mapId) ?? MapCatalog.Selected;
+            string preferredScene = map != null ? map.SceneName : Map2NewSceneName;
+            if (!string.IsNullOrEmpty(preferredScene) &&
+                Application.CanStreamedLevelBeLoaded(preferredScene))
+            {
+                return preferredScene;
+            }
+
+            if (Application.CanStreamedLevelBeLoaded(Map2NewSceneName))
+            {
+                return Map2NewSceneName;
+            }
+
+            if (Application.CanStreamedLevelBeLoaded(Map2SceneName))
+            {
+                return Map2SceneName;
+            }
+
+            return !string.IsNullOrEmpty(preferredScene) ? preferredScene : Map2NewSceneName;
+        }
 
         /// <summary>
         /// 主页面「开始游戏」：先准备全新的大厅会话，再由过渡层加载 ready room。
@@ -80,7 +109,7 @@ namespace ProjectArtOfAll.Flow
             LobbyState.Reset();
         }
 
-        /// <summary>联机开局前由大厅服务写入统一参数，固定进入 Map2。</summary>
+        /// <summary>联机开局前由大厅服务写入统一参数，固定进入 map2new。</summary>
         public static void PrepareOnlineMatch(ulong seed, int startingPlayer, string mapId)
         {
             GameSaveSystem.ClearPendingLoad();
@@ -89,7 +118,7 @@ namespace ProjectArtOfAll.Flow
             OnlineStartingPlayer = ((startingPlayer % 4) + 4) % 4;
             Mode = GameMode.Normal;
             ModeSelected = true;
-            SelectedMapId = string.IsNullOrEmpty(mapId) ? MapCatalog.SweetRingId : mapId;
+            SelectedMapId = string.IsNullOrEmpty(mapId) ? MapCatalog.SweetRingNewId : mapId;
         }
 
         /// <summary>从存档恢复会话上下文（模式、地图与席位），用于主页面「继续游戏」。</summary>

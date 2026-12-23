@@ -2547,8 +2547,8 @@ namespace ProjectArtOfAll.Editor
             string path = AssetDatabase.GenerateUniqueAssetPath(Path.Combine(AvgFolder, "story1.asset").Replace('\\', '/'));
             AvgStorySequence created = CreateInstance<AvgStorySequence>();
             created.ConfigureEditor(
-                GameSession.Map2SceneName,
-                MapCatalog.SweetRingId,
+                GameSession.Map2NewSceneName,
+                MapCatalog.SweetRingNewId,
                 useOverlay: true,
                 bgm: Resources.Load<AudioClip>("StartMenu/StartMenuBgm"),
                 volume: 0.5f,

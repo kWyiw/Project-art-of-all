@@ -15884,7 +15884,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 1
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "\u8BFE\u5802\u6F14\u793A\u4E13\u7528\u7248"
+  m_Text: "Build-\u03B1-20261223"
 --- !u!222 &248640343
 CanvasRenderer:
   m_ObjectHideFlags: 0

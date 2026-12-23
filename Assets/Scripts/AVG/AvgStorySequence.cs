@@ -303,8 +303,8 @@ namespace ProjectArtOfAll.AVG
     public sealed class AvgStorySequence : ScriptableObject
     {
         [Header("目标流转")]
-        [SerializeField] private string targetSceneName = GameSession.Map2SceneName;
-        [SerializeField] private string targetMapId = MapCatalog.SweetRingId;
+        [SerializeField] private string targetSceneName = GameSession.Map2NewSceneName;
+        [SerializeField] private string targetMapId = MapCatalog.SweetRingNewId;
         [SerializeField] private bool useSceneTransitionOverlay = true;
 
         [Header("音频与播放参数")]

@@ -51,7 +51,7 @@ namespace ProjectArtOfAll.Net
         {
             public string seed = "0";
             public int startingPlayer;
-            public string map = MapCatalog.SweetRingId;
+            public string map = MapCatalog.SweetRingNewId;
         }
 
         private static SteamLobbyService instance;
@@ -592,7 +592,7 @@ namespace ProjectArtOfAll.Net
 
             ulong seed = MatchSeed.Create();
             int startingPlayer = FindFirstSeatForMatchStart();
-            string mapId = MapCatalog.SweetRingId;
+            string mapId = MapCatalog.SweetRingNewId;
 
             MatchStartWire payload = new MatchStartWire
             {
@@ -974,7 +974,7 @@ namespace ProjectArtOfAll.Net
             hostSeats[0].characterId = CharacterCatalog.RedHoodId;
             hostSeats[0].ready = true;
 
-            SteamMatchmaking.SetLobbyData(CurrentLobbyId, KeyMap, MapCatalog.SweetRingId);
+            SteamMatchmaking.SetLobbyData(CurrentLobbyId, KeyMap, MapCatalog.SweetRingNewId);
             SteamMatchmaking.SetLobbyData(CurrentLobbyId, KeyStart, string.Empty);
             PushHostSeatsToLobby();
 
@@ -1418,7 +1418,7 @@ namespace ProjectArtOfAll.Net
             matchHostSteamId = SteamManager.IsInitialized && CurrentLobbyId.IsValid()
                 ? SteamMatchmaking.GetLobbyOwner(CurrentLobbyId).m_SteamID
                 : 0UL;
-            string resolvedMapId = string.IsNullOrEmpty(mapId) ? MapCatalog.SweetRingId : mapId;
+            string resolvedMapId = string.IsNullOrEmpty(mapId) ? MapCatalog.SweetRingNewId : mapId;
             GameSession.PrepareOnlineMatch(seed, startingPlayer, resolvedMapId);
             MatchStartRequested?.Invoke(seed, startingPlayer, resolvedMapId);
         }

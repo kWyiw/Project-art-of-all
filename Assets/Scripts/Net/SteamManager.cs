@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using Steamworks;
 using UnityEngine;
@@ -12,6 +14,10 @@ namespace ProjectArtOfAll.Net
     [DisallowMultipleComponent]
     public sealed class SteamManager : MonoBehaviour
     {
+        private const string SteamAppIdFileName = "steam_appid.txt";
+        private const string SteamAppIdEnvVar = "SteamAppId";
+        private const string SteamGameIdEnvVar = "SteamGameId";
+
         private static SteamManager instance;
         private static bool initialized;
         private static string lastInitFailureReason = string.Empty;
@@ -92,12 +98,13 @@ namespace ProjectArtOfAll.Net
                     return;
                 }
 
+                bool hasAppIdContext = TryEnsureSteamAppIdEnvironment();
                 initialized = SteamAPI.Init();
                 if (!initialized)
                 {
-                    if (!HasSteamAppIdContext())
+                    if (!hasAppIdContext)
                     {
-                        lastInitFailureReason = "未检测到 steam_appid.txt（请确认程序根目录存在内容为 480 的 steam_appid.txt）。";
+                        lastInitFailureReason = BuildMissingAppIdMessage();
                         Debug.LogWarning("[Steam] SteamAPI.Init() returned false and steam_appid.txt was not found.");
                     }
                     else
@@ -125,27 +132,134 @@ namespace ProjectArtOfAll.Net
             }
         }
 
-        private static bool HasSteamAppIdContext()
+        private static bool TryEnsureSteamAppIdEnvironment()
         {
-            if (!string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("SteamAppId")))
+            if (!string.IsNullOrWhiteSpace(System.Environment.GetEnvironmentVariable(SteamAppIdEnvVar)))
             {
                 return true;
             }
 
-            try
+            List<string> candidates = CollectSteamAppIdCandidatePaths();
+            for (int index = 0; index < candidates.Count; index++)
             {
-                if (File.Exists("steam_appid.txt"))
+                string candidatePath = candidates[index];
+                if (TryReadValidAppId(candidatePath, out string appId))
                 {
+                    System.Environment.SetEnvironmentVariable(SteamAppIdEnvVar, appId);
+                    if (string.IsNullOrWhiteSpace(System.Environment.GetEnvironmentVariable(SteamGameIdEnvVar)))
+                    {
+                        System.Environment.SetEnvironmentVariable(SteamGameIdEnvVar, appId);
+                    }
+
+                    Debug.Log("[Steam] Loaded SteamAppId=" + appId + " from " + candidatePath);
                     return true;
                 }
+            }
 
-                string baseDirPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "steam_appid.txt");
-                return File.Exists(baseDirPath);
+            return false;
+        }
+
+        private static List<string> CollectSteamAppIdCandidatePaths()
+        {
+            List<string> candidates = new List<string>(5);
+            string dataPath = Application.dataPath;
+
+#if UNITY_EDITOR
+            if (!string.IsNullOrEmpty(dataPath))
+            {
+                AddDistinctCandidatePath(
+                    candidates,
+                    Path.GetFullPath(Path.Combine(dataPath, "..", SteamAppIdFileName)));
+            }
+#else
+            // 优先从游戏数据目录（Windows/Linux 为 *_Data/，macOS 为 .app/Contents/）读取 steam_appid.txt。
+            if (!string.IsNullOrEmpty(dataPath))
+            {
+                AddDistinctCandidatePath(candidates, Path.Combine(dataPath, SteamAppIdFileName));
+
+                // 兼容旧版或手动放置在构建根目录的 steam_appid.txt。
+                DirectoryInfo parent = Directory.GetParent(dataPath);
+                if (parent != null)
+                {
+                    AddDistinctCandidatePath(candidates, Path.Combine(parent.FullName, SteamAppIdFileName));
+#if UNITY_STANDALONE_OSX
+                    if (parent.Name.EndsWith(".app", StringComparison.OrdinalIgnoreCase) && parent.Parent != null)
+                    {
+                        AddDistinctCandidatePath(candidates, Path.Combine(parent.Parent.FullName, SteamAppIdFileName));
+                    }
+#endif
+                }
+            }
+#endif
+
+            if (!string.IsNullOrEmpty(AppDomain.CurrentDomain.BaseDirectory))
+            {
+                AddDistinctCandidatePath(
+                    candidates,
+                    Path.Combine(AppDomain.CurrentDomain.BaseDirectory, SteamAppIdFileName));
+            }
+
+            AddDistinctCandidatePath(candidates, SteamAppIdFileName);
+            return candidates;
+        }
+
+        private static void AddDistinctCandidatePath(List<string> candidates, string path)
+        {
+            if (string.IsNullOrEmpty(path))
+            {
+                return;
+            }
+
+            for (int index = 0; index < candidates.Count; index++)
+            {
+                if (string.Equals(candidates[index], path, StringComparison.OrdinalIgnoreCase))
+                {
+                    return;
+                }
+            }
+
+            candidates.Add(path);
+        }
+
+        private static bool TryReadValidAppId(string path, out string appId)
+        {
+            appId = null;
+            try
+            {
+                if (string.IsNullOrEmpty(path) || !File.Exists(path))
+                {
+                    return false;
+                }
+
+                string raw = File.ReadAllText(path);
+                if (string.IsNullOrWhiteSpace(raw))
+                {
+                    return false;
+                }
+
+                string trimmed = raw.Trim('\uFEFF', ' ', '\t', '\r', '\n');
+                if (!uint.TryParse(trimmed, NumberStyles.Integer, CultureInfo.InvariantCulture, out uint parsed) ||
+                    parsed == 0)
+                {
+                    return false;
+                }
+
+                appId = parsed.ToString(CultureInfo.InvariantCulture);
+                return true;
             }
             catch
             {
                 return false;
             }
+        }
+
+        private static string BuildMissingAppIdMessage()
+        {
+#if UNITY_EDITOR
+            return "未检测到 steam_appid.txt（请确认项目根目录存在内容为 480 的 steam_appid.txt）。";
+#else
+            return "未检测到 steam_appid.txt（请确认游戏数据目录（*_Data）下存在内容为 480 的 steam_appid.txt）。";
+#endif
         }
 
         private void Update()

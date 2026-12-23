@@ -22,6 +22,7 @@ namespace ProjectArtOfAll.Editor
         public const string LegacyScenePath = "Assets/Scenes/StoryTransition.unity";
         public const string ScenePath = "Assets/Scenes/avg player.unity";
         public const string Map2ScenePath = "Assets/Scenes/Map2.unity";
+        public const string Map2NewScenePath = "Assets/Scenes/map2new.unity";
         public const string LegacyStoryAssetPath =
             "Assets/Resources/AVG/SampleStartToMap2Story.asset";
         public const string Story0AssetPath =
@@ -321,8 +322,8 @@ namespace ProjectArtOfAll.Editor
             };
 
             asset.ConfigureEditor(
-                GameSession.Map2SceneName,
-                MapCatalog.SweetRingId,
+                GameSession.Map2NewSceneName,
+                MapCatalog.SweetRingNewId,
                 true,
                 bgm,
                 0.5f,
@@ -486,24 +487,30 @@ namespace ProjectArtOfAll.Editor
             }
 
             bool hasTransitionScene = false;
-            bool hasMap2 = false;
+            bool hasTargetBoardScene = false;
             EditorBuildSettingsScene[] buildScenes = EditorBuildSettings.scenes;
             for (int index = 0; index < buildScenes.Length; index++)
             {
-                if (buildScenes[index].enabled && buildScenes[index].path == ScenePath)
+                if (!buildScenes[index].enabled)
+                {
+                    continue;
+                }
+
+                if (string.Equals(buildScenes[index].path, ScenePath, StringComparison.OrdinalIgnoreCase))
                 {
                     hasTransitionScene = true;
                 }
 
-                if (buildScenes[index].enabled && buildScenes[index].path == Map2ScenePath)
+                if (string.Equals(buildScenes[index].path, Map2NewScenePath, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(buildScenes[index].path, Map2ScenePath, StringComparison.OrdinalIgnoreCase))
                 {
-                    hasMap2 = true;
+                    hasTargetBoardScene = true;
                 }
             }
 
-            if (!hasTransitionScene || !hasMap2)
+            if (!hasTransitionScene || !hasTargetBoardScene)
             {
-                throw new InvalidOperationException("EditorBuildSettings missing avg player or Map2.");
+                throw new InvalidOperationException("EditorBuildSettings missing avg player or map2new/Map2.");
             }
         }
 

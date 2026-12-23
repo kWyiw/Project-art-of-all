@@ -1518,7 +1518,7 @@ namespace ProjectArtOfAll.AVG
 
             string targetScene = storySequence != null && !string.IsNullOrEmpty(storySequence.TargetSceneName)
                 ? storySequence.TargetSceneName
-                : GameSession.Map2SceneName;
+                : GameSession.Map2NewSceneName;
 
             if (completionMode == AvgCompletionMode.LoadTargetScene)
             {
@@ -1554,10 +1554,10 @@ namespace ProjectArtOfAll.AVG
 
             string targetScene = storySequence != null && !string.IsNullOrEmpty(storySequence.TargetSceneName)
                 ? storySequence.TargetSceneName
-                : GameSession.Map2SceneName;
+                : GameSession.Map2NewSceneName;
             string targetMapId = storySequence != null
                 ? storySequence.TargetMapId
-                : MapCatalog.SweetRingId;
+                : MapCatalog.SweetRingNewId;
             bool useOverlay = storySequence == null || storySequence.UseSceneTransitionOverlay;
 
             Action prepareSession = () =>

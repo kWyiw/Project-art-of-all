@@ -843,10 +843,7 @@ namespace ProjectArtOfAll.UI
                 return;
             }
 
-            BoardMapInfo targetMap = MapCatalog.Get(saveData.MapId);
-            string targetScene = targetMap != null
-                ? targetMap.SceneName
-                : GameSession.SelectedMapSceneName;
+            string targetScene = GameSession.ResolveLoadableMapSceneName(saveData.MapId);
             if (!Application.CanStreamedLevelBeLoaded(targetScene))
             {
                 Debug.LogWarning("[StartMenu] Saved map scene cannot be loaded: " + targetScene);
@@ -958,11 +955,12 @@ namespace ProjectArtOfAll.UI
                 return;
             }
 
+            string targetScene = GameSession.ResolveLoadableMapSceneName(mapId);
             transitionPlaying = true;
-            if (!SceneTransitionOverlay.Play(GameSession.Map2SceneName, null))
+            if (!SceneTransitionOverlay.Play(targetScene, null))
             {
                 transitionPlaying = false;
-                SceneManager.LoadScene(GameSession.Map2SceneName);
+                SceneManager.LoadScene(targetScene);
             }
         }
 

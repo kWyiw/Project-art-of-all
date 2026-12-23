@@ -97,7 +97,7 @@ namespace ProjectArtOfAll.Flow
                 playOpeningAnimation: true)
         };
 
-        private static string selectedId = SweetRingId;
+        private static string selectedId = SweetRingNewId;
 
         public static IReadOnlyList<BoardMapInfo> All => Maps;
 
@@ -121,14 +121,17 @@ namespace ProjectArtOfAll.Flow
             Maps.Add(map);
         }
 
-        /// <summary>Id of the board the next match uses. Unknown ids fall back to the first board.</summary>
+        /// <summary>Id of the board the next match uses. Unknown ids fall back to the default board.</summary>
         public static string SelectedId
         {
             get => selectedId;
-            set => selectedId = Get(value) != null ? value : Maps[0].Id;
+            set => selectedId = Get(value) != null ? value : DefaultMapId;
         }
 
-        public static BoardMapInfo Selected => Get(selectedId) ?? Maps[0];
+        public static string DefaultMapId =>
+            Get(SweetRingNewId) != null ? SweetRingNewId : Maps[0].Id;
+
+        public static BoardMapInfo Selected => Get(selectedId) ?? Get(SweetRingNewId) ?? Maps[0];
 
         public static BoardMapInfo Get(string id)
         {
@@ -151,12 +154,12 @@ namespace ProjectArtOfAll.Flow
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
         {
-            selectedId = SweetRingId;
+            selectedId = SweetRingNewId;
         }
 
         public static void Reset()
         {
-            selectedId = SweetRingId;
+            selectedId = SweetRingNewId;
         }
     }
 }
