@@ -42,7 +42,6 @@ namespace ProjectArtOfAll.Editor
             "############"
         };
 
-        [MenuItem("Tools/Project Art of All/Rebuild Map1 Classic Board")]
         private static void RebuildFromMenu()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode ||

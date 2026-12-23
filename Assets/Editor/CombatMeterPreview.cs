@@ -21,7 +21,6 @@ public static class CombatMeterPreview
     private const int Width = 1600;
     private const int Height = 900;
 
-    [MenuItem("Tools/Preview Combat Meters")]
     public static void RenderFromMenu()
     {
         Render("_tmp/combat_meter_preview.png");

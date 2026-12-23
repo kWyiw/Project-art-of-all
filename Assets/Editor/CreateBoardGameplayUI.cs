@@ -17,7 +17,6 @@ namespace ProjectArtOfAll.Editor
         private const float SlotWidth = 86f;
         private const float SlotStartX = 140f;
 
-        [MenuItem("Tools/Project Art of All/Create or Rebuild Gameplay HUD")]
         private static void RebuildFromMenu()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode ||

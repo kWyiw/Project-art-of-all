@@ -133,7 +133,7 @@ namespace ProjectArtOfAll.Editor
         private GUIStyle selectedRowStyle;
         private GUIStyle wrapRichLabelStyle;
 
-        [MenuItem("Tools/Project Art of All/AVG Story Editor")]
+        [MenuItem("Tools/Project Art of All/AVG 剧情编辑器", false, 12)]
         public static void ShowWindow()
         {
             AvgStorySequence target = Selection.activeObject as AvgStorySequence;

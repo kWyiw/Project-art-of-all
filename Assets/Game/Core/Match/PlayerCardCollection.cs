@@ -302,20 +302,22 @@ namespace ProjectArtOfAll.Core.Match
             return TryMoveBetween(battleSlots, bagSlots, card, target);
         }
 
-        /// <summary>两张或同总宽的连续相邻卡牌组互换位置（如 3c ↔ 1c+1c+1c / 1c+2c）。</summary>
-        public bool TrySwapCards(int firstCardUid, int secondCardUid, int battleCapacity)
+        /// <summary>两张或同总宽/含空位区间的卡牌互换位置（如 2c ↔ 1c+空 / 1c+1c、3c ↔ 1c/2c/1c+2c/1c+1c+1c）。</summary>
+        public bool TrySwapCards(int firstCardUid, int secondCardUid, int battleCapacity, int targetColumn = -1)
         {
-            return TrySwapWithCards(firstCardUid, new[] { secondCardUid }, battleCapacity);
+            return TrySwapWithCards(firstCardUid, new[] { secondCardUid }, battleCapacity, targetColumn);
         }
 
         /// <summary>
-        /// 将 <paramref name="cardUid"/> 与目标行内一段连续相邻且总宽度相等的卡牌组互换位置，
-        /// 保证两排总宽度与各自列排布严格保持合法（支持跨排及同排满容重排）。
+        /// 将 <paramref name="cardUid"/>（宽 K 格）落位到目标行的 <paramref name="targetColumn"/> 起的 K 格区间，
+        /// 并将该区间内被完整覆盖的 1~N 张目标牌按相对位置放入 <paramref name="cardUid"/> 空出的 K 格中，
+        /// 严格保持其余牌位与原有空位不变（支持 2c↔1c+空、2c↔1c+1c、3c↔1c/2c/1c+1c/1c+2c/1c+1c+1c 等同排及跨排叠换）。
         /// </summary>
         public bool TrySwapWithCards(
             int cardUid,
             IReadOnlyList<int> targetCardUids,
-            int battleCapacity)
+            int battleCapacity,
+            int targetColumn = -1)
         {
             if (targetCardUids == null || targetCardUids.Count == 0)
             {
@@ -371,7 +373,7 @@ namespace ProjectArtOfAll.Core.Match
                 resolvedTargets.Add(foundSlot);
             }
 
-            if (targetList == null || totalTargetWidth != neededSize)
+            if (targetList == null || totalTargetWidth <= 0 || totalTargetWidth > neededSize)
             {
                 return false;
             }
@@ -379,9 +381,9 @@ namespace ProjectArtOfAll.Core.Match
             resolvedTargets.Sort((leftSlot, rightSlot) => leftSlot.Column.CompareTo(rightSlot.Column));
             int minTargetColumn = resolvedTargets[0].Column;
             int maxTargetRight = resolvedTargets[resolvedTargets.Count - 1].RightColumn;
-            if (maxTargetRight - minTargetColumn + 1 != neededSize)
+            if (maxTargetRight - minTargetColumn + 1 > neededSize)
             {
-                // 目标卡牌之间存在空格，不构成连续相邻的同宽区域
+                // 目标卡牌跨度超出主卡宽度，无法被主卡的 K 格区间完整覆盖
                 return false;
             }
 
@@ -391,10 +393,94 @@ namespace ProjectArtOfAll.Core.Match
             int targetCapacity = ReferenceEquals(targetList, battleSlots)
                 ? battleCapacity
                 : LoadoutRules.BagCapacity;
-            if (sourceSlot.Column < 0 || sourceSlot.Column + neededSize > sourceCapacity ||
-                minTargetColumn < 0 || minTargetColumn + neededSize > targetCapacity)
+
+            int resolvedTargetColumn = targetColumn >= 0 ? targetColumn : minTargetColumn;
+            int targetRight = resolvedTargetColumn + neededSize - 1;
+            if (resolvedTargetColumn > minTargetColumn || maxTargetRight > targetRight)
             {
                 return false;
+            }
+
+            if (sourceSlot.Column < 0 || sourceSlot.Column + neededSize > sourceCapacity ||
+                resolvedTargetColumn < 0 || resolvedTargetColumn + neededSize > targetCapacity)
+            {
+                return false;
+            }
+
+            bool sameRow = ReferenceEquals(sourceList, targetList);
+            if (!sameRow)
+            {
+                int targetUsedWidth = targetList.Sum(slot => slot.Card != null ? slot.Card.Definition.SlotSize : 0);
+                if (targetUsedWidth - totalTargetWidth + neededSize > targetCapacity)
+                {
+                    return false;
+                }
+            }
+
+            // 目标区间内不能与未列入 targetCardUids 的其他卡牌冲突
+            for (int index = 0; index < targetList.Count; index++)
+            {
+                CardSlot existing = targetList[index];
+                if (existing.Card == null ||
+                    seenTargetUids.Contains(existing.Card.Uid) ||
+                    (sameRow && existing.Card.Uid == cardUid))
+                {
+                    continue;
+                }
+
+                if (existing.Column <= targetRight && existing.RightColumn >= resolvedTargetColumn)
+                {
+                    return false;
+                }
+            }
+
+            int sourceCol = sourceSlot.Column;
+            int sourceRight = sourceSlot.RightColumn;
+            bool intervalsOverlap = sameRow && sourceCol <= targetRight && resolvedTargetColumn <= sourceRight;
+            if (intervalsOverlap && resolvedTargetColumn == sourceCol)
+            {
+                return false;
+            }
+
+            int[] destinationColumns = new int[resolvedTargets.Count];
+            for (int index = 0; index < resolvedTargets.Count; index++)
+            {
+                CardSlot targetSlot = resolvedTargets[index];
+                int destCol;
+                if (!intervalsOverlap)
+                {
+                    // 按目标牌在主卡 K 格落点区间内的原相对位置，放入主卡空出的 K 格中，其余空位原样保留
+                    int offset = targetSlot.Column - resolvedTargetColumn;
+                    destCol = sourceCol + offset;
+                }
+                else if (resolvedTargetColumn > sourceCol)
+                {
+                    // 同排右移滑动重叠：主卡空出左侧 [sourceCol, resolvedTargetColumn - 1]，新覆盖右侧 [sourceRight + 1, targetRight]
+                    int newlyCoveredStart = sourceRight + 1;
+                    int offset = targetSlot.Column - newlyCoveredStart;
+                    destCol = sourceCol + offset;
+                    if (offset < 0 || destCol + targetSlot.Card.Definition.SlotSize > resolvedTargetColumn)
+                    {
+                        return false;
+                    }
+                }
+                else
+                {
+                    // 同排左移滑动重叠：主卡空出右侧 [targetRight + 1, sourceRight]，新覆盖左侧 [resolvedTargetColumn, sourceCol - 1]
+                    int offset = targetSlot.Column - resolvedTargetColumn;
+                    destCol = (targetRight + 1) + offset;
+                    if (offset < 0 || destCol + targetSlot.Card.Definition.SlotSize - 1 > sourceRight)
+                    {
+                        return false;
+                    }
+                }
+
+                if (destCol < 0 || destCol + targetSlot.Card.Definition.SlotSize > sourceCapacity)
+                {
+                    return false;
+                }
+
+                destinationColumns[index] = destCol;
             }
 
             Remove(sourceList, cardUid);
@@ -403,12 +489,10 @@ namespace ProjectArtOfAll.Core.Match
                 Remove(targetList, resolvedTargets[index].Card.Uid);
             }
 
-            targetList.Add(new CardSlot(minTargetColumn, sourceSlot.Card));
+            targetList.Add(new CardSlot(resolvedTargetColumn, sourceSlot.Card));
             for (int index = 0; index < resolvedTargets.Count; index++)
             {
-                CardSlot targetSlot = resolvedTargets[index];
-                int offset = targetSlot.Column - minTargetColumn;
-                sourceList.Add(new CardSlot(sourceSlot.Column + offset, targetSlot.Card));
+                sourceList.Add(new CardSlot(destinationColumns[index], resolvedTargets[index].Card));
             }
 
             return true;

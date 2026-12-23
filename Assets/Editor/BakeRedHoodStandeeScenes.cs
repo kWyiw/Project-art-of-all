@@ -26,7 +26,6 @@ namespace ProjectArtOfAll.Editor
         private const string ResultPath =
             "_tmp/redhood-standee-bake.result.txt";
 
-        [MenuItem("Tools/Project Art of All/Bake Red Hood Standee Into Maps")]
         public static void BakeFromMenu()
         {
             RunBakeAndWriteResult();

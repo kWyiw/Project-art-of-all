@@ -17,7 +17,6 @@ using UnityEngine.UI;
 /// </summary>
 public static class DeveloperModeProbe
 {
-    [MenuItem("Tools/Project Art of All/Probe Developer Mode")]
     public static void ProbeFromMenu()
     {
         Probe(false);

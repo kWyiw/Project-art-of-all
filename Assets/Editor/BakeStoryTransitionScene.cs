@@ -33,7 +33,6 @@ namespace ProjectArtOfAll.Editor
         private const float ReferenceWidth = AvgStoryPlayerFactory.ReferenceWidth;
         private const float ReferenceHeight = AvgStoryPlayerFactory.ReferenceHeight;
 
-        [MenuItem("Tools/Project Art of All/Bake Avg Player Scene")]
         public static void BakeFromMenu()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode ||
@@ -57,7 +56,6 @@ namespace ProjectArtOfAll.Editor
             Debug.Log("[AVG] avg player scene, overlay prefab and story0 baked successfully.");
         }
 
-        [MenuItem("Tools/Project Art of All/Create Avg Player Overlay Prefab")]
         public static void CreateOverlayPrefabFromMenu()
         {
             AvgStorySequence story = AssetDatabase.LoadAssetAtPath<AvgStorySequence>(Story0AssetPath);
@@ -72,7 +70,6 @@ namespace ProjectArtOfAll.Editor
             Debug.Log("[AVG] Overlay prefab updated at " + OverlayPrefabPath);
         }
 
-        [MenuItem("Tools/Project Art of All/Add Avg Player To Map2")]
         public static void AddOverlayToMap2FromMenu()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode ||
@@ -115,7 +112,6 @@ namespace ProjectArtOfAll.Editor
             Debug.Log("[AVG] Map2 now contains AvgPlayerOverlay (playOnStart=false, HideOverlay mode).");
         }
 
-        [MenuItem("Tools/Project Art of All/Validate & Preview Avg Player")]
         public static void ValidateAndPreviewFromMenu()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode ||
@@ -239,7 +235,7 @@ namespace ProjectArtOfAll.Editor
                 {
                     speakerName = "宇航员少女",
                     speakerColor = astronautColor,
-                    dialogue = "读数显示我们已经切入第二维度了，前方就是<color=#006CB8><b>「甜点回廊」</b></color>的环状棋盘。",
+                    dialogue = "读数显示我们已经切入第二维度了，前方就是<color=#006CB8><b>「map2」</b></color>的环状棋盘。",
                     backgroundAction = AvgBackgroundAction.Keep,
                     characterDirectives = new List<AvgCharacterDirective>
                     {
@@ -290,7 +286,7 @@ namespace ProjectArtOfAll.Editor
                 {
                     speakerName = "宇航员少女",
                     speakerColor = astronautColor,
-                    dialogue = "所以更要算准星标和步数。准备好了吗？我们要正式踏上回廊的棋盘了。",
+                    dialogue = "所以更要算准星标和步数。准备好了吗？我们要正式踏上map2的棋盘了。",
                     backgroundAction = AvgBackgroundAction.Keep,
                     characterDirectives = new List<AvgCharacterDirective>()
                 },

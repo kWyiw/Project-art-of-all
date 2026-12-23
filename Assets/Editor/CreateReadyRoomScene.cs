@@ -11,7 +11,6 @@ namespace ProjectArtOfAll.Editor
     {
         private const string ScenePath = "Assets/Scenes/ready room.unity";
 
-        [MenuItem("Tools/Project Art of All/Create or Open Ready Room Scene")]
         private static void CreateOrOpenFromMenu()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode ||

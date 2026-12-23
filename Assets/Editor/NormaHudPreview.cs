@@ -24,7 +24,6 @@ public static class NormaHudPreview
     private const string PreviewPath = "_tmp/norma_choice_preview.png";
     private const string Map1Path = "Assets/Scenes/Map2.unity";
 
-    [MenuItem("Tools/Preview Norma Choice")]
     public static void RenderFromMenu()
     {
         Render(PreviewPath);
@@ -35,7 +34,6 @@ public static class NormaHudPreview
         Render(PreviewPath);
     }
 
-    [MenuItem("Tools/Project Art of All/Probe Norma HUD")]
     public static void ProbeFromMenu()
     {
         Probe(false);

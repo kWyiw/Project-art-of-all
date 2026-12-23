@@ -11,7 +11,6 @@ namespace ProjectArtOfAll.Editor
         private const string ReadyRoomPath = "Assets/Scenes/ready room.unity";
         private const float EyeHeight = 1.7f;
 
-        [MenuItem("Tools/Project Art of All/Setup Ready Room Player")]
         private static void SetupFromMenu()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode ||

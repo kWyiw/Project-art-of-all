@@ -9,6 +9,7 @@ Shader "ProjectArtOfAll/GalleryRingFx"
         _OuterRadius ("Outer Ring Radius (UV 0..0.5)", Range(0.1, 0.5)) = 0.475
         _RingWidth ("Primary Ring Width", Range(0.002, 0.08)) = 0.018
         _InnerRadius ("Inner Ring Radius (UV 0..0.5)", Range(0.05, 0.48)) = 0.415
+        _ClipRadius ("Circular Outer Clip Radius (UV 0..0.5)", Range(0.2, 0.498)) = 0.494
         _DashCount ("Dash Segment Count", Float) = 12.0
         _RotateSpeed ("Rotation Speed", Float) = 0.32
         _PulseSpeed ("Breathing Speed", Float) = 1.8
@@ -48,6 +49,7 @@ Shader "ProjectArtOfAll/GalleryRingFx"
                 float _OuterRadius;
                 float _RingWidth;
                 float _InnerRadius;
+                float _ClipRadius;
                 float _DashCount;
                 float _RotateSpeed;
                 float _PulseSpeed;
@@ -106,11 +108,17 @@ Shader "ProjectArtOfAll/GalleryRingFx"
                     float sweepAng = frac((ang / (2.0 * PI) + 0.5) - _SweepProgress);
                     float sweepTrail = smoothstep(0.55, 0.98, 1.0 - sweepAng) * _SweepStrength;
 
-                    // Soft inner halo glow
-                    float softHalo = exp(-pow((r - _InnerRadius) / max(_RingWidth * 2.8, 0.01), 2.0)) * 0.28;
+                    // Soft halo biased inward toward disc center so it never spills past the cylinder rim or hits quad edges
+                    float haloSigma = (r > _InnerRadius) ? max(_RingWidth * 1.45, 0.008) : max(_RingWidth * 2.6, 0.012);
+                    float softHalo = exp(-pow((r - _InnerRadius) / haloSigma, 2.0)) * 0.26;
+
+                    // Strict circular boundary mask inside the cylinder top rim (prevents square quad cutoff artifacts)
+                    float clipEdge = min(_ClipRadius, 0.495);
+                    float clipAA = max(fwidth(r) * 2.0, 0.006);
+                    float discMask = 1.0 - smoothstep(clipEdge - clipAA, clipEdge, r);
 
                     float baseMask = primaryRing * (0.92 * breath) + outerHairline * 0.28 + idleArc * 0.85 + softHalo * breath;
-                    float totalMask = saturate(baseMask + (primaryRing + outerHairline) * sweepTrail);
+                    float totalMask = saturate(baseMask + (primaryRing + outerHairline) * sweepTrail) * discMask;
                     rgb = lerp(_Color.rgb, _SecondaryColor.rgb, saturate(idleArc + sweepTrail * 0.7));
                     rgb *= (half)(1.0 + sweepTrail * 0.55);
                     alpha = totalMask;
@@ -176,6 +184,8 @@ Shader "ProjectArtOfAll/GalleryRingFx"
                     rgb = _SecondaryColor.rgb;
                 }
 
+                // Universal safety circular clip inside quad UV [0..0.5] so no mode can ever show square quad borders
+                alpha *= (1.0 - smoothstep(0.490, 0.498, r));
                 alpha *= _Opacity * _Color.a;
                 clip(alpha - 0.002);
                 return half4(rgb, (half)saturate(alpha));

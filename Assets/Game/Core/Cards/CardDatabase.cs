@@ -170,28 +170,28 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id001", "粉碎机", 3, 9, CardTag.Estate | CardTag.Weapon, 4, battle,
+                    "id001", "碎画展柜", 3, 9, CardTag.Estate | CardTag.Weapon, 4, battle,
                     effects: new[] { Damage(1, 8) }),
                 new Upgrade(effects: new[] { Damage(1, 12) }));
 
             Add(
                 all,
                 Card(
-                    "id002", "发电机", 2, 3, CardTag.Estate | CardTag.Tool, 2, battle,
+                    "id002", "法拉第发电机", 2, 3, CardTag.Estate | CardTag.Tool, 2, battle,
                     effects: new[] { Charge(1, EffectTarget.AdjacentOwnCards) }),
                 new Upgrade(effects: new[] { Charge(2, EffectTarget.AdjacentOwnCards) }));
 
             Add(
                 all,
                 Card(
-                    "id003", "混凝土块", 1, 3, CardTag.Waste | CardTag.Weapon, 1, battle,
+                    "id003", "断臂石膏", 1, 3, CardTag.Waste | CardTag.Weapon, 1, battle,
                     effects: new[] { Damage(1, 4), Slow(1, 1) }),
                 new Upgrade(effects: new[] { Damage(1, 4), Slow(1, 2) }));
 
             Add(
                 all,
                 Card(
-                    "id004", "撬棍", 1, 3, CardTag.Weapon | CardTag.Tool, 1, battle,
+                    "id004", "物理学圣剑", 1, 3, CardTag.Weapon | CardTag.Tool, 1, battle,
                     effects: new[] { Damage(1, 6) }),
                 new Upgrade(cooldownSeconds: 2));
 
@@ -205,21 +205,21 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id006", "汽车门板", 2, 9, CardTag.Waste, 2, battle,
+                    "id006", "废弃画框", 2, 9, CardTag.Waste, 2, battle,
                     effects: new[] { Shield(2, 20) }),
                 new Upgrade(effects: new[] { Shield(3, 20) }));
 
             Add(
                 all,
                 Card(
-                    "id007", "核废水", 1, 4, CardTag.Waste, 1, battle,
+                    "id007", "核子废水", 1, 4, CardTag.Waste, 1, battle,
                     effects: new[] { Status(EffectOp.ApplyPoison, 1, 4) }),
                 new Upgrade(effects: new[] { Status(EffectOp.ApplyPoison, 1, 6) }));
 
             Add(
                 all,
                 Card(
-                    "id008", "油桶", 2, 6, CardTag.Waste, 2, battle,
+                    "id008", "报废油桶", 2, 6, CardTag.Waste, 2, battle,
                     effects: new[] { Status(EffectOp.ApplyBurn, 1, 6) }),
                 new Upgrade(effects: new[] { Status(EffectOp.ApplyBurn, 1, 10) }));
 
@@ -227,7 +227,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id009", "塑料棚", 3, 6, CardTag.Waste, 4, battle,
+                    "id009", "塑胶覆膜", 3, 6, CardTag.Waste, 4, battle,
                     effects: new[] { Slow(2, 3) },
                     passives: new[]
                     {
@@ -241,7 +241,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id010", "特种橡胶", 1, 0, CardTag.Waste, 1, battle,
+                    "id010", "火之墙", 1, 0, CardTag.Waste, 1, battle,
                     passives: new[]
                     {
                         new PassiveDefinition(PassiveTrigger.BurnApplied, ShieldBonus(1))
@@ -254,7 +254,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id011", "磨刀石", 1, 0, CardTag.Waste, 1, battle,
+                    "id011", "失色锻造石", 1, 0, CardTag.Waste, 1, battle,
                     auras: new[]
                     {
                         new AuraDefinition(
@@ -275,7 +275,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id012", "胶带", 1, 0, CardTag.Waste, 1, battle,
+                    "id012", "纸胶带", 1, 0, CardTag.Waste, 1, battle,
                     passives: new[]
                     {
                         new PassiveDefinition(
@@ -294,7 +294,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id013", "燃烧瓶", 1, 6, CardTag.Waste, 1, battle,
+                    "id013", "汽油燃烧瓶", 1, 6, CardTag.Waste, 1, battle,
                     effects: new[]
                     {
                         Status(EffectOp.ApplyBurn, 1, 6),
@@ -311,14 +311,14 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id014", "打火机", 1, 5, CardTag.Tool, 1, battle,
+                    "id014", "煤油打火机", 1, 5, CardTag.Tool, 1, battle,
                     effects: new[] { Status(EffectOp.ApplyBurn, 1, 4) }),
                 new Upgrade(effects: new[] { Status(EffectOp.ApplyBurn, 1, 6) }));
 
             Add(
                 all,
                 Card(
-                    "id015", "火堆", 2, 8, CardTag.Waste | CardTag.Tool, 2, battle,
+                    "id015", "废品火堆", 2, 8, CardTag.Waste | CardTag.Tool, 2, battle,
                     effects: new[] { Status(EffectOp.ApplyBurn, 1, 4) },
                     auras: new[]
                     {
@@ -334,7 +334,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id016", "润滑油", 1, 5, CardTag.Waste, 1, battle,
+                    "id016", "过期凡士林", 1, 5, CardTag.Waste, 1, battle,
                     effects: new[] { Haste(3, 1, CardTag.Tool) }),
                 new Upgrade(effects: new[] { Haste(3, 2, CardTag.Tool) }));
 
@@ -342,14 +342,14 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id017", "铁丝网", 2, 6, CardTag.Trap, 2, battle,
+                    "id017", "小瓶胶水", 2, 6, CardTag.Trap, 2, battle,
                     effects: new[] { Slow(1, 2) }),
                 new Upgrade(effects: new[] { Slow(1, 3) }));
 
             Add(
                 all,
                 Card(
-                    "id018", "热熔切割器", 2, 12, CardTag.Weapon | CardTag.Tool, 2, battle,
+                    "id018", "融蜡喷枪", 2, 12, CardTag.Weapon | CardTag.Tool, 2, battle,
                     effects: new[]
                     {
                         Damage(1, 6),
@@ -370,7 +370,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id019", "回收站", 3, 0, CardTag.Estate, 4, both,
+                    "id019", "沙龙落选展", 3, 0, CardTag.Estate, 4, both,
                     auras: new[]
                     {
                         new AuraDefinition(
@@ -392,7 +392,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id020", "雪水净化器", 2, 8, CardTag.Estate | CardTag.Waste, 2, both,
+                    "id020", "废水滤芯", 2, 8, CardTag.Estate | CardTag.Waste, 2, both,
                     effects: new[] { Heal(1, 20) }));
 
             // 淡水：出售时给最左侧的恢复牌 +1/+2 永久修正（棋盘层，BoardCardEconomy）。
@@ -407,7 +407,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id022", "路障", 2, 6, CardTag.Waste | CardTag.Estate, 2, battle,
+                    "id022", "废弃苹果箱", 2, 6, CardTag.Waste | CardTag.Estate, 2, battle,
                     effects: new[] { Shield(1, 12) }),
                 new Upgrade(effects: new[] { Shield(1, 20) }));
 
@@ -415,7 +415,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id023", "矿泉水", 1, 3, CardTag.Food, 1, battle,
+                    "id023", "甜泉水", 1, 3, CardTag.Food, 1, battle,
                     effects: new[] { Heal(1, 6) }),
                 new Upgrade(cooldownSeconds: 2));
 
@@ -433,7 +433,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id025", "压缩饼干", 1, 3, CardTag.Food, 1, battle,
+                    "id025", "小块圣饼", 1, 3, CardTag.Food, 1, battle,
                     effects: new[] { Regeneration(1, 4) }),
                 new Upgrade(effects: new[] { Regeneration(1, 8) }));
 
@@ -499,7 +499,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id029", "小汪", 2, 8, CardTag.Companion, 2, battle,
+                    "id029", "刻耳柏洛斯", 2, 8, CardTag.Companion, 2, battle,
                     effects: new[] { Damage(1, 20) },
                     passives: new[]
                     {
@@ -514,7 +514,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id030", "鲨旋风", 2, 6, CardTag.Weapon | CardTag.Companion, 2, battle,
+                    "id030", "五头鲨标本", 2, 6, CardTag.Weapon | CardTag.Companion, 2, battle,
                     effects: new[] { Damage(1, 6) },
                     auras: new[]
                     {
@@ -536,7 +536,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id031", "刀片", 1, 6, CardTag.Weapon, 1, battle,
+                    "id031", "拆信刀", 1, 6, CardTag.Weapon, 1, battle,
                     effects: new[] { Damage(2, 6) }),
                 new Upgrade(effects: new[] { Damage(3, 6) }));
 
@@ -544,7 +544,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id032", "企鹅", 1, 7, CardTag.Weapon | CardTag.Companion, 1, battle,
+                    "id032", "PENPEN", 1, 7, CardTag.Weapon | CardTag.Companion, 1, battle,
                     effects: new[] { Damage(1, 12) },
                     passives: new[]
                     {
@@ -558,7 +558,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id033", "自噬之蛇", 1, 0, CardTag.Companion, 1, battle,
+                    "id033", "衔尾蛇标本", 1, 0, CardTag.Companion, 1, battle,
                     auras: new[]
                     {
                         new AuraDefinition(
@@ -578,7 +578,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id034", "黄金战车", 3, 12, CardTag.Weapon, 4, both,
+                    "id034", "银色战车", 3, 12, CardTag.Weapon, 4, both,
                     effects: new[]
                     {
                         new CardEffect(
@@ -612,7 +612,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id036", "占位符7", 1, 6, CardTag.Mascot, 2, both,
+                    "id036", "镀金十字架", 1, 6, CardTag.Mascot, 2, both,
                     effects: new[]
                     {
                         new CardEffect(
@@ -625,7 +625,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id037", "锈刃", 3, 5, CardTag.Weapon, 4, battle,
+                    "id037", "锈蚀刀片", 3, 5, CardTag.Weapon, 4, battle,
                     effects: new[] { Damage(1, 10) },
                     passives: new[]
                     {
@@ -643,7 +643,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id038", "化合物", 2, 4, CardTag.Waste, 2, battle,
+                    "id038", "泼溅废液", 2, 4, CardTag.Waste, 2, battle,
                     effects: new[] { Status(EffectOp.ApplyPoison, 1, 6) },
                     passives: new[]
                     {
@@ -656,7 +656,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id039", "火炬", 2, 4, CardTag.Waste, 2, battle,
+                    "id039", "画中火炬", 2, 4, CardTag.Waste, 2, battle,
                     effects: new[] { Status(EffectOp.ApplyBurn, 1, 6) },
                     passives: new[]
                     {
@@ -670,7 +670,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id040", "催化剂", 1, 5, CardTag.Waste, 1, battle,
+                    "id040", "银盐", 1, 5, CardTag.Waste, 1, battle,
                     effects: new[] { Haste(1, 2) },
                     passives: new[]
                     {
@@ -686,7 +686,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id041", "占位符1", 1, 5,
+                    "id041", "血族蝙蝠", 1, 5,
                     CardTag.Weapon | CardTag.Companion, 1, both,
                     effects: new[] { Damage(1, 8) },
                     auras: new[]
@@ -701,7 +701,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id042", "占位符2", 2, 0, CardTag.Tool, 2, battle,
+                    "id042", "外置剑樋", 2, 0, CardTag.Tool, 2, battle,
                     auras: new[]
                     {
                         new AuraDefinition(
@@ -722,7 +722,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id043", "占位符3", 3, 10, CardTag.Weapon, 4, battle,
+                    "id043", "达摩克里斯之剑", 3, 10, CardTag.Weapon, 4, battle,
                     effects: new[] { Damage(1, 100) },
                     auras: new[]
                     {
@@ -738,7 +738,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id044", "占位符4", 3, 7,
+                    "id044", "拉普拉斯妖", 3, 7,
                     CardTag.Weapon | CardTag.Companion, 4, battle,
                     effects: new[]
                     {
@@ -756,7 +756,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id045", "链锯", 3, 6, CardTag.Weapon | CardTag.Tool, 4, battle,
+                    "id045", "旧油锯", 3, 6, CardTag.Weapon | CardTag.Tool, 4, battle,
                     effects: new[] { Damage(2, 20) },
                     passives: new[]
                     {
@@ -770,7 +770,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id046", "射钉枪", 2, 3, CardTag.Weapon | CardTag.Tool, 2, battle,
+                    "id046", "十字架铁钉", 2, 3, CardTag.Weapon | CardTag.Tool, 2, battle,
                     effects: new[]
                     {
                         Damage(1, 6),
@@ -786,7 +786,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id047", "占位符5", 2, 5, CardTag.Tool, 2, battle,
+                    "id047", "米斯特拉之盾", 2, 5, CardTag.Tool, 2, battle,
                     effects: new[] { Shield(1, 20) },
                     passives: new[]
                     {
@@ -806,7 +806,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id048", "泰坦", 3, 25, CardTag.Weapon | CardTag.Companion, 4, battle,
+                    "id048", "拉奥孔巨像", 3, 25, CardTag.Weapon | CardTag.Companion, 4, battle,
                     effects: new[] { Damage(2, 100) },
                     passives: TitanPassives(4)),
                 new Upgrade(passives: TitanPassives(6)));
@@ -814,7 +814,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id049", "水果刀", 1, 6, CardTag.Tool | CardTag.Weapon, 1, battle,
+                    "id049", "黑色光刃", 1, 6, CardTag.Tool | CardTag.Weapon, 1, battle,
                     effects: new[] { Damage(1, 12) },
                     auras: new[]
                     {
@@ -850,7 +850,7 @@ namespace ProjectArtOfAll.Core.Cards
             // CardDefinition 要求每张牌至少有一个效果；CardSold 是一个永不进入战斗的棋盘标记。
             all.Add(
                 Card(
-                    "id051", "神秘饮料", 1, 0,
+                    "id051", "无名特调", 1, 0,
                     CardTag.Food | CardTag.Event, 1, both,
                     passives: new[]
                     {
@@ -865,7 +865,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id052", "凶器", 1, 8,
+                    "id052", "原点凶器", 1, 8,
                     CardTag.Weapon | CardTag.Event, 1, battle,
                     effects: new[] { Damage(3, 20) },
                     auras: new[]
@@ -904,7 +904,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id054", "母体", 2, 0,
+                    "id054", "瘟疫之源", 2, 0,
                     CardTag.Companion | CardTag.Disease | CardTag.Event, 2, battle,
                     auras: new[]
                     {
@@ -957,7 +957,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id056", "破碎之刃", 2, 8, CardTag.Weapon, 2, battle,
+                    "id056", "贪婪之刃", 2, 8, CardTag.Weapon, 2, battle,
                     effects: new[]
                     {
                         Damage(1, 10),
@@ -972,14 +972,14 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id057", "好运骰", 2, 0, CardTag.Mascot, 2, both,
+                    "id057", "7号骰子", 2, 0, CardTag.Mascot, 2, both,
                     allowNoEffects: true),
                 new Upgrade());
 
             Add(
                 all,
                 Card(
-                    "id058", "战斗骰", 2, 0, CardTag.Mascot, 2, battle,
+                    "id058", "9号骰子", 2, 0, CardTag.Mascot, 2, battle,
                     auras: new[]
                     {
                         new AuraDefinition(
@@ -998,13 +998,13 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id059", "生产线", 3, 0, CardTag.Estate, 4, both,
+                    "id059", "银色工厂", 3, 0, CardTag.Estate, 4, both,
                     allowNoEffects: true),
                 new Upgrade());
 
             all.Add(
                 Card(
-                    "id060", "黑市", 3, 6, CardTag.Estate, 4, both,
+                    "id060", "日内瓦自由港", 3, 6, CardTag.Estate, 4, both,
                     effects: new[] { Shield(1, 100) },
                     auras: new[]
                     {
@@ -1018,20 +1018,20 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id061", "积分卡", 1, 0, CardTag.Mascot, 1, both,
+                    "id061", "商店积分卡", 1, 0, CardTag.Mascot, 1, both,
                     allowNoEffects: true),
                 new Upgrade());
 
             Add(
                 all,
                 Card(
-                    "id062", "会员卡", 1, 0, CardTag.Mascot, 1, both,
+                    "id062", "商店会员卡", 1, 0, CardTag.Mascot, 1, both,
                     allowNoEffects: true),
                 new Upgrade());
 
             all.Add(
                 Card(
-                    "id063", "存钱罐", 1, 5, CardTag.Mascot, 1, both,
+                    "id063", "赎罪钱匣", 1, 5, CardTag.Mascot, 1, both,
                     effects: new[] { Damage(1, 10) }));
 
             all.Add(
@@ -1043,7 +1043,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id065", "氪金游戏机", 3, 11, CardTag.Estate | CardTag.Weapon, 4, battle,
+                    "id065", "藏品匣子", 3, 11, CardTag.Estate | CardTag.Weapon, 4, battle,
                     effects: new[]
                     {
                         Damage(1, 20),
@@ -1069,7 +1069,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id066", "储蓄金", 2, 0, CardTag.Mascot, 2, both,
+                    "id066", "镀银锌币", 2, 0, CardTag.Mascot, 2, both,
                     passives: new[]
                     {
                         new PassiveDefinition(
@@ -1093,7 +1093,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id067", "占位符6", 2, 6, CardTag.Tool, 2, battle,
+                    "id067", "二重奏", 2, 6, CardTag.Tool, 2, battle,
                     effects: new[]
                     {
                         new CardEffect(
@@ -1108,7 +1108,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id068", "占位符7_工具", 1, 0, CardTag.Tool, 1, battle,
+                    "id068", "达利的铃铛", 1, 0, CardTag.Tool, 1, battle,
                     passives: new[]
                     {
                         new PassiveDefinition(PassiveTrigger.BattleStart, Haste(1, 2)),
@@ -1123,7 +1123,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id069", "占位符8", 1, 0, CardTag.Apparel, 1, battle,
+                    "id069", "贝尼涅铁面", 1, 0, CardTag.Apparel, 1, battle,
                     passives: new[]
                     {
                         new PassiveDefinition(
@@ -1142,7 +1142,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id070", "占位符9", 2, 10, CardTag.Apparel, 2, battle,
+                    "id070", "硫磺戒指", 2, 10, CardTag.Apparel, 2, battle,
                     effects: new[]
                     {
                         new CardEffect(
@@ -1163,14 +1163,14 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id071", "占位符A1", 2, 0, CardTag.Mascot, 2, both,
+                    "id071", "金色休止符", 2, 0, CardTag.Mascot, 2, both,
                     allowNoEffects: true),
                 new Upgrade());
 
             Add(
                 all,
                 Card(
-                    "id072", "占位符A2", 1, 8, CardTag.Mascot, 1, both,
+                    "id072", "红色休止符", 1, 8, CardTag.Mascot, 1, both,
                     effects: new[]
                     {
                         new CardEffect(
@@ -1184,7 +1184,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id073", "占位符A3", 3, 0, CardTag.Mascot, 4, both,
+                    "id073", "蓝色休止符", 3, 0, CardTag.Mascot, 4, both,
                     allowNoEffects: true),
                 new Upgrade());
 
@@ -1192,7 +1192,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id074", "私人领土", 2, 8,
+                    "id074", "圈地公文", 2, 8,
                     CardTag.Trap | CardTag.Estate, 2, both,
                     effects: new[]
                     {
@@ -1206,7 +1206,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id075", "恶龙", 2, 8,
+                    "id075", "黑龙幼崽", 2, 8,
                     CardTag.Companion | CardTag.Weapon, 2, battle,
                     effects: new[] { Damage(1, 20) },
                     auras: new[]
@@ -1227,13 +1227,13 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id076", "好运骰", 2, 0, CardTag.Mascot, 2, both,
+                    "id076", "13号骰子", 2, 0, CardTag.Mascot, 2, both,
                     allowNoEffects: true));
 
             Add(
                 all,
                 Card(
-                    "id077", "圣盾系统", 2, 6, CardTag.Estate, 2, battle,
+                    "id077", "A.T.Filed", 2, 6, CardTag.Estate, 2, battle,
                     effects: new[] { Shield(1, 10) },
                     passives: new[]
                     {
@@ -1266,7 +1266,7 @@ namespace ProjectArtOfAll.Core.Cards
             Add(
                 all,
                 Card(
-                    "id079", "不屈之证", 2, 0, CardTag.Apparel, 2, battle,
+                    "id079", "不屈印章", 2, 0, CardTag.Apparel, 2, battle,
                     passives: new[]
                     {
                         new PassiveDefinition(

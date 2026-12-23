@@ -28,7 +28,6 @@ namespace ProjectArtOfAll.Editor
         private const string ResultPath =
             "_tmp/redhood-standee-assets.result.txt";
 
-        [MenuItem("Tools/Project Art of All/Build Red Hood Standee Assets")]
         public static void BuildFromMenu()
         {
             Build();

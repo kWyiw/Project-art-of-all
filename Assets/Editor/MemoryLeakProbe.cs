@@ -17,7 +17,6 @@ public static class MemoryLeakProbe
 {
     private const int Cycles = 64;
 
-    [MenuItem("Tools/Project Art of All/Probe Runtime Memory Leaks")]
     public static void ProbeFromMenu()
     {
         Probe(false);

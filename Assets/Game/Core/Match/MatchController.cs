@@ -1199,16 +1199,16 @@ namespace ProjectArtOfAll.Core.Match
                 targets.Add(target);
             }
 
-            if (dragged.Definition.SlotSize != targetWidth)
+            if (targetWidth <= 0 || targetWidth > dragged.Definition.SlotSize)
             {
                 throw new InvalidOperationException(
-                    "Only adjacent cards whose combined width matches the dragged card can swap slots.");
+                    "Target cards exceed the dragged card's slot width and cannot swap.");
             }
 
-            if (!actor.TrySwapCards(dragged.Uid, command.TargetCardUids))
+            if (!actor.TrySwapCards(dragged.Uid, command.TargetCardUids, command.TargetColumn))
             {
                 throw new InvalidOperationException(
-                    "The cards do not form a contiguous equal-width swap target.");
+                    "The target span cannot cleanly swap without colliding or exceeding row capacity.");
             }
 
             Publish(

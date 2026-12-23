@@ -9,7 +9,7 @@ namespace ProjectArtOfAll.Flow
         /// <summary>The original 68-tile board baked into the match scene.</summary>
         Classic = 0,
 
-        /// <summary>Sweet-tooth board: a diamond ring with a small loop on every side, 36 tiles.</summary>
+        /// <summary>map2 board: a diamond ring with a small loop on every side, 36 tiles.</summary>
         SweetRing = 1,
 
         /// <summary>Additional data-driven / custom baked boards added in future updates.</summary>
@@ -78,7 +78,7 @@ namespace ProjectArtOfAll.Flow
             new BoardMapInfo(
                 SweetRingId,
                 "Map2",
-                "甜点回廊",
+                "map2",
                 "手绘方格环带 · 36 格",
                 "照着草图逐格复刻：11 × 9 的方格上摆出一圈环带，四个角各有一个家，左右两条侧环由三格拐角接回主环，紫色传送门随机互传。",
                 BoardMapKind.SweetRing,
@@ -88,9 +88,9 @@ namespace ProjectArtOfAll.Flow
             new BoardMapInfo(
                 SweetRingNewId,
                 "map2new",
-                "甜点回廊 · 展台新版",
+                "map2 · 展台新版",
                 "极简美术馆展台 · 36 格",
-                "甜点回廊的极简美术馆展台视觉升级版：包含精密表盘白环、下沉建筑阶梯、展厅分缝外坪与动态光效。",
+                "map2的极简美术馆展台视觉升级版：包含精密表盘白环、下沉建筑阶梯、展厅分缝外坪与动态光效。",
                 BoardMapKind.SweetRing,
                 36,
                 useCenterVisuals: true,

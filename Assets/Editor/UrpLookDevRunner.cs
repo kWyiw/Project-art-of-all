@@ -11,7 +11,6 @@ namespace ProjectArtOfAll.EditorTools
 {
     public static class UrpLookDevRunner
     {
-        [MenuItem("Tools/URP/Apply Acrylic & Lighting")]
         public static void ApplyLookDev()
         {
             if (EditorApplication.isPlaying)

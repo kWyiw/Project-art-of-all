@@ -26,7 +26,6 @@ namespace ProjectArtOfAll.Editor
         private const string HudName = "GameplayHUD";
         private const string BakedRootName = "BakedOverlays";
 
-        [MenuItem("Tools/Project Art of All/Rebake Gameplay UI")]
         public static void RebakeAll()
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
@@ -45,7 +44,6 @@ namespace ProjectArtOfAll.Editor
             Debug.Log("[GameplayUI] Gameplay UI rebuilt as scene components.");
         }
 
-        [MenuItem("Tools/Project Art of All/Validate Gameplay UI")]
         public static void ValidateAll()
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
@@ -62,7 +60,6 @@ namespace ProjectArtOfAll.Editor
             Debug.Log("[GameplayUI] Validation passed.");
         }
 
-        [MenuItem("Tools/Project Art of All/Bake Settings Button To Map2")]
         public static void BakeSettingsButtonToMap2()
         {
             if (!Application.isBatchMode &&
@@ -97,7 +94,6 @@ namespace ProjectArtOfAll.Editor
             Debug.Log("[GameplayUI] Baked GlobalSettingsButton into Map2.unity.");
         }
 
-        [MenuItem("Tools/Project Art of All/Probe Map2 Forks")]
         public static void ProbeMap2Forks()
         {
             Scene scene = EditorSceneManager.OpenScene(Map2Path, OpenSceneMode.Single);

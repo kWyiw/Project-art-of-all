@@ -115,7 +115,6 @@ namespace ProjectArtOfAll.Editor
             }
         }
 
-        [MenuItem("Tools/Project Art of All/Rebake Start Menu UI")]
         private static void RebakeFromMenu()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode ||
@@ -170,7 +169,6 @@ namespace ProjectArtOfAll.Editor
             RebakeFromMenu();
         }
 
-        [MenuItem("Tools/Project Art of All/Validate Start Menu UI")]
         private static void ValidateFromMenu()
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())

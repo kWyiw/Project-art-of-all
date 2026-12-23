@@ -13,7 +13,6 @@ namespace ProjectArtOfAll.Editor
         private const string RingName = "WhiteRing";
         private const string MaterialPath = "Assets/Materials/WhiteRing.mat";
 
-        [MenuItem("Tools/Project Art of All/Create or Rebuild White Ring")]
         private static void RebuildFromMenu()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode ||

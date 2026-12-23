@@ -12,7 +12,6 @@ namespace ProjectArtOfAll.Editor
         private const string DefaultOutputFolderName = "Project-Art-of-All-mac-20261207";
         private const string AppFileName = "Project-art-of-all.app";
 
-        [MenuItem("Tools/Project Art of All/Build macOS Player")]
         public static void BuildFromMenu()
         {
             BuildInternal(exitOnComplete: false);

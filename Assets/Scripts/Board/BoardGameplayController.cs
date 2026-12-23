@@ -237,7 +237,7 @@ namespace ProjectArtOfAll.Board
                 BoardOuterBorder.Ensure(transform, tilesByNode.Values);
                 RefreshCenterRuntimeVisuals();
             }
-            // 甜点回廊带非默认连线/传送配对，仍从地图数据取规则；视觉地块来自 Map2。
+            // map2 带非默认连线/传送配对，仍从地图数据取规则；视觉地块来自 Map2。
             graph = bakedMapRules != null
                 ? UnityMapGraphFactory.BuildFromDefinition(bakedMapRules)
                 : UnityMapGraphFactory.Build(tilesByNode.Values);
@@ -1150,8 +1150,11 @@ namespace ProjectArtOfAll.Board
             RefreshActiveAcquisitionPanels();
         }
 
-        /// <summary>两张或同总宽的相邻卡牌组互换位置（跨栏位或同栏位满容重排）。</summary>
-        public void SubmitCardSwap(int cardUid, System.Collections.Generic.IReadOnlyList<int> targetCardUids)
+        /// <summary>卡牌叠换位置（支持等宽互换、2c/3c 按自身位置替换单张或多张小卡并保留空位）。</summary>
+        public void SubmitCardSwap(
+            int cardUid,
+            System.Collections.Generic.IReadOnlyList<int> targetCardUids,
+            int targetColumn = -1)
         {
             if (match == null || match.IsFinished || onlineHostDisconnected || (isOnlineMatch && commandBus == null))
             {
@@ -1167,13 +1170,13 @@ namespace ProjectArtOfAll.Board
 
             if (isOnlineMatch)
             {
-                commandBus.RequestCommand(new SwapCardsCommand(humanPlayerId, cardUid, targetCardUids));
+                commandBus.RequestCommand(new SwapCardsCommand(humanPlayerId, cardUid, targetCardUids, targetColumn));
                 return;
             }
 
             try
             {
-                SubmitOfflineCommand(new SwapCardsCommand(humanPlayerId, cardUid, targetCardUids));
+                SubmitOfflineCommand(new SwapCardsCommand(humanPlayerId, cardUid, targetCardUids, targetColumn));
             }
             catch (System.InvalidOperationException error)
             {

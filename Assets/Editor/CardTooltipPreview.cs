@@ -16,7 +16,6 @@ public static class CardTooltipPreview
     private const int Height = 820;
     private const int UiLayer = 5;
 
-    [MenuItem("Tools/Preview Card Tooltip")]
     public static void RenderFromMenu()
     {
         Render("_tmp/tooltip_preview.png", "id002");

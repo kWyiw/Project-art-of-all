@@ -21,7 +21,6 @@ namespace ProjectArtOfAll.Editor
         private const string Map2Path = "Assets/Scenes/Map2.unity";
         private const string ResultPath = "_tmp/map-minimum-camera.result.txt";
 
-        [MenuItem("Tools/Project Art of All/Set Map Minimum Camera Zoom")]
         public static void ApplyFromMenu()
         {
             RunAndWriteResult();

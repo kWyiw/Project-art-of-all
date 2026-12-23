@@ -19,7 +19,6 @@ namespace ProjectArtOfAll.Editor
         private const string ResultPath = "_tmp/map-center-disc.result.txt";
         private const string Map2PreviewPath = "_tmp/map2-center-disc.png";
 
-        [MenuItem("Tools/Project Art of All/Apply Map2 Center Disc")]
         public static void ApplyFromMenu()
         {
             ApplyMap2FromCommandLine();
@@ -45,7 +44,6 @@ namespace ProjectArtOfAll.Editor
             WriteResult(results);
         }
 
-        [MenuItem("Tools/Project Art of All/Stretch Map2 Tiles To Center Disc")]
         public static void StretchMap2TilesFromMenu()
         {
             StretchMap2TilesFromCommandLine();
@@ -186,7 +184,6 @@ namespace ProjectArtOfAll.Editor
             }
         }
 
-        [MenuItem("Tools/Project Art of All/Extend Map2 Tile Pillars Down 3x")]
         public static void ExtendMap2TilePillarsDownFromMenu()
         {
             ExtendMap2TilePillarsDownFromCommandLine();
@@ -307,7 +304,6 @@ namespace ProjectArtOfAll.Editor
             }
         }
 
-        [MenuItem("Tools/Project Art of All/Create Map2 Center Ring")]
         public static void CreateMap2CenterRingFromMenu()
         {
             CreateMap2CenterRingFromCommandLine();
@@ -409,7 +405,6 @@ namespace ProjectArtOfAll.Editor
             }
         }
 
-        [MenuItem("Tools/Project Art of All/Create Map2 Center Shadow Mask")]
         public static void CreateMap2CenterShadowFromMenu()
         {
             CreateMap2CenterShadowFromCommandLine();
@@ -541,7 +536,6 @@ namespace ProjectArtOfAll.Editor
             }
         }
 
-        [MenuItem("Tools/Project Art of All/Create Map2 Center Ground")]
         public static void CreateMap2CenterGroundFromMenu()
         {
             CreateMap2CenterGroundFromCommandLine();
@@ -660,7 +654,6 @@ namespace ProjectArtOfAll.Editor
             }
         }
 
-        [MenuItem("Tools/Project Art of All/Preview Map2 Center Disc")]
         public static void RenderPreviews()
         {
             RenderScenePreview(Map2Path, Map2PreviewPath);

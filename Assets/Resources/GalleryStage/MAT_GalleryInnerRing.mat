@@ -32,13 +32,15 @@ Material:
     - _ContactAOInnerR: 40.6
     - _ContactAOStrength: 0
     - _ContactAOWidth: 5.5
-    - _EdgeTrimStrength: 0.5
+    - _EdgeTrimStrength: 0.6
     - _EdgeTrimWidth: 0.32
     - _EnableCourtyardGrid: 0
     - _EnableDial: 1
-    - _EnvReflectionStrength: 0.52
-    - _GrainNormalStrength: 0.05
-    - _GrainScale: 1.6
+    - _EnvReflectionStrength: 0.62
+    - _FrostSparkleDensity: 26
+    - _FrostSparkleStrength: 0.12
+    - _GrainNormalStrength: 0.055
+    - _GrainScale: 1.7
     - _GrainStrength: 0.024
     - _GridFadeEndR: 94
     - _GridLineStrength: 0.55
@@ -46,27 +48,27 @@ Material:
     - _GridRadialCount: 16
     - _GridRingStep: 9.5
     - _GridStartR: 41.2
-    - _GrooveStrength: 0.86
+    - _GrooveStrength: 0.9
     - _InnerRadius: 25
     - _MajorTickOuterR: 28.85
     - _MajorTickStep: 6
     - _OuterRadius: 32.5
-    - _RimStrength: 0.1
-    - _Smoothness: 0.68
-    - _SpecStrength: 0.62
+    - _RimStrength: 0.12
+    - _Smoothness: 0.72
+    - _SpecStrength: 0.76
     - _TickCount: 72
     - _TickInnerR: 26.45
     - _TickOuterR: 27.65
     - _WallFadeHeight: 9.5
     - _WallGrooveStep: 2.1
-    - _WallGrooveStrength: 0.18
+    - _WallGrooveStrength: 0.2
     - _WallTopY: 1.5
     m_Colors:
-    - _BaseColor: {r: 0.9, g: 0.895, b: 0.88, a: 1}
-    - _EdgeTrimColor: {r: 0.6, g: 0.63, b: 0.68, a: 1}
+    - _BaseColor: {r: 0.93, g: 0.932, b: 0.94, a: 1}
+    - _EdgeTrimColor: {r: 0.48, g: 0.51, b: 0.56, a: 1}
     - _GridLineColor: {r: 0.62, g: 0.65999997, b: 0.72, a: 1}
-    - _GrooveColor: {r: 0.3, g: 0.33, b: 0.39, a: 1}
+    - _GrooveColor: {r: 0.22, g: 0.25, b: 0.3, a: 1}
     - _RingCenter: {r: 0.81, g: 0.81, b: 0, a: 0}
-    - _ShadowTint: {r: 0.74, g: 0.78, b: 0.85, a: 1}
-    - _WallBottomColor: {r: 0.46, g: 0.5, b: 0.57, a: 1}
+    - _ShadowTint: {r: 0.62, g: 0.67, b: 0.75, a: 1}
+    - _WallBottomColor: {r: 0.44, g: 0.48, b: 0.55, a: 1}
   m_BuildTextureStacks: []

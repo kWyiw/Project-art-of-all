@@ -14,7 +14,6 @@ using UnityEngine.UI;
 /// </summary>
 public static class CombatLabLibraryProbe
 {
-    [MenuItem("Tools/Probe Combat Lab Library")]
     public static void RunFromMenu()
     {
         Run();

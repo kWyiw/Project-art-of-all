@@ -1087,6 +1087,7 @@ namespace ProjectArtOfAll.Board
         private readonly List<CardSlot> scratchSwapSlots = new List<CardSlot>(4);
         private readonly List<CardSlot> resolvedSwapSlots = new List<CardSlot>(4);
         private int swapPrimaryCardUid;
+        private int swapTargetColumn = -1;
 
         private void UpdateSlotDropHighlight(
             CardBandDragHandler handler,
@@ -1116,7 +1117,7 @@ namespace ProjectArtOfAll.Board
             if (highlightImage != null)
             {
                 highlightImage.color = isSwap
-                    ? new Color(0.97f, 0.78f, 0.06f, 0.28f)
+                    ? new Color(0.97f, 0.78f, 0.06f, 0.24f)
                     : new Color(0.08f, 0.10f, 0.14f, 0.16f);
             }
 
@@ -1130,27 +1131,19 @@ namespace ProjectArtOfAll.Board
             slotDropHighlight.anchoredPosition = new Vector2(ColumnX(drop.Column, drop.InBattle), 0f);
             slotDropHighlight.sizeDelta = new Vector2(highlightWidth, drop.Row.rect.height);
 
-            if (isSwap)
+            // 始终放在槽道底板之上、卡牌控件之下，避免色块糊盖或错位叠放在卡牌表面
+            Transform track = drop.Row.Find("SlotTrack");
+            if (track != null)
             {
-                // 互换提示需要浮在目标卡牌表面上方，否则会被目标卡底板挡住
-                slotDropHighlight.SetAsLastSibling();
+                slotDropHighlight.SetSiblingIndex(track.GetSiblingIndex() + 1);
             }
             else
             {
-                // 空位放置放在槽道底板之上、卡牌控件之下
-                Transform track = drop.Row.Find("SlotTrack");
-                if (track != null)
-                {
-                    slotDropHighlight.SetSiblingIndex(track.GetSiblingIndex() + 1);
-                }
-                else
-                {
-                    slotDropHighlight.SetAsFirstSibling();
-                }
+                slotDropHighlight.SetAsFirstSibling();
             }
 
             slotDropHighlight.gameObject.SetActive(true);
-            UpdateSourceSwapHighlight(drop, isSwap);
+            HideSourceSwapHighlight();
         }
 
         private void UpdateSourceSwapHighlight(DropResolution drop, bool isSwap)
@@ -1297,7 +1290,7 @@ namespace ProjectArtOfAll.Board
                         targetUids[index] = resolvedSwapSlots[index].Card.Uid;
                     }
 
-                    gameplay.SubmitCardSwap(swapPrimaryCardUid, targetUids);
+                    gameplay.SubmitCardSwap(swapPrimaryCardUid, targetUids, swapTargetColumn);
                     return;
                 }
 
@@ -1316,6 +1309,7 @@ namespace ProjectArtOfAll.Board
         {
             resolvedSwapSlots.Clear();
             swapPrimaryCardUid = 0;
+            swapTargetColumn = -1;
             if (card == null || eventData == null)
             {
                 return default;
@@ -1346,56 +1340,108 @@ namespace ProjectArtOfAll.Board
             }
 
             int size = System.Math.Max(1, card.Definition.SlotSize);
+            int maxStart = targetCapacity - size;
+            if (maxStart < 0)
+            {
+                return default;
+            }
+
             float cardStartFloat = VisualCardStartFloat(targetRow, cardRect, eventData, targetSlots, size, targetCapacity);
             float cardCenterColFloat = cardStartFloat + size * 0.5f;
-            int wanted = Mathf.RoundToInt(cardStartFloat);
+            int wanted = Mathf.Clamp(Mathf.RoundToInt(cardStartFloat), 0, maxStart);
             int pointerColumn = PointerColumnAt(targetRow, eventData, targetCapacity);
+
+            int usedWidth = SumSlotWidth(targetSlots, card.Uid);
+            bool sameRow = sourceInBattle == inBattle;
+            bool directEmptyAtWanted =
+                usedWidth + size <= targetCapacity &&
+                !CardSlotRules.Overlaps(targetSlots, wanted, size, card.Uid);
+
+            // 1) 落点整格区间完全空闲：直接正常落位，保留所有现有空位
+            if (directEmptyAtWanted)
+            {
+                return new DropResolution
+                {
+                    Valid = true,
+                    Row = targetRow,
+                    InBattle = inBattle,
+                    Column = wanted,
+                    IsSwap = false,
+                    SpanSlots = size
+                };
+            }
+
+            List<CardSlot> sourceSlots = sourceInBattle ? battleSlots : bagSlots;
+            int sourceCapacity = sourceInBattle ? battleCellCount : LoadoutRules.BagCapacity;
+            bool hasSelfSlot = TryFindCardSlot(sourceSlots, card.Uid, out CardSlot selfSlot);
+
+            // 2) 直接在 wanted 位置叠换：支持等宽（2c↔2c / 2c↔1c+1c / 3c↔1c+2c / 3c↔3×1c）
+            //    及含空位单/多卡替换（2c↔1c+空、3c↔1c/2c/1c+空+1c），严格按被拖卡位置对齐，绝不半格错位吸附
+            if (!(sameRow && hasSelfSlot && wanted == selfSlot.Column) &&
+                TryCollectContainedSwapSpan(
+                    targetSlots,
+                    targetCapacity,
+                    sameRow,
+                    card,
+                    wanted,
+                    size,
+                    resolvedSwapSlots))
+            {
+                swapPrimaryCardUid = card.Uid;
+                swapTargetColumn = wanted;
+                return new DropResolution
+                {
+                    Valid = true,
+                    Row = targetRow,
+                    InBattle = inBattle,
+                    Column = wanted,
+                    IsSwap = true,
+                    SpanSlots = size
+                };
+            }
+
+            // 3) 反向叠换（拖小卡 1c/2c 到大卡 2c/3c 上）：
+            //    优先用源行相邻空位做单卡替换（按相对格位落入大卡空出的区间，不捆绑邻居卡）；
+            //    若源行无相邻空位且满容，则回退原有等宽组换（如 1c+1c ↔ 2c、1c+2c ↔ 3c）。
+            if (FindReversePartialSwap(
+                    sourceSlots,
+                    sourceCapacity,
+                    targetSlots,
+                    targetCapacity,
+                    sameRow,
+                    card,
+                    wanted,
+                    cardCenterColFloat,
+                    pointerColumn,
+                    out int revPartialPrimaryUid,
+                    out int revPartialLargeTargetCol,
+                    out int revPartialHighlightCol,
+                    out int revPartialHighlightSpan))
+            {
+                swapPrimaryCardUid = revPartialPrimaryUid;
+                swapTargetColumn = revPartialLargeTargetCol;
+                return new DropResolution
+                {
+                    Valid = true,
+                    Row = targetRow,
+                    InBattle = inBattle,
+                    Column = revPartialHighlightCol,
+                    IsSwap = true,
+                    SpanSlots = revPartialHighlightSpan
+                };
+            }
+
             int freeColumn = CardSlotRules.NearestFreeColumn(
                 targetSlots,
                 size,
                 targetCapacity,
                 wanted,
                 card.Uid);
-            int usedWidth = SumSlotWidth(targetSlots, card.Uid);
             bool canFitNormally = usedWidth + size <= targetCapacity && freeColumn >= 0;
-
-            List<CardSlot> sourceSlots = sourceInBattle ? battleSlots : bagSlots;
-            RectTransform sourceRow = sourceInBattle ? battleRow : bagRow;
-            int sourceCapacity = sourceInBattle ? battleCellCount : LoadoutRules.BagCapacity;
-            bool hasSelfSlot = TryFindCardSlot(sourceSlots, card.Uid, out CardSlot selfSlot);
-
-            bool hasSwapSpan = FindEqualWidthSwapSpan(
-                targetSlots,
-                targetCapacity,
-                card,
-                cardStartFloat,
-                pointerColumn,
-                out int swapSpanStart);
             bool targetRowFullForSize =
                 CardSlotRules.FindFreeColumn(targetSlots, size, targetCapacity) < 0;
-            bool sameRowHoveredSwap =
-                sourceInBattle == inBattle &&
-                hasSwapSpan &&
-                (targetRowFullForSize ||
-                 (hasSelfSlot &&
-                  swapSpanStart != selfSlot.Column &&
-                  (freeColumn == selfSlot.Column || wanted == swapSpanStart)));
 
-            if ((!canFitNormally || sameRowHoveredSwap) && hasSwapSpan)
-            {
-                swapPrimaryCardUid = card.Uid;
-                return new DropResolution
-                {
-                    Valid = true,
-                    Row = targetRow,
-                    InBattle = inBattle,
-                    Column = swapSpanStart,
-                    IsSwap = true,
-                    SpanSlots = size
-                };
-            }
-
-            if (!canFitNormally || (sourceInBattle == inBattle && targetRowFullForSize))
+            if (!canFitNormally || (sameRow && targetRowFullForSize))
             {
                 if (FindReverseGroupSwapSpan(
                         sourceSlots,
@@ -1411,6 +1457,7 @@ namespace ProjectArtOfAll.Board
                         out int sourceGroupStart))
                 {
                     swapPrimaryCardUid = reversePrimaryUid;
+                    swapTargetColumn = sourceGroupStart;
                     return new DropResolution
                     {
                         Valid = true,
@@ -1418,17 +1465,15 @@ namespace ProjectArtOfAll.Board
                         InBattle = inBattle,
                         Column = reverseColumn,
                         IsSwap = true,
-                        SpanSlots = reverseSpan,
-                        SourceRow = sourceRow,
-                        SourceInBattle = sourceInBattle,
-                        SourceColumn = sourceGroupStart,
-                        SourceSpanSlots = reverseSpan
+                        SpanSlots = reverseSpan
                     };
                 }
             }
 
+            // 4) 兜底：若目标行仍有合法空位则吸附最近空位，否则弹回原位
             resolvedSwapSlots.Clear();
             swapPrimaryCardUid = 0;
+            swapTargetColumn = -1;
             if (!canFitNormally)
             {
                 return default;
@@ -1525,79 +1570,234 @@ namespace ProjectArtOfAll.Board
             return width;
         }
 
-        private bool FindEqualWidthSwapSpan(
-            IReadOnlyList<CardSlot> slots,
-            int capacity,
-            CardInstance card,
-            float cardStartFloat,
+        /// <summary>
+        /// 收集目标区间 [startColumn, startColumn + size - 1] 内所有被完整覆盖的目标牌（允许含空位，总宽 1..size）。
+        /// 任意一张目标牌被半截切开、或跨行容量超限，均返回 false。
+        /// </summary>
+        private static bool TryCollectContainedSwapSpan(
+            IReadOnlyList<CardSlot> targetSlots,
+            int targetCapacity,
+            bool sameRow,
+            CardInstance draggedCard,
+            int startColumn,
+            int size,
+            List<CardSlot> output)
+        {
+            output.Clear();
+            if (targetSlots == null || draggedCard == null || startColumn < 0 || startColumn + size > targetCapacity)
+            {
+                return false;
+            }
+
+            int right = startColumn + size - 1;
+            int containedWidth = 0;
+            int totalTargetUsed = 0;
+
+            for (int index = 0; index < targetSlots.Count; index++)
+            {
+                CardSlot slot = targetSlots[index];
+                if (slot.Card == null)
+                {
+                    continue;
+                }
+
+                int slotW = System.Math.Max(1, slot.Card.Definition.SlotSize);
+                totalTargetUsed += slotW;
+
+                if (slot.Card.Uid == draggedCard.Uid)
+                {
+                    continue;
+                }
+
+                if (slot.Column <= right && slot.RightColumn >= startColumn)
+                {
+                    // 必须整卡落在 [startColumn, right] 内，不能切开半张牌
+                    if (slot.Column < startColumn || slot.RightColumn > right)
+                    {
+                        output.Clear();
+                        return false;
+                    }
+
+                    containedWidth += slotW;
+                    output.Add(slot);
+                }
+            }
+
+            if (output.Count == 0 || containedWidth <= 0 || containedWidth > size)
+            {
+                output.Clear();
+                return false;
+            }
+
+            if (!sameRow && totalTargetUsed - containedWidth + size > targetCapacity)
+            {
+                output.Clear();
+                return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// 拖小卡（1c/2c）到大卡（2c/3c）上时的单卡叠换：
+        /// 利用小卡原位置及其相邻空位承接大卡，小卡按相对格位落入大卡空出的区域，不捆绑任何无关邻居卡。
+        /// </summary>
+        private bool FindReversePartialSwap(
+            IReadOnlyList<CardSlot> sourceSlots,
+            int sourceCapacity,
+            IReadOnlyList<CardSlot> targetSlots,
+            int targetCapacity,
+            bool sameRow,
+            CardInstance draggedCard,
+            int wantedColumn,
+            float cardCenterColFloat,
             int pointerColumn,
-            out int spanStartColumn)
+            out int primaryLargeCardUid,
+            out int largeCardTargetColumn,
+            out int highlightColumn,
+            out int highlightSpan)
         {
             resolvedSwapSlots.Clear();
-            spanStartColumn = -1;
-            if (slots == null || card == null)
+            primaryLargeCardUid = 0;
+            largeCardTargetColumn = -1;
+            highlightColumn = -1;
+            highlightSpan = 0;
+
+            if (!TryFindCardSlot(sourceSlots, draggedCard.Uid, out CardSlot sourceSlot) ||
+                targetSlots == null ||
+                targetCapacity <= 0)
             {
                 return false;
             }
 
-            int size = System.Math.Max(1, card.Definition.SlotSize);
-            int maxStart = capacity - size;
-            if (maxStart < 0)
+            int draggedSize = System.Math.Max(1, draggedCard.Definition.SlotSize);
+            int centerProbe = Mathf.FloorToInt(cardCenterColFloat);
+            CardSlot targetSlot = default;
+            bool foundTarget =
+                centerProbe >= 0 &&
+                centerProbe < targetCapacity &&
+                TryFindSlotAtColumn(targetSlots, centerProbe, out targetSlot) &&
+                targetSlot.Card != null &&
+                targetSlot.Card.Uid != draggedCard.Uid &&
+                targetSlot.Card.Definition.SlotSize > draggedSize;
+
+            if (!foundTarget &&
+                pointerColumn >= 0 &&
+                pointerColumn < targetCapacity &&
+                TryFindSlotAtColumn(targetSlots, pointerColumn, out targetSlot) &&
+                targetSlot.Card != null &&
+                targetSlot.Card.Uid != draggedCard.Uid &&
+                targetSlot.Card.Definition.SlotSize > draggedSize)
+            {
+                foundTarget = true;
+            }
+
+            if (!foundTarget)
             {
                 return false;
             }
 
-            float cardLeft = cardStartFloat;
-            float cardRight = cardStartFloat + size;
-            float cardCenter = cardStartFloat + size * 0.5f;
+            int largeSize = System.Math.Max(1, targetSlot.Card.Definition.SlotSize);
+            if (!sameRow)
+            {
+                int sourceUsed = SumSlotWidth(sourceSlots, -1);
+                if (sourceUsed - draggedSize + largeSize > sourceCapacity)
+                {
+                    return false;
+                }
+            }
+
+            int minStart = Mathf.Max(0, sourceSlot.RightColumn - largeSize + 1);
+            int maxStart = Mathf.Min(sourceSlot.Column, sourceCapacity - largeSize);
+            if (minStart > maxStart)
+            {
+                return false;
+            }
+
+            // 优先匹配玩家拖入大卡内的相对子格位（如 1c 拖到 2c 左格或右格）
+            int desiredSubOffset = Mathf.Clamp(wantedColumn - targetSlot.Column, 0, largeSize - draggedSize);
+            int preferredStart = sourceSlot.Column - desiredSubOffset;
 
             int bestStart = -1;
-            float bestCenterDelta = float.MaxValue;
-            float bestOverlap = -1f;
-            float bestPointerDelta = float.MaxValue;
-
-            for (int start = 0; start <= maxStart; start++)
+            int bestDist = int.MaxValue;
+            for (int start = minStart; start <= maxStart; start++)
             {
-                float overlap = Mathf.Min(cardRight, start + size) - Mathf.Max(cardLeft, start);
-                bool containsPointer = pointerColumn >= start && pointerColumn < start + size;
-                if (overlap <= 0.05f && !containsPointer)
+                int end = start + largeSize - 1;
+                if (sameRow && start == targetSlot.Column)
                 {
                     continue;
                 }
 
-                if (!TryCollectExactSpan(slots, card.Uid, start, size, scratchSwapSlots))
+                // 区间内除被拖小卡（及同排下的大卡本身）外必须全部为空位
+                bool blocked = false;
+                for (int i = 0; i < sourceSlots.Count; i++)
                 {
-                    continue;
-                }
-
-                float centerDelta = Mathf.Abs(cardCenter - (start + size * 0.5f));
-                float pointerDelta = pointerColumn >= 0
-                    ? Mathf.Abs((start + (size - 1) * 0.5f) - pointerColumn)
-                    : 0f;
-                if (centerDelta < bestCenterDelta - 0.001f ||
-                    (Mathf.Abs(centerDelta - bestCenterDelta) <= 0.001f &&
-                     (overlap > bestOverlap + 0.001f ||
-                      (Mathf.Abs(overlap - bestOverlap) <= 0.001f && pointerDelta < bestPointerDelta))))
-                {
-                    bestCenterDelta = centerDelta;
-                    bestOverlap = overlap;
-                    bestPointerDelta = pointerDelta;
-                    bestStart = start;
-                    resolvedSwapSlots.Clear();
-                    for (int idx = 0; idx < scratchSwapSlots.Count; idx++)
+                    CardSlot s = sourceSlots[i];
+                    if (s.Card == null ||
+                        s.Card.Uid == draggedCard.Uid ||
+                        (sameRow && s.Card.Uid == targetSlot.Card.Uid))
                     {
-                        resolvedSwapSlots.Add(scratchSwapSlots[idx]);
+                        continue;
+                    }
+
+                    if (s.Column <= end && s.RightColumn >= start)
+                    {
+                        blocked = true;
+                        break;
                     }
                 }
+
+                if (blocked)
+                {
+                    continue;
+                }
+
+                // 若同排滑动重叠，需确保被拖小卡位于大卡移动方向的新增覆盖侧
+                if (sameRow && targetSlot.Column <= end && start <= targetSlot.RightColumn)
+                {
+                    bool validSlide = start > targetSlot.Column
+                        ? (sourceSlot.Column >= targetSlot.RightColumn + 1 && sourceSlot.RightColumn <= end)
+                        : (sourceSlot.Column >= start && sourceSlot.RightColumn <= targetSlot.Column - 1);
+                    if (!validSlide)
+                    {
+                        continue;
+                    }
+                }
+
+                int dist = Mathf.Abs(start - preferredStart);
+                if (dist < bestDist)
+                {
+                    bestDist = dist;
+                    bestStart = start;
+                }
             }
 
-            if (bestStart >= 0)
+            if (bestStart < 0)
             {
-                spanStartColumn = bestStart;
-                return true;
+                return false;
             }
 
-            return false;
+            resolvedSwapSlots.Add(sourceSlot);
+            primaryLargeCardUid = targetSlot.Card.Uid;
+            largeCardTargetColumn = bestStart;
+
+            // 精确计算小卡落入大卡空出区间后的实际列，用于高亮对齐不产生错位
+            bool overlapSameRow = sameRow && targetSlot.Column <= bestStart + largeSize - 1 && bestStart <= targetSlot.RightColumn;
+            if (!overlapSameRow)
+            {
+                highlightColumn = targetSlot.Column + (sourceSlot.Column - bestStart);
+            }
+            else if (bestStart > targetSlot.Column)
+            {
+                highlightColumn = targetSlot.Column + (sourceSlot.Column - (targetSlot.RightColumn + 1));
+            }
+            else
+            {
+                highlightColumn = (bestStart + largeSize) + (sourceSlot.Column - bestStart);
+            }
+
+            highlightSpan = draggedSize;
+            return true;
         }
 
         private static bool TryCollectExactSpan(

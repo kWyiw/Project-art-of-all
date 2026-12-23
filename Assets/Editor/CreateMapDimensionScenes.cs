@@ -34,7 +34,6 @@ namespace ProjectArtOfAll.Editor
         private const string Map1PreviewPath = "_tmp/map1-no-white-ground.png";
         private const string Map2PreviewPath = "_tmp/map2-no-white-ground.png";
 
-        [MenuItem("Tools/Project Art of All/Rebuild Map Dimension Scenes")]
         public static void RebuildAll()
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
@@ -59,7 +58,6 @@ namespace ProjectArtOfAll.Editor
             Debug.Log("[MapDimension] Map1 and Map2 rebuilt.");
         }
 
-        [MenuItem("Tools/Project Art of All/Validate Map Dimension Scenes")]
         public static void ValidateAll()
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
@@ -78,19 +76,16 @@ namespace ProjectArtOfAll.Editor
             Debug.Log("[MapDimension] Validation passed.");
         }
 
-        [MenuItem("Tools/Project Art of All/Remove White Map Ground")]
         public static void RemoveWhiteMapGround()
         {
             RemoveWhiteMapGroundInternal(throwOnFailure: true);
         }
 
-        [MenuItem("Tools/Project Art of All/Apply Map Tile Scale")]
         public static void ApplyMapTileScale()
         {
             ApplyMapTileScaleInternal();
         }
 
-        [MenuItem("Tools/Project Art of All/Reframe Map Cameras")]
         public static void ReframeMapCameras()
         {
             ReframeMapCamerasInternal();
@@ -458,7 +453,6 @@ namespace ProjectArtOfAll.Editor
                 BoardMapBuilder.TileScaleMultiplier);
         }
 
-        [MenuItem("Tools/Project Art of All/Preview White Map Ground Removal")]
         public static void PreviewWhiteMapGroundRemoval()
         {
             RenderWhiteMapGroundPreview();

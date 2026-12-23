@@ -16,7 +16,6 @@ namespace ProjectArtOfAll.Editor
         private const float BarThickness = 0.1f;
         private const float BarDepth = 0.14f;
 
-        [MenuItem("Tools/Project Art of All/Create or Rebuild Ring Doors")]
         private static void RebuildFromMenu()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode ||

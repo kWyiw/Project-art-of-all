@@ -15,7 +15,6 @@ public static class HomeStopPreview
     private const int Height = 900;
     private const int UiLayer = 5;
 
-    [MenuItem("Tools/Preview Home Stop Prompt")]
     public static void RenderFromMenu()
     {
         Render("_tmp/homestop_preview.png");

@@ -94,7 +94,7 @@ namespace ProjectArtOfAll.Editor
         private string statusMessage = string.Empty;
         private MessageType statusType = MessageType.None;
 
-        [MenuItem("Tools/Project Art of All/事件文本编辑器")]
+        [MenuItem("Tools/Project Art of All/事件文本编辑器", false, 11)]
         public static void Open()
         {
             EventTextEditorWindow window = GetWindow<EventTextEditorWindow>("事件文本编辑器");

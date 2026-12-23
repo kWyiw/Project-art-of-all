@@ -17,7 +17,6 @@ public static class CardCodexPreview
     private const int Width = 1920;
     private const int Height = 1080;
 
-    [MenuItem("Tools/Project Art of All/Preview Card Codex")]
     private static void RenderFromMenu()
     {
         Render();
@@ -28,7 +27,6 @@ public static class CardCodexPreview
         Render();
     }
 
-    [MenuItem("Tools/Project Art of All/Probe Baked Card Codex")]
     public static void ProbeBakedFromMenu()
     {
         ProbeBaked();

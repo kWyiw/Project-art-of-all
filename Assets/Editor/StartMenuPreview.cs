@@ -15,7 +15,6 @@ public static class StartMenuPreview
     private const int Width = 1920;
     private const int Height = 1080;
 
-    [MenuItem("Tools/Project Art of All/Preview Start Menu")]
     private static void RenderFromMenu()
     {
         Render();

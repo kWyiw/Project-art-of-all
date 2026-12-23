@@ -11,7 +11,6 @@ using UnityEngine.UI;
 /// </summary>
 public static class TooltipHostProbe
 {
-    [MenuItem("Tools/Probe Card Tooltip Host")]
     public static void Run()
     {
         GameObject canvasObject = new GameObject(

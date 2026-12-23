@@ -120,15 +120,16 @@ namespace ProjectArtOfAll.Core.Match
 
     public sealed class SwapCardsCommand : IMatchCommand
     {
-        public SwapCardsCommand(int playerId, int firstCardUid, int secondCardUid)
-            : this(playerId, firstCardUid, new[] { secondCardUid })
+        public SwapCardsCommand(int playerId, int firstCardUid, int secondCardUid, int targetColumn = -1)
+            : this(playerId, firstCardUid, new[] { secondCardUid }, targetColumn)
         {
         }
 
         public SwapCardsCommand(
             int playerId,
             int cardUid,
-            IReadOnlyList<int> targetCardUids)
+            IReadOnlyList<int> targetCardUids,
+            int targetColumn = -1)
         {
             PlayerId = playerId;
             CardUid = cardUid;
@@ -137,6 +138,7 @@ namespace ProjectArtOfAll.Core.Match
                 ? Array.Empty<int>()
                 : targetCardUids.ToArray();
             SecondCardUid = TargetCardUids.Count > 0 ? TargetCardUids[0] : -1;
+            TargetColumn = targetColumn;
         }
 
         public int PlayerId { get; }
@@ -144,6 +146,11 @@ namespace ProjectArtOfAll.Core.Match
         public IReadOnlyList<int> TargetCardUids { get; }
         public int FirstCardUid { get; }
         public int SecondCardUid { get; }
+
+        /// <summary>
+        /// 主卡（大卡/被拖卡）在目标行的起始列号；小于 0 表示按目标卡最左列自动推导（兼容旧等宽互换）。
+        /// </summary>
+        public int TargetColumn { get; }
     }
 
     public sealed class EquipCardCommand : IMatchCommand

@@ -819,7 +819,7 @@ namespace ProjectArtOfAll.Core.Checks
             CardDefinition lighterPlus = catalog.Get("id014+");
             Assert(lighterPlus != null && lighterPlus.IsUpgraded,
                 "打火机 must ship a 打火机+ upgrade.");
-            Assert(lighterPlus.BaseId == "id014" && lighterPlus.DisplayName == "打火机+",
+            Assert(lighterPlus.BaseId == "id014" && lighterPlus.DisplayName == "煤油打火机+",
                 "The upgrade must keep its base id and grow a plus sign.");
             Assert(ReferenceEquals(catalog.Get("id014").Upgraded, lighterPlus),
                 "The base card must point at its upgraded twin.");
@@ -875,9 +875,9 @@ namespace ProjectArtOfAll.Core.Checks
                    catalog.Get("id004+").DisplayName == "镀金启框撬棒",
                 "Explicit upgraded name override must take precedence over auto '+' suffix.");
             catalog.ResetDisplayNames();
-            Assert(catalog.Get("id014").DisplayName == "打火机" &&
-                   catalog.Get("id014+").DisplayName == "打火机+" &&
-                   catalog.Get("id004").DisplayName == "撬棍",
+            Assert(catalog.Get("id014").DisplayName == "煤油打火机" &&
+                   catalog.Get("id014+").DisplayName == "煤油打火机+" &&
+                   catalog.Get("id004").DisplayName == "物理学圣剑",
                 "ResetDisplayNames must restore every card's DefaultDisplayName.");
 
             // 这些是摆在战斗栏里的装备（食物相当于带回复的防具），不是一次性消耗品：
@@ -1051,27 +1051,26 @@ namespace ProjectArtOfAll.Core.Checks
 
             List<string> cardIdsInOrder = sortedCards.Select(c => c.Id).ToList();
             Assert(
-                cardIdsInOrder.IndexOf("id002") < cardIdsInOrder.IndexOf("id001") &&
+                cardIdsInOrder.IndexOf("id062") < cardIdsInOrder.IndexOf("id061") &&
                 cardIdsInOrder.IndexOf("id039") < cardIdsInOrder.IndexOf("id039+") &&
-                cardIdsInOrder.IndexOf("id039+") < cardIdsInOrder.IndexOf("id034") &&
-                cardIdsInOrder.IndexOf("id041") < cardIdsInOrder.IndexOf("id036"),
+                cardIdsInOrder.IndexOf("id053") < cardIdsInOrder.IndexOf("id054"),
                 "Overlapping card initials must fall through to subsequent characters.");
 
             IReadOnlyList<MatchEventDefinition> sortedEvents = EventCatalogMetadata.Filter();
             Assert(
                 sortedEvents.Select(e => e.Id).SequenceEqual(new[]
                 {
-                    "event009",
-                    "event007",
-                    "event008",
-                    "event006",
-                    "event002",
                     "event004",
-                    "event001",
                     "event005",
+                    "event008",
+                    "event009",
+                    "event002",
+                    "event006",
+                    "event007",
                     "event003",
+                    "event001",
                 }),
-                "Event codex must be sorted by Pinyin initials (hd < hryx < hs < ryq < smyl < ssjl < txwt < wybz < wzxj).");
+                "Event codex must be sorted by Pinyin initials (gy < hx < jh < kd < sg < sm < ss < wz < zm).");
 
             Console.WriteLine(
                 $"[codex] definitions={all.Count} normal=69 event=4 upgrades=62");
@@ -1968,8 +1967,8 @@ namespace ProjectArtOfAll.Core.Checks
             CardInstance upgraded = controller.AcquireOrUpgrade(player, lighter, "Shop", "no room");
             Assert(ReferenceEquals(upgraded, first) && player.OwnedCards.Count == 1,
                 "A second 打火机 must fuse into the one you already own.");
-            Assert(first.Definition.Id == "id014+" && first.Definition.DisplayName == "打火机+",
-                "The fused card must become 打火机+.");
+            Assert(first.Definition.Id == "id014+" && first.Definition.DisplayName == "煤油打火机+",
+                "The fused card must become 煤油打火机+.");
             Assert(
                 CardText.Description(first.Definition).Contains("1d6", StringComparison.OrdinalIgnoreCase) &&
                 CardText.Description(lighter).Contains("1d4", StringComparison.OrdinalIgnoreCase),
@@ -2250,6 +2249,68 @@ namespace ProjectArtOfAll.Core.Checks
                 nonAdjacentRejected = true;
             }
             Assert(nonAdjacentRejected, "Non-adjacent 1c cards with a gap between them must not swap with a 2c card.");
+
+            // 2c ↔ 单张 1c（含空位）：按 1c 在 2c 区间内的原相对位置填入 2c 空出的 2 格，其余空位原样保持。
+            MatchController partialSwapMatch = new MatchController(swapGraph, 779UL);
+            MatchPlayerState partialActor = partialSwapMatch.State.CurrentPlayer;
+            partialActor.Level = 4; // 10c battle, 10c bag
+            foreach (CardInstance initial in partialActor.OwnedCards.ToList())
+            {
+                partialActor.TrySellCard(initial.Uid, out _);
+            }
+
+            CardInstance p2a = new CardInstance(9501, CardDatabase.Instance.Get("id006")); // 2c
+            CardInstance p1a = new CardInstance(9502, CardDatabase.Instance.Get("id004")); // 1c
+            CardInstance p1b = new CardInstance(9503, CardDatabase.Instance.Get("id007")); // 1c
+            CardInstance p3a = new CardInstance(9504, CardDatabase.Instance.Get("id037")); // 3c
+            CardInstance p2b = new CardInstance(9505, CardDatabase.Instance.Get("id076")); // 2c
+            Assert(partialActor.TryAddCard(p2a, equipIfPossible: false), "Add 2c p2a to bag.");
+            Assert(partialActor.TryAddCard(p3a, equipIfPossible: false), "Add 3c p3a to bag.");
+            Assert(partialActor.TryAddCard(p1a, equipIfPossible: true), "Add 1c p1a to battle.");
+            Assert(partialActor.TryAddCard(p1b, equipIfPossible: true), "Add 1c p1b to battle.");
+            Assert(partialActor.TryAddCard(p2b, equipIfPossible: true), "Add 2c p2b to battle.");
+
+            // 布置精确列：Bag=[p2a@0..1, p3a@4..6]；Battle=[空@0, p1a@1, 空@2, p1b@3, 空@4, p2b@5..6]
+            partialSwapMatch.Submit(new MoveCardCommand(partialActor.Id, p2a.Uid, toBattle: false, column: 0));
+            partialSwapMatch.Submit(new MoveCardCommand(partialActor.Id, p3a.Uid, toBattle: false, column: 4));
+            partialSwapMatch.Submit(new MoveCardCommand(partialActor.Id, p2b.Uid, toBattle: true, column: 5));
+            partialSwapMatch.Submit(new MoveCardCommand(partialActor.Id, p1b.Uid, toBattle: true, column: 3));
+            partialSwapMatch.Submit(new MoveCardCommand(partialActor.Id, p1a.Uid, toBattle: true, column: 1));
+
+            // 2c(Bag 0..1) 拖到 Battle 0..1（左空右1c: p1a@1）-> 2c 占 Battle 0..1，p1a 按相对位置落入 Bag 1（Bag 0 留空）
+            partialSwapMatch.Submit(new SwapCardsCommand(partialActor.Id, p2a.Uid, new[] { p1a.Uid }, targetColumn: 0));
+            Assert(partialActor.IsEquipped(p2a) && partialActor.ColumnOf(p2a.Uid) == 0,
+                "2c card must land at exact targetColumn 0..1 when swapping with right-offset 1c + empty slot.");
+            Assert(!partialActor.IsEquipped(p1a) && partialActor.ColumnOf(p1a.Uid) == 1,
+                "Displaced 1c must keep its relative offset (col 1) inside 2c's vacated 0..1 span, leaving col 0 empty.");
+            Assert(partialActor.ColumnOf(p1b.Uid) == 3 && partialActor.ColumnOf(p2b.Uid) == 5,
+                "Unrelated cards and gaps must remain untouched during 2c <-> 1c swap.");
+
+            // 同排滑动叠换：2c(Battle 0..1) 右滑到 Battle 2..3 替换 p1b@3 -> 2c 占 2..3，p1b 落到 1（col 0 留空）
+            partialSwapMatch.Submit(new SwapCardsCommand(partialActor.Id, p2a.Uid, new[] { p1b.Uid }, targetColumn: 2));
+            Assert(partialActor.ColumnOf(p2a.Uid) == 2 && partialActor.ColumnOf(p1b.Uid) == 1,
+                "Same-row disjoint 2c <-> 1c swap must preserve relative offset (p1b at col 1, col 0 empty).");
+
+            // 同排重叠滑动：2c(Battle 2..3) 左滑 1 格到 Battle 1..2 替换 p1b@1 -> 2c 占 1..2，p1b 落到空出的 col 3
+            partialSwapMatch.Submit(new SwapCardsCommand(partialActor.Id, p2a.Uid, new[] { p1b.Uid }, targetColumn: 1));
+            Assert(partialActor.ColumnOf(p2a.Uid) == 1 && partialActor.ColumnOf(p1b.Uid) == 3,
+                "Same-row overlapping 1-cell slide of 2c over adjacent 1c must move 1c into the vacated cell.");
+
+            // 3c(Bag 4..6) 拖到 Battle 4..6（空@4 + p2b@5..6）-> 3c 占 Battle 4..6，p2b 按相对位置落到 Bag 5..6（Bag 4 留空）
+            partialSwapMatch.Submit(new SwapCardsCommand(partialActor.Id, p3a.Uid, new[] { p2b.Uid }, targetColumn: 4));
+            Assert(partialActor.IsEquipped(p3a) && partialActor.ColumnOf(p3a.Uid) == 4,
+                "3c card must swap cleanly into 4..6 covering empty@4 + 2c@5..6.");
+            Assert(!partialActor.IsEquipped(p2b) && partialActor.ColumnOf(p2b.Uid) == 5,
+                "Displaced 2c must land at Bag 5..6 preserving empty col 4 inside 3c's vacated 4..6 span.");
+
+            // 3c(Battle 4..6) 与 Bag 1..3（p1a@1 + 空@2 + 放入 p1b@3）隔空两张 1c 叠换：两张 1c 按相对偏移 0 与 2 落到 Battle 4 与 6，col 5 留空
+            partialSwapMatch.Submit(new MoveCardCommand(partialActor.Id, p1b.Uid, toBattle: false, column: 3));
+            partialSwapMatch.Submit(new SwapCardsCommand(partialActor.Id, p3a.Uid, new[] { p1a.Uid, p1b.Uid }, targetColumn: 1));
+            Assert(!partialActor.IsEquipped(p3a) && partialActor.ColumnOf(p3a.Uid) == 1,
+                "3c card must swap cleanly into Bag 1..3 covering 1c@1 + empty@2 + 1c@3.");
+            Assert(partialActor.IsEquipped(p1a) && partialActor.ColumnOf(p1a.Uid) == 4 &&
+                   partialActor.IsEquipped(p1b) && partialActor.ColumnOf(p1b.Uid) == 6,
+                "Displaced 1c cards from 3c window must land at Battle 4 and 6, preserving empty gap at col 5.");
 
             // 延迟开战预备：踩中怪物格并挂起在 AwaitCombatPrep 时，从背包放牌进手牌栏必须立即参与随后的战斗快照。
             MapGraph prepGraph = MapGraph.Create(

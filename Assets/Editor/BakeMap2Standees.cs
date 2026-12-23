@@ -30,7 +30,6 @@ namespace ProjectArtOfAll.Editor
             "JackdwhStandee"
         };
 
-        [MenuItem("Tools/Project Art of All/Bake Map2 Standees (Unified P1 Angle)")]
         public static void BakeFromMenu()
         {
             Bake();

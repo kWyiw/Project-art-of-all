@@ -7,8 +7,11 @@ Shader "ProjectArtOfAll/GalleryStudioSkybox"
         _NadirColor ("Ground Slate", Color) = (0.42, 0.46, 0.53, 1.0)
         _SoftboxColor ("Overhead Softbox Tint", Color) = (1.15, 1.13, 1.08, 1.0)
         _SoftboxDir ("Overhead Softbox Dir", Vector) = (0.28, 0.88, -0.38, 0.0)
-        _SoftboxSharpness ("Softbox Falloff", Range(1.0, 24.0)) = 6.0
-        _SoftboxStrength ("Softbox Strength", Range(0.0, 1.5)) = 0.42
+        _SoftboxSharpness ("Softbox Falloff", Range(1.0, 64.0)) = 6.0
+        _SoftboxStrength ("Softbox Strength", Range(0.0, 3.0)) = 0.42
+        _HorizonGlowColor ("Horizon Alpine Mist Glow", Color) = (0.94, 0.97, 1.0, 1.0)
+        _HorizonGlowStrength ("Horizon Glow Strength", Range(0.0, 1.5)) = 0.0
+        _SunDiskStrength ("Crisp Solar Disk Strength", Range(0.0, 5.0)) = 0.0
         _Exposure ("Exposure", Range(0.5, 2.0)) = 1.0
     }
 
@@ -50,6 +53,9 @@ Shader "ProjectArtOfAll/GalleryStudioSkybox"
                 float4 _SoftboxDir;
                 half _SoftboxSharpness;
                 half _SoftboxStrength;
+                half4 _HorizonGlowColor;
+                half _HorizonGlowStrength;
+                half _SunDiskStrength;
                 half _Exposure;
             CBUFFER_END
 
@@ -79,7 +85,12 @@ Shader "ProjectArtOfAll/GalleryStudioSkybox"
                 half3 fillDir = normalize(float3(-sbDir.x, 0.72, -sbDir.z));
                 half fillStrip = pow(saturate(dot(d, fillDir)), _SoftboxSharpness * 1.4h) * (_SoftboxStrength * 0.45h);
 
-                half3 col = (sky + _SoftboxColor.rgb * softbox + _ZenithColor.rgb * fillStrip) * _Exposure;
+                // Crisp alpine horizon scatter + high-intensity HDR solar core for metallic/acrylic IBL reflections
+                half horizonBand = exp(-abs(d.y) * 5.2h);
+                half3 horizonGlow = _HorizonGlowColor.rgb * (horizonBand * _HorizonGlowStrength * (0.55h + 0.45h * sbDot));
+                half sunDisk = pow(sbDot, 96.0h) * _SunDiskStrength;
+
+                half3 col = (sky + horizonGlow + _SoftboxColor.rgb * (softbox + sunDisk) + _ZenithColor.rgb * fillStrip) * _Exposure;
                 return half4(col, 1.0h);
             }
             ENDHLSL

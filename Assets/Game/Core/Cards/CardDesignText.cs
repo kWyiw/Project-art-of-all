@@ -66,7 +66,7 @@ namespace ProjectArtOfAll.Core.Cards
                     "被动：每次造成灼烧，己方所有护盾珍宝的护盾值+1修正。",
                     "（修正：假如d6投出了3点，+1修正后视作4点，修正不会超过骰子上限，"
                     + "即d6投出6点+1修正后还是6点，同理d6投出1点后-1修正不会降为0点）",
-                    "（护盾珍宝：能提供护盾的珍宝都视作护盾珍宝，比如胶带、塑料棚、汽车门板都是护盾珍宝。）",
+                    "（护盾珍宝：能提供护盾的珍宝都视作护盾珍宝，比如纸胶带、塑胶覆膜、废弃画框都是护盾珍宝。）",
                 },
                 ["id011"] = new[]
                 {
@@ -89,8 +89,8 @@ namespace ProjectArtOfAll.Core.Cards
                 {
                     "主动：造成1d4灼烧。",
                     "被动：此珍宝每与一张废料相邻，就+1多重释放。",
-                    "（例如你上场的珍宝是 汽车门板+火堆+混凝土块，因为汽车门板带有废料词条，火堆+1多重释放，"
-                    + "因为混凝土块带有废料词条，火堆+1多重释放，即火堆总共获得+2的多重释放，"
+                    "（例如你上场的珍宝是 废弃画框+废品火堆+断臂石膏，因为废弃画框带有废料词条，废品火堆+1多重释放，"
+                    + "因为断臂石膏带有废料词条，废品火堆+1多重释放，即废品火堆总共获得+2的多重释放，"
                     + "每次走完冷却时间会连续使用3次，共进行3次1d4。）",
                 },
                 ["id016"] = new[]
@@ -491,7 +491,7 @@ namespace ProjectArtOfAll.Core.Cards
                     "被动：每次造成灼烧，己方所有护盾珍宝的护盾值+2修正。",
                     "（修正：假如d6投出了3点，+1修正后视作4点，修正不会超过骰子上限，"
                     + "即d6投出6点+1修正后还是6点，同理d6投出1点后-1修正不会降为0点）",
-                    "（护盾珍宝：能提供护盾的珍宝都视作护盾珍宝，比如胶带、塑料棚、汽车门板都是护盾珍宝。）",
+                    "（护盾珍宝：能提供护盾的珍宝都视作护盾珍宝，比如纸胶带、塑胶覆膜、废弃画框都是护盾珍宝。）",
                 },
                 ["id011"] = new[]
                 {
@@ -514,8 +514,8 @@ namespace ProjectArtOfAll.Core.Cards
                 {
                     "主动：造成1d6灼烧。",
                     "被动：此珍宝每与一张废料相邻，就+1多重释放。",
-                    "（例如你上场的珍宝是 汽车门板+火堆+混凝土块，因为汽车门板带有废料词条，火堆+1多重释放，"
-                    + "因为混凝土块带有废料词条，火堆+1多重释放，即火堆总共获得+2的多重释放，"
+                    "（例如你上场的珍宝是 废弃画框+废品火堆+断臂石膏，因为废弃画框带有废料词条，废品火堆+1多重释放，"
+                    + "因为断臂石膏带有废料词条，废品火堆+1多重释放，即废品火堆总共获得+2的多重释放，"
                     + "每次走完冷却时间会连续使用3次，共进行3次1d4。）",
                 },
                 ["id016"] = new[]
@@ -769,6 +769,152 @@ namespace ProjectArtOfAll.Core.Cards
         {
             switch (card?.BaseId)
             {
+                case "id001":
+                    return "支离破碎的艺术";
+                case "id002":
+                    return "人类对电磁的小小探索";
+                case "id003":
+                    return "好像来自一座著名的雕塑";
+                case "id004":
+                    return "显然只是一把撬棍";
+                case "id005":
+                    return "随处可见的致命武器";
+                case "id006":
+                    return "也可以用来防身";
+                case "id007":
+                    return "南极战争之后随处可见";
+                case "id008":
+                    return "大概已经不能再用了";
+                case "id009":
+                    return "时间沉积之上";
+                case "id010":
+                    return "神秘的热量";
+                case "id011":
+                    return "敲敲打打";
+                case "id012":
+                    return "撕掉的时候千万小心";
+                case "id013":
+                    return "造反的智慧";
+                case "id014":
+                    return "借个火？";
+                case "id015":
+                    return "燃起柴薪";
+                case "id016":
+                    return "不影响使用";
+                case "id017":
+                    return "不只能粘住画布";
+                case "id018":
+                    return "小心热蜡";
+                case "id019":
+                    return "艺术的二回战";
+                case "id020":
+                    return "曾经的抢手货";
+                case "id021":
+                    return "已达到饮用水标准";
+                case "id022":
+                    return "有时会让人下意识停留";
+                case "id023":
+                    return "为什么是甜的？";
+                case "id024":
+                    return "能量巨大";
+                case "id025":
+                    return "宗教之力";
+                case "id026":
+                    return "硬、真的很硬";
+                case "id027":
+                    return "单独吃或许会噎住";
+                case "id028":
+                    return "掰开有好运";
+                case "id029":
+                    return "它或许饿了";
+                case "id030":
+                    return "五头鲨……？";
+                case "id031":
+                    return "自打造出那天起就没拆过信";
+                case "id032":
+                    return "一只奇怪的企鹅";
+                case "id033":
+                    return "拓扑学上并不成立";
+                case "id034":
+                    return "Silver Chariot！";
+                case "id035":
+                    return "民俗学的力量";
+                case "id036":
+                    return "它会有用的";
+                case "id037":
+                    return "其实是破伤风之刃";
+                case "id038":
+                    return "小心中毒";
+                case "id039":
+                    return "应该会一直亮下去";
+                case "id040":
+                    return "加一点总会有用";
+                case "id041":
+                    return "来自异族的神秘力量";
+                case "id042":
+                    return "粘上就能用的血槽";
+                case "id043":
+                    return "神秘学的力量";
+                case "id044":
+                    return "令人琢磨不透";
+                case "id045":
+                    return "我已启动 我已启";
+                case "id046":
+                    return "钉住过一些著名人物";
+                case "id047":
+                    return "龙的武器";
+                case "id048":
+                    return "当心巨蛇";
+                case "id049":
+                    return "细小却锐利";
+                case "id050":
+                    return "常有的事";
+                case "id051":
+                    return "其实不好喝";
+                case "id052":
+                    return "艺术的对决";
+                case "id053":
+                    return "禁忌力量的体现";
+                case "id054":
+                    return "禁忌力量的源点";
+                case "id055":
+                    return "为什么这里会有一辆越野车？";
+                case "id056":
+                    return "打人还能给钱?";
+                case "id057":
+                    return "另一个骰子？";
+                case "id058":
+                    return "又一个骰子？";
+                case "id059":
+                    return "波普艺术源自丝网工坊";
+                case "id060":
+                    return "庇护与枷锁并存";
+                case "id061":
+                    return "老板娘的认可";
+                case "id062":
+                    return "老板娘的另一份认可";
+                case "id063":
+                    return "人类向上帝赎买拯救";
+                case "id064":
+                    return "上帝向人类保持沉默";
+                case "id065":
+                    return "直接扔出去也很强";
+                case "id066":
+                    return "节约成本的做法，但是依旧有效";
+                case "id067":
+                    return "可以再用一次";
+                case "id068":
+                    return "记忆迈入永恒";
+                case "id069":
+                    return "戴上可不好受";
+                case "id070":
+                    return "火焰的助燃剂";
+                case "id071":
+                    return "在此停留";
+                case "id072":
+                    return "下次停留";
+                case "id073":
+                    return "这次停留";
                 case "id1001":
                     return "“复苏”";
                 case "id1002":
@@ -785,6 +931,18 @@ namespace ProjectArtOfAll.Core.Cards
                     return "“逻辑”";
                 case "id1008":
                     return "“臣服”";
+                case "id074":
+                    return "一张私有化的证明书";
+                case "id075":
+                    return "贪婪的天性";
+                case "id076":
+                    return "还有多少骰子?";
+                case "id077":
+                    return "也被叫做心之壁";
+                case "id078":
+                    return "有钱的好处";
+                case "id079":
+                    return "上面雕刻着你看不懂的符号";
                 default:
                     return string.Empty;
             }

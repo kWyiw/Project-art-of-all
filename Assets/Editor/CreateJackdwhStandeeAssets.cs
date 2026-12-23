@@ -41,7 +41,6 @@ namespace ProjectArtOfAll.Editor
             }
         }
 
-        [MenuItem("Tools/Project Art of All/Rebuild Jackdwh Standee Prefab")]
         public static void RebuildPrefab()
         {
             ApplyMeshes(forceLog: true);

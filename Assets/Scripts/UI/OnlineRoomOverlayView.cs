@@ -312,7 +312,7 @@ namespace ProjectArtOfAll.UI
             title.raycastTarget = false;
 
             headerStatusText = CreateText(
-                panelRect, "Subtitle", "固定地图：甜点回廊 (Map2) · 4 人开局 · 1P~4P 与角色全房互斥",
+                panelRect, "Subtitle", "固定地图：map2 · 4 人开局 · 1P~4P 与角色全房互斥",
                 new Vector2(48f, -92f), new Vector2(1020f, 26f),
                 15, FontStyle.Normal, TextAnchor.MiddleLeft, MutedSlate);
 
@@ -1230,8 +1230,8 @@ namespace ProjectArtOfAll.UI
             if (headerStatusText != null)
             {
                 headerStatusText.text = online
-                    ? $"固定地图：甜点回廊 (Map2) · 房间人数 {LobbyState.FilledSeatCount}/4 · {(isHost ? "你是房主" : "等待房主开始")}"
-                    : "固定地图：甜点回廊 (Map2) · 正在连接 Steam 好友房…";
+                    ? $"固定地图：map2 · 房间人数 {LobbyState.FilledSeatCount}/4 · {(isHost ? "你是房主" : "等待房主开始")}"
+                    : "固定地图：map2 · 正在连接 Steam 好友房…";
             }
 
             if (noticeText != null && service != null && !string.IsNullOrEmpty(service.StatusMessage) &&

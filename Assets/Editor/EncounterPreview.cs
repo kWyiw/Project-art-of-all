@@ -15,7 +15,6 @@ public static class EncounterPreview
     private const int Height = 900;
     private const int UiLayer = 5;
 
-    [MenuItem("Tools/Preview Encounter Prompt")]
     public static void RenderFromMenu()
     {
         Render("_tmp/encounter_preview.png", false);

@@ -27,13 +27,11 @@ namespace ProjectArtOfAll.EditorTools
         private const string OriginalVolumeProfilePath = "Assets/Settings/URP_GlobalVolumeProfile.asset";
         private const string Map2NewVolumeProfilePath = "Assets/Settings/URP_Map2NewVolumeProfile.asset";
 
-        [MenuItem("Tools/URP/Apply Map2New Gallery Stage & VFX")]
         public static void ApplyMap2NewFromMenu()
         {
             ApplyMap2NewInternal(capturePreviews: false);
         }
 
-        [MenuItem("Tools/URP/Restore Map2 To Original")]
         public static void RestoreMap2FromMenu()
         {
             RestoreOriginalMap2Internal(capturePreview: false);
@@ -511,7 +509,7 @@ namespace ProjectArtOfAll.EditorTools
                     BoardTurnHighlightRig.ObjectName);
                 EditorUtility.SetDirty(turnRig);
 
-                // 4) Warp Tile Precision Lens Rings + Teleport Light Column Controller
+                // 4) Warp Tile Teleport Light Column Controller
                 BoardWarpEffects warpFx = EnsureChildComponent<BoardWarpEffects>(
                     boardGrid.transform,
                     BoardWarpEffects.ObjectName);

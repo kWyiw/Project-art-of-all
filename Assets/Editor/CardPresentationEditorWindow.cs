@@ -121,7 +121,7 @@ namespace ProjectArtOfAll.Editor
         private static readonly Color DarkInk = new Color(0.07f, 0.08f, 0.10f, 1f);
         private static readonly Color MutedInk = new Color(0.38f, 0.42f, 0.48f, 1f);
 
-        [MenuItem("Tools/Project Art of All/卡牌名称与卡面编辑器")]
+        [MenuItem("Tools/Project Art of All/卡牌名称与卡面编辑器", false, 10)]
         public static void Open()
         {
             CardPresentationEditorWindow window = GetWindow<CardPresentationEditorWindow>("卡牌名称与卡面编辑器");

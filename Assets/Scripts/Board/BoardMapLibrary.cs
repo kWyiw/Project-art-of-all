@@ -322,7 +322,7 @@ namespace ProjectArtOfAll.Board
 
             return CreateFromSketch(
                 MapCatalog.SweetRingId,
-                "甜点回廊",
+                "map2",
                 SketchRows,
                 HomeOwnerFor,
                 StraightOnlyCells,
@@ -332,7 +332,7 @@ namespace ProjectArtOfAll.Board
         }
 
         /// <summary>
-        /// 这四块怪物格虽然有三条连线，但按旧版甜点回廊规则只能直行；
+        /// 这四块怪物格虽然有三条连线，但按旧版map2规则只能直行；
         /// 右拐会让人回到顺时针方向。
         /// </summary>
         private static readonly MapCell[] StraightOnlyCells =

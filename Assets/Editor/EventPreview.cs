@@ -17,7 +17,6 @@ public static class EventPreview
     private const int Height = 900;
     private const int UiLayer = 5;
 
-    [MenuItem("Tools/Preview Event Panel")]
     public static void RenderFromMenu()
     {
         RenderAll();

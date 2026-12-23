@@ -20,7 +20,6 @@ namespace ProjectArtOfAll.Editor
         private const string ResourcesPrefix = "Assets/Resources/";
         private const int ExpectedHomeCount = 4;
 
-        [MenuItem("Tools/Project Art of All/Bake Tile Icons Into Maps")]
         public static void BakeFromMenu()
         {
             BakeAll();

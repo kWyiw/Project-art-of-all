@@ -31,7 +31,6 @@ namespace ProjectArtOfAll.Editor
         private const string MapPreviewPath = "_tmp/map1-standee-v6-detail.png";
         private static readonly Vector3 PreviewOrigin = new Vector3(10000f, 0f, 0f);
 
-        [MenuItem("Tools/Project Art of All/Validate Red Hood Standee")]
         public static void ValidateFromMenu()
         {
             ValidateAndRender(renderMapDetail: true);

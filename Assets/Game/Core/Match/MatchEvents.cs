@@ -525,27 +525,27 @@ namespace ProjectArtOfAll.Core.Match
             return new MatchEventDefinition(
                 MatchEventKind.Expedition,
                 "event001",
-                "探险委托",
-                "一位满身尘土的老手在树下招人。挑一档报酬，跟着他走一趟。",
+                "招募！……堂吉诃德？",
+                "你在此处偶遇了一位头戴骑士头盔的老人，他邀请你和他一起最后发起一场伟大的冲锋。",
                 new[]
                 {
                     new MatchEventOption(
-                        "讨伐小队",
-                        "清理林道上的杂鱼，战利品归你。",
+                        "加入他",
+                        "加入这场短暂的旅行",
                         4,
                         EventEffectType.RandomCards,
                         slotSize: 1,
                         count: 3),
                     new MatchEventOption(
-                        "护卫商队",
-                        "护送商队穿过废墟，报酬按人头算。",
+                        "保护他",
+                        "小心不要撞上风车",
                         5,
                         EventEffectType.RandomCards,
                         slotSize: 2,
                         count: 2),
                     new MatchEventOption(
-                        "深入遗迹",
-                        "独自下到遗迹最深处，值钱的东西只带得动一件。",
+                        "拯救他",
+                        "揭示真相比想象真相更难",
                         6,
                         EventEffectType.RandomCards,
                         slotSize: 3,
@@ -558,28 +558,28 @@ namespace ProjectArtOfAll.Core.Match
             return new MatchEventDefinition(
                 MatchEventKind.MysteryDrink,
                 "event002",
-                "神秘饮料",
-                "路边摊上摆着一只不断冒泡的玻璃瓶。选择一种喝法，或者把它打包带走。",
+                "时光特调",
+                "你在此处偶遇了一位奇怪的酒保，他创造了一杯独属于你和时光的特调。",
                 new[]
                 {
                     new MatchEventOption(
-                        "当场喝掉",
-                        "把冒泡的液体一饮而尽。",
+                        "好，我喝！",
+                        "味道怪怪的",
                         0,
                         EventEffectType.BattleShield,
                         amount: 50,
                         battles: 1),
                     new MatchEventOption(
-                        "兑进酒里",
-                        "把瓶里的东西兑进随身酒壶。",
+                        "慢慢品鉴",
+                        "拿走慢慢喝",
                         0,
                         EventEffectType.BattlePower,
                         amount: 2,
                         battles: 2,
                         statusAmount: 1),
                     new MatchEventOption(
-                        "打包带走",
-                        "塞进预备栏，留着慢慢喝，也可以倒手卖掉。",
+                        "能打包吗？",
+                        "打包或者卖掉",
                         0,
                         EventEffectType.GainCard,
                         slotSize: 1,
@@ -593,18 +593,18 @@ namespace ProjectArtOfAll.Core.Match
             return new MatchEventDefinition(
                 MatchEventKind.UnknownTrail,
                 "event003",
-                "未知小径",
-                "一条没有路标的小径伸进雾里。你可以赌一把，也可以花钱让向导带路。",
+                "未择的僻径",
+                "你在此处看到了一条没有路标的小径，一位即将作古的作家愿意带你一程。",
                 new[]
                 {
                     new MatchEventOption(
                         "随便走走",
-                        "沿着小径走到一个随机地块。",
+                        "你选择了心中的路",
                         0,
                         EventEffectType.RandomTeleport),
                     new MatchEventOption(
-                        "雇个向导",
-                        "支付 10 碎片，传送到指定地块。",
+                        "跟随作家",
+                        "你选择了作家心中的路",
                         10,
                         EventEffectType.TeleportTarget)
                 });
@@ -615,13 +615,13 @@ namespace ProjectArtOfAll.Core.Match
             return new MatchEventDefinition(
                 MatchEventKind.Raid,
                 "event004",
-                "烧杀劫掠",
-                "战火与贪婪一起点燃。接下来三轮，PvP 会变得更加凶狠。",
+                "关于战争的集体性记忆",
+                "你在此处看到一条征兵公告。最终，恨火、流向原野。",
                 new[]
                 {
                     new MatchEventOption(
-                        "杀进去",
-                        "支付 10 碎片，获得「原点凶器」，开启 3 轮杀戮时间。",
+                        "收买神祇……",
+                        "接下来的 3 轮尽情杀戮",
                         10,
                         EventEffectType.KillTime,
                         slotSize: 1,
@@ -629,8 +629,8 @@ namespace ProjectArtOfAll.Core.Match
                         rounds: 3,
                         cardId: MurderWeaponCardId),
                     new MatchEventOption(
-                        "交出胜场",
-                        "失去 1 胜场，换得 5 碎片。",
+                        "……或者与祂一战。",
+                        "虽败犹荣……",
                         0,
                         EventEffectType.LoseWinGainShards,
                         amount: 5,
@@ -643,13 +643,13 @@ namespace ProjectArtOfAll.Core.Match
             return new MatchEventDefinition(
                 MatchEventKind.Biovirus,
                 "event005",
-                "瘟疫表征",
-                "实验室的封条已经破裂。拿走样本，或者用碎片喂饱看守。",
+                "或许是一场新的瘟疫",
+                "你在此处见到了一位鸟嘴医生，他摘下了面具，邀请你共赴一场新的远征。",
                 new[]
                 {
                     new MatchEventOption(
-                        "带走样本",
-                        "获得「瘟疫表征」与「瘟疫之源」。",
+                        "加入他",
+                        "你带上了那副面具",
                         0,
                         EventEffectType.GainSpecificCards,
                         slotSize: 3,
@@ -657,8 +657,8 @@ namespace ProjectArtOfAll.Core.Match
                         cardIds: new[] { BiovirusCardId, MotherCardId },
                         cardWidth: 3),
                     new MatchEventOption(
-                        "掷骰消灾",
-                        "进行一次掷骰判定，失去（6 - 1D6）× 当前等级 × 4 的碎片。",
+                        "买通他",
+                        "你阻止了人类的最后一场瘟疫",
                         0,
                         EventEffectType.BiovirusDiceLoss,
                         amount: 4)
@@ -670,18 +670,18 @@ namespace ProjectArtOfAll.Core.Match
             return new MatchEventDefinition(
                 MatchEventKind.HonorWall,
                 "event006",
-                "荣誉墙",
-                "斑驳的石壁刻满历代胜者的名号。你可以借由战绩换取赏金，或买下一份荣耀。",
+                "赎买荣耀",
+                "你在此处见到了一位荣勋等身的老者。只要你愿意出钱，他愿意卖给你一枚他的勋章。",
                 new[]
                 {
                     new MatchEventOption(
                         "凭功领赏",
-                        "进行一次掷骰判定，获得 骰点 × 当前等级 × 当前胜场 的碎片。",
+                        "让他看看你的赤诚",
                         0,
                         EventEffectType.HonorWallRoll),
                     new MatchEventOption(
-                        "刻下名号",
-                        "支付 5 碎片，获得 1 胜场。",
+                        "\"为你授勋\"",
+                        "让他看看你的财力",
                         5,
                         EventEffectType.GainWins,
                         amount: 1)
@@ -693,19 +693,19 @@ namespace ProjectArtOfAll.Core.Match
             return new MatchEventDefinition(
                 MatchEventKind.FreshStart,
                 "event007",
-                "焕然一新",
-                "一阵细致的修整与擦拭让随身藏品泛出新的光泽。",
+                "三色柱",
+                "你在此处遇到了一位理发师，他声称可以为你打理一切陈旧的痛苦。",
                 new[]
                 {
                     new MatchEventOption(
                         "全面打理",
-                        "你所有牌价值 +1。",
+                        "把自己收拾干净",
                         0,
                         EventEffectType.ModifyAllCardsValue,
                         amount: 1),
                     new MatchEventOption(
                         "重点精修",
-                        "你预备栏最左侧的牌价值 +4。",
+                        "\"我们来聊聊原生家庭吧……\"",
                         0,
                         EventEffectType.ModifyLeftmostBagCardValue,
                         amount: 4)
@@ -717,24 +717,24 @@ namespace ProjectArtOfAll.Core.Match
             return new MatchEventDefinition(
                 MatchEventKind.ArtStudio,
                 "event008",
-                "画室",
-                "颜料与画架摆满了整间屋子，只为尚未定型的作品提供升级笔触。",
+                "旧画架",
+                "你在此处看到了一套画架，它等待着下一位使用者。",
                 new[]
                 {
                     new MatchEventOption(
-                        "随手点睛",
-                        "随机升级你的 2 张牌（仅选取可升级的牌）。",
+                        "随手涂涂",
+                        "显然你不会画画",
                         0,
                         EventEffectType.UpgradeRandomCards,
                         count: 2),
                     new MatchEventOption(
-                        "精绘左幅",
-                        "支付 10 碎片，升级你预备栏最左侧可升级的牌。",
+                        "仔细描摹",
+                        "不过是增添一些色块……",
                         10,
                         EventEffectType.UpgradeLeftmostBagCard),
                     new MatchEventOption(
-                        "倾力润色",
-                        "支付 30 碎片，升级你所有可升级的牌。",
+                        "画龙点睛",
+                        "发挥的不错",
                         30,
                         EventEffectType.UpgradeAllCards)
                 });
@@ -745,27 +745,27 @@ namespace ProjectArtOfAll.Core.Match
             return new MatchEventDefinition(
                 MatchEventKind.HighStakes,
                 "event009",
-                "豪赌",
-                "骰点越大，奖品越丰厚。",
+                "空赌桌",
+                "你在此处看到了一张赌桌，即使没有人，赌局仍在进行。",
                 new[]
                 {
                     new MatchEventOption(
                         "小试一手",
-                        "进行一次掷骰判定。",
+                        "初尝禁果",
                         0,
                         EventEffectType.HighStakesRoll,
                         amount: 1,
                         cardWidth: 1),
                     new MatchEventOption(
-                        "重金加注",
-                        "支付 30 碎片进行掷骰，奖品翻倍（掷出 1 则跳过你接下来的 2 个回合，分别落在接下来的两轮）。",
+                        "跟风倍投",
+                        "只是又一次尝试",
                         30,
                         EventEffectType.HighStakesRoll,
                         amount: 2,
                         cardWidth: 2),
                     new MatchEventOption(
-                        "押上荣耀",
-                        "支付 3 胜场进行掷骰，奖品翻倍（掷出 1 则跳过你接下来的 2 个回合，分别落在接下来的两轮）。",
+                        "ALL IN!",
+                        "\"戒戒你好……\"",
                         0,
                         EventEffectType.HighStakesRoll,
                         amount: 2,

@@ -14,6 +14,8 @@ Shader "ProjectArtOfAll/GalleryStageSurface"
         _GrainScale ("Grain Scale", Float) = 1.8
         _GrainStrength ("Grain Color Strength", Range(0.0, 0.15)) = 0.025
         _GrainNormalStrength ("Grain Normal Strength", Range(0.0, 0.35)) = 0.06
+        _FrostSparkleStrength ("Alpine Frost Micro-Glint", Range(0.0, 1.5)) = 0.0
+        _FrostSparkleDensity ("Alpine Frost Glint Density", Float) = 24.0
 
         [Header(Polar Center)]
         _RingCenter ("Ring Center XZ", Vector) = (0.81, 0.81, 0.0, 0.0)
@@ -84,6 +86,8 @@ Shader "ProjectArtOfAll/GalleryStageSurface"
             float _GrainScale;
             half _GrainStrength;
             half _GrainNormalStrength;
+            half _FrostSparkleStrength;
+            float _FrostSparkleDensity;
 
             float4 _RingCenter;
             float _InnerRadius;
@@ -135,8 +139,8 @@ Shader "ProjectArtOfAll/GalleryStageSurface"
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
-            #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
-            #pragma multi_compile _ _SHADOWS_SOFT
+            #pragma multi_compile_fragment _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
 
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/CommonMaterial.hlsl"
@@ -379,7 +383,17 @@ Shader "ProjectArtOfAll/GalleryStageSurface"
                 // Subtle powdery edge sheen
                 half3 rim = shAmbient * (fresnel * _RimStrength * aoFactor.indirectAmbientOcclusion);
 
-                half3 finalColor = diffuse + specular + reflection + rim;
+                // Optional crisp alpine frost/mineral micro-sparkle on sunlit horizontal stone
+                half3 frostGlint = 0.0h;
+                if (_FrostSparkleStrength > 0.001h && isTopFace > 0.25h)
+                {
+                    float2 sparkleCell = floor(posWS.xz * _FrostSparkleDensity);
+                    float rnd = Hash21(sparkleCell);
+                    half sparkleMask = step(0.986, rnd) * directMask * isTopFace;
+                    frostGlint = mainLight.color * (pow(ndoth, 10.0h) * sparkleMask * _FrostSparkleStrength);
+                }
+
+                half3 finalColor = diffuse + specular + reflection + rim + frostGlint;
                 return half4(finalColor, 1.0h);
             }
             ENDHLSL

@@ -7,8 +7,7 @@ using UnityEngine.Rendering;
 namespace ProjectArtOfAll.Board
 {
     /// <summary>
-    /// Precision optical lens rings on all Warp tiles plus crisp vertical light columns
-    /// triggered when a player teleports between paired warp gates.
+    /// Crisp vertical light columns triggered when a player teleports between paired warp gates.
     /// </summary>
     [ExecuteAlways]
     [DisallowMultipleComponent]
@@ -18,39 +17,22 @@ namespace ProjectArtOfAll.Board
         private const string IdleRingName = "_WarpLensRing";
         private const string BeamObjName = "_WarpBeamFx";
 
-        [Header("Idle Lens Ring")]
-        [SerializeField] private float ringScaleRatio = 1.05f;
-        [SerializeField] private float surfaceLiftWorld = 0.026f;
-        [SerializeField, ColorUsage(true, true)] private Color primaryColor = new Color(0.65f, 1.35f, 2.45f, 1f);
-        [SerializeField, ColorUsage(true, true)] private Color secondaryColor = new Color(1.68f, 0.85f, 2.55f, 1f);
-
         [Header("Teleport Light Column")]
         [SerializeField] private float beamRadius = 1.05f;
         [SerializeField] private float beamHeight = 11.5f;
         [SerializeField, Min(0.15f)] private float beamDuration = 0.65f;
         [SerializeField, ColorUsage(true, true)] private Color beamColor = new Color(1.10f, 1.45f, 2.35f, 1f);
 
-        private Material lensMaterial;
-        private Mesh quadMesh;
         private Mesh cylinderMesh;
-        private readonly List<GameObject> spawnedIdleRings = new List<GameObject>();
         private readonly List<GameObject> activeBeams = new List<GameObject>();
         private readonly List<Material> activeBeamMaterials = new List<Material>();
 
         private static readonly int ColorId = Shader.PropertyToID("_Color");
-        private static readonly int SecondaryColorId = Shader.PropertyToID("_SecondaryColor");
-        private static readonly int ModeId = Shader.PropertyToID("_Mode");
         private static readonly int OpacityId = Shader.PropertyToID("_Opacity");
-        private static readonly int InnerRadiusId = Shader.PropertyToID("_InnerRadius");
-        private static readonly int OuterRadiusId = Shader.PropertyToID("_OuterRadius");
-        private static readonly int RingWidthId = Shader.PropertyToID("_RingWidth");
-        private static readonly int DashCountId = Shader.PropertyToID("_DashCount");
-        private static readonly int RotateSpeedId = Shader.PropertyToID("_RotateSpeed");
-        private static readonly int PulseSpeedId = Shader.PropertyToID("_PulseSpeed");
 
         private void OnEnable()
         {
-            RebuildIdleRings();
+            CleanupOrphanedIdleRings();
         }
 
         private void OnDisable()
@@ -63,50 +45,9 @@ namespace ProjectArtOfAll.Board
             CleanupAll();
         }
 
-        [ContextMenu("Rebuild Warp Rings")]
         public void RebuildIdleRings()
         {
-            CleanupAll();
-            Shader ringShader = Shader.Find("ProjectArtOfAll/GalleryRingFx");
-            if (ringShader == null)
-            {
-                return;
-            }
-
-            Transform searchRoot = transform.parent != null ? transform.parent : transform;
-            BoardTileView[] tiles = searchRoot.GetComponentsInChildren<BoardTileView>(true);
-            if (tiles == null || tiles.Length == 0)
-            {
-                return;
-            }
-
-            quadMesh = BuildFlatQuadMesh("WarpLensQuad");
-            lensMaterial = new Material(ringShader)
-            {
-                name = "MAT_WarpLensRing_Runtime",
-                hideFlags = HideFlags.DontSave
-            };
-            lensMaterial.SetFloat(ModeId, 2f);
-            lensMaterial.SetFloat(OpacityId, 0.98f);
-            lensMaterial.SetFloat(InnerRadiusId, 0.395f);
-            lensMaterial.SetFloat(OuterRadiusId, 0.472f);
-            lensMaterial.SetFloat(RingWidthId, 0.028f);
-            lensMaterial.SetFloat(DashCountId, 16f);
-            lensMaterial.SetFloat(RotateSpeedId, 0.28f);
-            lensMaterial.SetFloat(PulseSpeedId, 2.0f);
-            lensMaterial.SetColor(ColorId, primaryColor);
-            lensMaterial.SetColor(SecondaryColorId, secondaryColor);
-
-            for (int i = 0; i < tiles.Length; i++)
-            {
-                BoardTileView tile = tiles[i];
-                if (tile == null || tile.TileType != TileType.Warp)
-                {
-                    continue;
-                }
-
-                AttachIdleRingToTile(tile);
-            }
+            CleanupOrphanedIdleRings();
         }
 
         public void PlayWarpBurst(BoardTileView fromTile, BoardTileView toTile)
@@ -125,41 +66,6 @@ namespace ProjectArtOfAll.Board
             {
                 StartCoroutine(PlayBeamRoutine(toTile));
             }
-        }
-
-        private void AttachIdleRingToTile(BoardTileView tile)
-        {
-            Transform existing = tile.transform.Find(IdleRingName);
-            if (existing != null)
-            {
-                DestroySafe(existing.gameObject);
-            }
-
-            Vector3 tileScale = tile.transform.lossyScale;
-            float sx = Mathf.Max(0.001f, Mathf.Abs(tileScale.x));
-            float sy = Mathf.Max(0.001f, Mathf.Abs(tileScale.y));
-            float sz = Mathf.Max(0.001f, Mathf.Abs(tileScale.z));
-            float worldDiam = Mathf.Min(sx, sz) * ringScaleRatio;
-
-            GameObject go = new GameObject(IdleRingName)
-            {
-                hideFlags = HideFlags.DontSave
-            };
-            go.transform.SetParent(tile.transform, false);
-            go.transform.localPosition = new Vector3(0f, 0.5f + surfaceLiftWorld / sy, 0f);
-            go.transform.localRotation = Quaternion.identity;
-            go.transform.localScale = new Vector3(worldDiam / sx, 1f / sy, worldDiam / sz);
-
-            MeshFilter mf = go.AddComponent<MeshFilter>();
-            mf.sharedMesh = quadMesh;
-
-            MeshRenderer mr = go.AddComponent<MeshRenderer>();
-            mr.sharedMaterial = lensMaterial;
-            mr.shadowCastingMode = ShadowCastingMode.Off;
-            mr.receiveShadows = false;
-            mr.allowOcclusionWhenDynamic = true;
-
-            spawnedIdleRings.Add(go);
         }
 
         private IEnumerator PlayBeamRoutine(BoardTileView tile)
@@ -234,15 +140,8 @@ namespace ProjectArtOfAll.Board
             DestroySafe(mat);
         }
 
-        private void CleanupAll()
+        private void CleanupOrphanedIdleRings()
         {
-            for (int i = 0; i < spawnedIdleRings.Count; i++)
-            {
-                DestroySafe(spawnedIdleRings[i]);
-            }
-            spawnedIdleRings.Clear();
-
-            // Clean orphaned rings if domain reload happened
             Transform searchRoot = transform.parent != null ? transform.parent : transform;
             BoardTileView[] tiles = searchRoot.GetComponentsInChildren<BoardTileView>(true);
             for (int i = 0; i < tiles.Length; i++)
@@ -251,6 +150,11 @@ namespace ProjectArtOfAll.Board
                 Transform orphan = tiles[i].transform.Find(IdleRingName);
                 if (orphan != null) DestroySafe(orphan.gameObject);
             }
+        }
+
+        private void CleanupAll()
+        {
+            CleanupOrphanedIdleRings();
 
             for (int i = 0; i < activeBeams.Count; i++) DestroySafe(activeBeams[i]);
             activeBeams.Clear();
@@ -258,35 +162,8 @@ namespace ProjectArtOfAll.Board
             for (int i = 0; i < activeBeamMaterials.Count; i++) DestroySafe(activeBeamMaterials[i]);
             activeBeamMaterials.Clear();
 
-            DestroySafe(lensMaterial);
-            DestroySafe(quadMesh);
             DestroySafe(cylinderMesh);
-            lensMaterial = null;
-            quadMesh = null;
             cylinderMesh = null;
-        }
-
-        private static Mesh BuildFlatQuadMesh(string meshName)
-        {
-            Mesh m = new Mesh { name = meshName, hideFlags = HideFlags.DontSave };
-            m.vertices = new[]
-            {
-                new Vector3(-0.5f, 0f, -0.5f),
-                new Vector3(-0.5f, 0f,  0.5f),
-                new Vector3( 0.5f, 0f,  0.5f),
-                new Vector3( 0.5f, 0f, -0.5f),
-            };
-            m.normals = new[] { Vector3.up, Vector3.up, Vector3.up, Vector3.up };
-            m.uv = new[]
-            {
-                new Vector2(0f, 0f),
-                new Vector2(0f, 1f),
-                new Vector2(1f, 1f),
-                new Vector2(1f, 0f),
-            };
-            m.triangles = new[] { 0, 1, 2, 0, 2, 3 };
-            m.RecalculateBounds();
-            return m;
         }
 
         private static Mesh BuildOpenCylinderMesh(string meshName, int segs)

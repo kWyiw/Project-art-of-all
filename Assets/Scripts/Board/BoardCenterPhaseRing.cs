@@ -18,8 +18,8 @@ namespace ProjectArtOfAll.Board
         private const string RippleQuadName = "_PhaseRippleQuad";
 
         [Header("Placement")]
-        [SerializeField] private float surfaceLiftWorld = 0.026f;
-        [SerializeField] private float ringDiameterScale = 1.02f;
+        [SerializeField] private float surfaceLiftWorld = 0.010f;
+        [SerializeField] private float ringDiameterScale = 0.992f;
         [SerializeField] private float rippleDiameterScale = 2.35f;
 
         [Header("Timing")]
@@ -53,6 +53,7 @@ namespace ProjectArtOfAll.Board
         private static readonly int OpacityId = Shader.PropertyToID("_Opacity");
         private static readonly int OuterRadiusId = Shader.PropertyToID("_OuterRadius");
         private static readonly int InnerRadiusId = Shader.PropertyToID("_InnerRadius");
+        private static readonly int ClipRadiusId = Shader.PropertyToID("_ClipRadius");
         private static readonly int RingWidthId = Shader.PropertyToID("_RingWidth");
         private static readonly int RotateSpeedId = Shader.PropertyToID("_RotateSpeed");
         private static readonly int PulseSpeedId = Shader.PropertyToID("_PulseSpeed");
@@ -173,9 +174,8 @@ namespace ProjectArtOfAll.Board
             };
             ringMaterial.SetFloat(ModeId, 0f);
             ringMaterial.SetFloat(OpacityId, 1.0f);
-            ringMaterial.SetFloat(InnerRadiusId, 0.445f);
-            ringMaterial.SetFloat(OuterRadiusId, 0.482f);
-            ringMaterial.SetFloat(RingWidthId, 0.019f);
+            ApplyConcentricRingRadii();
+            ringMaterial.SetFloat(RingWidthId, 0.017f);
             ringMaterial.SetFloat(RotateSpeedId, 0.45f);
             ringMaterial.SetFloat(PulseSpeedId, 1.75f);
             ringMaterial.SetColor(ColorId, currentColor);
@@ -201,6 +201,22 @@ namespace ProjectArtOfAll.Board
             SyncLocalPlacement();
         }
 
+        private void ApplyConcentricRingRadii()
+        {
+            if (ringMaterial == null)
+            {
+                return;
+            }
+
+            // Keep both rings and circular glow strictly concentric inside the cylinder's exact top rim
+            // even if a scene instance has an older serialized ringDiameterScale > 1.0.
+            float effectiveScale = Mathf.Clamp(ringDiameterScale, 0.5f, 0.992f);
+            float rimUv = Mathf.Min(0.494f, 0.494f / Mathf.Max(effectiveScale, 0.01f));
+            ringMaterial.SetFloat(ClipRadiusId, rimUv);
+            ringMaterial.SetFloat(OuterRadiusId, rimUv * 0.958f);
+            ringMaterial.SetFloat(InnerRadiusId, rimUv * 0.878f);
+        }
+
         private void SyncLocalPlacement()
         {
             if (ringObj == null)
@@ -219,15 +235,18 @@ namespace ProjectArtOfAll.Board
             float sy = Mathf.Max(0.001f, Mathf.Abs(parentScale.y));
             float sz = Mathf.Max(0.001f, Mathf.Abs(parentScale.z));
 
-            // BoardCenterDisc is a cylinder of local height [-1, +1] and local radius 0.5 (diameter 1.0)
-            transform.localPosition = new Vector3(0f, 1f + surfaceLiftWorld / sy, 0f);
+            // Keep flush on top of BoardCenterDisc to avoid 27-degree camera parallax overhang
+            float effectiveLift = Mathf.Clamp(surfaceLiftWorld, 0.004f, 0.012f);
+            transform.localPosition = new Vector3(0f, 1f + effectiveLift / sy, 0f);
             transform.localRotation = Quaternion.identity;
             transform.localScale = new Vector3(1f / sx, 1f / sy, 1f / sz);
 
             float worldDiam = Mathf.Max(sx, sz);
-            float mainDiam = worldDiam * ringDiameterScale;
+            float effectiveScale = Mathf.Clamp(ringDiameterScale, 0.5f, 0.992f);
+            float mainDiam = worldDiam * effectiveScale;
             ringObj.transform.localPosition = Vector3.zero;
             ringObj.transform.localScale = new Vector3(mainDiam, 1f, mainDiam);
+            ApplyConcentricRingRadii();
 
             if (rippleObj != null)
             {

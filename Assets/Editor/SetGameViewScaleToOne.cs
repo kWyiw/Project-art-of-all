@@ -10,7 +10,6 @@ namespace ProjectArtOfAll.Editor
 {
     internal static class SetGameViewScaleToOne
     {
-        [MenuItem("Tools/Project Art of All/Set Game View Scale to 1")]
         private static void ApplyOnReload()
         {
             EditorApplication.delayCall += Apply;

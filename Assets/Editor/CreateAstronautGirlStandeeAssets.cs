@@ -59,7 +59,6 @@ namespace ProjectArtOfAll.Editor
             },
         };
 
-        [MenuItem("Tools/Project Art of All/Build & Bake AstronautGirl Standees Into Map2")]
         public static void BuildAndBakeFromMenu()
         {
             BuildAndBake();

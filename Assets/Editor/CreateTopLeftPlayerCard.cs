@@ -108,7 +108,6 @@ namespace ProjectArtOfAll.Editor
             }
         }
 
-        [MenuItem("Tools/Project Art of All/Create TopLeft Player Card In Map2")]
         public static void CreateInMap2()
         {
             Scene scene = SceneManager.GetSceneByPath(Map2Path);
