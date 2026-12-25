@@ -31,16 +31,22 @@ namespace ProjectArtOfAll.Net
         {
             public int kind;
             public int seq;
+            public string matchSessionId = string.Empty;
             public string expectedHash = "0";
             public string commandJson = string.Empty;
             public string snapshotJson = string.Empty;
             public string reason = string.Empty;
+            public int rejectedCategory;
+            public int rejectedPlayerId = -1;
+            public string rejectedCommandKind = string.Empty;
         }
 
         private readonly SteamLobbyService lobbyService;
+        private readonly string matchSessionId;
         private readonly Queue<CommittedCommand> committedQueue = new Queue<CommittedCommand>();
         private readonly IntPtr[] receiveBuffer = new IntPtr[MaxMessagesPerTick];
         private readonly MatchController hostAuthMatch;
+        private readonly MatchStatistics hostAuthStats;
 
         private int seq;
         private bool disposed;
@@ -52,6 +58,7 @@ namespace ProjectArtOfAll.Net
         private float presentationLockDeadline;
         private readonly HashSet<int> presentationExpectedAckSeats = new HashSet<int>();
         private readonly HashSet<int> presentationAckSeats = new HashSet<int>();
+        private readonly HashSet<ulong> trackedPeerSteamIds = new HashSet<ulong>();
         private readonly Queue<HeldHostRequest> heldHostRequests =
             new Queue<HeldHostRequest>();
 
@@ -70,6 +77,10 @@ namespace ProjectArtOfAll.Net
             IReadOnlyList<string> characterIds)
         {
             this.lobbyService = lobbyService ?? throw new ArgumentNullException(nameof(lobbyService));
+            matchSessionId = string.Concat(
+                lobbyService.CurrentLobbyId.m_SteamID.ToString(CultureInfo.InvariantCulture),
+                ":",
+                seed.ToString(CultureInfo.InvariantCulture));
             IsHost = lobbyService.IsHost;
             LocalSeat = LobbyState.LocalHumanSeat;
 
@@ -81,16 +92,73 @@ namespace ProjectArtOfAll.Net
                     startingPlayerId: startingPlayerId,
                     immediateEndgameBossOnFirstLevelSix: true,
                     characterIds: characterIds);
+                hostAuthStats = MatchStatistics.Attach(hostAuthMatch);
                 lobbyService.SeatReconnectedInMatch += OnSeatReconnected;
                 lobbyService.SeatDisconnectedInMatch += OnSeatDisconnected;
+                List<CSteamID> initialPeers = lobbyService.GetRemoteLobbyMembers();
+                for (int index = 0; index < initialPeers.Count; index++)
+                {
+                    TrackPeer(initialPeers[index]);
+                }
+            }
+            else
+            {
+                TrackPeer(lobbyService.GetHostSteamId());
             }
         }
 
         public bool IsOnline => true;
         public bool IsHost { get; }
         public int LocalSeat { get; }
+        public int CurrentSeq => seq;
 
-        public event Action<string> CommandRejected;
+        public MatchSnapshot ExportHostAuthoritativeSnapshot()
+        {
+            if (!IsHost || hostAuthMatch == null)
+            {
+                return null;
+            }
+
+            return ExportSnapshotWithStats();
+        }
+
+        public bool HasPendingMoveCommand(int playerId)
+        {
+            foreach (CommittedCommand item in committedQueue)
+            {
+                if (item.Command is MoveCommand moveCmd && moveCmd.PlayerId == playerId)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public bool HasPendingPrimaryCommand(int playerId = -1)
+        {
+            foreach (CommittedCommand item in committedQueue)
+            {
+                if (item.Command == null || CommandSerializer.IsFreeCardCommand(item.Command))
+                {
+                    continue;
+                }
+
+                if (playerId < 0)
+                {
+                    return true;
+                }
+
+                if (CommandSerializer.TryGetPlayerId(item.Command, out int pid) && pid == playerId)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public event Action<CommandRejection> CommandRejected;
         public event Action<MatchSnapshot> SnapshotSyncReceived;
 
         public void RequestCommand(IMatchCommand command)
@@ -102,7 +170,7 @@ namespace ProjectArtOfAll.Net
 
             if (!CommandSerializer.IsNetworkAllowed(command))
             {
-                CommandRejected?.Invoke("联机模式下禁止使用调试命令。");
+                CommandRejected?.Invoke(BuildRejection(command, "联机模式下禁止使用调试命令。"));
                 return;
             }
 
@@ -118,7 +186,7 @@ namespace ProjectArtOfAll.Net
             CSteamID hostId = lobbyService.GetHostSteamId();
             if (!hostId.IsValid())
             {
-                CommandRejected?.Invoke("未连接到房主。");
+                CommandRejected?.Invoke(BuildRejection(command, "未连接到房主。"));
                 return;
             }
 
@@ -129,7 +197,7 @@ namespace ProjectArtOfAll.Net
             };
             if (!SendPacket(hostId, packet))
             {
-                CommandRejected?.Invoke("命令发送失败，正在尝试重新同步。");
+                CommandRejected?.Invoke(BuildRejection(command, "命令发送失败，正在尝试重新同步。"));
                 RequestSnapshotSync();
             }
         }
@@ -239,6 +307,14 @@ namespace ProjectArtOfAll.Net
 
         private void HandlePacket(CSteamID sender, NetPacket packet)
         {
+            // 丢弃上一局遗留在 Steam Channel 0 队列中的陈旧数据包，防止连开多局串包或回滚旧快照。
+            if (!string.Equals(packet.matchSessionId, matchSessionId, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            TrackPeer(sender);
+
             if (IsHost)
             {
                 if (!lobbyService.IsMemberInCurrentLobby(sender))
@@ -259,7 +335,10 @@ namespace ProjectArtOfAll.Net
                             SendPacket(sender, new NetPacket
                             {
                                 kind = PacketCmdReject,
-                                reason = "命令数据解析失败，请重新同步。"
+                                reason = "命令数据解析失败，请重新同步。",
+                                rejectedCategory = (int)RejectedCommandCategory.Unknown,
+                                rejectedPlayerId = -1,
+                                rejectedCommandKind = string.Empty
                             });
                         }
 
@@ -286,6 +365,20 @@ namespace ProjectArtOfAll.Net
                         break;
                     }
 
+                    if (packet.seq <= seq)
+                    {
+                        // 忽略重复或已应用过的旧序号提交包。
+                        break;
+                    }
+
+                    if (packet.seq > seq + 1)
+                    {
+                        Debug.LogWarning(
+                            $"[SteamBus] Command sequence gap detected: expected={seq + 1}, got={packet.seq}; requesting snapshot sync.");
+                        RequestSnapshotSync();
+                        break;
+                    }
+
                     if (CommandSerializer.TryDeserialize(packet.commandJson, out IMatchCommand committedCmd))
                     {
                         ulong expectedHash = 0UL;
@@ -294,7 +387,7 @@ namespace ProjectArtOfAll.Net
                             NumberStyles.Integer,
                             CultureInfo.InvariantCulture,
                             out expectedHash);
-                        seq = Math.Max(seq, packet.seq);
+                        seq = packet.seq;
                         committedQueue.Enqueue(
                             new CommittedCommand(
                                 packet.seq,
@@ -305,21 +398,38 @@ namespace ProjectArtOfAll.Net
 
                     break;
                 case PacketSnapshotSync:
-                    snapshotSyncPending = false;
-                    if (!string.IsNullOrEmpty(packet.snapshotJson))
+                    if (string.IsNullOrEmpty(packet.snapshotJson))
                     {
-                        MatchSnapshot snapshot = JsonUtility.FromJson<MatchSnapshot>(packet.snapshotJson);
-                        if (snapshot != null)
-                        {
-                            seq = packet.seq;
-                            committedQueue.Clear();
-                            SnapshotSyncReceived?.Invoke(snapshot);
-                        }
+                        break;
                     }
 
+                    if (!snapshotSyncPending && packet.seq <= seq)
+                    {
+                        // 非等待恢复状态下忽略旧序号或重复快照，避免无意义重建本地内核。
+                        break;
+                    }
+
+                    MatchSnapshot snapshot = JsonUtility.FromJson<MatchSnapshot>(packet.snapshotJson);
+                    if (snapshot == null)
+                    {
+                        break;
+                    }
+
+                    snapshotSyncPending = false;
+                    seq = packet.seq;
+                    committedQueue.Clear();
+                    SnapshotSyncReceived?.Invoke(snapshot);
                     break;
                 case PacketCmdReject:
-                    CommandRejected?.Invoke(packet.reason);
+                    RejectedCommandCategory category =
+                        Enum.IsDefined(typeof(RejectedCommandCategory), packet.rejectedCategory)
+                            ? (RejectedCommandCategory)packet.rejectedCategory
+                            : RejectedCommandCategory.Unknown;
+                    CommandRejected?.Invoke(new CommandRejection(
+                        packet.reason,
+                        category,
+                        packet.rejectedPlayerId,
+                        packet.rejectedCommandKind));
                     break;
             }
         }
@@ -334,16 +444,7 @@ namespace ProjectArtOfAll.Net
             if (!CommandSerializer.TryGetPlayerId(command, out int playerId) ||
                 !ValidateSenderAuthority(sender, playerId, isLocalSender))
             {
-                string rejectMsg = "无权操作目标席位。";
-                if (isLocalSender)
-                {
-                    CommandRejected?.Invoke(rejectMsg);
-                }
-                else
-                {
-                    SendPacket(sender, new NetPacket { kind = PacketCmdReject, reason = rejectMsg });
-                }
-
+                EmitCommandRejection(sender, isLocalSender, command, "无权操作目标席位。");
                 return;
             }
 
@@ -384,14 +485,7 @@ namespace ProjectArtOfAll.Net
                     return;
                 }
 
-                if (isLocalSender)
-                {
-                    CommandRejected?.Invoke(ex.Message);
-                }
-                else
-                {
-                    SendPacket(sender, new NetPacket { kind = PacketCmdReject, reason = ex.Message });
-                }
+                EmitCommandRejection(sender, isLocalSender, command, ex.Message);
 
                 return;
             }
@@ -399,7 +493,8 @@ namespace ProjectArtOfAll.Net
             if (hostAuthMatch.State.TurnNumber > turnBefore &&
                 hostAuthMatch.State.Phase != MatchPhase.Finished)
             {
-                BeginTurnPresentationLock(activeSeatBefore, turnBefore);
+                // 统一锁定新回合前一格 (TurnNumber - 1)，确保 SkipTurns 跳多回合时与各端确认序号完全一致。
+                BeginTurnPresentationLock(activeSeatBefore, hostAuthMatch.State.TurnNumber - 1);
             }
 
             seq++;
@@ -419,6 +514,41 @@ namespace ProjectArtOfAll.Net
             {
                 SendPacket(peers[index], commitPacket);
             }
+        }
+
+        private static CommandRejection BuildRejection(IMatchCommand command, string reason)
+        {
+            int playerId = CommandSerializer.TryGetPlayerId(command, out int resolvedId)
+                ? resolvedId
+                : -1;
+            return new CommandRejection(
+                reason,
+                CommandSerializer.GetRejectionCategory(command),
+                playerId,
+                CommandSerializer.GetKindName(command));
+        }
+
+        private void EmitCommandRejection(
+            CSteamID sender,
+            bool isLocalSender,
+            IMatchCommand command,
+            string reason)
+        {
+            CommandRejection rejection = BuildRejection(command, reason);
+            if (isLocalSender)
+            {
+                CommandRejected?.Invoke(rejection);
+                return;
+            }
+
+            SendPacket(sender, new NetPacket
+            {
+                kind = PacketCmdReject,
+                reason = rejection.Reason,
+                rejectedCategory = (int)rejection.Category,
+                rejectedPlayerId = rejection.PlayerId,
+                rejectedCommandKind = rejection.CommandKind
+            });
         }
 
         private void BeginTurnPresentationLock(int playerId, int turnNumber)
@@ -570,6 +700,13 @@ namespace ProjectArtOfAll.Net
             }
         }
 
+        private MatchSnapshot ExportSnapshotWithStats()
+        {
+            MatchSnapshot snapshot = hostAuthMatch.ExportSnapshot();
+            hostAuthStats?.PopulateSnapshot(snapshot);
+            return snapshot;
+        }
+
         private void SendSnapshotToMember(CSteamID target)
         {
             if (!IsHost || hostAuthMatch == null || !target.IsValid())
@@ -577,7 +714,7 @@ namespace ProjectArtOfAll.Net
                 return;
             }
 
-            MatchSnapshot snapshot = hostAuthMatch.ExportSnapshot();
+            MatchSnapshot snapshot = ExportSnapshotWithStats();
             NetPacket packet = new NetPacket
             {
                 kind = PacketSnapshotSync,
@@ -587,13 +724,15 @@ namespace ProjectArtOfAll.Net
             SendPacket(target, packet);
         }
 
-        private static bool SendPacket(CSteamID target, NetPacket packet)
+        private bool SendPacket(CSteamID target, NetPacket packet)
         {
             if (!SteamManager.IsInitialized || !target.IsValid() || packet == null)
             {
                 return false;
             }
 
+            TrackPeer(target);
+            packet.matchSessionId = matchSessionId;
             string json = JsonUtility.ToJson(packet);
             byte[] bytes = Encoding.UTF8.GetBytes(json);
             if (bytes.Length == 0)
@@ -639,10 +778,17 @@ namespace ProjectArtOfAll.Net
             }
 
             disposed = true;
+            hostAuthStats?.Dispose();
             if (IsHost && lobbyService != null)
             {
                 lobbyService.SeatReconnectedInMatch -= OnSeatReconnected;
                 lobbyService.SeatDisconnectedInMatch -= OnSeatDisconnected;
+            }
+
+            if (SteamManager.IsInitialized)
+            {
+                DrainPendingChannelMessages();
+                CloseTrackedPeerSessions();
             }
 
             committedQueue.Clear();
@@ -652,6 +798,85 @@ namespace ProjectArtOfAll.Net
             presentationTurnNumber = -1;
             presentationExpectedAckSeats.Clear();
             presentationAckSeats.Clear();
+        }
+
+        private void DrainPendingChannelMessages()
+        {
+            for (int pass = 0; pass < 8; pass++)
+            {
+                int count = SteamNetworkingMessages.ReceiveMessagesOnChannel(
+                    Channel,
+                    receiveBuffer,
+                    MaxMessagesPerTick);
+                if (count <= 0)
+                {
+                    break;
+                }
+
+                for (int index = 0; index < count; index++)
+                {
+                    if (receiveBuffer[index] != IntPtr.Zero)
+                    {
+                        SteamNetworkingMessage_t.Release(receiveBuffer[index]);
+                        receiveBuffer[index] = IntPtr.Zero;
+                    }
+                }
+            }
+        }
+
+        private void TrackPeer(CSteamID peer)
+        {
+            if (!peer.IsValid())
+            {
+                return;
+            }
+
+            if (SteamManager.IsInitialized && peer == SteamUser.GetSteamID())
+            {
+                return;
+            }
+
+            trackedPeerSteamIds.Add(peer.m_SteamID);
+        }
+
+        private void CloseTrackedPeerSessions()
+        {
+            // BackToMenu 可能先离开大厅再触发 OnDestroy->Dispose，且房主掉线后 LobbyOwner 已迁移；
+            // 因此以本局累计通信过的 trackedPeerSteamIds 为主，并合并当前仍在大厅的成员一起关闭。
+            if (lobbyService != null)
+            {
+                if (IsHost)
+                {
+                    List<CSteamID> peers = lobbyService.GetRemoteLobbyMembers();
+                    for (int index = 0; index < peers.Count; index++)
+                    {
+                        TrackPeer(peers[index]);
+                    }
+                }
+                else
+                {
+                    TrackPeer(lobbyService.GetHostSteamId());
+                }
+            }
+
+            foreach (ulong peerRawId in trackedPeerSteamIds)
+            {
+                ClosePeerSession(new CSteamID(peerRawId));
+            }
+
+            trackedPeerSteamIds.Clear();
+        }
+
+        private static void ClosePeerSession(CSteamID peer)
+        {
+            if (!peer.IsValid())
+            {
+                return;
+            }
+
+            SteamNetworkingIdentity identity = new SteamNetworkingIdentity();
+            identity.SetSteamID(peer);
+            SteamNetworkingMessages.CloseSessionWithUser(ref identity);
         }
     }
 }

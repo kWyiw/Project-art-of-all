@@ -233,6 +233,9 @@ namespace ProjectArtOfAll.Core.Combat
         /// <summary>洁白法典等按累计值（如缓速 tick）触发的计数器。</summary>
         public int AccumulatedTriggerTicks { get; set; }
 
+        /// <summary>记录本张牌在当前敌方单次施法中触发低血线 DamageTaken 被动的序号，防止跨血线双触发。</summary>
+        internal int LastDamageTakenThresholdCastSequence { get; set; } = -1;
+
         public int TotalDiceCountBonus =>
             BattleDiceBonus + Instance.PermanentDiceCountBonus;
 

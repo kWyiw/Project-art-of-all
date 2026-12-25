@@ -535,7 +535,9 @@ namespace ProjectArtOfAll.Core.Match
             }
 
             MatchPlayerState player = State.CurrentPlayer;
-            IReadOnlyList<int> path = TruncateAtForcedStopTrap(player, SelectPath(command));
+            IReadOnlyList<int> selectedPath = SelectPath(command);
+            IReadOnlyList<int> path = TruncateAtForcedStopTrap(player, selectedPath);
+            bool forcedStopByTrap = path.Count < selectedPath.Count;
             player.HasMoved = true;
             int fromNode = player.CurrentNode;
 
@@ -562,6 +564,18 @@ namespace ProjectArtOfAll.Core.Match
             int arrivalNode = player.CurrentNode;
             MapNode arrival = graph.GetNode(arrivalNode);
 
+            // R-HOME-001/MovementSolver: 仅在自家 Home 任意步、或满步/被路障截停落点于他人 Home 时允许升级；
+            // 中途为伏击对手主动停在他人 Home 时，禁止在权威内核触发升级。
+            bool canUpgradeAtHomeArrival =
+                arrival.TileType == TileType.Home &&
+                (arrival.OwnerPlayerId == player.Id ||
+                 forcedStopByTrap ||
+                 path.Count >= State.LastRoll);
+            HomeUpgradeChoice effectiveUpgradeChoice = canUpgradeAtHomeArrival
+                ? command.UpgradeChoice
+                : HomeUpgradeChoice.Decline;
+            bool effectiveDeferHomeUpgrade = canUpgradeAtHomeArrival && command.DeferHomeUpgrade;
+
             // 传送格上若存在其他玩家且触发遭遇战，先结算 PvP 战斗再传送；否则立即传送。
             bool shouldTriggerPvp =
                 !State.IsEndgameActive &&
@@ -583,15 +597,15 @@ namespace ProjectArtOfAll.Core.Match
                 ? shouldTriggerEndgameCombat
                 : (!isWarpDestination && MatchState.IsMonsterTile(arrival.TileType));
 
-            // 怪物格 / Boss 格、触发 PvP 而延迟传送的传送格、以及延迟进入备战期（DeferCombat）的所有战斗格，
-            // 到达类陷阱统一先于战斗生效，避免备战期出售陷阱牌回溯触发到刚到达的玩家或单传送格重复扣费。
-            bool willDeferCombat = command.DeferCombat && (pvpDefenders.Count > 0 || shouldTriggerMonster);
+            // 只要落点会触发战斗（PvP / 怪物 / Boss / 终局），无论是否 DeferCombat，
+            // 到达类陷阱统一先于战斗生效，保持实机联机/单机与无头模拟语义完全一致，
+            // 同时避免备战期出售陷阱牌回溯触发到刚到达的玩家或传送格重复扣费。
+            bool willHaveCombat = pvpDefenders.Count > 0 || shouldTriggerMonster;
+            bool willDeferCombat = command.DeferCombat && willHaveCombat;
             bool arrivalTrapsTriggered = false;
             if (!State.IsEndgameActive &&
                 !isWarpDestination &&
-                (MatchState.IsMonsterTile(arrival.TileType) ||
-                 (pvpDefenders.Count > 0 && arrival.TileType == TileType.Warp) ||
-                 willDeferCombat))
+                willHaveCombat)
             {
                 TriggerArrivalTraps(player, arrival.Id);
                 arrivalTrapsTriggered = true;
@@ -631,8 +645,8 @@ namespace ProjectArtOfAll.Core.Match
                     Monster = preparedMonster,
                     MonsterCards = preparedEnemyCards,
                     MonsterBoss = isBoss,
-                    UpgradeChoice = command.UpgradeChoice,
-                    DeferHomeUpgrade = command.DeferHomeUpgrade,
+                    UpgradeChoice = effectiveUpgradeChoice,
+                    DeferHomeUpgrade = effectiveDeferHomeUpgrade,
                     ArrivalTrapsResolved = arrivalTrapsTriggered
                 };
                 RefreshPendingCombatInfo();
@@ -664,8 +678,8 @@ namespace ProjectArtOfAll.Core.Match
                 player,
                 arrival,
                 isWarpDestination,
-                command.UpgradeChoice,
-                command.DeferHomeUpgrade,
+                effectiveUpgradeChoice,
+                effectiveDeferHomeUpgrade,
                 skipArrivalTraps: arrivalTrapsTriggered);
 
             if (State.Phase != MatchPhase.AwaitNorma &&
@@ -1205,6 +1219,12 @@ namespace ProjectArtOfAll.Core.Match
                     "Target cards exceed the dragged card's slot width and cannot swap.");
             }
 
+            if (WouldDeadlockRewardOnSwap(actor, dragged, targets))
+            {
+                throw new InvalidOperationException(
+                    "Swapping these cards would leave no room for any reward.");
+            }
+
             if (!actor.TrySwapCards(dragged.Uid, command.TargetCardUids, command.TargetColumn))
             {
                 throw new InvalidOperationException(
@@ -1282,6 +1302,21 @@ namespace ProjectArtOfAll.Core.Match
             }
         }
 
+        private bool AnyRewardFitsAtWidths(
+            MatchPlayerState actor,
+            int bagWidth,
+            int battleWidth)
+        {
+            int bagFree = LoadoutRules.BagCapacity - bagWidth;
+            int battleFree = actor.Level <= 6
+                ? Math.Max(0, LoadoutRules.GetBattleCapacity(actor.Level) - battleWidth)
+                : 0;
+            return currentRewardChoices.Any(definition =>
+                actor.CanFuseCard(definition) ||
+                bagFree >= definition.SlotSize ||
+                battleFree >= definition.SlotSize);
+        }
+
         private bool WouldDeadlockReward(MatchPlayerState actor, CardInstance cardMovingToBag)
         {
             if (State.Phase != MatchPhase.AwaitReward ||
@@ -1292,16 +1327,56 @@ namespace ProjectArtOfAll.Core.Match
                 return false;
             }
 
-            int projectedBagFree = LoadoutRules.BagCapacity -
-                (actor.BagCardWidth + cardMovingToBag.Definition.SlotSize);
-            int projectedBattleFree = actor.Level <= 6
-                ? Math.Max(0, LoadoutRules.GetBattleCapacity(actor.Level) -
-                    (actor.BattleCardWidth - cardMovingToBag.Definition.SlotSize))
-                : 0;
-            return !currentRewardChoices.Any(definition =>
-                actor.CanFuseCard(definition) ||
-                projectedBagFree >= definition.SlotSize ||
-                projectedBattleFree >= definition.SlotSize);
+            // 移动前本就没有可放下的奖励时，允许分步把装配栏小卡腾回预备栏以拼出大卡空位。
+            if (!AnyRewardFitsAtWidths(actor, actor.BagCardWidth, actor.BattleCardWidth))
+            {
+                return false;
+            }
+
+            int projectedBagWidth = actor.BagCardWidth + cardMovingToBag.Definition.SlotSize;
+            int projectedBattleWidth = Math.Max(0, actor.BattleCardWidth - cardMovingToBag.Definition.SlotSize);
+            return !AnyRewardFitsAtWidths(actor, projectedBagWidth, projectedBattleWidth);
+        }
+
+        private bool WouldDeadlockRewardOnSwap(
+            MatchPlayerState actor,
+            CardInstance dragged,
+            IReadOnlyList<CardInstance> targets)
+        {
+            if (State.Phase != MatchPhase.AwaitReward ||
+                actor.Id != State.CurrentPlayer.Id ||
+                currentRewardChoices.Count == 0 ||
+                dragged == null ||
+                targets == null ||
+                targets.Count == 0)
+            {
+                return false;
+            }
+
+            bool draggedInBattle = actor.IsEquipped(dragged);
+            bool targetsInBattle = actor.IsEquipped(targets[0]);
+            if (draggedInBattle == targetsInBattle)
+            {
+                return false;
+            }
+
+            if (!AnyRewardFitsAtWidths(actor, actor.BagCardWidth, actor.BattleCardWidth))
+            {
+                return false;
+            }
+
+            int targetWidth = 0;
+            for (int index = 0; index < targets.Count; index++)
+            {
+                targetWidth += targets[index].Definition.SlotSize;
+            }
+
+            int deltaBattle = draggedInBattle
+                ? targetWidth - dragged.Definition.SlotSize
+                : dragged.Definition.SlotSize - targetWidth;
+            int projectedBattleWidth = Math.Max(0, actor.BattleCardWidth + deltaBattle);
+            int projectedBagWidth = Math.Max(0, actor.BagCardWidth - deltaBattle);
+            return !AnyRewardFitsAtWidths(actor, projectedBagWidth, projectedBattleWidth);
         }
 
         /// <summary>
@@ -1659,6 +1734,12 @@ namespace ProjectArtOfAll.Core.Match
             {
                 throw new InvalidOperationException(
                     "The event reward does not fit in the player's Bag.");
+            }
+
+            if (!player.HasValidTargetsForEventOption(option))
+            {
+                throw new InvalidOperationException(
+                    "No valid target cards for this event option.");
             }
 
             if (shardCost > 0)
@@ -2065,6 +2146,7 @@ namespace ProjectArtOfAll.Core.Match
                         owned.Definition.BaseId,
                         BoardCardEconomy.PiggyBankId,
                         StringComparison.Ordinal) &&
+                    owned.Value < CardInstance.MaxValue &&
                     player.Shards >= 1)
                 {
                     AddShards(player, -1);
@@ -2072,13 +2154,26 @@ namespace ProjectArtOfAll.Core.Match
                 }
             }
 
-            int blackMarketCount = BoardCardEconomy.CountCards(player, BoardCardEconomy.BlackMarketId);
-            for (int index = 0; index < blackMarketCount; index++)
+            List<int> blackMarketUids = player.OwnedCards
+                .Where(card => string.Equals(
+                    card.Definition.BaseId,
+                    BoardCardEconomy.BlackMarketId,
+                    StringComparison.Ordinal))
+                .Select(card => card.Uid)
+                .ToList();
+            for (int index = 0; index < blackMarketUids.Count; index++)
             {
-                CardInstance leftmost = BoardCardEconomy.LeftmostBagCard(player);
+                int sourceUid = blackMarketUids[index];
+                if (player.FindCard(sourceUid) == null)
+                {
+                    continue;
+                }
+
+                // 排除触发者自身，避免「日内瓦自由港」放在预备栏最左侧时在回合末把自己删掉。
+                CardInstance leftmost = BoardCardEconomy.LeftmostBagCard(player, excludeUid: sourceUid);
                 if (leftmost == null || !player.TryConsumeCard(leftmost.Uid, out CardInstance removed))
                 {
-                    break;
+                    continue;
                 }
 
                 player.RecordDeletedCardThisRound(removed.Definition.Id);
@@ -3521,11 +3616,27 @@ namespace ProjectArtOfAll.Core.Match
 
             List<CardInstance> cards =
                 new List<CardInstance>(monster.CardIds.Count);
+            int battleCapacity = LoadoutRules.GetBattleCapacity(monster.LoadoutLevel);
+            int usedWidth = 0;
             for (int index = 0; index < monster.CardIds.Count; index++)
             {
+                string cardId = monster.CardIds[index];
+                if (string.IsNullOrEmpty(cardId) ||
+                    !cardCatalog.TryGet(cardId, out CardDefinition definition) ||
+                    definition == null)
+                {
+                    continue;
+                }
+
+                if (usedWidth + definition.SlotSize > battleCapacity)
+                {
+                    continue;
+                }
+
+                usedWidth += definition.SlotSize;
                 cards.Add(new CardInstance(
                     uidStart + index,
-                    cardCatalog.Get(monster.CardIds[index])));
+                    definition));
             }
 
             return cards;
@@ -3935,10 +4046,33 @@ namespace ProjectArtOfAll.Core.Match
             MonsterDefinition monster = null;
             if (!string.IsNullOrEmpty(data.MonsterId))
             {
-                string[] cardIds = data.MonsterCardIds == null
-                    ? Array.Empty<string>()
-                    : data.MonsterCardIds.ToArray();
-                if (data.MonsterIsEndgameAnomaly || cardIds.Length > 0)
+                int safeMonsterLevel = Math.Max(1, Math.Min(6, data.MonsterLoadoutLevel));
+                int monsterCapacity = LoadoutRules.GetBattleCapacity(safeMonsterLevel);
+                List<string> validCardIds = new List<string>();
+                int monsterCardWidth = 0;
+                if (data.MonsterCardIds != null)
+                {
+                    for (int index = 0; index < data.MonsterCardIds.Count; index++)
+                    {
+                        string cardId = data.MonsterCardIds[index];
+                        if (string.IsNullOrEmpty(cardId) ||
+                            !cardCatalog.TryGet(cardId, out CardDefinition def) ||
+                            def == null)
+                        {
+                            continue;
+                        }
+
+                        if (monsterCardWidth + def.SlotSize > monsterCapacity)
+                        {
+                            continue;
+                        }
+
+                        monsterCardWidth += def.SlotSize;
+                        validCardIds.Add(cardId);
+                    }
+                }
+
+                if (data.MonsterIsEndgameAnomaly || validCardIds.Count > 0)
                 {
                     monster = new MonsterDefinition(
                         data.MonsterId,
@@ -3946,10 +4080,10 @@ namespace ProjectArtOfAll.Core.Match
                             ? data.MonsterId
                             : data.MonsterDisplayName,
                         Math.Max(1, data.MonsterMaxHealth),
-                        Math.Max(1, Math.Min(6, data.MonsterLoadoutLevel)),
+                        safeMonsterLevel,
                         data.MonsterIsEndgameAnomaly,
                         Math.Max(0, data.MonsterInitialShield),
-                        cardIds);
+                        validCardIds.ToArray());
                 }
             }
 
@@ -4006,7 +4140,19 @@ namespace ProjectArtOfAll.Core.Match
 
         private void RepairIncompleteWaitPhaseAfterRestore()
         {
-            if (State.Phase == MatchPhase.AwaitShop && CurrentShop == null)
+            if (State.Phase == MatchPhase.AwaitMove && State.LastRoll <= 0)
+            {
+                State.LastRoll = 0;
+                currentCandidates.Clear();
+                State.Phase = MatchPhase.AwaitRoll;
+            }
+            else if (State.Phase == MatchPhase.AwaitNorma &&
+                     State.CurrentPlayer != null &&
+                     State.CurrentPlayer.Level >= 6)
+            {
+                EndCurrentTurn();
+            }
+            else if (State.Phase == MatchPhase.AwaitShop && CurrentShop == null)
             {
                 EndCurrentTurn();
             }

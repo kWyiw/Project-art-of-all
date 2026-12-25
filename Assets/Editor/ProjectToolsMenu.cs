@@ -108,5 +108,31 @@ namespace ProjectArtOfAll.Editor
         {
             BuildMacPlayer.BuildFromMenu();
         }
+
+        // ── 存档调试与排查 ───────────────────────────────────────────
+
+        [MenuItem("Tools/Project Art of All/存档/打开 Editor 存档目录 (save/)", false, 400)]
+        public static void OpenEditorSaveDirectory()
+        {
+            SaveFileEditorTools.OpenEditorSaveDirectory();
+        }
+
+        [MenuItem("Tools/Project Art of All/存档/打开打包版存档目录 (persistentDataPath/save)", false, 401)]
+        public static void OpenReleaseSaveDirectory()
+        {
+            SaveFileEditorTools.OpenReleaseSaveDirectory();
+        }
+
+        [MenuItem("Tools/Project Art of All/存档/校验当前 Editor 存档 (save.json)", false, 402)]
+        public static void ValidateEditorSave()
+        {
+            SaveFileEditorTools.ValidateEditorSave();
+        }
+
+        [MenuItem("Tools/Project Art of All/存档/解密并校验打包版存档 (.dat -> JSON)", false, 403)]
+        public static void DecryptAndInspectReleaseSave()
+        {
+            SaveFileEditorTools.DecryptAndInspectReleaseSave();
+        }
     }
 }

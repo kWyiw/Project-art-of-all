@@ -46,6 +46,7 @@ namespace ProjectArtOfAll.Core.Combat
         public void Reset(int cooldownTicks)
         {
             ClearSpeedModifiers();
+            chargeCarryTicks = 0;
             RemainingTicks = Math.Max(0, cooldownTicks);
         }
 
@@ -134,33 +135,29 @@ namespace ProjectArtOfAll.Core.Combat
                 return;
             }
 
-            int numerator;
-            int denominator;
-
+            // 统一以 0.5 tick 为最小单位（分母恒为 2）：加速 +4、常规/同存 +2、缓速 +1，
+            // 避免缓速在奇数 tick 切回常规或叠加加速时把 0.5 tick 余数误放大为整 1 tick。
+            int halfTicks;
             if (hasHaste && hasSlow)
             {
-                numerator = 1;
-                denominator = 1;
+                halfTicks = 2;
             }
             else if (hasHaste)
             {
-                numerator = 2;
-                denominator = 1;
+                halfTicks = 4;
             }
             else if (hasSlow)
             {
-                numerator = 1;
-                denominator = 2;
+                halfTicks = 1;
             }
             else
             {
-                numerator = 1;
-                denominator = 1;
+                halfTicks = 2;
             }
 
-            speedAccumulator += numerator;
-            long elapsedCooldownTicks = speedAccumulator / denominator;
-            speedAccumulator %= denominator;
+            speedAccumulator += halfTicks;
+            long elapsedCooldownTicks = speedAccumulator / 2L;
+            speedAccumulator %= 2L;
 
             RemainingTicks = (int)Math.Max(
                 0L,

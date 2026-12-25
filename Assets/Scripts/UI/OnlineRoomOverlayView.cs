@@ -1533,7 +1533,10 @@ namespace ProjectArtOfAll.UI
         private void OnRightActionClicked()
         {
             SteamLobbyService service = SteamLobbyService.InstanceOrNull;
-            if (service == null || !service.IsOnlineLobbyActive)
+            if (SceneTransitionOverlay.IsActive ||
+                service == null ||
+                !service.IsOnlineLobbyActive ||
+                service.MatchStartTriggered)
             {
                 return;
             }
@@ -1550,6 +1553,13 @@ namespace ProjectArtOfAll.UI
 
         private void OnLeaveClicked()
         {
+            SteamLobbyService service = SteamLobbyService.InstanceOrNull;
+            if (SceneTransitionOverlay.IsActive ||
+                (service != null && service.MatchStartTriggered))
+            {
+                return;
+            }
+
             SteamLobbyService.LeaveActiveLobbyIfAny();
             Hide();
             onClosed?.Invoke();

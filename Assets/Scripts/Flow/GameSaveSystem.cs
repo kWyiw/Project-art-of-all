@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Text;
 using ProjectArtOfAll.Core.Cards;
 using ProjectArtOfAll.Core.Match;
+using ProjectArtOfAll.Core.Persistence;
 using UnityEngine;
 
 namespace ProjectArtOfAll.Flow
@@ -46,37 +48,56 @@ namespace ProjectArtOfAll.Flow
         public MatchSnapshot Match;
     }
 
+    public enum SaveLoadStatus
+    {
+        None = 0,
+        Ok = 1,
+        RecoveredFromBackup = 2,
+        NotFound = 3,
+        Finished = 4,
+        TamperedOrCorrupted = 5,
+        InvalidFormat = 6,
+        UnsupportedVersion = 7,
+        InvalidData = 8
+    }
+
     /// <summary>
     /// 本地单槽位存档系统：
-    /// 1) 桌面端打包版存档目录位于游戏数据目录下的 save 文件夹（Windows/Linux 为 *_Data/save，macOS 为 .app/Contents/save）；
-    ///    编辑器下保持在工程根目录的 save 文件夹（避免污染 Assets/），移动端或不可写目录自动回退至 persistentDataPath/save；
-    /// 2) save 文件夹中只保留 1 份存档文件（save.json）；
-    /// 3) 仅保存每回合初始状态（上一回合结束时）及终局结束标记。
+    /// 1) 打包版统一存于 Application.persistentDataPath/save，并强制使用 AES-256-CBC + HMAC-SHA256 加密容器（save.dat），
+    ///    拒绝读取任何明文 save.json 以彻底杜绝降级绕过；
+    /// 2) Unity Editor 下仍存于工程根目录 save/save.json（明文缩进 JSON），方便开发与排查；
+    /// 3) 全环境统一走原子替换写入并维护 1 份 .bak 校验备份，主档断电损坏或被篡改时自动安全回退；
+    ///    终局存档落盘后会清理 .bak，防止已完成对局从旧备份幽灵复活；
+    /// 4) 仅保存每回合初始状态（上一回合结束时）及终局结束标记。
     /// </summary>
     public static class GameSaveSystem
     {
         public const int CurrentVersion = 1;
         public const string SaveFolderName = "save";
-        public const string SaveFileName = "save.json";
+        public const string PlaintextSaveFileName = "save.json";
+        public const string EncryptedSaveFileName = "save.dat";
+
+#if UNITY_EDITOR
+        public const bool UseEncryptedContainer = false;
+        public const string SaveFileName = PlaintextSaveFileName;
+#else
+        public const bool UseEncryptedContainer = true;
+        public const string SaveFileName = EncryptedSaveFileName;
+#endif
+
+        private static readonly UTF8Encoding Utf8Strict = new UTF8Encoding(false, true);
 
         private static GameSaveData pendingLoadSave;
+        private static SaveLoadStatus lastLoadStatus = SaveLoadStatus.None;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
         {
             pendingLoadSave = null;
+            lastLoadStatus = SaveLoadStatus.None;
         }
 
-        public static string DataDirectory
-        {
-            get
-            {
-                string dataPath = Application.dataPath;
-                return string.IsNullOrEmpty(dataPath)
-                    ? Directory.GetCurrentDirectory()
-                    : dataPath;
-            }
-        }
+        public static SaveLoadStatus LastLoadStatus => lastLoadStatus;
 
         public static string PackageRootDirectory
         {
@@ -105,38 +126,17 @@ namespace ProjectArtOfAll.Flow
         {
             get
             {
-#if (UNITY_ANDROID || UNITY_IOS || UNITY_WEBGL) && !UNITY_EDITOR
-                return Path.Combine(Application.persistentDataPath, SaveFolderName);
-#elif UNITY_EDITOR
+#if UNITY_EDITOR
                 return Path.Combine(PackageRootDirectory, SaveFolderName);
 #else
-                return Path.Combine(DataDirectory, SaveFolderName);
+                return Path.Combine(Application.persistentDataPath, SaveFolderName);
 #endif
             }
         }
 
         public static string SaveFilePath => Path.Combine(SaveDirectoryPath, SaveFileName);
 
-        private static string FallbackSaveDirectoryPath =>
-            Path.Combine(Application.persistentDataPath, SaveFolderName);
-
-        private static string FallbackSaveFilePath =>
-            Path.Combine(FallbackSaveDirectoryPath, SaveFileName);
-
-        private static string LegacySaveDirectoryPath
-        {
-            get
-            {
-#if UNITY_EDITOR || UNITY_ANDROID || UNITY_IOS || UNITY_WEBGL
-                return SaveDirectoryPath;
-#else
-                return Path.Combine(PackageRootDirectory, SaveFolderName);
-#endif
-            }
-        }
-
-        private static string LegacySaveFilePath =>
-            Path.Combine(LegacySaveDirectoryPath, SaveFileName);
+        public static string BackupSaveFilePath => AtomicSaveFileStore.GetBackupFilePath(SaveFilePath);
 
         public static bool HasPendingLoad => pendingLoadSave != null;
 
@@ -149,111 +149,69 @@ namespace ProjectArtOfAll.Flow
         {
             saveData = pendingLoadSave;
             pendingLoadSave = null;
-            return saveData != null && IsValidMatchSave(saveData);
+            return saveData != null && IsValidMatchSave(saveData, out _);
         }
 
         public static bool HasResumableSave()
         {
-            return TryLoadResumableSave(out _);
+            return TryLoadResumableSave(out _, out _);
         }
 
         public static bool TryLoadResumableSave(out GameSaveData saveData)
         {
+            return TryLoadResumableSave(out saveData, out _);
+        }
+
+        public static bool TryLoadResumableSave(out GameSaveData saveData, out SaveLoadStatus status)
+        {
             saveData = null;
 
-            // 先读取主目录（*_Data/save）、回退目录（persistentDataPath/save）与旧版根目录（<root>/save）中的最新有效存档
-            // （含已通关存档），防止主目录写完通关档后其他位置的旧未通关档幽灵复活。
-            string[] candidatePaths =
-            {
+            bool loaded = AtomicSaveFileStore.TryReadWithBackup<GameSaveData, SaveLoadStatus>(
                 SaveFilePath,
-                FallbackSaveFilePath,
-                LegacySaveFilePath
-            };
+                TryParseRuntimeSaveBytes,
+                out GameSaveData candidate,
+                out SaveStoreReadOutcome outcome,
+                out SaveLoadStatus primaryError,
+                out SaveLoadStatus backupError);
 
-            GameSaveData latest = null;
-            DateTime latestUtc = DateTime.MinValue;
-            for (int index = 0; index < candidatePaths.Length; index++)
+            if (!loaded)
             {
-                string path = candidatePaths[index];
-                if (string.IsNullOrEmpty(path) || HasEarlierDuplicatePath(candidatePaths, index))
+                if (outcome == SaveStoreReadOutcome.NotFound)
                 {
-                    continue;
+                    status = SaveLoadStatus.NotFound;
+                    lastLoadStatus = status;
+                    return false;
                 }
 
-                GameSaveData candidate = TryReadValidSaveFrom(path, out DateTime candidateUtc);
-                if (candidate == null)
-                {
-                    continue;
-                }
-
-                if (latest == null || candidateUtc > latestUtc)
-                {
-                    latest = candidate;
-                    latestUtc = candidateUtc;
-                }
-            }
-
-            if (!IsResumable(latest))
-            {
+                status = primaryError != SaveLoadStatus.None
+                    ? primaryError
+                    : (backupError != SaveLoadStatus.None ? backupError : SaveLoadStatus.TamperedOrCorrupted);
+                lastLoadStatus = status;
+                Debug.LogWarning(
+                    "[Save] Rejected save file '" + SaveFilePath + "' (status=" + status + ").");
                 return false;
             }
 
-            saveData = latest;
+            if (outcome == SaveStoreReadOutcome.RecoveredFromBackup)
+            {
+                Debug.LogWarning(
+                    "[Save] Primary save '" + SaveFilePath + "' failed (" + primaryError +
+                    "); recovered verified save from backup '" + BackupSaveFilePath + "'.");
+            }
+
+            if (IsFinishedSave(candidate))
+            {
+                status = SaveLoadStatus.Finished;
+                lastLoadStatus = status;
+                return false;
+            }
+
+            saveData = candidate;
+            status = outcome == SaveStoreReadOutcome.RecoveredFromBackup
+                ? SaveLoadStatus.RecoveredFromBackup
+                : SaveLoadStatus.Ok;
+            lastLoadStatus = status;
             return true;
-        }
-
-        private static bool HasEarlierDuplicatePath(string[] paths, int currentIndex)
-        {
-            string current = paths[currentIndex];
-            for (int index = 0; index < currentIndex; index++)
-            {
-                if (string.Equals(paths[index], current, StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        private static GameSaveData TryReadValidSaveFrom(string path, out DateTime savedUtc)
-        {
-            savedUtc = DateTime.MinValue;
-            if (string.IsNullOrEmpty(path) || !File.Exists(path))
-            {
-                return null;
-            }
-
-            try
-            {
-                string json = File.ReadAllText(path);
-                if (string.IsNullOrWhiteSpace(json))
-                {
-                    return null;
-                }
-
-                GameSaveData parsed = JsonUtility.FromJson<GameSaveData>(json);
-                if (!IsValidMatchSave(parsed))
-                {
-                    return null;
-                }
-
-                if (!DateTime.TryParse(
-                        parsed.SavedAtUtc,
-                        CultureInfo.InvariantCulture,
-                        DateTimeStyles.RoundtripKind,
-                        out savedUtc))
-                {
-                    savedUtc = File.GetLastWriteTimeUtc(path);
-                }
-
-                return parsed;
-            }
-            catch (Exception exception)
-            {
-                Debug.LogWarning("[Save] Failed to read save file '" + path + "': " + exception.Message);
-                return null;
-            }
         }
 
         public static void PrepareResume(GameSaveData saveData)
@@ -298,187 +256,314 @@ namespace ProjectArtOfAll.Flow
             saveData.Version = CurrentVersion;
             saveData.SavedAtUtc = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture);
 
-            string json = JsonUtility.ToJson(saveData, true);
-            string primaryDir = SaveDirectoryPath;
-            string fallbackDir = FallbackSaveDirectoryPath;
-            string legacyDir = LegacySaveDirectoryPath;
-            bool distinctFallback = !string.Equals(primaryDir, fallbackDir, StringComparison.OrdinalIgnoreCase);
-            bool distinctLegacyFromPrimary = !string.Equals(primaryDir, legacyDir, StringComparison.OrdinalIgnoreCase);
-            bool distinctLegacyFromFallback = !string.Equals(fallbackDir, legacyDir, StringComparison.OrdinalIgnoreCase);
-
-            if (TryWriteSaveToDirectory(primaryDir, json, out Exception primaryError))
-            {
-                if (distinctFallback)
-                {
-                    TryDeleteStaleFile(FallbackSaveFilePath);
-                }
-
-                if (distinctLegacyFromPrimary && distinctLegacyFromFallback)
-                {
-                    TryCleanupLegacySave(legacyDir, LegacySaveFilePath);
-                }
-
-                return true;
-            }
-
-            // 安装目录无写权限（如 Windows Program Files / macOS App Translocation）时自动回退至用户数据目录，防止静默丢档。
-            if (distinctFallback &&
-                TryWriteSaveToDirectory(fallbackDir, json, out Exception fallbackError))
-            {
-                if (distinctLegacyFromPrimary && distinctLegacyFromFallback)
-                {
-                    TryCleanupLegacySave(legacyDir, LegacySaveFilePath);
-                }
-
-                Debug.LogWarning(
-                    "[Save] Primary save directory not writable (" + primaryError.Message +
-                    "); saved to fallback path: " + fallbackDir);
-                return true;
-            }
-
-            Debug.LogError("[Save] Failed to write save file: " + primaryError.Message);
-            return false;
-        }
-
-        private static void TryDeleteStaleFile(string path)
-        {
+            byte[] payload;
             try
             {
-                if (!string.IsNullOrEmpty(path) && File.Exists(path))
-                {
-                    File.Delete(path);
-                }
-            }
-            catch (Exception)
-            {
-                // 忽略旧档清理失败，读档侧仍会按时间戳优先取主目录最新存档。
-            }
-        }
-
-        private static void TryCleanupLegacySave(string legacyDir, string legacyFilePath)
-        {
-            TryDeleteStaleFile(legacyFilePath);
-            try
-            {
-                if (!string.IsNullOrEmpty(legacyDir) &&
-                    Directory.Exists(legacyDir) &&
-                    Directory.GetFileSystemEntries(legacyDir).Length == 0)
-                {
-                    Directory.Delete(legacyDir, false);
-                }
-            }
-            catch (Exception)
-            {
-                // 忽略旧空目录清理失败。
-            }
-        }
-
-        private static bool TryWriteSaveToDirectory(string dir, string json, out Exception error)
-        {
-            error = null;
-            try
-            {
-                Directory.CreateDirectory(dir);
-                string targetPath = Path.Combine(dir, SaveFileName);
-                string tempPath = targetPath + ".tmp";
-                File.WriteAllText(tempPath, json);
-                File.Copy(tempPath, targetPath, overwrite: true);
-                if (File.Exists(tempPath))
-                {
-                    File.Delete(tempPath);
-                }
-
-                CleanupExtraFiles(dir, SaveFileName);
-                return true;
+                payload = SerializeRuntimeBytes(saveData, UseEncryptedContainer);
             }
             catch (Exception exception)
             {
-                error = exception;
-                return false;
-            }
-        }
-
-        private static void CleanupExtraFiles(string directory, string keepFileName)
-        {
-            try
-            {
-                string[] files = Directory.GetFiles(directory);
-                for (int index = 0; index < files.Length; index++)
-                {
-                    string file = files[index];
-                    string name = Path.GetFileName(file);
-                    if (!string.Equals(name, keepFileName, StringComparison.OrdinalIgnoreCase))
-                    {
-                        File.Delete(file);
-                    }
-                }
-            }
-            catch (Exception exception)
-            {
-                Debug.LogWarning("[Save] Cleanup extra files skipped: " + exception.Message);
-            }
-        }
-
-        private static bool IsResumable(GameSaveData saveData)
-        {
-            if (!IsValidMatchSave(saveData))
-            {
+                Debug.LogError("[Save] Failed to serialize save file: " + exception.Message);
                 return false;
             }
 
-            if (saveData.IsFinished ||
-                saveData.WinnerPlayerId >= 0 ||
-                saveData.Match.WinnerPlayerId >= 0 ||
-                saveData.Match.Phase == (int)MatchPhase.Finished)
+            bool isFinished = IsFinishedSave(saveData);
+            bool written = AtomicSaveFileStore.TryWriteAtomic(
+                SaveDirectoryPath,
+                SaveFileName,
+                payload,
+                keepBackup: !isFinished,
+                canPromoteExistingToBackup: CanPromoteExistingPrimaryToBackup,
+                out Exception writeError);
+
+            if (!written)
             {
+                Debug.LogError(
+                    "[Save] Failed to write save file '" + SaveFilePath + "': " +
+                    (writeError != null ? writeError.Message : "Unknown I/O error"));
                 return false;
             }
 
             return true;
         }
 
-        private static bool IsValidMatchSave(GameSaveData saveData)
+        /// <summary>供编辑器调试工具解密并校验发包版加密存档（save.dat）。</summary>
+        public static bool TryDecodeEncryptedContainer(
+            byte[] encryptedBytes,
+            out string json,
+            out GameSaveData saveData,
+            out SaveLoadStatus status,
+            out string validationReason)
         {
-            if (saveData == null ||
-                saveData.Version != CurrentVersion ||
-                saveData.Match == null ||
-                string.IsNullOrEmpty(saveData.MapId) ||
-                MapCatalog.Get(saveData.MapId) == null)
+            json = null;
+            saveData = null;
+            validationReason = null;
+
+            SaveDecodeStatus decodeStatus = SaveContainerCodec.TryDecode(encryptedBytes, out json);
+            if (decodeStatus != SaveDecodeStatus.Ok)
+            {
+                status = MapDecodeStatus(decodeStatus);
+                validationReason = "Container decode failed: " + decodeStatus;
+                return false;
+            }
+
+            if (!TryDeserializeAndValidateJson(json, out saveData, out status, out validationReason))
             {
                 return false;
             }
 
-            MatchSnapshot match = saveData.Match;
-            if (match.Players == null ||
-                match.Players.Count != 4 ||
-                !Enum.IsDefined(typeof(MatchPhase), match.Phase) ||
-                !TryParseUInt64(match.Seed) ||
-                !TryParseUInt64(match.RandomState) ||
-                !TryParseUInt64(match.ShopRandomState) ||
-                !TryParseUInt64(match.RewardRandomState) ||
-                !TryParseUInt64(match.CombatRandomState) ||
-                !TryParseUInt64(match.EventRandomState) ||
-                !TryParseUInt64(match.MonsterRandomState))
+            status = IsFinishedSave(saveData) ? SaveLoadStatus.Finished : SaveLoadStatus.Ok;
+            return true;
+        }
+
+        /// <summary>供编辑器调试工具校验并封装 JSON 为发包版加密存档字节。</summary>
+        public static bool TryEncodeJsonToEncryptedContainer(
+            string json,
+            out byte[] encryptedBytes,
+            out SaveLoadStatus status,
+            out string validationReason)
+        {
+            encryptedBytes = null;
+            if (!TryDeserializeAndValidateJson(json, out GameSaveData parsed, out status, out validationReason))
             {
                 return false;
             }
 
-            for (int playerIndex = 0; playerIndex < match.Players.Count; playerIndex++)
+            try
             {
-                MatchPlayerSnapshot player = match.Players[playerIndex];
-                if (player == null ||
-                    player.Id != playerIndex ||
-                    !AreSlotsValid(player.BagSlots) ||
-                    !AreSlotsValid(player.BattleSlots))
+                string compactJson = JsonUtility.ToJson(parsed, prettyPrint: false);
+                encryptedBytes = SaveContainerCodec.Encode(compactJson, compress: true);
+                status = SaveLoadStatus.Ok;
+                return true;
+            }
+            catch (Exception exception)
+            {
+                status = SaveLoadStatus.InvalidData;
+                validationReason = exception.Message;
+                return false;
+            }
+        }
+
+        private static byte[] SerializeRuntimeBytes(GameSaveData saveData, bool encrypted)
+        {
+            if (encrypted)
+            {
+                string compactJson = JsonUtility.ToJson(saveData, prettyPrint: false);
+                return SaveContainerCodec.Encode(compactJson, compress: true);
+            }
+
+            string prettyJson = JsonUtility.ToJson(saveData, prettyPrint: true);
+            return Utf8Strict.GetBytes(prettyJson);
+        }
+
+        private static bool CanPromoteExistingPrimaryToBackup(byte[] existingBytes)
+        {
+            return TryParseRuntimeSaveBytes(existingBytes, out _, out _);
+        }
+
+        private static bool TryParseRuntimeSaveBytes(
+            byte[] data,
+            out GameSaveData saveData,
+            out SaveLoadStatus error)
+        {
+            saveData = null;
+            error = SaveLoadStatus.None;
+
+            if (data == null || data.Length == 0)
+            {
+                error = SaveLoadStatus.TamperedOrCorrupted;
+                return false;
+            }
+
+            string json;
+#if !UNITY_EDITOR
+            SaveDecodeStatus decodeStatus = SaveContainerCodec.TryDecode(data, out json);
+            if (decodeStatus != SaveDecodeStatus.Ok)
+            {
+                error = MapDecodeStatus(decodeStatus);
+                return false;
+            }
+#else
+            if (SaveContainerCodec.LooksLikeContainer(data))
+            {
+                error = SaveLoadStatus.InvalidFormat;
+                return false;
+            }
+
+            try
+            {
+                // 允许编辑器下手动用记事本保存带 UTF-8 BOM 的 save.json。
+                int offset = data.Length >= 3 &&
+                             data[0] == 0xEF &&
+                             data[1] == 0xBB &&
+                             data[2] == 0xBF
+                    ? 3
+                    : 0;
+                json = Utf8Strict.GetString(data, offset, data.Length - offset);
+            }
+            catch (DecoderFallbackException)
+            {
+                error = SaveLoadStatus.TamperedOrCorrupted;
+                return false;
+            }
+#endif
+
+            if (!TryDeserializeAndValidateJson(json, out saveData, out error, out string reason))
+            {
+                if (!string.IsNullOrEmpty(reason))
                 {
-                    return false;
+                    Debug.LogWarning("[Save] Save validation failed: " + reason);
                 }
+
+                return false;
+            }
+
+            error = SaveLoadStatus.Ok;
+            return true;
+        }
+
+        private static bool TryDeserializeAndValidateJson(
+            string json,
+            out GameSaveData saveData,
+            out SaveLoadStatus error,
+            out string failureReason)
+        {
+            saveData = null;
+            failureReason = null;
+            error = SaveLoadStatus.None;
+
+            if (string.IsNullOrWhiteSpace(json))
+            {
+                error = SaveLoadStatus.TamperedOrCorrupted;
+                failureReason = "JSON content is empty.";
+                return false;
+            }
+
+            try
+            {
+                saveData = JsonUtility.FromJson<GameSaveData>(json);
+            }
+            catch (Exception exception)
+            {
+                saveData = null;
+                error = SaveLoadStatus.TamperedOrCorrupted;
+                failureReason = "JSON parse error: " + exception.Message;
+                return false;
+            }
+
+            if (saveData == null)
+            {
+                error = SaveLoadStatus.InvalidData;
+                failureReason = "Deserialized save object is null.";
+                return false;
+            }
+
+            if (saveData.Version != CurrentVersion)
+            {
+                saveData = null;
+                error = SaveLoadStatus.UnsupportedVersion;
+                failureReason = "Unsupported save schema version.";
+                return false;
+            }
+
+            if (!IsValidMatchSave(saveData, out failureReason))
+            {
+                saveData = null;
+                error = SaveLoadStatus.InvalidData;
+                return false;
+            }
+
+            error = SaveLoadStatus.Ok;
+            return true;
+        }
+
+        private static SaveLoadStatus MapDecodeStatus(SaveDecodeStatus status)
+        {
+            switch (status)
+            {
+                case SaveDecodeStatus.Ok:
+                    return SaveLoadStatus.Ok;
+                case SaveDecodeStatus.InvalidFormat:
+                    return SaveLoadStatus.InvalidFormat;
+                case SaveDecodeStatus.UnsupportedVersion:
+                    return SaveLoadStatus.UnsupportedVersion;
+                default:
+                    return SaveLoadStatus.TamperedOrCorrupted;
+            }
+        }
+
+        private static bool IsFinishedSave(GameSaveData saveData)
+        {
+            return saveData == null ||
+                   saveData.IsFinished ||
+                   saveData.WinnerPlayerId >= 0 ||
+                   saveData.Match == null ||
+                   saveData.Match.WinnerPlayerId >= 0 ||
+                   saveData.Match.Phase == (int)MatchPhase.Finished;
+        }
+
+        private static bool IsResumable(GameSaveData saveData)
+        {
+            return IsValidMatchSave(saveData, out _) && !IsFinishedSave(saveData);
+        }
+
+        private static bool IsValidMatchSave(GameSaveData saveData, out string failureReason)
+        {
+            failureReason = null;
+            if (saveData == null)
+            {
+                failureReason = "Save data is null.";
+                return false;
+            }
+
+            if (saveData.Version != CurrentVersion)
+            {
+                failureReason = "Save version mismatch.";
+                return false;
+            }
+
+            if (string.IsNullOrEmpty(saveData.MapId) || MapCatalog.Get(saveData.MapId) == null)
+            {
+                failureReason = "Unknown MapId.";
+                return false;
+            }
+
+            if (!Enum.IsDefined(typeof(GameMode), saveData.GameMode))
+            {
+                failureReason = "Undefined GameMode.";
+                return false;
+            }
+
+            if (saveData.HumanSeat < -1 || saveData.HumanSeat >= LobbyState.SeatCount)
+            {
+                failureReason = "HumanSeat out of range.";
+                return false;
+            }
+
+            if (float.IsNaN(saveData.ElapsedSeconds) ||
+                float.IsInfinity(saveData.ElapsedSeconds) ||
+                saveData.ElapsedSeconds < 0f)
+            {
+                failureReason = "ElapsedSeconds is invalid.";
+                return false;
+            }
+
+            if (!string.IsNullOrEmpty(saveData.FixedMatchSeed) && !TryParseUInt64(saveData.FixedMatchSeed))
+            {
+                failureReason = "FixedMatchSeed is not a valid UInt64.";
+                return false;
+            }
+
+            if (!MatchSnapshotValidator.IsValid(saveData.Match, CardDatabase.Instance, out failureReason))
+            {
+                return false;
             }
 
             if (saveData.LobbySeats != null && saveData.LobbySeats.Count != 0)
             {
                 if (saveData.LobbySeats.Count != LobbyState.SeatCount)
                 {
+                    failureReason = "LobbySeats count must be 4.";
                     return false;
                 }
 
@@ -486,8 +571,12 @@ namespace ProjectArtOfAll.Flow
                 for (int index = 0; index < saveData.LobbySeats.Count; index++)
                 {
                     LobbySeatSaveData seat = saveData.LobbySeats[index];
-                    if (seat == null || !Enum.IsDefined(typeof(LobbySeatKind), seat.Kind))
+                    if (seat == null ||
+                        !Enum.IsDefined(typeof(LobbySeatKind), seat.Kind) ||
+                        !Enum.IsDefined(typeof(CpuArchetype), seat.Archetype) ||
+                        !Enum.IsDefined(typeof(CpuDifficulty), seat.Difficulty))
                     {
+                        failureReason = "LobbySeat entry contains invalid enum or null value.";
                         return false;
                     }
 
@@ -499,30 +588,26 @@ namespace ProjectArtOfAll.Flow
 
                 if (!hasAnyOccupied)
                 {
+                    failureReason = "LobbySeats has no occupied seats.";
                     return false;
                 }
             }
 
-            return true;
-        }
-
-        private static bool AreSlotsValid(List<CardSlotSnapshot> slots)
-        {
-            if (slots == null)
+            if (saveData.CpuBrains != null)
             {
-                return true;
-            }
-
-            for (int index = 0; index < slots.Count; index++)
-            {
-                CardSlotSnapshot slot = slots[index];
-                if (slot == null ||
-                    slot.Column < 0 ||
-                    slot.Uid < 0 ||
-                    string.IsNullOrEmpty(slot.CardId) ||
-                    !CardDatabase.Instance.TryGet(slot.CardId, out _))
+                for (int index = 0; index < saveData.CpuBrains.Count; index++)
                 {
-                    return false;
+                    CpuBrainSaveData brain = saveData.CpuBrains[index];
+                    if (brain == null ||
+                        brain.PlayerId < 0 ||
+                        brain.PlayerId >= LobbyState.SeatCount ||
+                        !Enum.IsDefined(typeof(CpuArchetype), brain.Archetype) ||
+                        !Enum.IsDefined(typeof(CpuDifficulty), brain.Difficulty) ||
+                        !TryParseUInt64(brain.RandomState))
+                    {
+                        failureReason = "CpuBrain entry is invalid.";
+                        return false;
+                    }
                 }
             }
 

@@ -121,6 +121,14 @@ namespace ProjectArtOfAll.Flow
             SelectedMapId = string.IsNullOrEmpty(mapId) ? MapCatalog.SweetRingNewId : mapId;
         }
 
+        /// <summary>离开或取消联机房间时清掉联机会话标记，避免后续单机误落入联机态。</summary>
+        public static void ClearOnlineMatchContext()
+        {
+            IsOnlineMatch = false;
+            OnlineMatchSeed = 0;
+            OnlineStartingPlayer = 0;
+        }
+
         /// <summary>从存档恢复会话上下文（模式、地图与席位），用于主页面「继续游戏」。</summary>
         public static void RestoreForResume(
             GameMode mode,

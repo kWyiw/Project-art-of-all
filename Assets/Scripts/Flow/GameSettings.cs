@@ -283,11 +283,27 @@ namespace ProjectArtOfAll.Flow
             FullScreenMode mode = fullscreen
                 ? FullScreenMode.FullScreenWindow
                 : FullScreenMode.Windowed;
-            if (Screen.width != preset.Width ||
-                Screen.height != preset.Height ||
+
+            int targetWidth = preset.Width;
+            int targetHeight = preset.Height;
+            if (!fullscreen && Display.main != null)
+            {
+                int maxW = Display.main.systemWidth;
+                int maxH = Display.main.systemHeight;
+                if (maxW > 0 && maxH > 0 && (targetWidth > maxW || targetHeight > maxH))
+                {
+                    // 窗口模式若所选预设超过主显示器原生分辨率，按 16:9 比例限幅至屏幕范围内，避免窗体溢出无法拖回。
+                    float scale = Mathf.Min((float)maxW / targetWidth, (float)maxH / targetHeight);
+                    targetWidth = Mathf.Max(640, Mathf.FloorToInt(targetWidth * scale));
+                    targetHeight = Mathf.Max(360, Mathf.FloorToInt(targetHeight * scale));
+                }
+            }
+
+            if (Screen.width != targetWidth ||
+                Screen.height != targetHeight ||
                 Screen.fullScreenMode != mode)
             {
-                Screen.SetResolution(preset.Width, preset.Height, mode);
+                Screen.SetResolution(targetWidth, targetHeight, mode);
             }
         }
 

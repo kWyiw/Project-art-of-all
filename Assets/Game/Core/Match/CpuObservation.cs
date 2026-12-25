@@ -215,9 +215,11 @@ namespace ProjectArtOfAll.Core.Match
 
         public bool MeetsCurrentNorma =>
             Level < 6 &&
-            (Norma == NormaType.Shard
-                ? Shards >= ShardThreshold
-                : Wins >= WinThreshold);
+            (Level <= 1
+                ? (Shards >= ShardThreshold || Wins >= WinThreshold)
+                : (Norma == NormaType.Shard
+                    ? Shards >= ShardThreshold
+                    : Wins >= WinThreshold));
 
         public bool ShopRerollUsed { get; private set; }
 
@@ -465,16 +467,15 @@ namespace ProjectArtOfAll.Core.Match
                     }
 
                     int landing = path[path.Count - 1];
-                    int occupant = occupied.TryGetValue(landing, out int foundOccupant)
-                        ? foundOccupant
-                        : -1;
+                    // 满步路径的 TargetNodeId 为 -1，提交 MoveCommand 时不会触发 PvP；
+                    // 真正要伏击终点对手的路线已由 CurrentCandidates 以显式 TargetNodeId 加入，此处不标 OccupantPlayerId 避免 AI 误评分。
                     routes.Add(new CpuRoute(
                         -1,
                         path,
                         ForkChoicesFor(path, self),
                         false,
                         Tile(landing),
-                        occupant));
+                        -1));
                 }
 
                 return routes;

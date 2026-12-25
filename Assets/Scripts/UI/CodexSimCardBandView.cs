@@ -285,6 +285,12 @@ namespace ProjectArtOfAll.UI
 
                 gameObject.SetActive(true);
             }
+            else if (!isTop)
+            {
+                // 若在退出战斗模拟的 0.34s 滑出动画尚未结束时再次进入，确保重置战斗态几何与售卖区可见性。
+                combatRevealT = 0f;
+                ApplyBottomSetupGeometry();
+            }
 
             isShowing = true;
             RefreshSlots(slots, attachCooldownShades: false);

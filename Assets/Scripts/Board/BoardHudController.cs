@@ -163,6 +163,9 @@ namespace ProjectArtOfAll.Board
             public Vector2 BasePosition;
             public Vector2 HiddenOffset;
             public bool AnimatePosition;
+            public float BaseAlpha;
+            public bool BaseBlocksRaycasts;
+            public bool BaseInteractable;
         }
 #if UNITY_EDITOR
         private bool debugStepArmed;
@@ -678,7 +681,7 @@ namespace ProjectArtOfAll.Board
 
         private void ApplyDeveloperMode()
         {
-            bool devToolsEnabled = GameSettings.DeveloperMode;
+            bool devToolsEnabled = !GameSession.IsOnlineMatch && GameSettings.DeveloperMode;
 #if UNITY_EDITOR
             bool testUiEnabled = devToolsEnabled;
 #else
@@ -760,9 +763,40 @@ namespace ProjectArtOfAll.Board
                     pauseOverlay.SettingsPanel != null &&
                     pauseOverlay.SettingsPanel.gameObject.activeSelf)
                 {
-                    pauseOverlay.SettingsPanel.Hide();
+                    if (!pauseOverlay.SettingsPanel.TryCloseSubModal())
+                    {
+                        pauseOverlay.SettingsPanel.Hide();
+                    }
                 }
-                else
+                else if (developerEventPicker != null && developerEventPicker.gameObject.activeSelf)
+                {
+                    developerEventPicker.Hide();
+                }
+                else if (developerCodex != null && developerCodex.gameObject.activeSelf)
+                {
+                    developerCodex.Hide();
+                }
+                else if (dossier != null && dossier.IsOpen)
+                {
+                    HideDossier();
+                }
+                else if (cardView != null && cardView.Overlay != null && cardView.Overlay.activeSelf)
+                {
+                    cardView.Overlay.SetActive(false);
+                }
+                else if (isQuickPaused)
+                {
+                    ToggleQuickPause();
+                }
+                else if (pauseOverlay != null && pauseOverlay.IsOpen)
+                {
+                    if (!pauseOverlay.TryCloseSubModal())
+                    {
+                        TogglePause();
+                    }
+                }
+                else if (!combatCornerActive &&
+                         (victoryView == null || !victoryView.gameObject.activeSelf))
                 {
                     TogglePause();
                 }
@@ -1086,6 +1120,25 @@ namespace ProjectArtOfAll.Board
         public void BindGameplayController(BoardGameplayController controller)
         {
             boardGameplay = controller;
+            ApplyOnlinePauseButtonVisibility();
+            ApplyDeveloperMode();
+        }
+
+        private void ApplyOnlinePauseButtonVisibility()
+        {
+            bool online = GameSession.IsOnlineMatch;
+            if (globalPauseButton != null)
+            {
+                globalPauseButton.gameObject.SetActive(!online);
+                globalPauseButton.interactable = !online;
+            }
+
+            if (tileIconToggleButton != null)
+            {
+                ApplyCornerButtonLayout(
+                    tileIconToggleButton.GetComponent<RectTransform>(),
+                    GetTileIconToggleOffsetX());
+            }
         }
 
         public void SetMatchStatus(string status)
@@ -3177,7 +3230,9 @@ namespace ProjectArtOfAll.Board
             bool isUnknownEnemy = false,
             bool allowSkip = true,
             bool infinitePrep = false,
-            Action onSkipped = null)
+            Action onSkipped = null,
+            bool waitForOpponentOnSkip = false,
+            bool holdOpenAtZero = false)
         {
             if (!Application.isPlaying)
             {
@@ -3225,7 +3280,9 @@ namespace ProjectArtOfAll.Board
                 },
                 isUnknownEnemy || infinitePrep,
                 allowSkip,
-                onSkipped);
+                onSkipped,
+                waitForOpponentOnSkip,
+                holdOpenAtZero);
             ArrangeCombatIntroLayering();
         }
 
@@ -3604,7 +3661,7 @@ namespace ProjectArtOfAll.Board
                 if (cachedTileToggleButtonRect != null)
                 {
                     cachedTileToggleButtonRect.anchoredPosition = new Vector2(
-                        -(TopRightMargin + (TopRightButtonSize + TopRightButtonGap) * 2f),
+                        GetTileIconToggleOffsetX(),
                         cornerY);
                 }
             }
@@ -3670,9 +3727,9 @@ namespace ProjectArtOfAll.Board
                     continue;
                 }
 
-                entry.Group.alpha = 1f - eased;
-                entry.Group.blocksRaycasts = interactive;
-                entry.Group.interactable = interactive;
+                entry.Group.alpha = entry.BaseAlpha * (1f - eased);
+                entry.Group.blocksRaycasts = interactive && entry.BaseBlocksRaycasts;
+                entry.Group.interactable = interactive && entry.BaseInteractable;
 
                 if (entry.AnimatePosition)
                 {
@@ -3785,7 +3842,10 @@ namespace ProjectArtOfAll.Board
                 Group = group,
                 BasePosition = rect.anchoredPosition,
                 HiddenOffset = hiddenOffset,
-                AnimatePosition = animatePosition
+                AnimatePosition = animatePosition,
+                BaseAlpha = group.alpha,
+                BaseBlocksRaycasts = group.blocksRaycasts,
+                BaseInteractable = group.interactable
             });
         }
 
@@ -4140,6 +4200,7 @@ namespace ProjectArtOfAll.Board
             {
                 globalPauseButton.onClick.RemoveAllListeners();
                 globalPauseButton.onClick.AddListener(ToggleQuickPause);
+                ApplyOnlinePauseButtonVisibility();
             }
         }
 
@@ -4151,7 +4212,7 @@ namespace ProjectArtOfAll.Board
                 tileIconToggleButton = existing.GetComponent<Button>();
                 ApplyCornerButtonLayout(
                     tileIconToggleButton != null ? tileIconToggleButton.GetComponent<RectTransform>() : null,
-                    -(TopRightMargin + (TopRightButtonSize + TopRightButtonGap) * 2f));
+                    GetTileIconToggleOffsetX());
             }
             else
             {
@@ -4364,6 +4425,8 @@ namespace ProjectArtOfAll.Board
             isQuickPaused = !isQuickPaused;
             if (isQuickPaused)
             {
+                cardBand?.CancelActiveDrag();
+                CardTooltipHost.Hide();
                 Time.timeScale = 0f;
                 quickPauseDimOverlay.SetActive(true);
                 quickPauseDimOverlay.transform.SetAsLastSibling();
@@ -4449,7 +4512,7 @@ namespace ProjectArtOfAll.Board
             Button btn = CreateTopRightCornerButton(
                 parent,
                 "TileIconToggleButton",
-                -(TopRightMargin + (TopRightButtonSize + TopRightButtonGap) * 2f));
+                GetTileIconToggleOffsetX());
 
             GameObject iconObj = new GameObject("EyeIcon", typeof(RectTransform), typeof(Image));
             iconObj.transform.SetParent(btn.transform, false);
@@ -4519,6 +4582,7 @@ namespace ProjectArtOfAll.Board
             if (pauseTf != null)
             {
                 ApplyPauseButtonLayout(pauseTf.GetComponent<Button>());
+                pauseTf.gameObject.SetActive(!GameSession.IsOnlineMatch);
             }
 
             Transform toggleTf = hudRoot.Find("TileIconToggleButton");
@@ -4526,8 +4590,14 @@ namespace ProjectArtOfAll.Board
             {
                 ApplyCornerButtonLayout(
                     toggleTf as RectTransform,
-                    -(TopRightMargin + (TopRightButtonSize + TopRightButtonGap) * 2f));
+                    GetTileIconToggleOffsetX());
             }
+        }
+
+        private static float GetTileIconToggleOffsetX()
+        {
+            int slot = GameSession.IsOnlineMatch ? 1 : 2;
+            return -(TopRightMargin + (TopRightButtonSize + TopRightButtonGap) * slot);
         }
 
         private static void ApplyCornerButtonLayout(RectTransform rect, float offsetX)
@@ -4762,6 +4832,7 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
+            cardBand?.CancelActiveDrag();
             CardTooltipHost.Hide();
             if (pauseOverlay.transform.parent != transform)
             {
@@ -5263,6 +5334,20 @@ namespace ProjectArtOfAll.Board
             RefreshModalLayering();
         }
 
+        public void CancelCardBandDrag()
+        {
+            cardBand?.CancelActiveDrag();
+        }
+
+        public void StopFallbackCombatPlayback()
+        {
+            if (combatPlayback != null)
+            {
+                combatPlayback.StopAllCoroutines();
+                combatPlayback.gameObject.SetActive(false);
+            }
+        }
+
         /// <summary>
         /// 联机房主断开连接时的强制退出弹窗：仅展示「房主已断开连接」及窗口右下角唯一「退出」按钮。
         /// </summary>
@@ -5283,6 +5368,17 @@ namespace ProjectArtOfAll.Board
             HideShop();
             HideEvent();
             HideEncounter();
+            HideHomeStopPrompt();
+            HideCombatCountdown();
+            HideWarpFadeImmediate();
+            HideVictory();
+            HideDossier();
+            ExitCombatCornerMode();
+            if (ProjectArtOfAll.AVG.AvgStoryPlayer.IsAnyPlaying)
+            {
+                ProjectArtOfAll.AVG.AvgStoryPlayer.ActiveInstance?.ForceCloseImmediate();
+            }
+
             if (combatPlayback != null)
             {
                 combatPlayback.StopAllCoroutines();

@@ -22,6 +22,9 @@ namespace ProjectArtOfAll.Core.Cards
         public int Uid { get; }
 
         /// <summary>这张牌当前的定义：融合升级后指向升级版（CJ-5.11）。</summary>
+        public const int MaxValue = 20;
+        public const int MaxPermanentDiceCountBonus = 4;
+
         public CardDefinition Definition { get; private set; }
 
         private int valueBonus;
@@ -33,7 +36,7 @@ namespace ProjectArtOfAll.Core.Cards
         public int ValueBonus
         {
             get => valueBonus;
-            set => valueBonus = Math.Max(-Definition.Value, Math.Min(20 - Definition.Value, value));
+            set => valueBonus = Math.Max(-Definition.Value, Math.Min(MaxValue - Definition.Value, value));
         }
 
         /// <summary>幸运饼干 / 淡水: permanent per-die modifier (clamped by the resolver).</summary>
@@ -47,7 +50,7 @@ namespace ProjectArtOfAll.Core.Cards
         public int PermanentDiceCountBonus
         {
             get => permanentDiceCountBonus;
-            set => permanentDiceCountBonus = Math.Max(-2, Math.Min(4, value));
+            set => permanentDiceCountBonus = Math.Max(-2, Math.Min(MaxPermanentDiceCountBonus, value));
         }
 
         /// <summary>Fresh water sales: only modifies dice that heal.</summary>

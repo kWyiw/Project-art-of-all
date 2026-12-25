@@ -405,7 +405,7 @@ namespace ProjectArtOfAll.AVG
         /// </summary>
         public void AdvanceOrComplete()
         {
-            if (isTransitioningOut || !isPlaying || IsLogOpen)
+            if (isTransitioningOut || !isPlaying || IsLogOpen || SceneTransitionOverlay.IsActive)
             {
                 return;
             }
@@ -450,8 +450,39 @@ namespace ProjectArtOfAll.AVG
             }
         }
 
+        /// <summary>
+        /// 强制立即收起 AVG 叠层（例如联机房主断线时），不触发结束回调以免驱动已中止的局内流程。
+        /// </summary>
+        public void ForceCloseImmediate()
+        {
+            StopAllCoroutines();
+            overlayFadeCoroutine = null;
+            oneShotFinishedCallback = null;
+            isPlaying = false;
+            isTransitioningOut = false;
+            isTyping = false;
+            fastForwardToggled = false;
+            introFadeActive = false;
+            if (logView != null)
+            {
+                logView.Hide();
+            }
+
+            if (introFadeGroup != null)
+            {
+                introFadeGroup.gameObject.SetActive(false);
+            }
+
+            FinalizeOverlayHidden();
+        }
+
         public void ToggleLog()
         {
+            if (SceneTransitionOverlay.IsActive)
+            {
+                return;
+            }
+
             if (IsLogOpen)
             {
                 CloseLog();
@@ -465,7 +496,7 @@ namespace ProjectArtOfAll.AVG
         /// <summary>跳过整段 AVG 剧情，直接进入目标场景（默认 Map2）。</summary>
         public void SkipStory()
         {
-            if (isTransitioningOut)
+            if (isTransitioningOut || SceneTransitionOverlay.IsActive)
             {
                 return;
             }
@@ -762,6 +793,12 @@ namespace ProjectArtOfAll.AVG
 
         private void HandleHotkeys()
         {
+            if (Input.GetKeyDown(KeyCode.Escape) && IsLogOpen)
+            {
+                CloseLog();
+                return;
+            }
+
             if (Input.GetKeyDown(KeyCode.L))
             {
                 ToggleLog();
@@ -1570,18 +1607,33 @@ namespace ProjectArtOfAll.AVG
 
             if (!Application.CanStreamedLevelBeLoaded(targetScene))
             {
-                Debug.LogError(string.Concat(
-                    "[AVG] Target scene '",
-                    targetScene,
-                    "' is missing from Build Settings."));
-                isTransitioningOut = false;
-                if (ActiveInstance == this)
+                string fallbackScene = GameSession.ResolveLoadableMapSceneName(targetMapId);
+                if (!string.IsNullOrEmpty(fallbackScene) &&
+                    Application.CanStreamedLevelBeLoaded(fallbackScene))
                 {
-                    ActiveInstance = null;
+                    Debug.LogWarning(string.Concat(
+                        "[AVG] Target scene '",
+                        targetScene,
+                        "' is not loadable; falling back to '",
+                        fallbackScene,
+                        "'."));
+                    targetScene = fallbackScene;
                 }
+                else
+                {
+                    Debug.LogError(string.Concat(
+                        "[AVG] Target scene '",
+                        targetScene,
+                        "' is missing from Build Settings."));
+                    isTransitioningOut = false;
+                    if (ActiveInstance == this)
+                    {
+                        ActiveInstance = null;
+                    }
 
-                CompleteInSceneOverlay();
-                return;
+                    CompleteInSceneOverlay();
+                    return;
+                }
             }
 
             if (useOverlay && SceneTransitionOverlay.Play(targetScene, prepareSession))

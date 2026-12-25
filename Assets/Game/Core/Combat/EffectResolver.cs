@@ -67,8 +67,13 @@ namespace ProjectArtOfAll.Core.Combat
                     int valueDelta = RollFlat(effect);
                     if (card != null && valueDelta != 0)
                     {
-                        card.BattleValueGain += valueDelta;
+                        int beforeValue = card.Instance.Value;
                         card.Instance.ModifyValue(valueDelta);
+                        int actualDelta = card.Instance.Value - beforeValue;
+                        if (actualDelta != 0)
+                        {
+                            card.BattleValueGain += actualDelta;
+                        }
                     }
 
                     return;
@@ -827,6 +832,11 @@ namespace ProjectArtOfAll.Core.Combat
                 (effect.Operation == EffectOp.DealDamage ||
                  effect.Operation == EffectOp.DealTrueDamage
                     ? card.BattleDamageDiceModifier + auraResolver.GetDamageDiceModifier(owner, card)
+                    : 0) +
+                (effect.Operation == EffectOp.GainShield
+                    ? Math.Max(0, owner.ShieldBonus) +
+                      Math.Max(0, card.BattleShieldBonus) +
+                      Math.Max(0, auraResolver.GetShieldModifier(owner, card))
                     : 0) +
                 (effect.Operation == EffectOp.Heal
                     ? card.Instance.PermanentHealingModifier

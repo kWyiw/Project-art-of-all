@@ -100,6 +100,113 @@ namespace ProjectArtOfAll.Core.Match
         public int TotalTurnsInMatch => controller.State.TurnNumber;
         public bool Finished => controller.IsFinished;
         public int WinnerPlayerId => controller.State.WinnerPlayerId;
+        public int? LastEndgameDamageDealt { get; private set; }
+
+        public List<PlayerStatisticsSnapshot> ExportSnapshots()
+        {
+            List<PlayerStatisticsSnapshot> result = new List<PlayerStatisticsSnapshot>(players.Length);
+            for (int index = 0; index < players.Length; index++)
+            {
+                PlayerMatchStatistics p = players[index];
+                result.Add(new PlayerStatisticsSnapshot
+                {
+                    PlayerId = p.PlayerId,
+                    Turns = p.Turns,
+                    ShardsGained = p.ShardsGained,
+                    ShardsLost = p.ShardsLost,
+                    WinsGained = p.WinsGained,
+                    PeakShards = p.PeakShards,
+                    CurrentShards = p.CurrentShards,
+                    FinalWins = p.FinalWins,
+                    Level = p.Level,
+                    BattlesFought = p.BattlesFought,
+                    BattlesWon = p.BattlesWon,
+                    PlayerBattlesFought = p.PlayerBattlesFought,
+                    PlayerBattlesWon = p.PlayerBattlesWon,
+                    StealsWon = p.StealsWon,
+                    ShardsStolenFrom = p.ShardsStolenFrom,
+                    CardsBought = p.CardsBought,
+                    CardsSold = p.CardsSold,
+                    LevelSixTurn = p.LevelSixTurn,
+                    LastNorma = (int)p.LastNorma
+                });
+            }
+
+            return result;
+        }
+
+        public void RestoreSnapshots(IReadOnlyList<PlayerStatisticsSnapshot> snapshots)
+        {
+            if (snapshots == null)
+            {
+                return;
+            }
+
+            for (int index = 0; index < snapshots.Count; index++)
+            {
+                PlayerStatisticsSnapshot data = snapshots[index];
+                if (data == null)
+                {
+                    continue;
+                }
+
+                PlayerMatchStatistics target = Find(data.PlayerId);
+                if (target == null)
+                {
+                    continue;
+                }
+
+                target.Turns = Math.Max(0, data.Turns);
+                target.ShardsGained = Math.Max(0, data.ShardsGained);
+                target.ShardsLost = Math.Max(0, data.ShardsLost);
+                target.WinsGained = Math.Max(0, data.WinsGained);
+                target.PeakShards = Math.Max(0, data.PeakShards);
+                target.CurrentShards = Math.Max(0, data.CurrentShards);
+                target.FinalWins = Math.Max(0, data.FinalWins);
+                target.Level = Math.Max(1, data.Level);
+                target.BattlesFought = Math.Max(0, data.BattlesFought);
+                target.BattlesWon = Math.Max(0, data.BattlesWon);
+                target.PlayerBattlesFought = Math.Max(0, data.PlayerBattlesFought);
+                target.PlayerBattlesWon = Math.Max(0, data.PlayerBattlesWon);
+                target.StealsWon = Math.Max(0, data.StealsWon);
+                target.ShardsStolenFrom = Math.Max(0, data.ShardsStolenFrom);
+                target.CardsBought = Math.Max(0, data.CardsBought);
+                target.CardsSold = Math.Max(0, data.CardsSold);
+                target.LevelSixTurn = data.LevelSixTurn;
+                target.LastNorma = Enum.IsDefined(typeof(NormaType), data.LastNorma)
+                    ? (NormaType)data.LastNorma
+                    : NormaType.Shard;
+            }
+        }
+
+        public void PopulateSnapshot(MatchSnapshot snapshot)
+        {
+            if (snapshot == null)
+            {
+                return;
+            }
+
+            snapshot.PlayerStats = ExportSnapshots();
+            snapshot.HasLastEndgameDamageDealt = LastEndgameDamageDealt.HasValue;
+            snapshot.LastEndgameDamageDealt = LastEndgameDamageDealt ?? 0;
+        }
+
+        public void RestoreFromSnapshot(MatchSnapshot snapshot)
+        {
+            if (snapshot == null)
+            {
+                return;
+            }
+
+            if (snapshot.PlayerStats != null && snapshot.PlayerStats.Count > 0)
+            {
+                RestoreSnapshots(snapshot.PlayerStats);
+            }
+
+            LastEndgameDamageDealt = snapshot.HasLastEndgameDamageDealt
+                ? snapshot.LastEndgameDamageDealt
+                : (int?)null;
+        }
 
         /// <summary>Shard curve sampled at the end of every round.</summary>
         public IReadOnlyList<int> ShardCurveByRound()
@@ -288,6 +395,11 @@ namespace ProjectArtOfAll.Core.Match
 
         private void OnCombatResolved(CombatResolvedEvent gameEvent)
         {
+            if (gameEvent.Settlement != null && gameEvent.Settlement.IsEndgame)
+            {
+                LastEndgameDamageDealt = gameEvent.Settlement.EndgameDamage;
+            }
+
             PlayerMatchStatistics attacker = Find(gameEvent.AttackerId);
             if (attacker == null)
             {
@@ -300,9 +412,10 @@ namespace ProjectArtOfAll.Core.Match
                 attacker.BattlesWon++;
             }
 
-            if (gameEvent.DefenderId < players.Length)
+            PlayerMatchStatistics defender = Find(gameEvent.DefenderId);
+            if (defender != null)
             {
-                PlayerMatchStatistics defender = players[gameEvent.DefenderId];
+                defender.BattlesFought++;
                 attacker.PlayerBattlesFought++;
                 defender.PlayerBattlesFought++;
 
@@ -313,6 +426,7 @@ namespace ProjectArtOfAll.Core.Match
                 }
                 else if (gameEvent.Result.WinnerPlayerId == gameEvent.DefenderId)
                 {
+                    defender.BattlesWon++;
                     defender.PlayerBattlesWon++;
                     defender.StealsWon++;
                 }

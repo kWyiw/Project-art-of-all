@@ -16,7 +16,7 @@ namespace ProjectArtOfAll.Net
         public bool IsHost => true;
         public int LocalSeat => GameSession.HumanSeat;
 
-        public event Action<string> CommandRejected { add { } remove { } }
+        public event Action<CommandRejection> CommandRejected { add { } remove { } }
         public event Action<MatchSnapshot> SnapshotSyncReceived { add { } remove { } }
 
         public void RequestCommand(IMatchCommand command)

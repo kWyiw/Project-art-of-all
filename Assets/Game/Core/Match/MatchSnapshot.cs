@@ -48,6 +48,35 @@ namespace ProjectArtOfAll.Core.Match
         public List<MovementCandidateSnapshot> MoveCandidates = new List<MovementCandidateSnapshot>();
         public int PendingEventOptionIndex = -1;
         public int PendingEventShardCost;
+
+        // 联机快照附加战绩与终局伤害（旧存档缺字段时保持空/默认，完全向后兼容）。
+        public bool HasLastEndgameDamageDealt;
+        public int LastEndgameDamageDealt;
+        public List<PlayerStatisticsSnapshot> PlayerStats = new List<PlayerStatisticsSnapshot>();
+    }
+
+    [Serializable]
+    public sealed class PlayerStatisticsSnapshot
+    {
+        public int PlayerId;
+        public int Turns;
+        public int ShardsGained;
+        public int ShardsLost;
+        public int WinsGained;
+        public int PeakShards;
+        public int CurrentShards;
+        public int FinalWins;
+        public int Level = 1;
+        public int BattlesFought;
+        public int BattlesWon;
+        public int PlayerBattlesFought;
+        public int PlayerBattlesWon;
+        public int StealsWon;
+        public int ShardsStolenFrom;
+        public int CardsBought;
+        public int CardsSold;
+        public int LevelSixTurn = -1;
+        public int LastNorma;
     }
 
     [Serializable]

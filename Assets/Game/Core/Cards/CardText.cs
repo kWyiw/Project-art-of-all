@@ -200,8 +200,13 @@ namespace ProjectArtOfAll.Core.Cards
                     body = string.Concat("治疗 ", amount);
                     break;
                 case EffectOp.Charge:
-                    body = string.Concat("充能 ", Seconds(effect.DurationTicks));
+                {
+                    int chargeTicks = effect.DurationTicks > 0
+                        ? effect.DurationTicks
+                        : effect.Amount.Constant;
+                    body = string.Concat("充能 ", Seconds(chargeTicks));
                     break;
+                }
                 case EffectOp.Haste:
                     body = string.Concat("加速 ", Seconds(effect.DurationTicks));
                     break;

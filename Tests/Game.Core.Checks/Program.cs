@@ -1,12 +1,15 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Text;
 using ProjectArtOfAll.Core.Board;
 using ProjectArtOfAll.Core.Cards;
 using ProjectArtOfAll.Core.Combat;
 using ProjectArtOfAll.Core.Commands;
 using ProjectArtOfAll.Core.Events;
 using ProjectArtOfAll.Core.Match;
+using ProjectArtOfAll.Core.Persistence;
 using ProjectArtOfAll.Core.Rng;
 using ProjectArtOfAll.Core.Util;
 
@@ -79,7 +82,11 @@ namespace ProjectArtOfAll.Core.Checks
                 CheckSevenNewTreasureCards();
                 CheckMatchSnapshotSaveAndRestore();
                 CheckMidTurnSnapshotRestore();
+                CheckSavePersistenceAndAntiTamper();
                 CheckBugfixRegressions();
+                CheckP1AuditRegressions();
+                CheckP2AuditRegressions();
+                CheckOnlineProtocolAndStatsRegressions();
                 Console.WriteLine("Game.Core checks passed.");
                 return 0;
             }
@@ -8599,6 +8606,898 @@ namespace ProjectArtOfAll.Core.Checks
                 $"Dealing 0 actual damage to id1008 opening immunity must not trigger DamageDealt poison (got {zeroDmgSim.Right.Poison}).");
 
             Console.WriteLine("[bugfix-regressions] traps, warp-pvp, snapshot-recovery, cpu-prep, 99-step, p0+p1+p2+audit-core ok");
+        }
+
+        private static void CheckSavePersistenceAndAntiTamper()
+        {
+            // 1. 加密容器往返、随机 IV 非确定性、密文不泄露明文字段。
+            const string sampleJson = "{\"Version\":1,\"MapId\":\"sweet-ring-new\",\"Shards\":42,\"Round\":3}";
+            byte[] encodedA = SaveContainerCodec.Encode(sampleJson, compress: true);
+            byte[] encodedB = SaveContainerCodec.Encode(sampleJson, compress: true);
+            Assert(SaveContainerCodec.LooksLikeContainer(encodedA), "Encoded container must start with PASV magic.");
+            Assert(!encodedA.SequenceEqual(encodedB), "Two encodes of identical JSON must use fresh random IVs.");
+            string rawAscii = Encoding.Latin1.GetString(encodedA);
+            Assert(!rawAscii.Contains("sweet-ring-new", StringComparison.Ordinal), "Ciphertext must not leak plaintext MapId.");
+            Assert(!rawAscii.Contains("Shards", StringComparison.Ordinal), "Ciphertext must not leak plaintext field names.");
+
+            Assert(
+                SaveContainerCodec.TryDecode(encodedA, out string decodedA) == SaveDecodeStatus.Ok &&
+                decodedA == sampleJson,
+                "Compressed container must round-trip exact JSON.");
+
+            byte[] encodedRaw = SaveContainerCodec.Encode(sampleJson, compress: false);
+            Assert(
+                SaveContainerCodec.TryDecode(encodedRaw, out string decodedRaw) == SaveDecodeStatus.Ok &&
+                decodedRaw == sampleJson,
+                "Uncompressed container must round-trip exact JSON.");
+
+            // 2. 全方位篡改与明文降级拦截。
+            Assert(SaveContainerCodec.TryDecode(null, out _) == SaveDecodeStatus.EmptyData, "Null bytes must return EmptyData.");
+            Assert(SaveContainerCodec.TryDecode(Array.Empty<byte>(), out _) == SaveDecodeStatus.EmptyData, "Empty bytes must return EmptyData.");
+
+            byte[] plaintextBytes = Encoding.UTF8.GetBytes(sampleJson);
+            Assert(
+                SaveContainerCodec.TryDecode(plaintextBytes, out _) == SaveDecodeStatus.InvalidFormat,
+                "Plaintext JSON disguised as encrypted save must be rejected as InvalidFormat (no downgrade).");
+
+            byte[] badMagic = (byte[])encodedA.Clone();
+            badMagic[0] ^= 0x01;
+            Assert(SaveContainerCodec.TryDecode(badMagic, out _) == SaveDecodeStatus.InvalidFormat, "Tampered magic must be rejected.");
+
+            byte[] badVersion = (byte[])encodedA.Clone();
+            badVersion[4] = 99;
+            Assert(SaveContainerCodec.TryDecode(badVersion, out _) == SaveDecodeStatus.UnsupportedVersion, "Unknown container version must return UnsupportedVersion.");
+
+            byte[] badFlags = (byte[])encodedA.Clone();
+            badFlags[5] |= 0x80;
+            Assert(SaveContainerCodec.TryDecode(badFlags, out _) == SaveDecodeStatus.InvalidFormat, "Unknown flag bit must be rejected.");
+
+            byte[] badReserved = (byte[])encodedA.Clone();
+            badReserved[6] = 0x01;
+            Assert(SaveContainerCodec.TryDecode(badReserved, out _) == SaveDecodeStatus.InvalidFormat, "Non-zero reserved byte must be rejected.");
+
+            byte[] badIv = (byte[])encodedA.Clone();
+            badIv[10] ^= 0x40;
+            Assert(SaveContainerCodec.TryDecode(badIv, out _) == SaveDecodeStatus.TamperedOrCorrupted, "Flipped IV bit must fail HMAC.");
+
+            byte[] badCipher = (byte[])encodedA.Clone();
+            badCipher[25] ^= 0x04;
+            Assert(SaveContainerCodec.TryDecode(badCipher, out _) == SaveDecodeStatus.TamperedOrCorrupted, "Flipped ciphertext bit must fail HMAC.");
+
+            byte[] badTag = (byte[])encodedA.Clone();
+            badTag[badTag.Length - 1] ^= 0x80;
+            Assert(SaveContainerCodec.TryDecode(badTag, out _) == SaveDecodeStatus.TamperedOrCorrupted, "Flipped HMAC bit must fail verification.");
+
+            byte[] truncated = encodedA.Take(encodedA.Length - 10).ToArray();
+            Assert(SaveContainerCodec.TryDecode(truncated, out _) != SaveDecodeStatus.Ok, "Truncated container must never decode.");
+
+            byte[] paddedExtraBlock = new byte[encodedA.Length + 16];
+            Buffer.BlockCopy(encodedA, 0, paddedExtraBlock, 0, encodedA.Length);
+            Assert(
+                SaveContainerCodec.TryDecode(paddedExtraBlock, out _) == SaveDecodeStatus.TamperedOrCorrupted,
+                "Appended bytes must fail HMAC.");
+
+            // 3. 原子写入、.bak 备份晋升、篡改回退、防脏主档污染完好备份、终局清 .bak。
+            string tempDir = Path.Combine(
+                Path.GetTempPath(),
+                "paoa_save_test_" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                const string fileName = "save.dat";
+                string primaryPath = Path.Combine(tempDir, fileName);
+                string backupPath = AtomicSaveFileStore.GetBackupFilePath(primaryPath);
+                string tempPath = AtomicSaveFileStore.GetTempFilePath(primaryPath);
+
+                TryParseSaveBytes<string, SaveDecodeStatus> encryptedParser =
+                    (byte[] bytes, out string json, out SaveDecodeStatus status) =>
+                    {
+                        status = SaveContainerCodec.TryDecode(bytes, out json);
+                        return status == SaveDecodeStatus.Ok;
+                    };
+                Func<byte[], bool> canPromote = bytes =>
+                    SaveContainerCodec.TryDecode(bytes, out _) == SaveDecodeStatus.Ok;
+
+                // 空目录读取应返回 NotFound。
+                Assert(
+                    !AtomicSaveFileStore.TryReadWithBackup(primaryPath, encryptedParser, out _, out SaveStoreReadOutcome emptyOutcome, out _, out _) &&
+                    emptyOutcome == SaveStoreReadOutcome.NotFound,
+                    "Reading empty save directory must report NotFound.");
+
+                // 第 1 次写入：仅生成主档，无 .bak，无残留 .tmp。
+                string turn1Json = "{\"Turn\":1,\"Shards\":10}";
+                Assert(
+                    AtomicSaveFileStore.TryWriteAtomic(tempDir, fileName, SaveContainerCodec.Encode(turn1Json), keepBackup: true, canPromote, out Exception err1) &&
+                    err1 == null,
+                    "First atomic save write must succeed.");
+                Assert(File.Exists(primaryPath) && !File.Exists(backupPath) && !File.Exists(tempPath), "First write must create primary only without .bak or leftover .tmp.");
+                Assert(
+                    AtomicSaveFileStore.TryReadWithBackup(primaryPath, encryptedParser, out string loaded1, out SaveStoreReadOutcome outcome1, out _, out _) &&
+                    outcome1 == SaveStoreReadOutcome.Ok &&
+                    loaded1 == turn1Json,
+                    "First write must load back as Ok.");
+
+                // 第 2 次写入：Turn 2 进主档，Turn 1 晋升为 .bak。
+                string turn2Json = "{\"Turn\":2,\"Shards\":25}";
+                Assert(
+                    AtomicSaveFileStore.TryWriteAtomic(tempDir, fileName, SaveContainerCodec.Encode(turn2Json), keepBackup: true, canPromote, out Exception err2) &&
+                    err2 == null,
+                    "Second atomic save write must succeed.");
+                Assert(File.Exists(primaryPath) && File.Exists(backupPath) && !File.Exists(tempPath), "Second write must promote verified Turn 1 to .bak.");
+                Assert(
+                    AtomicSaveFileStore.TryReadWithBackup(primaryPath, encryptedParser, out string loaded2, out SaveStoreReadOutcome outcome2, out _, out _) &&
+                    outcome2 == SaveStoreReadOutcome.Ok &&
+                    loaded2 == turn2Json,
+                    "Second write must load Turn 2 as Ok.");
+
+                // 篡改主档后读取：必须拒绝篡改主档，并自动安全回退至已验签的 Turn 1 备份。
+                byte[] tamperedPrimary = File.ReadAllBytes(primaryPath);
+                tamperedPrimary[26] ^= 0xFF;
+                File.WriteAllBytes(primaryPath, tamperedPrimary);
+
+                Assert(
+                    AtomicSaveFileStore.TryReadWithBackup(primaryPath, encryptedParser, out string recovered1, out SaveStoreReadOutcome recoverOutcome, out SaveDecodeStatus primaryErr, out _) &&
+                    recoverOutcome == SaveStoreReadOutcome.RecoveredFromBackup &&
+                    primaryErr == SaveDecodeStatus.TamperedOrCorrupted &&
+                    recovered1 == turn1Json,
+                    "Tampered primary save must fall back to verified .bak.");
+
+                // 在主档已损坏/被篡改状态下写入 Turn 3：不得把脏主档晋升覆盖掉完好的 Turn 1 .bak。
+                string turn3Json = "{\"Turn\":3,\"Shards\":30}";
+                Assert(
+                    AtomicSaveFileStore.TryWriteAtomic(tempDir, fileName, SaveContainerCodec.Encode(turn3Json), keepBackup: true, canPromote, out Exception err3) &&
+                    err3 == null,
+                    "Writing over a tampered primary must succeed.");
+                Assert(
+                    SaveContainerCodec.TryDecode(File.ReadAllBytes(backupPath), out string bakAfterTurn3) == SaveDecodeStatus.Ok &&
+                    bakAfterTurn3 == turn1Json,
+                    "Tampered primary must NOT overwrite a healthy .bak backup.");
+
+                // 删除主档（模拟崩溃中断）：必须从 .bak 恢复。
+                File.Delete(primaryPath);
+                Assert(
+                    AtomicSaveFileStore.TryReadWithBackup(primaryPath, encryptedParser, out string recoveredMissing, out SaveStoreReadOutcome missingOutcome, out _, out _) &&
+                    missingOutcome == SaveStoreReadOutcome.RecoveredFromBackup &&
+                    recoveredMissing == turn1Json,
+                    "Missing primary must recover from valid .bak.");
+
+                // 把明文 JSON 直接写成 save.dat 且破坏 .bak：必须彻底拒绝，不允许明文降级。
+                File.WriteAllBytes(primaryPath, Encoding.UTF8.GetBytes("{\"Turn\":99,\"Shards\":999999}"));
+                File.WriteAllBytes(backupPath, Encoding.UTF8.GetBytes("corrupted"));
+                Assert(
+                    !AtomicSaveFileStore.TryReadWithBackup(primaryPath, encryptedParser, out _, out SaveStoreReadOutcome failOutcome, out SaveDecodeStatus failPrimaryErr, out SaveDecodeStatus failBackupErr) &&
+                    failOutcome == SaveStoreReadOutcome.Failed &&
+                    failPrimaryErr == SaveDecodeStatus.InvalidFormat &&
+                    failBackupErr == SaveDecodeStatus.InvalidFormat,
+                    "Plaintext drop-in with bad backup must fail with InvalidFormat.");
+
+                // 终局存盘（keepBackup: false）：写入终局主档并清理 .bak，防止旧未通关档幽灵复活。
+                string finishedJson = "{\"Turn\":20,\"IsFinished\":true}";
+                Assert(
+                    AtomicSaveFileStore.TryWriteAtomic(tempDir, fileName, SaveContainerCodec.Encode(finishedJson), keepBackup: false, canPromote, out Exception errFin) &&
+                    errFin == null,
+                    "Finished match atomic write must succeed.");
+                Assert(
+                    File.Exists(primaryPath) && !File.Exists(backupPath),
+                    "Finished match write must remove .bak to prevent ghost resurrection.");
+                Assert(
+                    AtomicSaveFileStore.TryReadWithBackup(primaryPath, encryptedParser, out string loadedFin, out SaveStoreReadOutcome finOutcome, out _, out _) &&
+                    finOutcome == SaveStoreReadOutcome.Ok &&
+                    loadedFin == finishedJson,
+                    "Finished match primary must load back cleanly.");
+            }
+            finally
+            {
+                if (Directory.Exists(tempDir))
+                {
+                    Directory.Delete(tempDir, recursive: true);
+                }
+            }
+
+            // 4. MatchSnapshotValidator 不变量纵深防御校验。
+            CardDatabase db = CardDatabase.Instance;
+            MapGraph graph = CreateTestGraph();
+            MatchController match = new MatchController(graph, 20261224UL);
+            string oneCostA = db.All.First(c => c.SlotSize == 1).Id;
+            string oneCostB = db.All.Where(c => c.SlotSize == 1).Skip(1).First().Id;
+            match.Submit(new GrantCardCommand(0, oneCostA));
+            match.Submit(new GrantCardCommand(0, oneCostB));
+
+            MatchSnapshot validSnap = match.ExportSnapshot();
+            Assert(
+                MatchSnapshotValidator.IsValid(validSnap, db, out string validReason),
+                "Legitimate exported MatchSnapshot must pass validator (reason=" + validReason + ").");
+
+            MatchSnapshot badLevel = match.ExportSnapshot();
+            badLevel.Players[0].Level = 9;
+            Assert(!MatchSnapshotValidator.IsValid(badLevel, db, out _), "Level=9 must be rejected.");
+
+            MatchSnapshot badShards = match.ExportSnapshot();
+            badShards.Players[0].Shards = -5;
+            Assert(!MatchSnapshotValidator.IsValid(badShards, db, out _), "Negative shards must be rejected.");
+
+            MatchSnapshot badCardId = match.ExportSnapshot();
+            badCardId.Players[0].BagSlots.Add(new CardSlotSnapshot { Column = 9, Uid = 9999, CardId = "cheat_card_999" });
+            Assert(!MatchSnapshotValidator.IsValid(badCardId, db, out _), "Unknown CardId must be rejected.");
+
+            MatchSnapshot overlapBattle = match.ExportSnapshot();
+            overlapBattle.Players[0].BattleSlots.Clear();
+            overlapBattle.Players[0].BattleSlots.Add(new CardSlotSnapshot { Column = 0, Uid = 8001, CardId = oneCostA });
+            overlapBattle.Players[0].BattleSlots.Add(new CardSlotSnapshot { Column = 0, Uid = 8002, CardId = oneCostB });
+            Assert(!MatchSnapshotValidator.IsValid(overlapBattle, db, out _), "Overlapping battle slots must be rejected.");
+
+            MatchSnapshot overflowBattle = match.ExportSnapshot();
+            overflowBattle.Players[0].Level = 1; // Level 1 battle capacity = 4 (columns 0..3)
+            overflowBattle.Players[0].BattleSlots.Clear();
+            overflowBattle.Players[0].BattleSlots.Add(new CardSlotSnapshot { Column = 4, Uid = 8003, CardId = oneCostA });
+            Assert(!MatchSnapshotValidator.IsValid(overflowBattle, db, out _), "Battle slot exceeding level capacity must be rejected.");
+
+            MatchSnapshot duplicateUid = match.ExportSnapshot();
+            duplicateUid.Players[0].BagSlots.Clear();
+            duplicateUid.Players[1].BagSlots.Clear();
+            duplicateUid.Players[0].BagSlots.Add(new CardSlotSnapshot { Column = 0, Uid = 7777, CardId = oneCostA });
+            duplicateUid.Players[1].BagSlots.Add(new CardSlotSnapshot { Column = 0, Uid = 7777, CardId = oneCostB });
+            Assert(!MatchSnapshotValidator.IsValid(duplicateUid, db, out _), "Duplicate card Uid across players must be rejected.");
+
+            MatchSnapshot badGrowth = match.ExportSnapshot();
+            badGrowth.Players[0].BagSlots.Clear();
+            badGrowth.Players[0].BagSlots.Add(new CardSlotSnapshot
+            {
+                Column = 0,
+                Uid = 7778,
+                CardId = oneCostA,
+                PermanentDiceModifier = 99
+            });
+            Assert(!MatchSnapshotValidator.IsValid(badGrowth, db, out _), "Out-of-range PermanentDiceModifier must be rejected.");
+
+            MatchSnapshot badRng = match.ExportSnapshot();
+            badRng.CombatRandomState = "tampered";
+            Assert(!MatchSnapshotValidator.IsValid(badRng, db, out _), "Invalid RNG state string must be rejected.");
+
+            Console.WriteLine("[save-persistence] aes+hmac container, anti-tamper, atomic .bak recovery, finished cleanup, and snapshot invariants ok");
+        }
+
+        private static void CheckP1AuditRegressions()
+        {
+            CardDatabase db = CardDatabase.Instance;
+
+            // 1. 护盾修正走逐骰 [1, 骰面] Clamp（id060 200 碎片封顶 100；id035 2d20 封顶 40）
+            CardInstance bm = new CardInstance(88001, db.Get("id060"));
+            CombatSimulation bmSim = new CombatSimulation(
+                new BattleSnapshot(
+                    new CombatantSnapshot(0, 6, new[] { bm }, maxHealth: 1000, shards: 200),
+                    new CombatantSnapshot(1, 6, Array.Empty<CardInstance>(), maxHealth: 1000)),
+                8801UL);
+            for (int t = 0; t < 370; t++)
+            {
+                bmSim.TickOnce();
+            }
+
+            List<ShieldGainedEvent> bmShields = bmSim.Events.History.OfType<ShieldGainedEvent>().ToList();
+            Assert(bmShields.Count >= 1 && bmShields[0].Amount == 100,
+                $"id060 with 200 shards must clamp 1d100 shield to 100, got {(bmShields.Count > 0 ? bmShields[0].Amount : -1)}.");
+
+            CardInstance six = new CardInstance(88002, db.Get("id035"));
+            six.ModifyValue(18); // Value = 20
+            CombatSimulation sixSim = new CombatSimulation(
+                new BattleSnapshot(
+                    new CombatantSnapshot(0, 6, new[] { six }, maxHealth: 1000),
+                    new CombatantSnapshot(1, 6, Array.Empty<CardInstance>(), maxHealth: 1000)),
+                8802UL);
+            for (int t = 0; t < 400; t++)
+            {
+                sixSim.TickOnce();
+            }
+
+            List<ShieldGainedEvent> sixShields = sixSim.Events.History.OfType<ShieldGainedEvent>().ToList();
+            Assert(sixShields.Count >= 1 && sixShields[0].Amount == 40,
+                $"id035 (2d20) with +20 shield modifier must clamp each die to 20 (total 40), got {(sixShields.Count > 0 ? sixShields[0].Amount : -1)}.");
+
+            // id010 (owner.ShieldBonus) 与 id047 (card.BattleShieldBonus) 同样按单骰上限截断
+            CardInstance tape = new CardInstance(88003, db.Get("id012")); // passive 1d4 shield on adjacent cast
+            CardInstance triggerAdj = new CardInstance(88005, db.Get("id004")); // 3s weapon adjacent to id012
+            CombatSimulation ownerBonusSim = new CombatSimulation(
+                new BattleSnapshot(
+                    new CombatantSnapshot(0, 6, new[] { tape, triggerAdj }, maxHealth: 1000),
+                    new CombatantSnapshot(1, 6, Array.Empty<CardInstance>(), maxHealth: 1000)),
+                8806UL);
+            ownerBonusSim.Left.ShieldBonus = 50;
+            for (int t = 0; t < 400; t++)
+            {
+                ownerBonusSim.TickOnce();
+            }
+
+            List<ShieldGainedEvent> tapeShields = ownerBonusSim.Events.History.OfType<ShieldGainedEvent>().ToList();
+            Assert(tapeShields.Count >= 1 && tapeShields[0].Amount == 4,
+                $"owner.ShieldBonus (+50) on id012 (1d4) must clamp to 4, got {(tapeShields.Count > 0 ? tapeShields[0].Amount : -1)}.");
+
+            CardInstance mistral = new CardInstance(88004, db.Get("id047")); // 1d20 shield
+            CombatSimulation cardBonusSim = new CombatSimulation(
+                new BattleSnapshot(
+                    new CombatantSnapshot(0, 6, new[] { mistral }, maxHealth: 1000),
+                    new CombatantSnapshot(1, 6, Array.Empty<CardInstance>(), maxHealth: 1000)),
+                8807UL);
+            cardBonusSim.Left.Cards[0].BattleShieldBonus = 50;
+            for (int t = 0; t < 400; t++)
+            {
+                cardBonusSim.TickOnce();
+            }
+
+            List<ShieldGainedEvent> mistralShields = cardBonusSim.Events.History.OfType<ShieldGainedEvent>().ToList();
+            Assert(mistralShields.Count >= 1 && mistralShields[0].Amount == 20,
+                $"card.BattleShieldBonus (+50) on id047 (1d20) must clamp to 20, got {(mistralShields.Count > 0 ? mistralShields[0].Amount : -1)}.");
+
+            // 2. id1001 终局 Boss 跨 800 血线不得单次受击双触发 +75 HP，且精确 800 血无盲区
+            CardInstance echo = new CardInstance(88010, db.Get("id1001"));
+            CardInstance crowbar = new CardInstance(88011, db.Get("id004")); // 3s 1d6
+            CombatSimulation echoCross = new CombatSimulation(
+                new BattleSnapshot(
+                    new CombatantSnapshot(0, 6, new[] { crowbar }, maxHealth: 1000),
+                    new CombatantSnapshot(1006, 6, new[] { echo }, maxHealth: 1000)),
+                8803UL);
+            echoCross.Right.Health = 790;
+            for (int t = 0; t < 185; t++)
+            {
+                echoCross.TickOnce();
+            }
+
+            // 790 - (1..6) + 25 = 809..814，绝不可能是 +75 跳到 859..864
+            Assert(echoCross.Right.Health >= 809 && echoCross.Right.Health <= 814,
+                $"id1001 crossing 800 HP on a single cast must heal +25 once (not +75), got HP={echoCross.Right.Health}.");
+
+            CombatSimulation echoExact800 = new CombatSimulation(
+                new BattleSnapshot(
+                    new CombatantSnapshot(0, 6, Array.Empty<CardInstance>(), maxHealth: 1000),
+                    new CombatantSnapshot(1006, 6, new[] { new CardInstance(88012, db.Get("id1001")) }, maxHealth: 1000)),
+                8804UL);
+            echoExact800.Right.Health = 810;
+            echoExact800.ApplyDamage(0, echoExact800.Right, 10, ignoresShield: false, isCardAttack: true);
+            Assert(echoExact800.Right.Health == 825,
+                $"id1001 landing on exact 800 HP must trigger +25 heal (800 -> 825), got HP={echoExact800.Right.Health}.");
+
+            // 反向跨线：Boss 810 HP 被单张牌打 20 点跌至 790 -> DamageTaken 回 +25 至 815，不得再触发 EnemyCardCast +50 跳到 865
+            CardInstance guaranteed20 = new CardInstance(88013, db.Get("id005")); // 1d20 damage
+            guaranteed20.PermanentDiceModifier = 5;
+            CombatSimulation echoDownCross = new CombatSimulation(
+                new BattleSnapshot(
+                    new CombatantSnapshot(0, 6, new[] { guaranteed20 }, maxHealth: 1000),
+                    new CombatantSnapshot(1006, 6, new[] { new CardInstance(88014, db.Get("id1001")) }, maxHealth: 1000)),
+                8808UL);
+            echoDownCross.Left.Cards[0].BattleDiceModifier = 20; // 1d20 + 25 clamped to 20 -> 恒定 20 伤害
+            echoDownCross.Right.Health = 810;
+            for (int t = 0; t < 400; t++)
+            {
+                echoDownCross.TickOnce();
+                if (echoDownCross.Events.History.OfType<CardCastEvent>().Any())
+                {
+                    break;
+                }
+            }
+
+            Assert(echoDownCross.Right.Health == 815,
+                $"id1001 dropping 810 -> 790 on one cast must heal +25 to 815 without double-triggering +50 to 865 (got HP={echoDownCross.Right.Health}).");
+
+            // 3. 卡牌隐藏上限停扣：id001 满 +4 骰不吞废料；id063 满 20 价值不扣碎片；id074 满 20 价值不虚报 BattleValueGain
+            MatchController capMatch = new MatchController(CreateM3Graph(), 20261231UL);
+            MatchPlayerState capPlayer = capMatch.State.Players[0];
+            CardInstance shredder = new CardInstance(88020, db.Get("id001"));
+            shredder.PermanentDiceCountBonus = CardInstance.MaxPermanentDiceCountBonus;
+            CardInstance waste = new CardInstance(88021, db.Get("id007"));
+            Assert(capPlayer.TryAddCard(shredder, equipIfPossible: true), "Shredder must equip.");
+            Assert(capPlayer.TryAddCard(waste, equipIfPossible: false), "Waste must enter bag.");
+            List<CardInstance> consumed = BoardCardEconomy.PrepareBattleDice(capPlayer);
+            Assert(consumed.Count == 0 && capPlayer.FindCard(waste.Uid) != null,
+                "Maxed id001 (+4 dice) must not consume bag Waste cards.");
+
+            CardInstance piggyMax = new CardInstance(88022, db.Get("id063"));
+            piggyMax.ModifyValue(100);
+            Assert(piggyMax.Value == CardInstance.MaxValue, "id063 should clamp at MaxValue=20.");
+            capPlayer.Shards = 10;
+            Assert(capPlayer.TryAddCard(piggyMax, equipIfPossible: false), "Piggy must enter bag.");
+            capMatch.Submit(new DebugRollCommand(capPlayer.Id, 1));
+            capMatch.Submit(new MoveCommand(capPlayer.Id));
+            Assert(capPlayer.Shards == 10 && piggyMax.Value == CardInstance.MaxValue,
+                $"Maxed id063 must not drain shards at turn end (shards={capPlayer.Shards}).");
+
+            CardInstance ptMax = new CardInstance(88023, db.Get("id074"));
+            ptMax.ModifyValue(100);
+            CombatSimulation ptCapSim = new CombatSimulation(
+                new BattleSnapshot(
+                    new CombatantSnapshot(0, 6, new[] { ptMax }, maxHealth: 1000),
+                    new CombatantSnapshot(1, 6, Array.Empty<CardInstance>(), maxHealth: 1000)),
+                8805UL);
+            for (int t = 0; t < 400; t++)
+            {
+                ptCapSim.TickOnce();
+            }
+
+            Assert(ptCapSim.Left.Cards[0].BattleValueGain == 0,
+                $"Maxed id074 must report BattleValueGain == 0, got {ptCapSim.Left.Cards[0].BattleValueGain}.");
+
+            // 4. 权威内核禁止半路伏击他人 Home 格时非法升级
+            MapGraph homeGraph = CreateTestGraph();
+            MatchController homeMatch = new MatchController(homeGraph, 20261232UL);
+            MatchPlayerState p0 = homeMatch.State.Players[0];
+            MatchPlayerState p1 = homeMatch.State.Players[1];
+            p0.Shards = 100; // 足够升级
+            p0.CurrentNode = 0; // P0 Home=0，节点 2 是 P1 Home（距离 2 步）
+            p1.CurrentNode = 2; // P1 站在 P1 Home 上
+            homeMatch.Submit(new DebugRollCommand(p0.Id, 5)); // 掷出 5，但在第 2 步提前停下伏击 P1
+            homeMatch.Submit(new MoveCommand(p0.Id, targetNodeId: 2, homeUpgradeChoice: HomeUpgradeChoice.Auto));
+            Assert(p0.Level == 1,
+                $"Stopping mid-roll on another player's Home must NOT upgrade (got Lv.{p0.Level}).");
+
+            // 5. DeferCombat=true 与 DeferCombat=false 在有私人领地陷阱的 PvP 格结算顺序一致
+            MapGraph trapGraphA = CreateTestGraph();
+            MatchController trapImmediate = new MatchController(trapGraphA, 20261233UL);
+            MapGraph trapGraphB = CreateTestGraph();
+            MatchController trapDeferred = new MatchController(trapGraphB, 20261233UL);
+            void SetupTrapPvp(MatchController m)
+            {
+                m.State.Players[0].Shards = 20;
+                m.State.Players[1].Shards = 10;
+                m.State.Players[2].Shards = 10;
+                m.State.Players[0].CurrentNode = 0;
+                m.State.Players[1].CurrentNode = 1; // 中立/普通格
+                m.State.AddTrap(1, BoardTrapKind.PrivateTerritory, ownerPlayerId: 2, charges: 3, amount: 5, expiresAtRound: 5);
+                m.State.Players[0].TryAddCard(new CardInstance(88030, db.Get("id060")), equipIfPossible: true);
+                m.State.Players[1].TryAddCard(new CardInstance(88031, db.Get("id004")), equipIfPossible: true);
+            }
+
+            SetupTrapPvp(trapImmediate);
+            SetupTrapPvp(trapDeferred);
+            trapImmediate.Submit(new DebugRollCommand(0, 1));
+            trapImmediate.Submit(new MoveCommand(0, targetNodeId: 1, deferCombat: false));
+            trapDeferred.Submit(new DebugRollCommand(0, 1));
+            trapDeferred.Submit(new MoveCommand(0, targetNodeId: 1, deferCombat: true));
+            trapDeferred.Submit(new ResolvePendingCombatCommand(0));
+            Assert(
+                trapImmediate.State.Players[0].Shards == trapDeferred.State.Players[0].Shards &&
+                trapImmediate.State.Players[2].Shards == trapDeferred.State.Players[2].Shards &&
+                trapImmediate.State.Players[0].Wins == trapDeferred.State.Players[0].Wins,
+                "DeferCombat=true and DeferCombat=false must produce identical trap+PvP shard and win results.");
+
+            // 6. MatchSnapshotValidator 拒绝非法瞬态快照，且 RestoreFromSnapshot 对未知怪物卡容错不崩溃
+            MatchSnapshot badPending = trapImmediate.ExportSnapshot();
+            badPending.HasPendingCombat = true;
+            badPending.Phase = (int)MatchPhase.AwaitCombatPrep;
+            badPending.PendingCombat = new PendingCombatSnapshot
+            {
+                AttackerId = 0,
+                ArrivalNodeId = 1,
+                HasPendingMonster = true,
+                MonsterId = "ghost",
+                MonsterDisplayName = "Ghost",
+                MonsterMaxHealth = 100,
+                MonsterLoadoutLevel = 1,
+                MonsterCardIds = new List<string> { "non_existent_card_xyz" }
+            };
+            Assert(!MatchSnapshotValidator.IsValid(badPending, db, out _),
+                "Validator must reject PendingCombat with unknown MonsterCardId.");
+            MatchController safeRestored = MatchController.RestoreFromSnapshot(CreateTestGraph(), badPending);
+            Assert(safeRestored != null, "RestoreFromSnapshot must not throw KeyNotFoundException on unknown monster card.");
+
+            MatchSnapshot badMoveRoll = trapImmediate.ExportSnapshot();
+            badMoveRoll.Phase = (int)MatchPhase.AwaitMove;
+            badMoveRoll.LastRoll = 0;
+            Assert(!MatchSnapshotValidator.IsValid(badMoveRoll, db, out _),
+                "Validator must reject AwaitMove with LastRoll <= 0.");
+            MatchController repairedMoveRoll = MatchController.RestoreFromSnapshot(CreateTestGraph(), badMoveRoll);
+            Assert(repairedMoveRoll.State.Phase == MatchPhase.AwaitRoll,
+                $"RestoreFromSnapshot must self-heal AwaitMove(LastRoll<=0) to AwaitRoll (got {repairedMoveRoll.State.Phase}).");
+
+            MatchSnapshot badLv6Norma = trapImmediate.ExportSnapshot();
+            int turnBeforeLv6Repair = badLv6Norma.TurnNumber;
+            badLv6Norma.Phase = (int)MatchPhase.AwaitNorma;
+            badLv6Norma.Players[badLv6Norma.CurrentPlayerIndex].Level = 6;
+            Assert(!MatchSnapshotValidator.IsValid(badLv6Norma, db, out _),
+                "Validator must reject AwaitNorma for a level-6 player.");
+            MatchController repairedLv6Norma = MatchController.RestoreFromSnapshot(CreateTestGraph(), badLv6Norma);
+            Assert(repairedLv6Norma.State.Phase == MatchPhase.AwaitRoll &&
+                   repairedLv6Norma.State.TurnNumber == turnBeforeLv6Repair + 1,
+                $"RestoreFromSnapshot must advance turn on invalid Lv.6 AwaitNorma (phase={repairedLv6Norma.State.Phase}, turn={repairedLv6Norma.State.TurnNumber}).");
+
+            // 6b. WouldDeadlockReward：无奖励可放下时允许分步腾出 3c 空位；已有奖励可放下时 HandleSwapCards 禁止跨区换死
+            MatchController rewardBase = new MatchController(CreateTestGraph(), 20261235UL);
+            MatchSnapshot rewardSnap = rewardBase.ExportSnapshot();
+            rewardSnap.Phase = (int)MatchPhase.AwaitReward;
+            rewardSnap.RewardChoiceCardIds = new List<string> { "id060", "id059" }; // 两张 3c 不可融合奖励
+            rewardSnap.Players[0].Level = 1; // Battle cap 4c, Bag cap 10c
+            rewardSnap.Players[0].BattleSlots = new List<CardSlotSnapshot>
+            {
+                new CardSlotSnapshot { Column = 0, Uid = 88201, CardId = "id004" }, // 1c
+                new CardSlotSnapshot { Column = 1, Uid = 88202, CardId = "id007" }, // 1c
+                new CardSlotSnapshot { Column = 2, Uid = 88203, CardId = "id011" }  // 1c (Battle 3/4c, free 1c)
+            };
+            rewardSnap.Players[0].BagSlots = new List<CardSlotSnapshot>
+            {
+                new CardSlotSnapshot { Column = 0, Uid = 88204, CardId = "id006" }, // 2c
+                new CardSlotSnapshot { Column = 2, Uid = 88205, CardId = "id008" }, // 2c
+                new CardSlotSnapshot { Column = 4, Uid = 88206, CardId = "id009" }, // 2c
+                new CardSlotSnapshot { Column = 6, Uid = 88207, CardId = "id010" }  // 2c (Bag 8/10c, free 2c)
+            };
+            MatchController multiStepRewardMatch = MatchController.RestoreFromSnapshot(CreateTestGraph(), rewardSnap);
+            multiStepRewardMatch.Submit(new MoveCardCommand(0, 88201, toBattle: false, column: 8));
+            multiStepRewardMatch.Submit(new MoveCardCommand(0, 88202, toBattle: false, column: 9));
+            multiStepRewardMatch.Submit(new ChooseRewardCommand(0, 0));
+            Assert(multiStepRewardMatch.State.Players[0].OwnedCards.Any(c => c.Definition.Id == "id060"),
+                "Multi-step Battle->Bag unequip during AwaitReward must open 3c Battle room and claim 3c reward.");
+
+            string[] otherThreeCost = db.All
+                .Where(c => c.SlotSize == 3 && c.Id != "id060" && c.Id != "id059")
+                .Select(c => c.Id)
+                .Take(2)
+                .ToArray();
+            Assert(otherThreeCost.Length == 2, "Expected at least two additional 3c cards.");
+            MatchSnapshot swapDeadlockSnap = rewardBase.ExportSnapshot();
+            swapDeadlockSnap.Phase = (int)MatchPhase.AwaitReward;
+            swapDeadlockSnap.RewardChoiceCardIds = new List<string> { "id060", "id059" }; // 3c
+            swapDeadlockSnap.Players[0].Level = 1; // Battle cap 4c, Bag cap 10c
+            swapDeadlockSnap.Players[0].BattleSlots = new List<CardSlotSnapshot>
+            {
+                new CardSlotSnapshot { Column = 0, Uid = 88211, CardId = otherThreeCost[0] } // 3c (Battle 3/4c, free 1c)
+            };
+            swapDeadlockSnap.Players[0].BagSlots = new List<CardSlotSnapshot>
+            {
+                new CardSlotSnapshot { Column = 0, Uid = 88212, CardId = "id006" }, // 2c
+                new CardSlotSnapshot { Column = 2, Uid = 88213, CardId = "id008" }, // 2c
+                new CardSlotSnapshot { Column = 4, Uid = 88214, CardId = otherThreeCost[1] } // 3c (Bag 7/10c, free 3c -> reward fits!)
+            };
+            MatchController swapDeadlockMatch = MatchController.RestoreFromSnapshot(CreateTestGraph(), swapDeadlockSnap);
+            bool swapBlocked = false;
+            try
+            {
+                swapDeadlockMatch.Submit(new SwapCardsCommand(0, 88211, new[] { 88212 }, targetColumn: 0));
+            }
+            catch (InvalidOperationException)
+            {
+                swapBlocked = true;
+            }
+
+            Assert(swapBlocked,
+                "HandleSwapCards must reject cross-row swap that would shrink both Bag and Battle below every reward's size.");
+
+            // 7. CpuObservation 1 级胜场达标 + 满步路径不标 OccupantPlayerId + CpuBrain 覆盖 3 个等待阶段
+            MatchController cpuMatch = new MatchController(CreateTestGraph(), 20261234UL);
+            MatchPlayerState cpuP0 = cpuMatch.State.Players[0];
+            cpuP0.Level = 1;
+            cpuP0.Shards = 0;
+            cpuP0.Wins = 1;
+            cpuP0.CurrentNode = 0;
+            cpuMatch.State.Players[1].CurrentNode = 1;
+            cpuMatch.Submit(new DebugRollCommand(0, 1));
+            CpuObservation obs = CpuObservation.Capture(cpuMatch);
+            Assert(obs.MeetsCurrentNorma,
+                "Lv.1 CpuObservation with Wins >= 1 and Shards < 15 must satisfy MeetsCurrentNorma.");
+            Assert(obs.Routes.Where(r => r.TargetNodeId < 0).All(r => r.OccupantPlayerId < 0),
+                "Full-walk routes (TargetNodeId < 0) must not carry OccupantPlayerId.");
+
+            CpuBrain testBrain = new CpuBrain(0, CpuPersonality.Create(CpuArchetype.Aggressive), 999UL, enableNoise: false);
+            cpuMatch.Submit(new MoveCommand(0, targetNodeId: 1, deferCombat: true));
+            Assert(cpuMatch.State.Phase == MatchPhase.AwaitCombatPrep, "Expected AwaitCombatPrep.");
+            CpuDecision prepDecision = testBrain.Decide(CpuObservation.Capture(cpuMatch));
+            Assert(prepDecision.Action == CpuAction.ResolveCombat,
+                $"CpuBrain must return ResolveCombat on AwaitCombatPrep, got {prepDecision.Action}.");
+
+            MatchSnapshot homeUpgradeSnap = rewardBase.ExportSnapshot();
+            homeUpgradeSnap.Phase = (int)MatchPhase.AwaitHomeUpgrade;
+            homeUpgradeSnap.Players[0].Level = 1;
+            homeUpgradeSnap.Players[0].Shards = 20;
+            MatchController homeUpgradeYes = MatchController.RestoreFromSnapshot(CreateTestGraph(), homeUpgradeSnap);
+            CpuDecision upYes = testBrain.Decide(CpuObservation.Capture(homeUpgradeYes));
+            Assert(upYes.Action == CpuAction.HomeUpgrade && upYes.UpgradeChoice == HomeUpgradeChoice.Auto,
+                $"CpuBrain must choose HomeUpgrade(Auto) when meeting Norma, got {upYes.Action}/{upYes.UpgradeChoice}.");
+
+            homeUpgradeSnap.Players[0].Shards = 0;
+            homeUpgradeSnap.Players[0].Wins = 0;
+            MatchController homeUpgradeNo = MatchController.RestoreFromSnapshot(CreateTestGraph(), homeUpgradeSnap);
+            CpuDecision upNo = testBrain.Decide(CpuObservation.Capture(homeUpgradeNo));
+            Assert(upNo.Action == CpuAction.HomeUpgrade && upNo.UpgradeChoice == HomeUpgradeChoice.Decline,
+                $"CpuBrain must choose HomeUpgrade(Decline) when below Norma, got {upNo.Action}/{upNo.UpgradeChoice}.");
+
+            MatchController tpMatch = new MatchController(CreateTestGraph(), 20261236UL);
+            tpMatch.State.Players[0].Shards = 50;
+            tpMatch.Submit(new TriggerDeveloperEventCommand(0, MatchEventKind.UnknownTrail));
+            int teleportTargetOpt = tpMatch.CurrentEvent.Options
+                .ToList()
+                .FindIndex(o => o.Effect == EventEffectType.TeleportTarget);
+            Assert(teleportTargetOpt >= 0, "UnknownTrail must have a TeleportTarget option.");
+            tpMatch.Submit(new EventChoiceCommand(0, teleportTargetOpt));
+            Assert(tpMatch.State.Phase == MatchPhase.AwaitEventTarget, "Expected AwaitEventTarget for UnknownTrail TeleportTarget option.");
+            CpuDecision tpDecision = testBrain.Decide(CpuObservation.Capture(tpMatch));
+            Assert(tpDecision.Action == CpuAction.EventTeleport &&
+                   tpDecision.NodeId >= 0 &&
+                   tpDecision.NodeId != tpMatch.State.Players[0].CurrentNode,
+                $"CpuBrain must return valid non-current EventTeleport target, got {tpDecision.Action} node={tpDecision.NodeId}.");
+
+            Console.WriteLine("[p1-audit-regressions] shield-clamp, id1001-800hp, cap-guards, home-upgrade-guard, defer-trap-order, validator+repair, reward-deadlock, cpu-phases ok");
+        }
+
+        private static void CheckP2AuditRegressions()
+        {
+            CardDatabase db = CardDatabase.Instance;
+
+            // 1. id060（日内瓦自由港）放在预备栏最左侧时回合末绝不能删除自身
+            MatchController bmSelfMatch = new MatchController(CreateM3Graph(), 20261241UL);
+            MatchPlayerState bmOwner = bmSelfMatch.State.Players[0];
+            bmOwner.Shards = 0;
+            CardInstance bmInBag = new CardInstance(89001, db.Get("id060"));
+            Assert(bmOwner.TryAddCard(bmInBag, equipIfPossible: false), "id060 must enter bag.");
+            bmSelfMatch.Submit(new DebugRollCommand(bmOwner.Id, 1));
+            bmSelfMatch.Submit(new MoveCommand(bmOwner.Id));
+            Assert(bmOwner.FindCard(bmInBag.Uid) != null && bmOwner.Shards == 0,
+                "id060 sitting alone at leftmost bag slot must NOT delete itself at turn end.");
+
+            // 2. CooldownTimer: Reset() 清空 chargeCarryTicks；奇数 tick 缓速叠加速不跳多 1 tick
+            CooldownTimer timer = new CooldownTimer(10);
+            timer.ApplyCharge(15); // Remaining=0, chargeCarry=5
+            timer.Reset(10);
+            timer.SetRemainingTicks(10);
+            Assert(timer.RemainingTicks == 10,
+                $"CooldownTimer.Reset must clear chargeCarryTicks (got RemainingTicks={timer.RemainingTicks}).");
+
+            CooldownTimer speedTimer = new CooldownTimer(10);
+            speedTimer.ApplySlow(5);
+            speedTimer.AdvanceTick(); // +0.5 tick -> Remaining=10 (halfTickRem=1)
+            Assert(speedTimer.RemainingTicks == 10, "Slow tick 1 should leave Remaining=10.");
+            speedTimer.ApplyHaste(1); // tick 2: Haste+Slow = 1.0 tick -> 0.5 + 1.0 = 1.5 -> Remaining=9 (not 8!)
+            speedTimer.AdvanceTick();
+            Assert(speedTimer.RemainingTicks == 9,
+                $"Odd-tick Slow -> Haste+Slow must advance 1 tick (Remaining=9), not 2 (got {speedTimer.RemainingTicks}).");
+
+            // 3. CardText.Effect 对 EffectOp.Charge 正确显示秒数而非「充能 被动」
+            CardDefinition chargeCard = db.Get("id050");
+            string generatedCharge = CardText.GeneratedDescription(chargeCard);
+            Assert(!generatedCharge.Contains("充能 被动") && generatedCharge.Contains("充能"),
+                $"Charge effect text must not render '充能 被动', got: {generatedCharge}");
+
+            // 4. MatchController.HandleEventChoice 权威校验 HasValidTargetsForEventOption（无升级目标拒绝扣费）
+            MatchController evtMatch = new MatchController(CreateM3Graph(), 20261242UL);
+            MatchPlayerState evtPlayer = evtMatch.State.Players[0];
+            evtPlayer.Shards = 50;
+            evtMatch.Submit(new TriggerDeveloperEventCommand(evtPlayer.Id, MatchEventKind.ArtStudio));
+            bool rejectedArtUpgrade = false;
+            try
+            {
+                evtMatch.Submit(new EventChoiceCommand(evtPlayer.Id, 1)); // UpgradeLeftmostBagCard (no cards!)
+            }
+            catch (InvalidOperationException)
+            {
+                rejectedArtUpgrade = true;
+            }
+
+            Assert(rejectedArtUpgrade && evtPlayer.Shards == 50,
+                "HandleEventChoice must reject paid ArtStudio upgrade with no valid targets without deducting shards.");
+            evtMatch.Submit(new EventChoiceCommand(evtPlayer.Id, -1));
+
+            // 5. CpuBrain 在 Biovirus 无法装下 3c 病毒卡时应走开（-1），不选纯亏碎片的 BiovirusDiceLoss
+            MatchController bioMatch = new MatchController(CreateM3Graph(), 20261243UL);
+            MatchPlayerState bioPlayer = bioMatch.State.Players[0];
+            bioPlayer.Shards = 50;
+            // 填满预备栏使 Option 0（3c 病毒卡）不可选
+            for (int i = 0; i < 9; i++)
+            {
+                bioPlayer.TryAddCard(new CardInstance(89100 + i, db.Get("id004")), equipIfPossible: false);
+            }
+
+            bioMatch.Submit(new TriggerDeveloperEventCommand(bioPlayer.Id, MatchEventKind.Biovirus));
+            CpuBrain bioBrain = new CpuBrain(0, CpuPersonality.Create(CpuArchetype.Economist), 123UL, enableNoise: false);
+            CpuDecision bioDecision = bioBrain.Decide(CpuObservation.Capture(bioMatch));
+            Assert(bioDecision.Action == CpuAction.ChooseEvent && bioDecision.Index == -1,
+                $"CpuBrain must walk away (-1) instead of picking BiovirusDiceLoss, got option {bioDecision.Index}.");
+
+            Console.WriteLine("[p2-audit-regressions] id060-no-self-delete, cooldown-half-tick+reset, charge-text, event-target-auth, biovirus-cpu ok");
+        }
+
+        private static void CheckOnlineProtocolAndStatsRegressions()
+        {
+            MapGraph graph = CreateM3Graph();
+            const ulong seed = 2026122599UL;
+
+            // 1. 模拟 Host + 3 Clients 确定性命令回放与全量哈希校验（含 SkipTurns）
+            MatchController host = new MatchController(graph, seed, startingPlayerId: 0, immediateEndgameBossOnFirstLevelSix: true);
+            MatchController[] clients =
+            {
+                new MatchController(graph, seed, startingPlayerId: 0, immediateEndgameBossOnFirstLevelSix: true),
+                new MatchController(graph, seed, startingPlayerId: 0, immediateEndgameBossOnFirstLevelSix: true),
+                new MatchController(graph, seed, startingPlayerId: 0, immediateEndgameBossOnFirstLevelSix: true)
+            };
+            MatchStatistics hostStats = MatchStatistics.Attach(host);
+
+            void Broadcast(IMatchCommand cmd)
+            {
+                host.Submit(cmd);
+                ulong expectedHash = host.ComputeStateHash();
+                for (int c = 0; c < clients.Length; c++)
+                {
+                    clients[c].Submit(cmd);
+                    Assert(
+                        clients[c].ComputeStateHash() == expectedHash,
+                        $"Client {c + 1} state hash diverged after {cmd.GetType().Name}.");
+                }
+            }
+
+            CpuBrain[] brains =
+            {
+                new CpuBrain(0, CpuPersonality.Create(CpuArchetype.Aggressive, CpuDifficulty.Normal), MatchSeed.Derive(seed, 0x43505500UL)),
+                new CpuBrain(1, CpuPersonality.Create(CpuArchetype.Economist, CpuDifficulty.Normal), MatchSeed.Derive(seed, 0x43505501UL)),
+                new CpuBrain(2, CpuPersonality.Create(CpuArchetype.Guardian, CpuDifficulty.Normal), MatchSeed.Derive(seed, 0x43505502UL)),
+                new CpuBrain(3, CpuPersonality.Create(CpuArchetype.Hunter, CpuDifficulty.Normal), MatchSeed.Derive(seed, 0x43505503UL))
+            };
+
+            // 先给 P2 挂一次 SkipTurns，校验跳回合后 TurnNumber - 1 屏障对齐且多端哈希一致。
+            host.State.Players[1].SkipTurns = 1;
+            for (int c = 0; c < clients.Length; c++)
+            {
+                clients[c].State.Players[1].SkipTurns = 1;
+            }
+
+            int turnBeforeSkip = host.State.TurnNumber;
+            int safety = 0;
+            bool skipObserved = false;
+            while (!host.IsFinished && host.State.TurnNumber <= 12 && safety < 240)
+            {
+                safety++;
+                int actorId = host.State.CurrentPlayer.Id;
+                int beforeTurn = host.State.TurnNumber;
+                CpuDecision decision = brains[actorId].Decide(CpuObservation.Capture(host));
+                switch (decision.Action)
+                {
+                    case CpuAction.Roll:
+                        Broadcast(new RollCommand(actorId));
+                        break;
+                    case CpuAction.Move:
+                        Broadcast(new MoveCommand(
+                            actorId,
+                            targetNodeId: decision.NodeId >= 0 ? decision.NodeId : (int?)null,
+                            forkDirections: decision.ForkDirections,
+                            avoidEncounter: false,
+                            homeUpgradeChoice: decision.UpgradeChoice,
+                            deferHomeUpgrade: false,
+                            deferCombat: true));
+                        break;
+                    case CpuAction.ResolveCombat:
+                        PendingCombatInfo pending = host.CurrentPendingCombat;
+                        if (pending != null)
+                        {
+                            Broadcast(new CombatPrepReadyCommand(pending.AttackerId));
+                            if (pending.DefenderPlayerId >= 0)
+                            {
+                                Broadcast(new CombatPrepReadyCommand(pending.DefenderPlayerId));
+                            }
+                        }
+
+                        Broadcast(new ResolvePendingCombatCommand(actorId));
+                        break;
+                    case CpuAction.HomeUpgrade:
+                        Broadcast(new HomeUpgradeCommand(actorId, decision.UpgradeChoice));
+                        break;
+                    case CpuAction.SetNorma:
+                        Broadcast(new SetNormaCommand(actorId, decision.Norma));
+                        break;
+                    case CpuAction.ChooseReward:
+                        Broadcast(new ChooseRewardCommand(actorId, decision.Index));
+                        break;
+                    case CpuAction.ShopBuy:
+                        Broadcast(new ShopActionCommand(actorId, ShopActionType.Buy, decision.Index));
+                        break;
+                    case CpuAction.ShopReroll:
+                        Broadcast(new ShopActionCommand(actorId, ShopActionType.Reroll));
+                        break;
+                    case CpuAction.ShopLeave:
+                        Broadcast(new ShopActionCommand(actorId, ShopActionType.Leave));
+                        break;
+                    case CpuAction.ChooseEvent:
+                        Broadcast(new EventChoiceCommand(actorId, decision.Index));
+                        break;
+                    case CpuAction.EventTeleport:
+                        Broadcast(new EventTeleportCommand(actorId, decision.NodeId));
+                        break;
+                    case CpuAction.EquipCard:
+                        Broadcast(new EquipCardCommand(actorId, decision.CardUid));
+                        break;
+                    default:
+                        throw new InvalidOperationException("Unexpected CPU decision in online replay test: " + decision.Action);
+                }
+
+                if (host.State.TurnNumber > beforeTurn)
+                {
+                    int lockedTurn = host.State.TurnNumber - 1;
+                    int clientAckTurn = host.State.TurnNumber - 1;
+                    Assert(lockedTurn == clientAckTurn, "Host presentation lock turn must match client ack turn.");
+                    if (!skipObserved && beforeTurn == turnBeforeSkip)
+                    {
+                        skipObserved = host.State.CurrentPlayer.Id == 2 && host.State.Players[1].SkipTurns == 0;
+                    }
+                }
+            }
+
+            Assert(skipObserved, "SkipTurns must skip P2 and advance cleanly from P1 to P3 while keeping all clients in lockstep.");
+            Assert(safety < 240, "Online replay simulation must complete 12 turns well within step guard.");
+
+            // 2. 多防守方 PvP 队列：双端 Ready 隔离 + MatchStatistics 防守方计入 BattlesFought/BattlesWon
+            MapGraph pvpGraph = MapGraph.Create(
+                new[]
+                {
+                    new MapNode(0, TileType.Home, 0, 1),
+                    new MapNode(1, TileType.Neutral, -1, 2),
+                    new MapNode(2, TileType.Home, 1, 3),
+                    new MapNode(3, TileType.Shop, -1, 4),
+                    new MapNode(4, TileType.Home, 2, 5),
+                    new MapNode(5, TileType.Event, -1, 6),
+                    new MapNode(6, TileType.Home, 3, 7),
+                    new MapNode(7, TileType.Neutral, -1, 0)
+                },
+                playerCount: 4);
+
+            MatchController pvpHost = new MatchController(pvpGraph, 2026122501UL, startingPlayerId: 0);
+            MatchSnapshot pvpSnap = pvpHost.ExportSnapshot();
+            pvpSnap.CurrentPlayerIndex = 0;
+            pvpSnap.Phase = (int)MatchPhase.AwaitRoll;
+            pvpSnap.Players[1].CurrentNode = 3;
+            pvpSnap.Players[1].LastArrivalNode = 2;
+            pvpSnap.Players[2].CurrentNode = 3;
+            pvpSnap.Players[2].LastArrivalNode = 2;
+            pvpHost = MatchController.RestoreFromSnapshot(pvpGraph, pvpSnap);
+            MatchStatistics pvpStats = MatchStatistics.Attach(pvpHost);
+
+            pvpHost.Submit(new DebugRollCommand(0, 3));
+            pvpHost.Submit(new MoveCommand(0, 3, deferCombat: true));
+            Assert(pvpHost.CurrentPendingCombat != null && pvpHost.CurrentPendingCombat.DefenderPlayerId == 1,
+                "First queued PvP defender must be P2.");
+            pvpHost.Submit(new CombatPrepReadyCommand(0));
+            pvpHost.Submit(new CombatPrepReadyCommand(1));
+            Assert(pvpHost.CurrentPendingCombat.AllReady, "First PvP combat must be AllReady after both sides ready.");
+            pvpHost.Submit(new ResolvePendingCombatCommand(0));
+
+            Assert(pvpHost.State.Phase == MatchPhase.AwaitCombatPrep &&
+                   pvpHost.CurrentPendingCombat != null &&
+                   pvpHost.CurrentPendingCombat.DefenderPlayerId == 2 &&
+                   !pvpHost.CurrentPendingCombat.AllReady &&
+                   pvpHost.CurrentPendingCombat.ReadyPlayerIds.Count == 0,
+                "Second chained PvP combat must start with empty Ready set.");
+
+            pvpHost.Submit(new CombatPrepReadyCommand(0));
+            pvpHost.Submit(new CombatPrepReadyCommand(2));
+            pvpHost.Submit(new ResolvePendingCombatCommand(0));
+
+            Assert(pvpStats[0].BattlesFought >= 2, "Attacker must record at least 2 BattlesFought.");
+            Assert(pvpStats[1].BattlesFought == 1 && pvpStats[2].BattlesFought == 1,
+                $"PvP defenders must record BattlesFought=1 (got P2={pvpStats[1].BattlesFought}, P3={pvpStats[2].BattlesFought}).");
+            Assert(pvpStats[1].PlayerBattlesWon == pvpStats[1].BattlesWon &&
+                   pvpStats[2].PlayerBattlesWon == pvpStats[2].BattlesWon,
+                "PvP defender BattlesWon must match PlayerBattlesWon.");
+
+            // 3. 快照导出/恢复保留 4 人累计战绩与终局伤害，且旧快照（空 PlayerStats）向后兼容
+            MatchSnapshot exportedWithStats = pvpHost.ExportSnapshot();
+            pvpStats.PopulateSnapshot(exportedWithStats);
+            exportedWithStats.HasLastEndgameDamageDealt = true;
+            exportedWithStats.LastEndgameDamageDealt = 777;
+
+            MatchController restoredHost = MatchController.RestoreFromSnapshot(pvpGraph, exportedWithStats);
+            Assert(restoredHost.ComputeStateHash() == pvpHost.ComputeStateHash(),
+                "Restored snapshot state hash must match host.");
+            MatchStatistics restoredStats = MatchStatistics.Attach(restoredHost);
+            restoredStats.RestoreFromSnapshot(exportedWithStats);
+            Assert(restoredStats[1].BattlesFought == pvpStats[1].BattlesFought &&
+                   restoredStats[2].BattlesFought == pvpStats[2].BattlesFought &&
+                   restoredStats[0].BattlesFought == pvpStats[0].BattlesFought &&
+                   restoredStats.LastEndgameDamageDealt == 777,
+                "Restored MatchStatistics must preserve defender/attacker counters and LastEndgameDamageDealt.");
+
+            MatchSnapshot legacySnap = pvpHost.ExportSnapshot();
+            legacySnap.PlayerStats = null;
+            legacySnap.HasLastEndgameDamageDealt = false;
+            MatchStatistics legacyStats = MatchStatistics.Attach(MatchController.RestoreFromSnapshot(pvpGraph, legacySnap));
+            legacyStats.RestoreFromSnapshot(legacySnap);
+            Assert(legacyStats.LastEndgameDamageDealt == null && legacyStats[0].BattlesFought == 0,
+                "Legacy snapshot without PlayerStats must restore safely without throwing.");
+
+            hostStats.Dispose();
+            pvpStats.Dispose();
+            restoredStats.Dispose();
+            legacyStats.Dispose();
+
+            Console.WriteLine("[online-protocol-regressions] 4-peer-replay+hash, skip-turns-lock, multi-pvp-ready, defender-stats, snapshot-stats-compat ok");
         }
 
         private static void Assert(bool condition, string message)

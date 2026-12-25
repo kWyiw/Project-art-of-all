@@ -273,6 +273,18 @@ namespace ProjectArtOfAll.Core.Match
                     controller.Submit(new EventChoiceCommand(playerId, decision.Index));
                     break;
 
+                case CpuAction.ResolveCombat:
+                    controller.Submit(new ResolvePendingCombatCommand(playerId));
+                    break;
+
+                case CpuAction.HomeUpgrade:
+                    controller.Submit(new HomeUpgradeCommand(playerId, decision.UpgradeChoice));
+                    break;
+
+                case CpuAction.EventTeleport:
+                    controller.Submit(new EventTeleportCommand(playerId, decision.NodeId));
+                    break;
+
                 default:
                     throw new InvalidOperationException("Unsupported CPU action " + decision.Action + ".");
             }

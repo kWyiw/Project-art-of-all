@@ -55,6 +55,7 @@ namespace ProjectArtOfAll.Board
         private static readonly Color MutedSlate = new Color(0.42f, 0.46f, 0.52f, 1f);
         private static readonly Color SoftPanelGray = new Color(0.94f, 0.95f, 0.97f, 1f);
         private static readonly Color TrackGray = new Color(0.86f, 0.88f, 0.91f, 1f);
+        private static readonly Color ReadyBadgeBg = new Color(0.99f, 0.93f, 0.93f, 1f);
 
         private static readonly Dictionary<string, Sprite> CachedIllustrationSprites =
             new Dictionary<string, Sprite>();
@@ -92,6 +93,7 @@ namespace ProjectArtOfAll.Board
         private RectTransform countdownProgressFill;
         private Text countdownHintText;
         private Button countdownSkipButton;
+        private Text countdownSkipLabel;
 
         // Combat active compact strip
         private GameObject combatStripObj;
@@ -117,6 +119,10 @@ namespace ProjectArtOfAll.Board
         private bool pendingRightIsBoss;
         private bool pendingRightIsUnknown;
         private bool pendingAllowSkip = true;
+        private bool waitForOpponentOnSkip;
+        private bool holdOpenAtZero;
+        private bool localReadyWaiting;
+        private bool countdownCompletedInvoked;
         private Action onCountdownSkipped;
 
         private Action onPromptAccepted;
@@ -127,6 +133,7 @@ namespace ProjectArtOfAll.Board
         public bool IsOpen => state != IntroState.Hidden && gameObject.activeSelf;
         public bool IsCardAdjustmentLocked =>
             state == IntroState.CombatActive ||
+            (state == IntroState.Countdown && localReadyWaiting) ||
             (!pendingRightIsUnknown &&
              state == IntroState.Countdown &&
              countdownRemaining <= CardAdjustmentLockSeconds);
@@ -298,7 +305,9 @@ namespace ProjectArtOfAll.Board
             Action onCompleted,
             bool isUnknownEnemy = false,
             bool allowSkip = true,
-            Action onSkipped = null)
+            Action onSkipped = null,
+            bool waitForOpponentOnSkip = false,
+            bool holdOpenAtZero = false)
         {
             pendingLeftPlayerId = leftPlayerId;
             pendingRightPlayerId = rightPlayerId;
@@ -308,6 +317,10 @@ namespace ProjectArtOfAll.Board
             pendingRightIsBoss = isBoss;
             pendingRightIsUnknown = isUnknownEnemy;
             pendingAllowSkip = allowSkip;
+            this.waitForOpponentOnSkip = waitForOpponentOnSkip;
+            this.holdOpenAtZero = holdOpenAtZero;
+            localReadyWaiting = false;
+            countdownCompletedInvoked = false;
             onCountdownSkipped = onSkipped;
 
             onPromptAccepted = null;
@@ -337,6 +350,11 @@ namespace ProjectArtOfAll.Board
             onCountdownSkipped = null;
             onCombatSpeedToggle = null;
             onCombatSkip = null;
+            waitForOpponentOnSkip = false;
+            holdOpenAtZero = false;
+            localReadyWaiting = false;
+            countdownCompletedInvoked = false;
+            ApplyCountdownSkipButtonVisual(readyWaiting: false);
             if (combatStripObj != null)
             {
                 combatStripObj.SetActive(false);
@@ -456,6 +474,10 @@ namespace ProjectArtOfAll.Board
             countdownRemaining = CountdownDuration;
             endHoldElapsed = 0f;
             countdownReachedZero = false;
+            localReadyWaiting = false;
+            countdownCompletedInvoked = false;
+            countdownVisualInitialized = false;
+            ApplyCountdownSkipButtonVisual(readyWaiting: false);
 
             if (centerWindow != null)
             {
@@ -508,7 +530,7 @@ namespace ProjectArtOfAll.Board
             if (countdownSkipButton != null)
             {
                 countdownSkipButton.gameObject.SetActive(pendingAllowSkip);
-                countdownSkipButton.interactable = pendingAllowSkip;
+                ApplyCountdownSkipButtonVisual(readyWaiting: false);
             }
 
             ApplyCountdownVisual(CountdownDuration);
@@ -654,6 +676,29 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
+            if (holdOpenAtZero)
+            {
+                if (!countdownCompletedInvoked)
+                {
+                    countdownCompletedInvoked = true;
+                    localReadyWaiting = true;
+                    ApplyCountdownSkipButtonVisual(readyWaiting: true);
+
+                    if (countdownHintText != null)
+                    {
+                        countdownHintText.text = "已就绪 · 等待对手…";
+                        countdownHintText.color = CombatCrimson;
+                    }
+
+                    Action completion = onCountdownCompleted ?? onPromptAccepted;
+                    onCountdownCompleted = null;
+                    onPromptAccepted = null;
+                    completion?.Invoke();
+                }
+
+                return;
+            }
+
             CompleteCountdown();
         }
 
@@ -673,6 +718,7 @@ namespace ProjectArtOfAll.Board
             onCountdownCompleted = null;
             onPromptAccepted = null;
             onCountdownSkipped = null;
+            countdownCompletedInvoked = true;
             state = IntroState.CombatActive;
             if (centerWindow != null)
             {
@@ -684,7 +730,7 @@ namespace ProjectArtOfAll.Board
 
         private void HandleCountdownSkipClicked()
         {
-            if (state != IntroState.Countdown)
+            if (state != IntroState.Countdown || localReadyWaiting)
             {
                 return;
             }
@@ -692,6 +738,21 @@ namespace ProjectArtOfAll.Board
             Action skipped = onCountdownSkipped;
             onCountdownSkipped = null;
             skipped?.Invoke();
+
+            if (waitForOpponentOnSkip)
+            {
+                localReadyWaiting = true;
+                ApplyCountdownSkipButtonVisual(readyWaiting: true);
+
+                if (countdownHintText != null)
+                {
+                    countdownHintText.text = "已就绪 · 等待对手…";
+                    countdownHintText.color = CombatCrimson;
+                }
+
+                return;
+            }
+
             countdownRemaining = 0f;
             countdownReachedZero = true;
             CompleteCountdown();
@@ -735,10 +796,12 @@ namespace ProjectArtOfAll.Board
 
                 if (countdownHintText != null)
                 {
-                    countdownHintText.text = pendingAllowSkip
-                        ? "无限准备时间 · 点击 Skip 开始战斗"
-                        : "正在观战 · 等待挑战者开启最终 Boss 战";
-                    countdownHintText.color = MutedSlate;
+                    countdownHintText.text = localReadyWaiting
+                        ? "已就绪 · 等待对手…"
+                        : (pendingAllowSkip
+                            ? "无限准备时间 · 点击 Skip 开始战斗"
+                            : "正在观战 · 等待挑战者开启最终 Boss 战");
+                    countdownHintText.color = localReadyWaiting ? CombatCrimson : MutedSlate;
                 }
 
                 return;
@@ -805,7 +868,7 @@ namespace ProjectArtOfAll.Board
                 }
             }
 
-            if (countdownHintText != null && lockedChanged)
+            if (countdownHintText != null && lockedChanged && !localReadyWaiting)
             {
                 countdownHintText.text = locked
                     ? "最后 2 秒无法调整珍宝 · 战斗即将开始"
@@ -1166,7 +1229,7 @@ namespace ProjectArtOfAll.Board
             vsRect.anchorMax = new Vector2(1f, 1f);
             vsRect.pivot = new Vector2(0.5f, 1f);
             vsRect.anchoredPosition = new Vector2(0f, -14f);
-            vsRect.sizeDelta = new Vector2(-160f, 30f);
+            vsRect.sizeDelta = new Vector2(-196f, 30f);
 
             countdownSkipButton = CreateStripButton(
                 rect,
@@ -1174,15 +1237,22 @@ namespace ProjectArtOfAll.Board
                 "Skip",
                 font,
                 new Vector2(10f, -2f),
-                new Vector2(68f, 28f),
+                new Vector2(88f, 30f),
                 SoftPanelGray,
                 InkBlack,
-                out Text countdownSkipLabel);
+                out countdownSkipLabel);
             RectTransform skipRect = countdownSkipButton.GetComponent<RectTransform>();
             skipRect.anchorMin = new Vector2(1f, 1f);
             skipRect.anchorMax = new Vector2(1f, 1f);
             skipRect.pivot = new Vector2(1f, 1f);
             skipRect.anchoredPosition = new Vector2(10f, -2f);
+            ColorBlock skipColors = countdownSkipButton.colors;
+            skipColors.normalColor = Color.white;
+            skipColors.highlightedColor = new Color(0.92f, 0.94f, 0.97f, 1f);
+            skipColors.pressedColor = new Color(0.86f, 0.89f, 0.94f, 1f);
+            skipColors.selectedColor = Color.white;
+            skipColors.disabledColor = Color.white;
+            countdownSkipButton.colors = skipColors;
             Outline skipOutline = countdownSkipButton.GetComponent<Outline>();
             if (skipOutline != null)
             {
@@ -1191,6 +1261,7 @@ namespace ProjectArtOfAll.Board
             if (countdownSkipLabel != null)
             {
                 countdownSkipLabel.fontSize = 14;
+                countdownSkipLabel.horizontalOverflow = HorizontalWrapMode.Overflow;
             }
             countdownSkipButton.onClick.AddListener(HandleCountdownSkipClicked);
 
@@ -1259,6 +1330,31 @@ namespace ProjectArtOfAll.Board
             hintRect.sizeDelta = new Vector2(0f, 24f);
 
             countdownGroup.SetActive(false);
+        }
+
+        private void ApplyCountdownSkipButtonVisual(bool readyWaiting)
+        {
+            if (countdownSkipButton != null)
+            {
+                countdownSkipButton.interactable = pendingAllowSkip && !readyWaiting;
+                Image bg = countdownSkipButton.GetComponent<Image>();
+                if (bg != null)
+                {
+                    bg.color = readyWaiting ? ReadyBadgeBg : SoftPanelGray;
+                }
+
+                Outline skipOutline = countdownSkipButton.GetComponent<Outline>();
+                if (skipOutline != null)
+                {
+                    skipOutline.effectColor = readyWaiting ? CombatCrimson : InkBlack;
+                }
+            }
+
+            if (countdownSkipLabel != null)
+            {
+                countdownSkipLabel.text = readyWaiting ? "已就绪" : "Skip";
+                countdownSkipLabel.color = readyWaiting ? CombatCrimson : InkBlack;
+            }
         }
 
         private static RectTransform CreatePortraitContainer(

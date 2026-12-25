@@ -369,7 +369,7 @@ namespace ProjectArtOfAll.Core.Match
                 string.Equals(card.Definition.BaseId, baseId, StringComparison.Ordinal));
         }
 
-        public static CardInstance LeftmostBagCard(MatchPlayerState player)
+        public static CardInstance LeftmostBagCard(MatchPlayerState player, int excludeUid = -1)
         {
             if (player == null)
             {
@@ -378,7 +378,7 @@ namespace ProjectArtOfAll.Core.Match
 
             foreach (CardSlot slot in player.BagSlots)
             {
-                if (slot.Card != null)
+                if (slot.Card != null && slot.Card.Uid != excludeUid)
                 {
                     return slot.Card;
                 }
@@ -489,6 +489,11 @@ namespace ProjectArtOfAll.Core.Match
                         shredder.Definition.BaseId,
                         ShredderId,
                         StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                if (shredder.PermanentDiceCountBonus >= CardInstance.MaxPermanentDiceCountBonus)
                 {
                     continue;
                 }

@@ -137,6 +137,11 @@ namespace ProjectArtOfAll.Board
 
             System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
             BoardGameplayController gameplay = ResolveGameplayController();
+            if (gameplay != null && gameplay.IsAwaitingEventTarget)
+            {
+                return;
+            }
+
             int localPlayerId = gameplay != null && gameplay.HumanPlayer != null
                 ? gameplay.HumanPlayer.Id
                 : -1;

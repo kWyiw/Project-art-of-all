@@ -141,7 +141,7 @@ namespace ProjectArtOfAll.Board
             if (locked)
             {
                 CardHoverLift.ReleaseAll();
-                if (dragging != null)
+                if (dragging != null || dragDetachedWidget)
                 {
                     CancelActiveDrag();
                 }
@@ -183,7 +183,7 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
-            if (Input.GetMouseButton(0) || Input.touchCount > 0)
+            if (Input.GetMouseButton(0) || Input.GetMouseButtonUp(0) || Input.touchCount > 0)
             {
                 return;
             }
@@ -1270,6 +1270,7 @@ namespace ProjectArtOfAll.Board
                 }
 
                 gameplay.SubmitSellCard(card.Uid);
+                SnapDetachedDragWidgetIfPending();
                 return;
             }
 
@@ -1291,14 +1292,26 @@ namespace ProjectArtOfAll.Board
                     }
 
                     gameplay.SubmitCardSwap(swapPrimaryCardUid, targetUids, swapTargetColumn);
+                    SnapDetachedDragWidgetIfPending();
                     return;
                 }
 
                 gameplay.SubmitCardMove(card.Uid, drop.InBattle, drop.Column);
+                SnapDetachedDragWidgetIfPending();
                 return;
             }
 
             gameplay.RefreshCardBand();
+        }
+
+        private void SnapDetachedDragWidgetIfPending()
+        {
+            // 联机模式下 Submit* 仅发包等待房主确认而不会立即重绘；
+            // 必须立刻把脱壳到 BoardHUD 的卡牌归位，防止 RTT 期间浮空挡交互或在进入战斗时滞留于战斗画面上。
+            if (dragDetachedWidget && !isCombatMode && lastPlayer != null)
+            {
+                Refresh(lastPlayer);
+            }
         }
 
         private DropResolution ResolveDrop(
@@ -2081,11 +2094,26 @@ namespace ProjectArtOfAll.Board
         {
             HideTooltip();
             CardHoverLift.ReleaseAll();
-            if (dragging != null)
+            bool hasDetachedBagWidget = false;
+            if (bagRow != null)
+            {
+                for (int index = 0; index < bagWidgets.Count; index++)
+                {
+                    GameObject widget = bagWidgets[index];
+                    if (widget != null && widget.transform.parent != bagRow)
+                    {
+                        hasDetachedBagWidget = true;
+                        break;
+                    }
+                }
+            }
+
+            if (dragging != null || dragDetachedWidget || hasDetachedBagWidget)
             {
                 bool draggedWasBagCard =
-                    draggingHandler != null &&
-                    bagWidgets.Contains(draggingHandler.gameObject);
+                    hasDetachedBagWidget ||
+                    (draggingHandler != null &&
+                     bagWidgets.Contains(draggingHandler.gameObject));
                 if (draggingHandler != null)
                 {
                     draggingHandler.ResetAfterCancelledDrag();
@@ -2095,9 +2123,11 @@ namespace ProjectArtOfAll.Board
                 UpdateSellZoneVisual(sellImageLeft, sellLabelLeft, false, true);
                 dragging = null;
                 draggingHandler = null;
+                dragDetachedWidget = false;
                 HideSlotDropHighlight();
 
-                // BeginDrag 会把卡牌提到顶层画布；若切进战斗时正拖着预备栏卡牌，必须重建预备栏防止脱壳卡牌悬浮遮挡战斗画面。
+                // BeginDrag 会把卡牌提到顶层画布；若切进战斗时正拖着预备栏卡牌（或联机脱壳未归位），
+                // 必须重建预备栏防止脱壳卡牌悬浮遮挡战斗画面。
                 if (draggedWasBagCard)
                 {
                     ClearWidgets(bagWidgets);
@@ -2496,7 +2526,6 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
-            owner.TickDragSafety();
             owner.TickDrawerAnimation();
             owner.TickCombatTransition();
             if (Screen.width == lastWidth && Screen.height == lastHeight)
@@ -2507,6 +2536,12 @@ namespace ProjectArtOfAll.Board
             lastWidth = Screen.width;
             lastHeight = Screen.height;
             owner.ApplyScreenLayout();
+        }
+
+        private void LateUpdate()
+        {
+            // 放到 LateUpdate，确保 EventSystem.Update 已经完成本帧 OnEndDrag 派发，避免松手帧竞态误取消拖拽。
+            owner?.TickDragSafety();
         }
     }
 

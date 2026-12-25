@@ -1324,7 +1324,7 @@ namespace ProjectArtOfAll.Core.Cards
                         new PassiveDefinition(
                             PassiveTrigger.DamageTaken,
                             HealFlat(25),
-                            maxOwnerHealthExclusive: 800)
+                            maxOwnerHealthExclusive: 801)
                     },
                     cannotSell: true,
                     isTokenOnly: true,

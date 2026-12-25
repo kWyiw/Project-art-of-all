@@ -127,6 +127,67 @@ namespace ProjectArtOfAll.Net
             }
         }
 
+        public static string GetKindName(IMatchCommand command)
+        {
+            switch (command)
+            {
+                case RollCommand _: return KindRoll;
+                case MoveCommand _: return KindMove;
+                case SetNormaCommand _: return KindSetNorma;
+                case ChooseRewardCommand _: return KindChooseReward;
+                case ShopActionCommand _: return KindShopAction;
+                case SellCardCommand _: return KindSellCard;
+                case MoveCardCommand _: return KindMoveCard;
+                case SwapCardsCommand _: return KindSwapCards;
+                case EquipCardCommand _: return KindEquipCard;
+                case UnequipCardCommand _: return KindUnequipCard;
+                case HomeUpgradeCommand _: return KindHomeUpgrade;
+                case ResolvePendingCombatCommand _: return KindResolvePendingCombat;
+                case CombatPrepReadyCommand _: return KindCombatPrepReady;
+                case TurnPresentationCompleteCommand _: return KindTurnPresentationComplete;
+                case EventChoiceCommand _: return KindEventChoice;
+                case EventTeleportCommand _: return KindEventTeleport;
+                default: return string.Empty;
+            }
+        }
+
+        public static RejectedCommandCategory GetRejectionCategory(IMatchCommand command)
+        {
+            if (command == null)
+            {
+                return RejectedCommandCategory.Unknown;
+            }
+
+            if (!IsNetworkAllowed(command))
+            {
+                return RejectedCommandCategory.DisallowedDebug;
+            }
+
+            if (IsFreeCardCommand(command))
+            {
+                return RejectedCommandCategory.FreeCard;
+            }
+
+            if (command is CombatPrepReadyCommand)
+            {
+                return RejectedCommandCategory.CombatPrepReady;
+            }
+
+            if (command is TurnPresentationCompleteCommand)
+            {
+                return RejectedCommandCategory.TurnPresentation;
+            }
+
+            return RejectedCommandCategory.MainFlow;
+        }
+
+        public static bool IsMovementCommandKind(string kind)
+        {
+            return string.Equals(kind, KindRoll, StringComparison.Ordinal) ||
+                   string.Equals(kind, KindMove, StringComparison.Ordinal) ||
+                   string.Equals(kind, KindEventTeleport, StringComparison.Ordinal);
+        }
+
         public static string Serialize(IMatchCommand command)
         {
             if (!IsNetworkAllowed(command))

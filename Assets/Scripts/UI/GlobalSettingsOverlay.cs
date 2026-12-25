@@ -1,3 +1,4 @@
+using ProjectArtOfAll.AVG;
 using ProjectArtOfAll.Board;
 using ProjectArtOfAll.Flow;
 using UnityEngine;
@@ -108,10 +109,24 @@ namespace ProjectArtOfAll.UI
 
             if (IsOpen)
             {
+                if (settingsPanel != null && settingsPanel.TryCloseSubModal())
+                {
+                    return;
+                }
+
                 HideSettings();
             }
             else
             {
+                // 独立 AVG 场景打开剧情回顾日志时，按 ESC 应优先关闭日志而非叠弹设置面板。
+                if (AvgStoryPlayer.IsAnyPlaying &&
+                    AvgStoryPlayer.ActiveInstance != null &&
+                    AvgStoryPlayer.ActiveInstance.IsLogOpen)
+                {
+                    AvgStoryPlayer.ActiveInstance.CloseLog();
+                    return;
+                }
+
                 ShowSettings();
             }
         }

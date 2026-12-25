@@ -496,9 +496,24 @@ namespace ProjectArtOfAll.Board
         private System.Action resumeCallback;
         private System.Action backToMenuCallback;
         private string cachedSeedDisplay = string.Empty;
+        private ulong cachedSeedValue;
+        private bool cachedSeedFixed;
 
         public bool IsOpen => gameObject.activeSelf;
         public ProjectArtOfAll.UI.GameSettingsPanel SettingsPanel => settingsPanel;
+
+        /// <summary>若当前打开了暂停菜单内的子弹窗（如开发者密码验证窗），优先关闭并返回 true。</summary>
+        public bool TryCloseSubModal()
+        {
+#if !UNITY_EDITOR
+            if (unlockPrompt != null && unlockPrompt.IsOpen)
+            {
+                unlockPrompt.Hide();
+                return true;
+            }
+#endif
+            return false;
+        }
 
         public static PauseOverlayView Create(
             RectTransform parent,
@@ -531,7 +546,12 @@ namespace ProjectArtOfAll.Board
         public void ApplyArknightsStyle()
         {
             Transform panel = transform.Find("Panel");
+            // 若场景由 BakeGameplayUI 重新烘焙，运行时 lambda 与非序列化按钮字段（followButton 等）会丢失；
+            // 检查关键运行时按钮引用，缺失时强制重建统一暂停面板，保证全部 5 枚按钮回调完好。
             if (panel == null ||
+                followButton == null ||
+                autoButton == null ||
+                difficultyButton == null ||
                 panel.Find("UnifiedInGameSettings") == null ||
                 panel.Find("SaveMenuV1") == null ||
                 panel.Find("ResolutionLabel") == null ||
@@ -591,6 +611,27 @@ namespace ProjectArtOfAll.Board
                 restartBtn.gameObject.SetActive(canRestart);
             }
 
+            // 隐藏「重开本局」（联机或非 Build 场景）时将左栏其余按钮与提示整体上移，避免顶部留空洞。
+            float firstY = canRestart ? 200f : 136f;
+            SetTopLeftBarY(panel.Find("Button_回主页面"), firstY, 50f);
+            SetTopLeftBarY(panel.Find("Button_继续游戏"), firstY + 64f, 50f);
+            SetTopLeftBarY(panel.Find("Button_退出游戏"), firstY + 128f, 50f);
+            SetTopLeftTextY(panel.Find("SaveHint"), firstY + 192f);
+
+            Text settingsHint = panel.Find("SettingsHint")?.GetComponent<Text>();
+            if (settingsHint != null)
+            {
+                settingsHint.text = online
+                    ? "联机模式仅保留画面与镜头设置（即时生效）"
+                    : "表现选项与本地开发工具（即时生效）";
+            }
+
+            cachedSeedDisplay = FormatSeedDisplay(cachedSeedValue, cachedSeedFixed, online);
+            if (seedText != null)
+            {
+                seedText.text = cachedSeedDisplay;
+            }
+
             Text standby = panel.Find("HeaderBar/StandbyTag")?.GetComponent<Text>();
             if (standby != null)
             {
@@ -618,6 +659,25 @@ namespace ProjectArtOfAll.Board
             if (menuBtnLabel != null)
             {
                 menuBtnLabel.text = online ? "退出联机回主页面" : "存档并回主页面";
+            }
+
+            foreach (string childName in new[] { "Row_CPU 难度", "CPU 难度Label" })
+            {
+                Transform tf = panel.Find(childName);
+                if (tf != null)
+                {
+                    tf.gameObject.SetActive(!online);
+                }
+            }
+
+            if (difficultyButton != null)
+            {
+                difficultyButton.gameObject.SetActive(!online);
+            }
+
+            if (online)
+            {
+                SetDeveloperRowActive(panel, false);
             }
         }
 
@@ -1047,14 +1107,56 @@ namespace ProjectArtOfAll.Board
         /// <summary>把本局种子写在局内设置面板底部：同一种子能完全复现这一局。</summary>
         public void SetSeed(ulong seed, bool fixedSeed)
         {
-            cachedSeedDisplay = seed == 0UL
-                ? string.Empty
-                : $"本局种子 {ProjectArtOfAll.Core.Match.MatchSeed.Describe(seed)}" +
-                  (fixedSeed ? "（固定）" : " · 重开本局会换种子");
+            cachedSeedValue = seed;
+            cachedSeedFixed = fixedSeed;
+            cachedSeedDisplay = FormatSeedDisplay(
+                seed,
+                fixedSeed,
+                ProjectArtOfAll.Flow.GameSession.IsOnlineMatch);
             if (seedText != null)
             {
                 seedText.text = cachedSeedDisplay;
             }
+        }
+
+        private static string FormatSeedDisplay(ulong seed, bool fixedSeed, bool online)
+        {
+            if (seed == 0UL)
+            {
+                return string.Empty;
+            }
+
+            string suffix = online
+                ? " · 联机全员同步种子"
+                : (fixedSeed ? "（固定）" : " · 重开本局会换种子");
+            return $"本局种子 {ProjectArtOfAll.Core.Match.MatchSeed.Describe(seed)}{suffix}";
+        }
+
+        private static void SetTopLeftBarY(Transform tf, float y, float height)
+        {
+            if (!(tf is RectTransform rect))
+            {
+                return;
+            }
+
+            Vector2 min = rect.offsetMin;
+            Vector2 max = rect.offsetMax;
+            min.y = -(y + height);
+            max.y = -y;
+            rect.offsetMin = min;
+            rect.offsetMax = max;
+        }
+
+        private static void SetTopLeftTextY(Transform tf, float y)
+        {
+            if (!(tf is RectTransform rect))
+            {
+                return;
+            }
+
+            Vector2 pos = rect.anchoredPosition;
+            pos.y = -y;
+            rect.anchoredPosition = pos;
         }
 
         /// <summary>左上角锚点定位的文字（x/y 从面板左上角量起，y 向下为负）。</summary>
@@ -1145,6 +1247,12 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
+            if (ProjectArtOfAll.Flow.GameSession.IsOnlineMatch)
+            {
+                SetDeveloperRowActive(panel, false);
+                return;
+            }
+
 #if !UNITY_EDITOR
             if (!developerUnlocked && !ProjectArtOfAll.Flow.GameSettings.DeveloperMode)
             {
@@ -1205,7 +1313,10 @@ namespace ProjectArtOfAll.Board
 #if !UNITY_EDITOR
         private void Update()
         {
-            if (!gameObject.activeInHierarchy || developerUnlocked || ProjectArtOfAll.Flow.GameSettings.DeveloperMode)
+            if (!gameObject.activeInHierarchy ||
+                developerUnlocked ||
+                ProjectArtOfAll.Flow.GameSettings.DeveloperMode ||
+                ProjectArtOfAll.Flow.GameSession.IsOnlineMatch)
             {
                 return;
             }

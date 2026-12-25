@@ -52,6 +52,8 @@ namespace ProjectArtOfAll.Core.Combat
         private CombatEndReason? pendingPostReviveKnockoutReason;
         private readonly List<PendingRevive> pendingRevives = new List<PendingRevive>();
         private int passiveDepth;
+        private int nextCastSequence;
+        private int activeCastSequence;
         private int rightDamageTaken;
 
         public CombatSimulation(BattleSnapshot snapshot, ulong seed)
@@ -350,10 +352,7 @@ namespace ProjectArtOfAll.Core.Combat
             CombatCardRuntime sourceCard,
             int amount)
         {
-            int granted = Math.Max(0, amount) +
-                          Math.Max(0, owner.ShieldBonus) +
-                          Math.Max(0, sourceCard?.BattleShieldBonus ?? 0) +
-                          Math.Max(0, auraResolver.GetShieldModifier(owner, sourceCard));
+            int granted = Math.Max(0, amount);
             if (granted <= 0)
             {
                 return;
@@ -513,6 +512,15 @@ namespace ProjectArtOfAll.Core.Combat
                             continue;
                         }
 
+                        if (trigger == PassiveTrigger.EnemyCardCast &&
+                            activeCastSequence > 0 &&
+                            passive.MinOwnerHealthExclusive.HasValue &&
+                            card.LastDamageTakenThresholdCastSequence == activeCastSequence)
+                        {
+                            // 同一张牌在本轮敌方施法中已因跌入低血线触发过 DamageTaken，不再跨线双触发高血线分支。
+                            continue;
+                        }
+
                         if (passive.MaxOwnerHealthExclusive.HasValue &&
                             owner.Health >= passive.MaxOwnerHealthExclusive.Value)
                         {
@@ -523,6 +531,13 @@ namespace ProjectArtOfAll.Core.Combat
                             owner.Shield <= passive.MinOwnerShieldExclusive.Value)
                         {
                             continue;
+                        }
+
+                        if (trigger == PassiveTrigger.DamageTaken &&
+                            activeCastSequence > 0 &&
+                            passive.MaxOwnerHealthExclusive.HasValue)
+                        {
+                            card.LastDamageTakenThresholdCastSequence = activeCastSequence;
                         }
 
                         if (passive.RequiredAccumulatedTicks > 0)
@@ -620,16 +635,25 @@ namespace ProjectArtOfAll.Core.Combat
                             source.PlayerId,
                             card.Column,
                             card.Instance.Uid));
-                    effectResolver.ResolveActive(this, source, enemy, card);
+                    int previousCastSequence = activeCastSequence;
+                    activeCastSequence = ++nextCastSequence;
+                    try
+                    {
+                        effectResolver.ResolveActive(this, source, enemy, card);
 
-                    CardTag castTag = card.Definition.Tags;
-                    TriggerPassives(source, card, PassiveTrigger.OwnCardCast, castTag);
-                    TriggerPassives(source, card, PassiveTrigger.AnyCardCast, castTag);
-                    TriggerPassives(
-                        enemy,
-                        card,
-                        PassiveTrigger.EnemyCardCast,
-                        castTag);
+                        CardTag castTag = card.Definition.Tags;
+                        TriggerPassives(source, card, PassiveTrigger.OwnCardCast, castTag);
+                        TriggerPassives(source, card, PassiveTrigger.AnyCardCast, castTag);
+                        TriggerPassives(
+                            enemy,
+                            card,
+                            PassiveTrigger.EnemyCardCast,
+                            castTag);
+                    }
+                    finally
+                    {
+                        activeCastSequence = previousCastSequence;
+                    }
                 }
             }
         }

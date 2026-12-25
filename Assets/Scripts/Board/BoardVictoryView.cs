@@ -485,12 +485,12 @@ namespace ProjectArtOfAll.Board
                 InkBlack);
             onlineRowObjects.Add(headerObj);
 
-            CreateCellText(headerObj.transform, "H_Player", "玩家 / 角色", font, 13, FontStyle.Bold, TacticalYellow, 14f, 250f, TextAnchor.MiddleLeft);
-            CreateCellText(headerObj.transform, "H_Lv", "等级", font, 13, FontStyle.Bold, TacticalYellow, 276f, 64f, TextAnchor.MiddleCenter);
-            CreateCellText(headerObj.transform, "H_Wins", "胜场", font, 13, FontStyle.Bold, TacticalYellow, 350f, 64f, TextAnchor.MiddleCenter);
-            CreateCellText(headerObj.transform, "H_Shards", "碎片 (现/累计)", font, 13, FontStyle.Bold, TacticalYellow, 424f, 150f, TextAnchor.MiddleCenter);
-            CreateCellText(headerObj.transform, "H_Battles", "战斗 (胜/场)", font, 13, FontStyle.Bold, TacticalYellow, 584f, 120f, TextAnchor.MiddleCenter);
-            CreateCellText(headerObj.transform, "H_Cards", "购/售牌", font, 13, FontStyle.Bold, TacticalYellow, 714f, 100f, TextAnchor.MiddleCenter);
+            CreateCellText(headerObj.transform, "H_Player", "玩家 / 角色", font, 13, FontStyle.Bold, TacticalYellow, 14f, 282f, TextAnchor.MiddleLeft);
+            CreateCellText(headerObj.transform, "H_Lv", "等级", font, 13, FontStyle.Bold, TacticalYellow, 302f, 58f, TextAnchor.MiddleCenter);
+            CreateCellText(headerObj.transform, "H_Wins", "胜场", font, 13, FontStyle.Bold, TacticalYellow, 366f, 58f, TextAnchor.MiddleCenter);
+            CreateCellText(headerObj.transform, "H_Shards", "碎片 (现/累计)", font, 13, FontStyle.Bold, TacticalYellow, 430f, 142f, TextAnchor.MiddleCenter);
+            CreateCellText(headerObj.transform, "H_Battles", "战斗 (胜/场)", font, 13, FontStyle.Bold, TacticalYellow, 578f, 120f, TextAnchor.MiddleCenter);
+            CreateCellText(headerObj.transform, "H_Cards", "购/售牌", font, 13, FontStyle.Bold, TacticalYellow, 704f, 96f, TextAnchor.MiddleCenter);
 
             if (rows == null)
             {
@@ -548,8 +548,20 @@ namespace ProjectArtOfAll.Board
                     iconImg.rectTransform.offsetMax = Vector2.zero;
                 }
 
-                string tag = row.IsTriggerPlayer ? " ★Lv6" : (row.IsCpu ? " [人机]" : string.Empty);
-                string playerLabel = $"P{row.PlayerId + 1} {row.DisplayName}{tag}\n{spec.DisplayName}";
+                string rawName = row.DisplayName ?? string.Empty;
+                bool alreadyManagedTag = rawName.IndexOf("(托管)", StringComparison.Ordinal) >= 0;
+                string coreName = alreadyManagedTag
+                    ? rawName.Replace(" (托管)", string.Empty).Replace("(托管)", string.Empty).TrimEnd()
+                    : rawName;
+                string tag = row.IsTriggerPlayer
+                    ? (alreadyManagedTag ? " (托管) ★Lv6" : " ★Lv6")
+                    : (alreadyManagedTag ? " (托管)" : (row.IsCpu ? " [人机]" : string.Empty));
+                string seatPrefix = $"P{row.PlayerId + 1} ";
+                int maxNameUnits = Mathf.Max(
+                    8,
+                    26 - MeasureDisplayUnits(seatPrefix) - MeasureDisplayUnits(tag));
+                string safeName = TruncateByDisplayWidth(coreName, maxNameUnits);
+                string playerLabel = $"{seatPrefix}{safeName}{tag}\n{spec.DisplayName}";
                 CreateCellText(
                     rowObj.transform,
                     "Player",
@@ -559,15 +571,56 @@ namespace ProjectArtOfAll.Board
                     FontStyle.Bold,
                     InkBlack,
                     66f,
-                    206f,
+                    230f,
                     TextAnchor.MiddleLeft);
 
-                CreateCellText(rowObj.transform, "Lv", $"Lv.{row.Level}", font, 16, FontStyle.Bold, InkBlack, 276f, 64f, TextAnchor.MiddleCenter);
-                CreateCellText(rowObj.transform, "Wins", row.FinalWins.ToString(), font, 16, FontStyle.Bold, InkBlack, 350f, 64f, TextAnchor.MiddleCenter);
-                CreateCellText(rowObj.transform, "Shards", $"{row.CurrentShards} / {row.ShardsGained}", font, 15, FontStyle.Normal, BodyInk, 424f, 150f, TextAnchor.MiddleCenter);
-                CreateCellText(rowObj.transform, "Battles", $"{row.BattlesWon} / {row.BattlesFought}", font, 15, FontStyle.Normal, BodyInk, 584f, 120f, TextAnchor.MiddleCenter);
-                CreateCellText(rowObj.transform, "Cards", $"{row.CardsBought} / {row.CardsSold}", font, 15, FontStyle.Normal, MutedSlate, 714f, 100f, TextAnchor.MiddleCenter);
+                CreateCellText(rowObj.transform, "Lv", $"Lv.{row.Level}", font, 16, FontStyle.Bold, InkBlack, 302f, 58f, TextAnchor.MiddleCenter);
+                CreateCellText(rowObj.transform, "Wins", row.FinalWins.ToString(), font, 16, FontStyle.Bold, InkBlack, 366f, 58f, TextAnchor.MiddleCenter);
+                CreateCellText(rowObj.transform, "Shards", $"{row.CurrentShards} / {row.ShardsGained}", font, 15, FontStyle.Normal, BodyInk, 430f, 142f, TextAnchor.MiddleCenter);
+                CreateCellText(rowObj.transform, "Battles", $"{row.BattlesWon} / {row.BattlesFought}", font, 15, FontStyle.Normal, BodyInk, 578f, 120f, TextAnchor.MiddleCenter);
+                CreateCellText(rowObj.transform, "Cards", $"{row.CardsBought} / {row.CardsSold}", font, 15, FontStyle.Normal, MutedSlate, 704f, 96f, TextAnchor.MiddleCenter);
             }
+        }
+
+        private static int MeasureDisplayUnits(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return 0;
+            }
+
+            int units = 0;
+            for (int i = 0; i < text.Length; i++)
+            {
+                units += text[i] > 127 ? 2 : 1;
+            }
+
+            return units;
+        }
+
+        private static string TruncateByDisplayWidth(string text, int maxUnits)
+        {
+            if (string.IsNullOrEmpty(text) || maxUnits <= 0 || MeasureDisplayUnits(text) <= maxUnits)
+            {
+                return text ?? string.Empty;
+            }
+
+            int limit = Mathf.Max(2, maxUnits - 2);
+            int units = 0;
+            int length = 0;
+            for (int i = 0; i < text.Length; i++)
+            {
+                int w = text[i] > 127 ? 2 : 1;
+                if (units + w > limit)
+                {
+                    break;
+                }
+
+                units += w;
+                length++;
+            }
+
+            return text.Substring(0, length) + "…";
         }
 
         private static void CreateCellText(

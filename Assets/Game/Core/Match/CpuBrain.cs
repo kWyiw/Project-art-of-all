@@ -4,6 +4,7 @@ using System.Linq;
 using ProjectArtOfAll.Core.Board;
 using ProjectArtOfAll.Core.Cards;
 using ProjectArtOfAll.Core.Combat;
+using ProjectArtOfAll.Core.Commands;
 using ProjectArtOfAll.Core.Rng;
 
 namespace ProjectArtOfAll.Core.Match
@@ -18,7 +19,10 @@ namespace ProjectArtOfAll.Core.Match
         ShopReroll = 5,
         ShopLeave = 6,
         EquipCard = 7,
-        ChooseEvent = 8
+        ChooseEvent = 8,
+        ResolveCombat = 9,
+        HomeUpgrade = 10,
+        EventTeleport = 11
     }
 
     /// <summary>One decision. The CPU never mutates state; it only produces this.</summary>
@@ -31,7 +35,8 @@ namespace ProjectArtOfAll.Core.Match
             NormaType norma,
             int index,
             int cardUid,
-            string reason)
+            string reason,
+            HomeUpgradeChoice upgradeChoice = HomeUpgradeChoice.Auto)
         {
             Action = action;
             NodeId = nodeId;
@@ -40,6 +45,7 @@ namespace ProjectArtOfAll.Core.Match
             Index = index;
             CardUid = cardUid;
             Reason = reason ?? string.Empty;
+            UpgradeChoice = upgradeChoice;
         }
 
         public CpuAction Action { get; }
@@ -54,6 +60,8 @@ namespace ProjectArtOfAll.Core.Match
         public int Index { get; }
 
         public int CardUid { get; }
+
+        public HomeUpgradeChoice UpgradeChoice { get; }
 
         public string Reason { get; }
 
@@ -113,6 +121,43 @@ namespace ProjectArtOfAll.Core.Match
                 null,
                 NormaType.Shard,
                 optionIndex,
+                -1,
+                reason);
+        }
+
+        public static CpuDecision ResolveCombat(string reason)
+        {
+            return new CpuDecision(
+                CpuAction.ResolveCombat,
+                -1,
+                null,
+                NormaType.Shard,
+                -1,
+                -1,
+                reason);
+        }
+
+        public static CpuDecision HomeUpgrade(HomeUpgradeChoice choice, string reason)
+        {
+            return new CpuDecision(
+                CpuAction.HomeUpgrade,
+                -1,
+                null,
+                NormaType.Shard,
+                -1,
+                -1,
+                reason,
+                choice);
+        }
+
+        public static CpuDecision EventTeleport(int targetNodeId, string reason)
+        {
+            return new CpuDecision(
+                CpuAction.EventTeleport,
+                targetNodeId,
+                null,
+                NormaType.Shard,
+                -1,
                 -1,
                 reason);
         }
@@ -201,9 +246,71 @@ namespace ProjectArtOfAll.Core.Match
                 case MatchPhase.AwaitEvent:
                     return ChooseEventOption(observation);
 
+                case MatchPhase.AwaitCombatPrep:
+                    return CpuDecision.ResolveCombat("结算挂起战斗");
+
+                case MatchPhase.AwaitHomeUpgrade:
+                    return ChooseHomeUpgrade(observation);
+
+                case MatchPhase.AwaitEventTarget:
+                    return ChooseEventTeleport(observation);
+
                 default:
                     return CpuDecision.Roll("对局已结束");
             }
+        }
+
+        private CpuDecision ChooseHomeUpgrade(CpuObservation observation)
+        {
+            if (observation.MeetsCurrentNorma)
+            {
+                return CpuDecision.HomeUpgrade(HomeUpgradeChoice.Auto, "达标升级");
+            }
+
+            return CpuDecision.HomeUpgrade(HomeUpgradeChoice.Decline, "未达升级条件");
+        }
+
+        private CpuDecision ChooseEventTeleport(CpuObservation observation)
+        {
+            int bestNode = -1;
+            double bestScore = double.NegativeInfinity;
+            foreach (CpuTile tile in observation.Tiles)
+            {
+                if (tile.NodeId == observation.CurrentNode)
+                {
+                    continue;
+                }
+
+                double score = 0.0;
+                if (tile.Type == TileType.Home && tile.OwnerPlayerId == observation.PlayerId)
+                {
+                    score = observation.MeetsCurrentNorma ? 100.0 : 5.0;
+                }
+                else if (tile.Type == TileType.Shop)
+                {
+                    score = observation.Shards >= 4 ? 30.0 : 4.0;
+                }
+                else if (tile.Type == TileType.Reward)
+                {
+                    score = observation.BagWidth < observation.BagCapacity ? 25.0 : 2.0;
+                }
+                else if (tile.Type == TileType.Neutral)
+                {
+                    score = 10.0;
+                }
+                else if (tile.Type == TileType.Monster || tile.Type == TileType.Boss)
+                {
+                    score = -10.0;
+                }
+
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    bestNode = tile.NodeId;
+                }
+            }
+
+            return CpuDecision.EventTeleport(bestNode, "选择事件传送目标");
         }
 
         /// <summary>Equip the best bag card while the battle row still has room.</summary>
@@ -588,7 +695,7 @@ namespace ProjectArtOfAll.Core.Match
                         value = observation.Bag.Count > 0 ? option.Amount * 2.4 * Personality.Economy : 0.0;
                         break;
                     case EventEffectType.BiovirusDiceLoss:
-                        value = Math.Max(0.1, 2.5 * Math.Max(1, observation.Level) * -0.5);
+                        value = Math.Min(-0.1, 2.5 * Math.Max(1, observation.Level) * -0.5);
                         break;
                     case EventEffectType.UpgradeRandomCards:
                     {

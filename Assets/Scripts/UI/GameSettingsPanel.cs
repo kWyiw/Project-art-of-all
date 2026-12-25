@@ -50,6 +50,19 @@ namespace ProjectArtOfAll.UI
 
         public bool IsOpen => gameObject.activeSelf;
 
+        /// <summary>若当前打开了子弹窗（如开发者密码验证窗），优先关闭并返回 true。</summary>
+        public bool TryCloseSubModal()
+        {
+#if !UNITY_EDITOR
+            if (unlockPrompt != null && unlockPrompt.IsOpen)
+            {
+                unlockPrompt.Hide();
+                return true;
+            }
+#endif
+            return false;
+        }
+
         /// <summary>在给定画布下建一个隐藏的设置面板；<paramref name="onClose"/> 在点「返回」时回调。</summary>
         public static GameSettingsPanel Create(
             Transform parent,
@@ -385,6 +398,12 @@ namespace ProjectArtOfAll.UI
                 return;
             }
 
+            if (ProjectArtOfAll.Flow.GameSession.IsOnlineMatch)
+            {
+                SetDeveloperRowActive(panel, false);
+                return;
+            }
+
 #if !UNITY_EDITOR
             if (!developerUnlocked && !GameSettings.DeveloperMode)
             {
@@ -447,7 +466,7 @@ namespace ProjectArtOfAll.UI
 #if !UNITY_EDITOR
         private void Update()
         {
-            if (!IsOpen || developerUnlocked || GameSettings.DeveloperMode)
+            if (!IsOpen || developerUnlocked || GameSettings.DeveloperMode || ProjectArtOfAll.Flow.GameSession.IsOnlineMatch)
             {
                 return;
             }
@@ -548,6 +567,72 @@ namespace ProjectArtOfAll.UI
             {
                 developerLabel.text = GameSettings.DeveloperMode ? "开" : "关";
                 ApplyToggleStyle(developerButton, GameSettings.DeveloperMode);
+            }
+
+            Transform panel = transform.Find("Panel");
+            if (panel != null)
+            {
+                bool online = ProjectArtOfAll.Flow.GameSession.IsOnlineMatch;
+                SetNamedRowActive(panel, !online, "Row_CPU 难度", "CPU 难度Label", "Button_CPU 难度");
+                if (difficultyButton != null)
+                {
+                    difficultyButton.gameObject.SetActive(!online);
+                }
+
+                if (online)
+                {
+                    SetDeveloperRowActive(panel, false);
+                }
+
+                Text hint = panel.Find("Hint")?.GetComponent<Text>();
+                if (hint != null)
+                {
+                    hint.text = online ? "联机模式仅保留画面与镜头设置" : "表现选项与本地开发工具";
+                }
+
+                if (panel is RectTransform panelRect)
+                {
+                    float targetHeight = online ? 444f : PanelHeight;
+                    panelRect.sizeDelta = new Vector2(PanelWidth, targetHeight);
+                }
+
+                float dividerY = online ? 344f : 442f;
+                float actionY = online ? 360f : 458f;
+                SetTopAnchoredBarY(panel.Find("Divider"), dividerY, 1f);
+                SetTopAnchoredBarY(panel.Find("Button_恢复默认"), actionY, 46f);
+                SetTopAnchoredBarY(panel.Find("Button_返回"), actionY, 46f);
+            }
+        }
+
+        private static void SetTopAnchoredBarY(Transform tf, float y, float height)
+        {
+            if (!(tf is RectTransform rect))
+            {
+                return;
+            }
+
+            Vector2 min = rect.offsetMin;
+            Vector2 max = rect.offsetMax;
+            min.y = -(y + height);
+            max.y = -y;
+            rect.offsetMin = min;
+            rect.offsetMax = max;
+        }
+
+        private static void SetNamedRowActive(Transform panel, bool active, params string[] names)
+        {
+            if (panel == null || names == null)
+            {
+                return;
+            }
+
+            for (int index = 0; index < names.Length; index++)
+            {
+                Transform tf = panel.Find(names[index]);
+                if (tf != null)
+                {
+                    tf.gameObject.SetActive(active);
+                }
             }
         }
 

@@ -832,13 +832,18 @@ namespace ProjectArtOfAll.UI
         /// <summary>主菜单「继续游戏」：读取未结束存档并直接加载对应棋盘场景。</summary>
         public void ContinueGame()
         {
-            if (transitionPlaying)
+            if (transitionPlaying || SceneTransitionOverlay.IsActive)
             {
                 return;
             }
 
-            if (!GameSaveSystem.TryLoadResumableSave(out GameSaveData saveData))
+            if (!GameSaveSystem.TryLoadResumableSave(out GameSaveData saveData, out SaveLoadStatus status))
             {
+                if (status != SaveLoadStatus.NotFound && status != SaveLoadStatus.Finished)
+                {
+                    Debug.LogWarning("[StartMenu] Resumable save rejected (" + status + ").");
+                }
+
                 RefreshContinueOption();
                 return;
             }
@@ -865,6 +870,11 @@ namespace ProjectArtOfAll.UI
         /// <summary>主菜单「新游戏」：通过黑幕过渡进入 avg player 播放 st0。</summary>
         public void StartGame()
         {
+            if (transitionPlaying || SceneTransitionOverlay.IsActive)
+            {
+                return;
+            }
+
             GameSaveSystem.ClearPendingLoad();
             BeginAvgStoryTransition();
         }
@@ -872,6 +882,11 @@ namespace ProjectArtOfAll.UI
         /// <summary>主菜单「联机模式」：直接弹出内联等待大厅并创建 4 人好友房。</summary>
         public void OpenOnlineMode()
         {
+            if (transitionPlaying || SceneTransitionOverlay.IsActive)
+            {
+                return;
+            }
+
             GameSaveSystem.ClearPendingLoad();
             EnsureOnlineRoomOverlay();
             onlineRoomOverlay.Show();
@@ -926,6 +941,7 @@ namespace ProjectArtOfAll.UI
             if (service != null && (service.HasPendingOpenOverlay || service.IsOnlineLobbyActive))
             {
                 service.HasPendingOpenOverlay = false;
+                cardCodex?.Hide();
                 EnsureOnlineRoomOverlay();
                 onlineRoomOverlay.Show();
             }
@@ -944,18 +960,21 @@ namespace ProjectArtOfAll.UI
                 service.HasPendingOpenOverlay = false;
             }
 
+            cardCodex?.Hide();
             EnsureOnlineRoomOverlay();
             onlineRoomOverlay.Show();
         }
 
         private void OnOnlineMatchStartRequested(ulong seed, int startingPlayer, string mapId)
         {
-            if (transitionPlaying)
+            Time.timeScale = 1f;
+            string targetScene = GameSession.ResolveLoadableMapSceneName(mapId);
+            if (transitionPlaying || SceneTransitionOverlay.IsActive)
             {
+                SceneTransitionOverlay.RedirectOrLoad(targetScene);
                 return;
             }
 
-            string targetScene = GameSession.ResolveLoadableMapSceneName(mapId);
             transitionPlaying = true;
             if (!SceneTransitionOverlay.Play(targetScene, null))
             {
