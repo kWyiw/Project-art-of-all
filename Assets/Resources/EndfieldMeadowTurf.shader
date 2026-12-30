@@ -23,8 +23,10 @@ Shader "ProjectArtOfAll/EndfieldMeadowTurf"
         [Header(Stage Alignment And Grounding AO)]
         _StageCenterXZ ("Stage Center XZ", Vector) = (0.81, 0.81, 0.0, 0.0)
         _PitRadius ("Pit Radius", Float) = 25.0
-        _WallAOStrength ("Inner Ring Wall AO", Range(0.0, 0.85)) = 0.48
-        _WallAOWidth ("Inner Ring Wall AO Width", Float) = 3.6
+        _WallAOStrength ("Inner Ring Wall AO", Range(0.0, 0.85)) = 0.22
+        _WallAOWidth ("Inner Ring Wall AO Width", Float) = 2.6
+        _WallCreviceStrength ("Wall Crevice Contact AO", Range(0.0, 0.9)) = 0.20
+        _WallCreviceWidth ("Wall Crevice Width", Float) = 0.65
         _MacroPatchScale ("Macro Meadow Patch Scale", Float) = 0.095
     }
 
@@ -63,6 +65,8 @@ Shader "ProjectArtOfAll/EndfieldMeadowTurf"
             float _PitRadius;
             half _WallAOStrength;
             float _WallAOWidth;
+            half _WallCreviceStrength;
+            float _WallCreviceWidth;
             float _MacroPatchScale;
         CBUFFER_END
         ENDHLSL
@@ -166,12 +170,22 @@ Shader "ProjectArtOfAll/EndfieldMeadowTurf"
                 meadowTone = lerp(meadowTone, _DryPatchColor.rgb, (half)(smoothstep(0.58, 0.88, patchMask) * 0.68));
                 half3 albedo = meadowTone * lerp(0.76h, 1.24h, texLuma);
 
-                // Grounding AO near inner pit wall and board pedestal skirt
+                // Soft grounding AO near stone apron edge and board pedestal skirt (avoids harsh dark ring band)
                 float r = length(posWS.xz - _StageCenterXZ.xy);
                 float wallDist = max(0.0, _PitRadius - r);
-                float wallAO = lerp(1.0 - _WallAOStrength, 1.0, smoothstep(0.0, max(_WallAOWidth, 0.1), wallDist));
-                half pedestalAO = lerp(0.58h, 1.0h, input.vertColor.r);
-                half groundAO = (half)wallAO * pedestalAO;
+                float wallBroadAO = lerp(1.0 - _WallAOStrength, 1.0, smoothstep(0.0, max(_WallAOWidth, 0.1), wallDist));
+                float wallCreviceMask = 1.0 - smoothstep(0.0, max(_WallCreviceWidth, 0.08), wallDist);
+                float wallCreviceAO = 1.0 - wallCreviceMask * (_WallCreviceStrength * 0.55);
+
+                half pedBroadAO = lerp(0.66h, 1.0h, input.vertColor.r);
+                half pedCreviceMask = 1.0h - smoothstep(0.0h, 0.35h, input.vertColor.r);
+                half pedCreviceAO = 1.0h - pedCreviceMask * (_WallCreviceStrength * 0.45h);
+
+                half creviceMask = max((half)wallCreviceMask, pedCreviceMask);
+                half groundAO = max(0.42h, (half)(wallBroadAO * wallCreviceAO) * pedBroadAO * pedCreviceAO);
+
+                // Subtle soft moss shift right at the contact edge without turning muddy/black
+                albedo = lerp(albedo, _DeepMossColor.rgb, creviceMask * 0.20h);
                 albedo *= groundAO;
 
                 // Lighting (URP Main Light + Shadows + SSAO + Velvet Grazing Sheen)
@@ -186,19 +200,20 @@ Shader "ProjectArtOfAll/EndfieldMeadowTurf"
 
                 half3 litCol = albedo * mainLight.color * aoFactor.directAmbientOcclusion;
                 half3 shAmbient = SampleSH(N);
-                half3 shadedCol = albedo * (_ShadowTint.rgb * 0.46h + shAmbient * 0.56h) * aoFactor.indirectAmbientOcclusion;
-                half3 diffuse = lerp(shadedCol, litCol, smoothstep(0.0h, 0.82h, directMask));
-                diffuse += albedo * shAmbient * 0.18h * aoFactor.indirectAmbientOcclusion * directMask;
+                half3 shadedCol = albedo * (_ShadowTint.rgb * 0.34h + shAmbient * 0.46h) * aoFactor.indirectAmbientOcclusion;
+                half3 diffuse = lerp(shadedCol, litCol, directMask);
+                diffuse += albedo * shAmbient * 0.12h * aoFactor.indirectAmbientOcclusion * directMask;
 
-                // Subtle grassy roughness specular + velvet Fresnel sheen
+                // Crisp dry turf specular + restrained cool grazing sheen (zero waxy plastic smear)
+                half specCreviceAO = groundAO * groundAO;
                 half smoothness = saturate(_Smoothness * lerp(0.65h, 1.25h, texSample.a));
                 half3 H = normalize(mainLight.direction + V);
-                half specPower = exp2(8.0h * smoothness + 1.5h);
-                half specTerm = pow(saturate(dot(N, H)), specPower) * _SpecStrength * smoothness;
-                half3 specular = mainLight.color * (specTerm * mainLight.shadowAttenuation * aoFactor.directAmbientOcclusion);
+                half specPower = exp2(6.0h * smoothness + 4.5h);
+                half specTerm = pow(saturate(dot(N, H)), specPower) * _SpecStrength * smoothness * ndotl;
+                half3 specular = mainLight.color * (specTerm * mainLight.shadowAttenuation * aoFactor.directAmbientOcclusion * specCreviceAO);
 
-                half fresnel = pow(1.0h - saturate(dot(N, V)), 3.2h);
-                half3 velvetRim = (_DryPatchColor.rgb * 0.45h + shAmbient * 0.55h) * (fresnel * _RimStrength * aoFactor.indirectAmbientOcclusion);
+                half fresnel = pow(1.0h - saturate(dot(N, V)), 4.5h);
+                half3 velvetRim = shAmbient * (0.75h * fresnel * _RimStrength * aoFactor.indirectAmbientOcclusion * specCreviceAO);
 
                 #ifdef _ADDITIONAL_LIGHTS
                 uint addCount = GetAdditionalLightsCount();

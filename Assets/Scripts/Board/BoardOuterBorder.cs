@@ -27,11 +27,26 @@ namespace ProjectArtOfAll.Board
         [Header("Material")]
         [SerializeField] private Material borderMaterial;
 
+        [Header("Gallery Architectural Trim (Optional, Map2New Only)")]
+        [SerializeField] private bool enableGalleryTrim = false;
+        [SerializeField] private Material titaniumTrimMaterial;
+        [SerializeField] private Material coveLightMaterial;
+        [SerializeField, Min(0.01f)] private float capTrimWidth = 0.20f;
+        [SerializeField, Min(0.01f)] private float capTrimHeight = 0.055f;
+        [SerializeField, Min(0.01f)] private float coveLightHeight = 0.068f;
+        [SerializeField] private float coveLightDropFromTop = 0.24f;
+
+        private const string TrimRootName = "_GalleryBorderTrim";
         private Mesh generatedMesh;
+        private GameObject trimRoot;
+        private Mesh capTrimMesh;
+        private Mesh revealChannelMesh;
+        private Mesh coveLightMesh;
 
         public bool IsSolid => solid;
         public float BorderWidth => borderWidth;
         public float BorderHeight => borderHeight;
+        public bool EnableGalleryTrim => enableGalleryTrim;
 
         private readonly struct GridEdge
         {
@@ -66,8 +81,14 @@ namespace ProjectArtOfAll.Board
             }
         }
 
+        private void OnDisable()
+        {
+            CleanupGalleryTrim();
+        }
+
         private void OnDestroy()
         {
+            CleanupGalleryTrim();
             if (generatedMesh != null)
             {
                 if (Application.isPlaying)
@@ -156,6 +177,23 @@ namespace ProjectArtOfAll.Board
             Rebuild();
         }
 
+        public void ConfigureGalleryTrim(
+            bool enabled,
+            Material mainPlinthMaterial,
+            Material titaniumMaterial,
+            Material coveMaterial)
+        {
+            enableGalleryTrim = enabled;
+            if (mainPlinthMaterial != null)
+            {
+                borderMaterial = mainPlinthMaterial;
+            }
+
+            titaniumTrimMaterial = titaniumMaterial;
+            coveLightMaterial = coveMaterial;
+            Rebuild();
+        }
+
         [ContextMenu("Rebuild Border")]
         public void Rebuild()
         {
@@ -185,6 +223,8 @@ namespace ProjectArtOfAll.Board
             {
                 meshFilter.sharedMesh = generatedMesh;
             }
+
+            RebuildGalleryTrim(tiles);
 
             if (Application.isPlaying)
             {
@@ -974,6 +1014,270 @@ namespace ProjectArtOfAll.Board
             triangles[triangle++] = start;
             triangles[triangle++] = start + 2;
             triangles[triangle++] = start + 3;
+        }
+
+        private void RebuildGalleryTrim(BoardTileView[] tiles)
+        {
+            CleanupGalleryTrim();
+            if (!enableGalleryTrim || tiles == null || tiles.Length == 0 || !isActiveAndEnabled)
+            {
+                return;
+            }
+
+            if (titaniumTrimMaterial == null)
+            {
+                titaniumTrimMaterial = Resources.Load<Material>("GalleryStage/MAT_GalleryTitaniumTrim");
+            }
+
+            if (coveLightMaterial == null)
+            {
+                coveLightMaterial = Resources.Load<Material>("GalleryStage/MAT_GalleryAccentLight");
+            }
+
+            if (titaniumTrimMaterial == null && coveLightMaterial == null)
+            {
+                return;
+            }
+
+            int minRow = int.MaxValue, maxRow = int.MinValue;
+            int minCol = int.MaxValue, maxCol = int.MinValue;
+            float sumOriginX = 0f, sumOriginZ = 0f;
+            int validCount = 0;
+            float pitch = Mathf.Max(0.01f, cellPitch);
+            float halfFootprint = Mathf.Clamp(tileFootprint * 0.5f, 0.005f, pitch * 0.5f);
+
+            for (int i = 0; i < tiles.Length; i++)
+            {
+                BoardTileView t = tiles[i];
+                if (t == null) continue;
+                minRow = Mathf.Min(minRow, t.Row);
+                maxRow = Mathf.Max(maxRow, t.Row);
+                minCol = Mathf.Min(minCol, t.Column);
+                maxCol = Mathf.Max(maxCol, t.Column);
+                Vector3 lp = transform.InverseTransformPoint(t.transform.position);
+                sumOriginX += lp.x - t.Column * pitch;
+                sumOriginZ += lp.z + t.Row * pitch;
+                validCount++;
+            }
+
+            if (validCount == 0)
+            {
+                return;
+            }
+
+            float originX = sumOriginX / validCount;
+            float originZ = sumOriginZ / validCount;
+            int gridRows = maxRow - minRow + 3;
+            int gridCols = maxCol - minCol + 3;
+            bool[,] occupied = new bool[gridRows, gridCols];
+            for (int i = 0; i < tiles.Length; i++)
+            {
+                if (tiles[i] != null)
+                {
+                    occupied[tiles[i].Row - minRow + 1, tiles[i].Column - minCol + 1] = true;
+                }
+            }
+
+            float topY = Mathf.Max(0.01f, borderHeight);
+            float width = Mathf.Max(0.01f, borderWidth);
+
+            trimRoot = new GameObject(TrimRootName)
+            {
+                hideFlags = HideFlags.DontSave
+            };
+            trimRoot.transform.SetParent(transform, false);
+            trimRoot.transform.localPosition = Vector3.zero;
+            trimRoot.transform.localRotation = Quaternion.identity;
+            trimRoot.transform.localScale = Vector3.one;
+
+            // 1) Crisp brushed titanium top outer coping trim flush along the plinth lip
+            if (titaniumTrimMaterial != null)
+            {
+                capTrimMesh = new Mesh { name = "BoardOuterBorder_TitaniumCap", hideFlags = HideFlags.DontSave };
+                BuildOuterRimBandMesh(
+                    capTrimMesh, occupied, gridRows, gridCols, minRow, minCol,
+                    originX, originZ, pitch, halfFootprint,
+                    innerOffset: Mathf.Max(0.01f, width - capTrimWidth),
+                    outerOffset: width + 0.025f,
+                    bottomY: topY - 0.01f,
+                    topY: topY + capTrimHeight);
+                CreateTrimPart(trimRoot.transform, "TitaniumCapTrim", capTrimMesh, titaniumTrimMaterial, UnityEngine.Rendering.ShadowCastingMode.On, true);
+
+                // 2) Dark titanium shadow-reveal channel tucked right below the coping lip
+                float revealCenterY = topY - coveLightDropFromTop;
+                revealChannelMesh = new Mesh { name = "BoardOuterBorder_RevealChannel", hideFlags = HideFlags.DontSave };
+                BuildOuterRimBandMesh(
+                    revealChannelMesh, occupied, gridRows, gridCols, minRow, minCol,
+                    originX, originZ, pitch, halfFootprint,
+                    innerOffset: width - 0.02f,
+                    outerOffset: width + 0.032f,
+                    bottomY: revealCenterY - coveLightHeight * 1.15f,
+                    topY: revealCenterY + coveLightHeight * 1.15f);
+                CreateTrimPart(trimRoot.transform, "ShadowRevealChannel", revealChannelMesh, titaniumTrimMaterial, UnityEngine.Rendering.ShadowCastingMode.Off, false);
+            }
+
+            // 3) Subtle recessed Endfield amber/ice cove light strip along the outer plinth rim
+            if (coveLightMaterial != null)
+            {
+                float coveCenterY = topY - coveLightDropFromTop;
+                coveLightMesh = new Mesh { name = "BoardOuterBorder_CoveLight", hideFlags = HideFlags.DontSave };
+                BuildOuterRimBandMesh(
+                    coveLightMesh, occupied, gridRows, gridCols, minRow, minCol,
+                    originX, originZ, pitch, halfFootprint,
+                    innerOffset: width - 0.01f,
+                    outerOffset: width + 0.044f,
+                    bottomY: coveCenterY - coveLightHeight * 0.5f,
+                    topY: coveCenterY + coveLightHeight * 0.5f);
+                CreateTrimPart(trimRoot.transform, "RecessedCoveLight", coveLightMesh, coveLightMaterial, UnityEngine.Rendering.ShadowCastingMode.Off, false);
+            }
+        }
+
+        private static void BuildOuterRimBandMesh(
+            Mesh mesh,
+            bool[,] occupied,
+            int gridRows,
+            int gridCols,
+            int minRow,
+            int minCol,
+            float originX,
+            float originZ,
+            float pitch,
+            float halfFootprint,
+            float innerOffset,
+            float outerOffset,
+            float bottomY,
+            float topY)
+        {
+            float halfPitch = pitch * 0.5f;
+            List<Vector3> verts = new List<Vector3>();
+            List<int> tris = new List<int>();
+
+            for (int gr = 1; gr < gridRows - 1; gr++)
+            {
+                for (int gc = 1; gc < gridCols - 1; gc++)
+                {
+                    if (!occupied[gr, gc]) continue;
+                    float cx = originX + (minCol + gc - 1) * pitch;
+                    float cz = originZ - (minRow + gr - 1) * pitch;
+
+                    // North (+Z)
+                    if (!occupied[gr - 1, gc])
+                    {
+                        float leftExt = !occupied[gr, gc - 1]
+                            ? halfFootprint + outerOffset
+                            : (occupied[gr - 1, gc - 1] ? halfFootprint - outerOffset : halfPitch);
+                        float rightExt = !occupied[gr, gc + 1]
+                            ? halfFootprint + outerOffset
+                            : (occupied[gr - 1, gc + 1] ? halfFootprint - outerOffset : halfPitch);
+                        if (rightExt > -leftExt + 0.001f)
+                        {
+                            AddBox(verts, tris, cx - leftExt, cx + rightExt, bottomY, topY,
+                                cz + halfFootprint + innerOffset, cz + halfFootprint + outerOffset);
+                        }
+                    }
+
+                    // South (-Z)
+                    if (!occupied[gr + 1, gc])
+                    {
+                        float leftExt = !occupied[gr, gc - 1]
+                            ? halfFootprint + outerOffset
+                            : (occupied[gr + 1, gc - 1] ? halfFootprint - outerOffset : halfPitch);
+                        float rightExt = !occupied[gr, gc + 1]
+                            ? halfFootprint + outerOffset
+                            : (occupied[gr + 1, gc + 1] ? halfFootprint - outerOffset : halfPitch);
+                        if (rightExt > -leftExt + 0.001f)
+                        {
+                            AddBox(verts, tris, cx - leftExt, cx + rightExt, bottomY, topY,
+                                cz - halfFootprint - outerOffset, cz - halfFootprint - innerOffset);
+                        }
+                    }
+
+                    // East (+X)
+                    if (!occupied[gr, gc + 1])
+                    {
+                        float bottomExt = !occupied[gr + 1, gc]
+                            ? halfFootprint + innerOffset
+                            : (occupied[gr + 1, gc + 1] ? halfFootprint - outerOffset : halfPitch);
+                        float topExt = !occupied[gr - 1, gc]
+                            ? halfFootprint + innerOffset
+                            : (occupied[gr - 1, gc + 1] ? halfFootprint - outerOffset : halfPitch);
+                        if (topExt > -bottomExt + 0.001f)
+                        {
+                            AddBox(verts, tris, cx + halfFootprint + innerOffset, cx + halfFootprint + outerOffset,
+                                bottomY, topY, cz - bottomExt, cz + topExt);
+                        }
+                    }
+
+                    // West (-X)
+                    if (!occupied[gr, gc - 1])
+                    {
+                        float bottomExt = !occupied[gr + 1, gc]
+                            ? halfFootprint + innerOffset
+                            : (occupied[gr + 1, gc - 1] ? halfFootprint - outerOffset : halfPitch);
+                        float topExt = !occupied[gr - 1, gc]
+                            ? halfFootprint + innerOffset
+                            : (occupied[gr - 1, gc - 1] ? halfFootprint - outerOffset : halfPitch);
+                        if (topExt > -bottomExt + 0.001f)
+                        {
+                            AddBox(verts, tris, cx - halfFootprint - outerOffset, cx - halfFootprint - innerOffset,
+                                bottomY, topY, cz - bottomExt, cz + topExt);
+                        }
+                    }
+                }
+            }
+
+            mesh.Clear();
+            mesh.SetVertices(verts);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+        }
+
+        private static void CreateTrimPart(
+            Transform parent,
+            string partName,
+            Mesh mesh,
+            Material material,
+            UnityEngine.Rendering.ShadowCastingMode shadows,
+            bool receiveShadows)
+        {
+            GameObject go = new GameObject(partName) { hideFlags = HideFlags.DontSave };
+            go.transform.SetParent(parent, false);
+            MeshFilter mf = go.AddComponent<MeshFilter>();
+            mf.sharedMesh = mesh;
+            MeshRenderer mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = material;
+            mr.shadowCastingMode = shadows;
+            mr.receiveShadows = receiveShadows;
+        }
+
+        private void CleanupGalleryTrim()
+        {
+            if (trimRoot != null)
+            {
+                DestroySafeObj(trimRoot);
+                trimRoot = null;
+            }
+
+            Transform orphan = transform.Find(TrimRootName);
+            if (orphan != null)
+            {
+                DestroySafeObj(orphan.gameObject);
+            }
+
+            DestroySafeObj(capTrimMesh);
+            DestroySafeObj(revealChannelMesh);
+            DestroySafeObj(coveLightMesh);
+            capTrimMesh = null;
+            revealChannelMesh = null;
+            coveLightMesh = null;
+        }
+
+        private static void DestroySafeObj(Object obj)
+        {
+            if (obj == null) return;
+            if (Application.isPlaying) Destroy(obj);
+            else DestroyImmediate(obj);
         }
 
         private void ScheduleRebuild()

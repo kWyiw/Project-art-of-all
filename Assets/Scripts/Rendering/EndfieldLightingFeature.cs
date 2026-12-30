@@ -28,7 +28,18 @@ namespace ProjectArtOfAll.Rendering
         private static readonly int SunScatterColorId = Shader.PropertyToID("_EndfieldSunScatterColor");
         private static readonly int SunScatterParamsId = Shader.PropertyToID("_EndfieldSunScatterParams");
         private static readonly int SunDirWSId = Shader.PropertyToID("_EndfieldSunDirWS");
+        private static readonly int VolShaftParamsId = Shader.PropertyToID("_EndfieldVolShaftParams");
+        private static readonly int VolShaftShapeId = Shader.PropertyToID("_EndfieldVolShaftShape");
+        private static readonly int VolShaftColorId = Shader.PropertyToID("_EndfieldVolShaftColor");
+        private static readonly int VolPointParamsId = Shader.PropertyToID("_EndfieldVolPointParams");
+        private static readonly int PointLightCountId = Shader.PropertyToID("_EndfieldPointLightCount");
+        private static readonly int PointLightPosRangeId = Shader.PropertyToID("_EndfieldPointLightPosRange");
+        private static readonly int PointLightColorId = Shader.PropertyToID("_EndfieldPointLightColor");
         private static readonly int BlitScaleBiasId = Shader.PropertyToID("_BlitScaleBias");
+
+        private const int MaxVolumetricPointLights = 4;
+        private readonly Vector4[] pointLightPosRange = new Vector4[MaxVolumetricPointLights];
+        private readonly Vector4[] pointLightColors = new Vector4[MaxVolumetricPointLights];
 
         public override void Create()
         {
@@ -69,6 +80,7 @@ namespace ProjectArtOfAll.Rendering
             EndfieldLightingVolume volume = stack != null ? stack.GetComponent<EndfieldLightingVolume>() : null;
             if (volume == null || !volume.IsActive())
             {
+                Shader.SetGlobalVector(VolShaftParamsId, Vector4.zero);
                 return;
             }
 
@@ -88,6 +100,22 @@ namespace ProjectArtOfAll.Rendering
             }
 
             Vector3 sunDirWS = ResolveSunDirection(ref renderingData);
+            Vector2 center = volume.stageCenterXZ.value;
+
+            // Publish shared world-space shaft uniforms globally before Transparent particles (EndfieldLitMotes) render
+            Shader.SetGlobalVector(SunDirWSId, new Vector4(sunDirWS.x, sunDirWS.y, sunDirWS.z, 0f));
+            Shader.SetGlobalVector(StageCenterXZId, new Vector4(center.x, center.y, 0f, 0f));
+            Shader.SetGlobalVector(VolShaftParamsId, new Vector4(
+                volume.volumetricShaftIntensity.value,
+                volume.volumetricShaftMinY.value,
+                volume.volumetricShaftMaxY.value,
+                volume.volumetricShaftBreakStrength.value));
+            Shader.SetGlobalVector(VolShaftShapeId, new Vector4(
+                volume.volumetricShaftBandScale.value,
+                volume.volumetricShaftBoardProtect.value,
+                volume.volumetricShaftPitBoost.value,
+                volume.volumetricShaftDriftSpeed.value));
+            Shader.SetGlobalColor(VolShaftColorId, volume.volumetricShaftColor.value);
 
             if (volume.contactShadowIntensity.value > 0.001f)
             {
@@ -97,9 +125,11 @@ namespace ProjectArtOfAll.Rendering
 
             if (volume.pitMistIntensity.value > 0.001f ||
                 volume.radialHazeIntensity.value > 0.001f ||
-                volume.sunScatterIntensity.value > 0.001f)
+                volume.sunScatterIntensity.value > 0.001f ||
+                volume.volumetricShaftIntensity.value > 0.001f)
             {
-                atmospherePass.Setup(passMaterial, volume, sunDirWS);
+                int pointCount = CollectVisiblePointLights(ref renderingData, pointLightPosRange, pointLightColors);
+                atmospherePass.Setup(passMaterial, volume, sunDirWS, pointCount, pointLightPosRange, pointLightColors);
                 renderer.EnqueuePass(atmospherePass);
             }
         }
@@ -121,6 +151,54 @@ namespace ProjectArtOfAll.Rendering
             }
 
             return new Vector3(-0.27f, 0.47f, -0.84f).normalized;
+        }
+
+        private static int CollectVisiblePointLights(
+            ref RenderingData renderingData,
+            Vector4[] posRanges,
+            Vector4[] colors)
+        {
+            var visibleLights = renderingData.lightData.visibleLights;
+            int mainLightIndex = renderingData.lightData.mainLightIndex;
+            int count = 0;
+
+            for (int i = 0; i < visibleLights.Length && count < MaxVolumetricPointLights; i++)
+            {
+                if (i == mainLightIndex)
+                {
+                    continue;
+                }
+
+                VisibleLight vl = visibleLights[i];
+                if (vl.lightType != LightType.Point && vl.lightType != LightType.Spot)
+                {
+                    continue;
+                }
+
+                if (vl.range <= 0.05f)
+                {
+                    continue;
+                }
+
+                Color c = vl.finalColor;
+                if (c.r + c.g + c.b <= 0.005f)
+                {
+                    continue;
+                }
+
+                Vector3 pos = (Vector3)vl.localToWorldMatrix.GetColumn(3);
+                posRanges[count] = new Vector4(pos.x, pos.y, pos.z, vl.range);
+                colors[count] = new Vector4(c.r, c.g, c.b, 1f);
+                count++;
+            }
+
+            for (int i = count; i < MaxVolumetricPointLights; i++)
+            {
+                posRanges[i] = Vector4.zero;
+                colors[i] = Vector4.zero;
+            }
+
+            return count;
         }
 
         private sealed class ContactShadowPass : ScriptableRenderPass
@@ -181,17 +259,32 @@ namespace ProjectArtOfAll.Rendering
             private Material material;
             private EndfieldLightingVolume volume;
             private Vector3 sunDirWS;
+            private int pointLightCount;
+            private readonly Vector4[] cachedPointPosRange = new Vector4[MaxVolumetricPointLights];
+            private readonly Vector4[] cachedPointColors = new Vector4[MaxVolumetricPointLights];
 
             public AlpineAtmospherePass()
             {
                 ConfigureInput(ScriptableRenderPassInput.Depth);
             }
 
-            public void Setup(Material mat, EndfieldLightingVolume vol, Vector3 sunDir)
+            public void Setup(
+                Material mat,
+                EndfieldLightingVolume vol,
+                Vector3 sunDir,
+                int ptCount,
+                Vector4[] ptPosRange,
+                Vector4[] ptColors)
             {
                 material = mat;
                 volume = vol;
                 sunDirWS = sunDir;
+                pointLightCount = Mathf.Clamp(ptCount, 0, MaxVolumetricPointLights);
+                for (int i = 0; i < MaxVolumetricPointLights; i++)
+                {
+                    cachedPointPosRange[i] = ptPosRange[i];
+                    cachedPointColors[i] = ptColors[i];
+                }
             }
 
             public override void Execute(ScriptableRenderContext context, ref RenderingData renderingData)
@@ -228,6 +321,25 @@ namespace ProjectArtOfAll.Rendering
                         0f,
                         0f));
                     Block.SetVector(SunDirWSId, new Vector4(sunDirWS.x, sunDirWS.y, sunDirWS.z, 0f));
+                    Block.SetVector(VolShaftParamsId, new Vector4(
+                        volume.volumetricShaftIntensity.value,
+                        volume.volumetricShaftMinY.value,
+                        volume.volumetricShaftMaxY.value,
+                        volume.volumetricShaftBreakStrength.value));
+                    Block.SetVector(VolShaftShapeId, new Vector4(
+                        volume.volumetricShaftBandScale.value,
+                        volume.volumetricShaftBoardProtect.value,
+                        volume.volumetricShaftPitBoost.value,
+                        volume.volumetricShaftDriftSpeed.value));
+                    Block.SetColor(VolShaftColorId, volume.volumetricShaftColor.value);
+                    Block.SetVector(VolPointParamsId, new Vector4(
+                        volume.volumetricShaftPointLightScatter.value,
+                        0f,
+                        78.0f,
+                        0f));
+                    Block.SetFloat(PointLightCountId, pointLightCount);
+                    Block.SetVectorArray(PointLightPosRangeId, cachedPointPosRange);
+                    Block.SetVectorArray(PointLightColorId, cachedPointColors);
 
                     CoreUtils.SetRenderTarget(cmd, renderingData.cameraData.renderer.cameraColorTargetHandle);
                     cmd.DrawProcedural(Matrix4x4.identity, material, 1, MeshTopology.Triangles, 3, 1, Block);

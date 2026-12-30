@@ -85,9 +85,9 @@ Shader "ProjectArtOfAll/AcrylicStandee"
             {
                 half3 L = normalize(light.direction);
                 half3 H = normalize(L + V);
-                half ndotl = saturate(dot(N, L) * 0.5h + 0.5h);
+                half ndotl = saturate(dot(N, L));
                 half spec = pow(saturate(dot(N, H)), _Shininess) * _SpecularStrength;
-                half backGlow = pow(saturate(dot(V, -L)), 2.5h) * (0.25h + 0.75h * fresnel) * _Translucency;
+                half backGlow = pow(saturate(dot(V, -L)), 4.8h) * (0.15h + 0.85h * fresnel) * _Translucency;
                 half3 radiance = light.color * light.distanceAttenuation;
                 totalSpec += radiance * spec * ndotl;
                 totalTranslucency += radiance * backGlow;
@@ -114,13 +114,13 @@ Shader "ProjectArtOfAll/AcrylicStandee"
                 }
                 #endif
 
-                half3 ambient = SampleSH(N) * 0.28h;
-                half3 studioRim = _EdgeColor.rgb * (fresnel * 0.65h);
-                half3 bodyColor = _BaseColor.rgb * (0.65h + ambient) + studioRim;
+                half3 ambient = SampleSH(N) * 0.22h;
+                half3 studioRim = _EdgeColor.rgb * (fresnel * 0.40h);
+                half3 bodyColor = _BaseColor.rgb * (0.62h + ambient) + studioRim;
                 half3 finalRgb = bodyColor + totalSpec + _EdgeColor.rgb * totalTranslucency;
 
-                half specAlpha = saturate(max(totalSpec.r, max(totalSpec.g, totalSpec.b)) * 0.55h);
-                half transAlpha = saturate(max(totalTranslucency.r, max(totalTranslucency.g, totalTranslucency.b)) * 0.25h);
+                half specAlpha = saturate(max(totalSpec.r, max(totalSpec.g, totalSpec.b)) * 0.38h);
+                half transAlpha = saturate(max(totalTranslucency.r, max(totalTranslucency.g, totalTranslucency.b)) * 0.14h);
                 half finalAlpha = saturate(_BaseAlpha + fresnel * _EdgeAlpha + specAlpha + transAlpha);
 
                 return half4(finalRgb, finalAlpha);

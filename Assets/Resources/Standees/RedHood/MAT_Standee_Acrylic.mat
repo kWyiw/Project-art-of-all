@@ -99,7 +99,7 @@ Material:
     m_Floats:
     - _AlphaClip: 0
     - _AlphaToMask: 0
-    - _BaseAlpha: 0.035
+    - _BaseAlpha: 0.028
     - _Blend: 1
     - _BlendModePreserveSpecular: 1
     - _BumpScale: 1
@@ -111,9 +111,9 @@ Material:
     - _DetailNormalMapScale: 1
     - _DstBlend: 10
     - _DstBlendAlpha: 10
-    - _EdgeAlpha: 0.48
+    - _EdgeAlpha: 0.40
     - _EnvironmentReflections: 1
-    - _FresnelPower: 2.8
+    - _FresnelPower: 4.6
     - _GlossMapScale: 1
     - _Glossiness: 0.94
     - _GlossyReflections: 1
@@ -123,22 +123,22 @@ Material:
     - _Parallax: 0.02
     - _QueueOffset: 0
     - _ReceiveShadows: 1
-    - _Shininess: 96
+    - _Shininess: 210
     - _Smoothness: 0.94
     - _SmoothnessTextureChannel: 0
     - _SpecularHighlights: 1
-    - _SpecularStrength: 1.05
+    - _SpecularStrength: 0.62
     - _SrcBlend: 1
     - _SrcBlendAlpha: 1
     - _Surface: 1
-    - _Translucency: 0.55
+    - _Translucency: 0.24
     - _UVSec: 0
     - _WorkflowMode: 1
     - _ZWrite: 0
     m_Colors:
     - _BaseColor: {r: 0.9, g: 0.96, b: 1, a: 1}
     - _Color: {r: 0.94, g: 0.96999997, b: 0.97999996, a: 0.12}
-    - _EdgeColor: {r: 0.86, g: 0.95, b: 1, a: 1}
+    - _EdgeColor: {r: 0.80, g: 0.94, b: 1, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
   m_BuildTextureStacks: []

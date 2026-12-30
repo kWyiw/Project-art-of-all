@@ -25,16 +25,16 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _Exposure: 1.04
-    - _HorizonGlowStrength: 0.42
-    - _SoftboxSharpness: 9
-    - _SoftboxStrength: 0.68
-    - _SunDiskStrength: 2.6
+    - _Exposure: 1.02
+    - _HorizonGlowStrength: 0.26
+    - _SoftboxSharpness: 22
+    - _SoftboxStrength: 0.44
+    - _SunDiskStrength: 1.75
     m_Colors:
-    - _HorizonColor: {r: 0.88, g: 0.905, b: 0.935, a: 1}
-    - _HorizonGlowColor: {r: 0.95, g: 0.965, b: 0.98, a: 1}
-    - _NadirColor: {r: 0.28, g: 0.32, b: 0.38, a: 1}
-    - _SoftboxColor: {r: 1.55, g: 1.46, b: 1.3, a: 1}
+    - _HorizonColor: {r: 0.85, g: 0.89, b: 0.94, a: 1}
+    - _HorizonGlowColor: {r: 0.92, g: 0.95, b: 0.98, a: 1}
+    - _NadirColor: {r: 0.25, g: 0.3, b: 0.37, a: 1}
+    - _SoftboxColor: {r: 1.36, g: 1.34, b: 1.28, a: 1}
     - _SoftboxDir: {r: -0.27284583, g: 0.4694716, b: -0.83973306, a: 0}
-    - _ZenithColor: {r: 0.52, g: 0.65, b: 0.82, a: 1}
+    - _ZenithColor: {r: 0.46, g: 0.6, b: 0.78, a: 1}
   m_BuildTextureStacks: []

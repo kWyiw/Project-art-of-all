@@ -37,12 +37,238 @@ namespace ProjectArtOfAll.Board
         [SerializeField] private bool grassCastShadows = false;
         [SerializeField] private int randomSeed = 202604;
 
+        [Header("Wall Anti-Clip & Edge Blending")]
+        [SerializeField, Range(0.04f, 0.5f)] private float wallClearance = 0.07f;
+        [SerializeField, Range(0.12f, 0.8f)] private float rootWallMargin = 0.16f;
+        [SerializeField, Range(0.5f, 3.0f)] private float wallTaperWidth = 1.75f;
+        [SerializeField, Range(0.20f, 1.0f)] private float edgeMinHeightScale = 0.34f;
+
+        [Header("Seam Contact Ambient Occlusion")]
+        [SerializeField, Range(0f, 1f)] private float seamAOStrength = 0.28f;
+        [SerializeField, Range(0.4f, 4.5f)] private float wallContactAOHeight = 1.25f;
+
+        [Header("Inner Ring White Baseboard")]
+        [SerializeField] private bool enableRingBaseboard = true;
+        [SerializeField, Range(0.20f, 4.5f)] private float baseboardWidth = 2.15f;
+        [SerializeField, Range(0.015f, 0.6f)] private float baseboardHeightAboveRim = 0.06f;
+        [SerializeField, Range(0f, 0.06f)] private float baseboardBevel = 0.018f;
+        [SerializeField] private Color baseboardColor = new Color(0.935f, 0.938f, 0.942f, 1f);
+        [SerializeField] private Material baseboardMaterial;
+
         [Header("Materials")]
         [SerializeField] private Material turfMaterial;
         [SerializeField] private Material grassMaterial;
 
+        private static readonly int StageCenterXZId = Shader.PropertyToID("_StageCenterXZ");
+        private static readonly int PitRadiusId = Shader.PropertyToID("_PitRadius");
+        private static readonly int CenterDiscRadiusId = Shader.PropertyToID("_CenterDiscRadius");
+        private static readonly int WallWindClearanceId = Shader.PropertyToID("_WallWindClearance");
+        private static readonly int WallAOStrengthId = Shader.PropertyToID("_WallAOStrength");
+        private static readonly int WallCreviceStrengthId = Shader.PropertyToID("_WallCreviceStrength");
+        private static readonly int MeadowContactEnabledId = Shader.PropertyToID("_MeadowContactEnabled");
+        private static readonly int MeadowContactParamsId = Shader.PropertyToID("_MeadowContactParams");
+        private static readonly int MeadowContactCenterXZId = Shader.PropertyToID("_MeadowContactCenterXZ");
+
         private readonly List<Mesh> ownedMeshes = new List<Mesh>();
+        private readonly List<Material> ownedMaterials = new List<Material>();
         private GameObject generatedRoot;
+
+        private sealed class MeadowObstacles
+        {
+            public Vector2 RingCenterXZ;
+            public float RingWallRadius;      // Physical BoardCenterRing inner wall radius (e.g. 25.0)
+            public float RingInnerRadius;     // Effective grass inner boundary (inset by baseboardWidth when enabled)
+            public float TurfOuterRadius;
+            public int RingSegments;
+            public bool HasCenterDisc;
+            public Vector2 DiscCenterXZ;
+            public float DiscRadius;
+            public float PedestalRootClearance;
+            public readonly List<Rect> PedestalWallRects = new List<Rect>(64);
+
+            public float ComputePedestalAndDiscDistance(float wx, float wz)
+            {
+                float minDist = float.MaxValue;
+                if (HasCenterDisc)
+                {
+                    float ddx = wx - DiscCenterXZ.x;
+                    float ddz = wz - DiscCenterXZ.y;
+                    minDist = Mathf.Sqrt(ddx * ddx + ddz * ddz) - DiscRadius;
+                }
+
+                for (int i = 0; i < PedestalWallRects.Count; i++)
+                {
+                    float d = SignedDistanceOutsideRect(wx, wz, PedestalWallRects[i], out _);
+                    if (d < minDist)
+                    {
+                        minDist = d;
+                    }
+                }
+
+                return minDist;
+            }
+
+            public float EvaluateNearestWall(float wx, float wz, out Vector2 awayDir, out bool isPedestal)
+            {
+                // 1. Outer circular ring wall (interior safe region)
+                float rdx = wx - RingCenterXZ.x;
+                float rdz = wz - RingCenterXZ.y;
+                float r = Mathf.Sqrt(rdx * rdx + rdz * rdz);
+                float dRing = RingInnerRadius - r;
+                Vector2 awayRing = r > 1e-4f ? new Vector2(-rdx / r, -rdz / r) : Vector2.up;
+
+                float minDist = dRing;
+                Vector2 primaryAway = awayRing;
+                isPedestal = false;
+
+                // 2. Center circular disc pillar (exterior safe region)
+                float dDisc = float.MaxValue;
+                Vector2 awayDisc = Vector2.right;
+                if (HasCenterDisc)
+                {
+                    float ddx = wx - DiscCenterXZ.x;
+                    float ddz = wz - DiscCenterXZ.y;
+                    float rd = Mathf.Sqrt(ddx * ddx + ddz * ddz);
+                    dDisc = rd - DiscRadius;
+                    awayDisc = rd > 1e-4f ? new Vector2(ddx / rd, ddz / rd) : Vector2.right;
+                    if (dDisc < minDist)
+                    {
+                        minDist = dDisc;
+                        primaryAway = awayDisc;
+                    }
+                }
+
+                // 3. Chessboard outer border physical walls
+                for (int i = 0; i < PedestalWallRects.Count; i++)
+                {
+                    float dRect = SignedDistanceOutsideRect(wx, wz, PedestalWallRects[i], out Vector2 awayRect);
+                    if (dRect < minDist)
+                    {
+                        minDist = dRect;
+                        primaryAway = awayRect;
+                        isPedestal = true;
+                    }
+                }
+
+                // Blend orthogonal/nearby walls in tight concave corners so blades fan along the safe bisector
+                const float cornerBlendMargin = 0.16f;
+                Vector2 blended = primaryAway;
+                float threshold = minDist + cornerBlendMargin;
+
+                if (dRing <= threshold && dRing != minDist)
+                {
+                    blended += awayRing * (1f - (dRing - minDist) / cornerBlendMargin);
+                }
+
+                if (HasCenterDisc && dDisc <= threshold && dDisc != minDist)
+                {
+                    blended += awayDisc * (1f - (dDisc - minDist) / cornerBlendMargin);
+                }
+
+                for (int i = 0; i < PedestalWallRects.Count; i++)
+                {
+                    float dRect = SignedDistanceOutsideRect(wx, wz, PedestalWallRects[i], out Vector2 awayRect);
+                    if (dRect <= threshold && Vector2.Dot(awayRect, primaryAway) < 0.85f)
+                    {
+                        blended += awayRect * (1f - Mathf.Max(0f, dRect - minDist) / cornerBlendMargin);
+                    }
+                }
+
+                awayDir = blended.sqrMagnitude > 1e-5f ? blended.normalized : primaryAway;
+                return minDist;
+            }
+
+            public bool IsSafeXZ(float wx, float wz, float minClearance)
+            {
+                float rdx = wx - RingCenterXZ.x;
+                float rdz = wz - RingCenterXZ.y;
+                float maxR = Mathf.Max(0.5f, RingInnerRadius - minClearance);
+                if (rdx * rdx + rdz * rdz > maxR * maxR)
+                {
+                    return false;
+                }
+
+                if (HasCenterDisc)
+                {
+                    float ddx = wx - DiscCenterXZ.x;
+                    float ddz = wz - DiscCenterXZ.y;
+                    float minR = DiscRadius + minClearance;
+                    if (ddx * ddx + ddz * ddz < minR * minR)
+                    {
+                        return false;
+                    }
+                }
+
+                for (int i = 0; i < PedestalWallRects.Count; i++)
+                {
+                    Rect r = PedestalWallRects[i];
+                    if (wx > r.xMin - minClearance && wx < r.xMax + minClearance &&
+                        wz > r.yMin - minClearance && wz < r.yMax + minClearance)
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+            }
+
+            public Vector3 ClampVertexXZ(Vector3 vertex, Vector3 safeRootPos, float minClearance)
+            {
+                if (IsSafeXZ(vertex.x, vertex.z, minClearance))
+                {
+                    return vertex;
+                }
+
+                // Binary search along safeRootPos -> vertex so concave corners and overlapping rects never oscillate
+                float lo = 0f;
+                float hi = 1f;
+                for (int iter = 0; iter < 7; iter++)
+                {
+                    float mid = (lo + hi) * 0.5f;
+                    float mx = Mathf.Lerp(safeRootPos.x, vertex.x, mid);
+                    float mz = Mathf.Lerp(safeRootPos.z, vertex.z, mid);
+                    if (IsSafeXZ(mx, mz, minClearance))
+                    {
+                        lo = mid;
+                    }
+                    else
+                    {
+                        hi = mid;
+                    }
+                }
+
+                vertex.x = Mathf.Lerp(safeRootPos.x, vertex.x, lo);
+                vertex.z = Mathf.Lerp(safeRootPos.z, vertex.z, lo);
+                return vertex;
+            }
+
+            private static float SignedDistanceOutsideRect(float wx, float wz, Rect r, out Vector2 awayDir)
+            {
+                float cx = Mathf.Clamp(wx, r.xMin, r.xMax);
+                float cz = Mathf.Clamp(wz, r.yMin, r.yMax);
+                float dx = wx - cx;
+                float dz = wz - cz;
+                float distSq = dx * dx + dz * dz;
+                if (distSq > 1e-8f)
+                {
+                    float d = Mathf.Sqrt(distSq);
+                    awayDir = new Vector2(dx / d, dz / d);
+                    return d;
+                }
+
+                float toLeft = wx - r.xMin;
+                float toRight = r.xMax - wx;
+                float toBottom = wz - r.yMin;
+                float toTop = r.yMax - wz;
+
+                float minPen = toLeft;
+                awayDir = Vector2.left;
+                if (toRight < minPen) { minPen = toRight; awayDir = Vector2.right; }
+                if (toBottom < minPen) { minPen = toBottom; awayDir = Vector2.down; }
+                if (toTop < minPen) { minPen = toTop; awayDir = Vector2.up; }
+                return -minPen;
+            }
+        }
 
         public int TargetBladeCount
         {
@@ -62,6 +288,33 @@ namespace ProjectArtOfAll.Board
             set => baseElevationY = value;
         }
 
+        public float SeamAOStrength
+        {
+            get => seamAOStrength;
+            set => seamAOStrength = Mathf.Clamp01(value);
+        }
+
+        public bool EnableRingBaseboard
+        {
+            get => enableRingBaseboard;
+            set => enableRingBaseboard = value;
+        }
+
+        public float BaseboardWidth
+        {
+            get => baseboardWidth;
+            set => baseboardWidth = Mathf.Clamp(value, 0.20f, 4.5f);
+        }
+
+        public float BaseboardHeightAboveRim
+        {
+            get => baseboardHeightAboveRim;
+            set => baseboardHeightAboveRim = Mathf.Clamp(value, 0.015f, 0.6f);
+        }
+
+        public float ArchwayFloorWorldY =>
+            baseElevationY + rimLift + (enableRingBaseboard ? baseboardHeightAboveRim : 0f);
+
         public Material TurfMaterial => turfMaterial;
         public Material GrassMaterial => grassMaterial;
 
@@ -72,11 +325,13 @@ namespace ProjectArtOfAll.Board
 
         private void OnDisable()
         {
+            ClearWallContactAOGlobals();
             CleanupGenerated();
         }
 
         private void OnDestroy()
         {
+            ClearWallContactAOGlobals();
             CleanupGenerated();
         }
 
@@ -107,7 +362,7 @@ namespace ProjectArtOfAll.Board
             }
 
             ResolveDefaultMaterials();
-            List<Rect> exclusionRects = CollectBoardExclusionRects();
+            MeadowObstacles obstacles = CollectObstacles();
 
             generatedRoot = new GameObject(GeneratedRootName)
             {
@@ -118,8 +373,41 @@ namespace ProjectArtOfAll.Board
             generatedRoot.transform.rotation = Quaternion.identity;
             generatedRoot.transform.localScale = Vector3.one;
 
-            BuildTurfGround(generatedRoot.transform, exclusionRects);
-            BuildGrassQuadrants(generatedRoot.transform, exclusionRects);
+            BuildTurfGround(generatedRoot.transform, obstacles);
+            BuildGrassQuadrants(generatedRoot.transform, obstacles);
+            if (enableRingBaseboard)
+            {
+                BuildRingBaseboard(generatedRoot.transform, obstacles);
+            }
+
+            ApplyWallContactAOGlobals(obstacles);
+
+            Transform searchRoot = transform.parent != null ? transform.parent : transform;
+            BoardCenterRing centerRing = searchRoot.GetComponentInChildren<BoardCenterRing>(false);
+            if (centerRing != null)
+            {
+                centerRing.SyncArchwayFloorY(ArchwayFloorWorldY);
+            }
+        }
+
+        private void ApplyWallContactAOGlobals(MeadowObstacles obstacles)
+        {
+            Shader.SetGlobalFloat(MeadowContactEnabledId, seamAOStrength > 0.001f ? 1f : 0f);
+            // Reference the actual stone apron surface when baseboard is active so wall AO fades softly upward from the stone floor
+            float contactBaseY = enableRingBaseboard
+                ? baseElevationY + baseboardHeightAboveRim
+                : baseElevationY;
+            Shader.SetGlobalVector(
+                MeadowContactParamsId,
+                new Vector4(contactBaseY, moundAmplitude, rimLift, obstacles.RingWallRadius));
+            Shader.SetGlobalVector(
+                MeadowContactCenterXZId,
+                new Vector4(obstacles.RingCenterXZ.x, obstacles.RingCenterXZ.y, seamAOStrength, wallContactAOHeight));
+        }
+
+        private static void ClearWallContactAOGlobals()
+        {
+            Shader.SetGlobalFloat(MeadowContactEnabledId, 0f);
         }
 
         private void ResolveDefaultMaterials()
@@ -135,14 +423,75 @@ namespace ProjectArtOfAll.Board
             }
         }
 
-        private List<Rect> CollectBoardExclusionRects()
+        private MeadowObstacles CollectObstacles()
         {
-            List<Rect> rects = new List<Rect>(64);
             Transform searchRoot = transform.parent != null ? transform.parent : transform;
-            BoardTileView[] tiles = searchRoot.GetComponentsInChildren<BoardTileView>(true);
+            float fallbackWallR = Mathf.Max(1f, pitRadius - 0.08f);
+            MeadowObstacles obstacles = new MeadowObstacles
+            {
+                RingCenterXZ = new Vector2(meadowCenterXZ.x, meadowCenterXZ.z),
+                RingWallRadius = fallbackWallR,
+                RingInnerRadius = fallbackWallR,
+                RingSegments = 192
+            };
 
-            // BoardOuterBorder extends borderWidth (~0.75) beyond tile footprint (~2.8125 / 2 = 1.41)
-            float halfExtent = BoardMapBuilder.TileFootprint * 0.5f + pedestalClearanceMargin;
+            // 1. Sync exact inner wall radius and center with sibling BoardCenterRing
+            BoardCenterRing centerRing = searchRoot.GetComponentInChildren<BoardCenterRing>(true);
+            if (centerRing != null)
+            {
+                Vector3 ringScale = centerRing.transform.lossyScale;
+                float horizScale = Mathf.Max(Mathf.Abs(ringScale.x), Mathf.Abs(ringScale.z));
+                float innerRadius = centerRing.InnerDiameter * 0.5f * Mathf.Max(0.001f, horizScale);
+                if (innerRadius > 1f)
+                {
+                    obstacles.RingCenterXZ = new Vector2(
+                        centerRing.transform.position.x,
+                        centerRing.transform.position.z);
+                    obstacles.RingWallRadius = innerRadius;
+                }
+            }
+
+            // Inset grass boundary by the inner white baseboard width so blades never clip into the skirting trim
+            float trimInset = enableRingBaseboard ? Mathf.Clamp(baseboardWidth, 0.10f, 4.8f) : 0f;
+            obstacles.RingInnerRadius = Mathf.Max(2f, obstacles.RingWallRadius - trimInset);
+
+            // Keep turf ground tucked cleanly beneath the baseboard & ring wall so zero gap ever appears
+            obstacles.TurfOuterRadius = Mathf.Max(pitRadius, obstacles.RingWallRadius + 0.08f);
+
+            // 2. Sync exact circular center pillar (BoardCenterDisc)
+            Transform discTr = searchRoot.Find(BoardCenterDisc.ObjectName);
+            if (discTr != null && discTr.gameObject.activeInHierarchy)
+            {
+                Vector3 discScale = discTr.lossyScale;
+                float discRad = Mathf.Max(Mathf.Abs(discScale.x), Mathf.Abs(discScale.z)) * 0.5f;
+                if (discRad > 0.25f)
+                {
+                    obstacles.HasCenterDisc = true;
+                    obstacles.DiscCenterXZ = new Vector2(discTr.position.x, discTr.position.z);
+                    obstacles.DiscRadius = discRad;
+                }
+            }
+            else
+            {
+                obstacles.HasCenterDisc = true;
+                obstacles.DiscCenterXZ = obstacles.RingCenterXZ;
+                obstacles.DiscRadius = 3.25f;
+            }
+
+            // 3. Sync exact physical outer border walls (BoardOuterBorder + BoardTileView)
+            float physicalBorderWidth = 0.75f;
+            BoardOuterBorder outerBorder = searchRoot.GetComponentInChildren<BoardOuterBorder>(true);
+            if (outerBorder != null && outerBorder.gameObject.activeInHierarchy)
+            {
+                physicalBorderWidth = Mathf.Max(0f, outerBorder.BorderWidth);
+            }
+
+            float physicalHalfExtent = BoardMapBuilder.TileFootprint * 0.5f + physicalBorderWidth;
+            obstacles.PedestalRootClearance = Mathf.Max(
+                rootWallMargin,
+                pedestalClearanceMargin - physicalBorderWidth);
+
+            BoardTileView[] tiles = searchRoot.GetComponentsInChildren<BoardTileView>(true);
             for (int i = 0; i < tiles.Length; i++)
             {
                 if (tiles[i] == null)
@@ -151,49 +500,43 @@ namespace ProjectArtOfAll.Board
                 }
 
                 Vector3 p = tiles[i].transform.position;
-                rects.Add(new Rect(
-                    p.x - halfExtent,
-                    p.z - halfExtent,
-                    halfExtent * 2f,
-                    halfExtent * 2f));
+                obstacles.PedestalWallRects.Add(new Rect(
+                    p.x - physicalHalfExtent,
+                    p.z - physicalHalfExtent,
+                    physicalHalfExtent * 2f,
+                    physicalHalfExtent * 2f));
             }
 
-            // Center disc pillar footprint (radius ~3.8 + margin)
-            float centerHalf = 3.85f + pedestalClearanceMargin;
-            rects.Add(new Rect(
-                meadowCenterXZ.x - centerHalf,
-                meadowCenterXZ.z - centerHalf,
-                centerHalf * 2f,
-                centerHalf * 2f));
-
-            return rects;
+            return obstacles;
         }
 
-        private float EvaluateTerrainY(float wx, float wz)
+        private float EvaluateTerrainY(float wx, float wz, Vector2 centerXZ, float innerWallRadius)
         {
-            float dx = wx - meadowCenterXZ.x;
-            float dz = wz - meadowCenterXZ.z;
+            float dx = wx - centerXZ.x;
+            float dz = wz - centerXZ.y;
             float r = Mathf.Sqrt(dx * dx + dz * dz);
-            float rNorm = Mathf.Clamp01(r / Mathf.Max(pitRadius, 1f));
+            float rNorm = Mathf.Clamp01(r / Mathf.Max(innerWallRadius, 1f));
 
-            // Organic rolling alpine meadow mounds
+            // Organic rolling alpine meadow mounds, leveled smoothly as terrain reaches the stone patio apron
+            // so an ultra-flat low-profile threshold slab sits cleanly without mounds poking through
+            float rimFlatMask = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.72f, 0.96f, rNorm)) * 0.96f;
             float n1 = Mathf.Sin(wx * 0.21f + 0.6f) * Mathf.Cos(wz * 0.19f - 0.4f);
             float n2 = Mathf.Sin((wx + wz) * 0.34f + 1.3f) * 0.45f;
             float n3 = Mathf.Cos((wx - wz) * 0.48f - 0.9f) * 0.22f;
-            float mound = (n1 * 0.58f + n2 * 0.28f + n3 * 0.14f) * moundAmplitude;
+            float mound = (n1 * 0.58f + n2 * 0.28f + n3 * 0.14f) * moundAmplitude * rimFlatMask;
 
             // Gentle upward bank near the circular inner wall so the meadow hugs the architecture naturally
             float bank = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.68f, 1.0f, rNorm)) * rimLift;
             return baseElevationY + mound + bank;
         }
 
-        private Vector3 EvaluateTerrainNormal(float wx, float wz, out Vector4 tangent)
+        private Vector3 EvaluateTerrainNormal(float wx, float wz, Vector2 centerXZ, float innerWallRadius, out Vector4 tangent)
         {
             const float eps = 0.18f;
-            float hL = EvaluateTerrainY(wx - eps, wz);
-            float hR = EvaluateTerrainY(wx + eps, wz);
-            float hD = EvaluateTerrainY(wx, wz - eps);
-            float hU = EvaluateTerrainY(wx, wz + eps);
+            float hL = EvaluateTerrainY(wx - eps, wz, centerXZ, innerWallRadius);
+            float hR = EvaluateTerrainY(wx + eps, wz, centerXZ, innerWallRadius);
+            float hD = EvaluateTerrainY(wx, wz - eps, centerXZ, innerWallRadius);
+            float hU = EvaluateTerrainY(wx, wz + eps, centerXZ, innerWallRadius);
 
             float dhdx = (hR - hL) / (2f * eps);
             float dhdz = (hU - hD) / (2f * eps);
@@ -205,29 +548,7 @@ namespace ProjectArtOfAll.Board
             return n;
         }
 
-        private float ComputeDistanceOutsideExclusions(float wx, float wz, List<Rect> exclusions)
-        {
-            float minDist = float.MaxValue;
-            for (int i = 0; i < exclusions.Count; i++)
-            {
-                Rect r = exclusions[i];
-                float dx = Mathf.Max(r.xMin - wx, 0f, wx - r.xMax);
-                float dz = Mathf.Max(r.yMin - wz, 0f, wz - r.yMax);
-                float d = Mathf.Sqrt(dx * dx + dz * dz);
-                if (d < minDist)
-                {
-                    minDist = d;
-                    if (minDist <= 0f)
-                    {
-                        return 0f;
-                    }
-                }
-            }
-
-            return minDist;
-        }
-
-        private void BuildTurfGround(Transform parent, List<Rect> exclusions)
+        private void BuildTurfGround(Transform parent, MeadowObstacles obstacles)
         {
             int rings = Mathf.Max(8, turfRadialRings);
             int segs = Mathf.Max(24, turfAngularSegments);
@@ -241,10 +562,13 @@ namespace ProjectArtOfAll.Board
             List<int> tris = new List<int>(rings * segs * 6);
 
             // Center vertex
-            float cx = meadowCenterXZ.x;
-            float cz = meadowCenterXZ.z;
-            verts[0] = new Vector3(cx, EvaluateTerrainY(cx, cz), cz);
-            normals[0] = EvaluateTerrainNormal(cx, cz, out tangents[0]);
+            float cx = obstacles.RingCenterXZ.x;
+            float cz = obstacles.RingCenterXZ.y;
+            float innerWallRadius = obstacles.RingInnerRadius;
+            float outerRadius = obstacles.TurfOuterRadius;
+
+            verts[0] = new Vector3(cx, EvaluateTerrainY(cx, cz, obstacles.RingCenterXZ, innerWallRadius), cz);
+            normals[0] = EvaluateTerrainNormal(cx, cz, obstacles.RingCenterXZ, innerWallRadius, out tangents[0]);
             uvs[0] = new Vector2(cx * turfUvScale, cz * turfUvScale);
             colors[0] = new Color(0.5f, 1f, 1f, 1f);
 
@@ -252,19 +576,19 @@ namespace ProjectArtOfAll.Board
             for (int rIdx = 1; rIdx <= rings; rIdx++)
             {
                 float rFrac = (float)rIdx / rings;
-                float radius = rFrac * pitRadius;
+                float radius = rFrac * outerRadius;
                 for (int s = 0; s <= segs; s++)
                 {
                     float ang = (float)s / segs * Mathf.PI * 2f;
                     float wx = cx + Mathf.Cos(ang) * radius;
                     float wz = cz + Mathf.Sin(ang) * radius;
-                    float wy = EvaluateTerrainY(wx, wz);
+                    float wy = EvaluateTerrainY(wx, wz, obstacles.RingCenterXZ, innerWallRadius);
 
                     verts[idx] = new Vector3(wx, wy, wz);
-                    normals[idx] = EvaluateTerrainNormal(wx, wz, out tangents[idx]);
+                    normals[idx] = EvaluateTerrainNormal(wx, wz, obstacles.RingCenterXZ, innerWallRadius, out tangents[idx]);
                     uvs[idx] = new Vector2(wx * turfUvScale, wz * turfUvScale);
 
-                    float distToPedestal = ComputeDistanceOutsideExclusions(wx, wz, exclusions);
+                    float distToPedestal = Mathf.Max(0f, obstacles.ComputePedestalAndDiscDistance(wx, wz));
                     float pedestalAO = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(distToPedestal / 2.2f));
                     colors[idx] = new Color(pedestalAO, 1f, 1f, 1f);
                     idx++;
@@ -319,13 +643,27 @@ namespace ProjectArtOfAll.Board
             turfMesh.RecalculateBounds();
             ownedMeshes.Add(turfMesh);
 
+            MaterialPropertyBlock turfProps = new MaterialPropertyBlock();
+            turfProps.SetVector(StageCenterXZId, new Vector4(cx, cz, 0f, 0f));
+            turfProps.SetFloat(PitRadiusId, innerWallRadius);
+            // Low-profile flat stone apron casts only a very subtle soft edge shade on the turf
+            float turfBroadStrength = enableRingBaseboard
+                ? Mathf.Clamp01(seamAOStrength * 0.42f)
+                : Mathf.Clamp01(seamAOStrength * 0.72f);
+            float turfCreviceStrength = enableRingBaseboard
+                ? Mathf.Clamp01(seamAOStrength * 0.36f)
+                : Mathf.Clamp01(seamAOStrength * 0.65f);
+            turfProps.SetFloat(WallAOStrengthId, turfBroadStrength);
+            turfProps.SetFloat(WallCreviceStrengthId, turfCreviceStrength);
+
             CreateMeshObject(
                 parent,
                 "MeadowTurfGround",
                 turfMesh,
                 turfMaterial,
                 ShadowCastingMode.Off,
-                true);
+                true,
+                turfProps);
         }
 
         private sealed class GrassMeshBuilder
@@ -342,7 +680,9 @@ namespace ProjectArtOfAll.Board
                 float height,
                 float baseWidth,
                 float leanDist,
-                Color bladeData)
+                Color bladeData,
+                MeadowObstacles obstacles,
+                float vertexWallClearance)
             {
                 int baseIndex = Verts.Count;
                 float cosY = Mathf.Cos(yawRad);
@@ -372,12 +712,15 @@ namespace ProjectArtOfAll.Board
                     Vector3 nL = (baseNormal - right * 0.28f).normalized;
                     Vector3 nR = (baseNormal + right * 0.28f).normalized;
 
-                    Verts.Add(center - right * halfW);
+                    Vector3 vL = obstacles.ClampVertexXZ(center - right * halfW, rootPos, vertexWallClearance);
+                    Vector3 vR = obstacles.ClampVertexXZ(center + right * halfW, rootPos, vertexWallClearance);
+
+                    Verts.Add(vL);
                     Normals.Add(nL);
                     Uvs.Add(new Vector2(-1f, t));
                     Colors.Add(bladeData);
 
-                    Verts.Add(center + right * halfW);
+                    Verts.Add(vR);
                     Normals.Add(nR);
                     Uvs.Add(new Vector2(1f, t));
                     Colors.Add(bladeData);
@@ -385,6 +728,7 @@ namespace ProjectArtOfAll.Board
 
                 // Pointed tip vertex
                 Vector3 tipPos = rootPos + forward * leanDist + Vector3.up * (height * 0.90f);
+                tipPos = obstacles.ClampVertexXZ(tipPos, rootPos, vertexWallClearance);
                 Vector3 tipNormal = (Vector3.up * 0.75f - forward * 0.65f).normalized;
                 Verts.Add(tipPos);
                 Normals.Add(tipNormal);
@@ -421,7 +765,7 @@ namespace ProjectArtOfAll.Board
             }
         }
 
-        private void BuildGrassQuadrants(Transform parent, List<Rect> exclusions)
+        private void BuildGrassQuadrants(Transform parent, MeadowObstacles obstacles)
         {
             GrassMeshBuilder[] quads =
             {
@@ -432,13 +776,17 @@ namespace ProjectArtOfAll.Board
             };
 
             System.Random rng = new System.Random(randomSeed);
-            float maxGrassR = Mathf.Max(2f, pitRadius - 0.35f);
-            float cx = meadowCenterXZ.x;
-            float cz = meadowCenterXZ.z;
+            float cx = obstacles.RingCenterXZ.x;
+            float cz = obstacles.RingCenterXZ.y;
+            float innerWallRadius = obstacles.RingInnerRadius;
+            float safeRootMargin = Mathf.Max(rootWallMargin, wallClearance + 0.08f);
+            float safePedestalMargin = Mathf.Max(obstacles.PedestalRootClearance, safeRootMargin);
+            float maxGrassR = Mathf.Max(2f, innerWallRadius - safeRootMargin);
+            float taperSpan = Mathf.Max(0.35f, wallTaperWidth - safeRootMargin);
 
             // Group blades into lush organic tufts (4..6 blades per tuft) so the meadow has natural rhythm
             int bladesPlaced = 0;
-            int maxAttempts = targetBladeCount * 4;
+            int maxAttempts = targetBladeCount * 5;
             int attempts = 0;
 
             while (bladesPlaced < targetBladeCount && attempts < maxAttempts)
@@ -453,51 +801,73 @@ namespace ProjectArtOfAll.Board
                 float tx = cx + Mathf.Cos(theta) * r;
                 float tz = cz + Mathf.Sin(theta) * r;
 
-                float distOutside = ComputeDistanceOutsideExclusions(tx, tz, exclusions);
-                if (distOutside <= 0.05f)
+                float tuftWallDist = obstacles.EvaluateNearestWall(tx, tz, out _, out bool tuftNearPedestal);
+                float tuftMinMargin = tuftNearPedestal ? safePedestalMargin : safeRootMargin;
+                if (tuftWallDist < tuftMinMargin)
                 {
                     continue;
                 }
 
-                // Slightly denser/taller framing tufts hugging the inner ring wall and board pedestal skirt
-                bool nearEdge = distOutside < 1.8f || (maxGrassR - r) < 2.2f;
+                // Slightly denser tufts along perimeter seams so edge tapering never leaves a bald ring
+                bool nearEdge = tuftWallDist < wallTaperWidth + 0.45f;
                 int tuftBlades = rng.Next(4, nearEdge ? 7 : 6);
                 float tuftDryVar = (float)rng.NextDouble();
                 float tuftPhase = (float)rng.NextDouble();
-                float edgeHeightBoost = nearEdge ? 1.18f : 1.0f;
 
                 int qIdx = (tx >= cx ? 1 : 0) + (tz >= cz ? 2 : 0);
                 GrassMeshBuilder builder = quads[qIdx];
 
-                float wallDist = Mathf.Max(0f, pitRadius - r);
-                float rootAO = Mathf.Lerp(0.68f, 1.0f, Mathf.Clamp01(Mathf.Min(wallDist, distOutside) / 2.2f));
-
                 for (int b = 0; b < tuftBlades && bladesPlaced < targetBladeCount; b++)
                 {
                     float offsetAng = ((float)b / tuftBlades) * Mathf.PI * 2f + ((float)rng.NextDouble() - 0.5f) * 0.7f;
-                    float offsetDist = (float)rng.NextDouble() * 0.24f;
+                    float offsetDist = (float)rng.NextDouble() * 0.22f;
                     float bx = tx + Mathf.Cos(offsetAng) * offsetDist;
                     float bz = tz + Mathf.Sin(offsetAng) * offsetDist;
 
-                    if (ComputeDistanceOutsideExclusions(bx, bz, exclusions) <= 0.02f)
+                    float bladeWallDist = obstacles.EvaluateNearestWall(bx, bz, out Vector2 awayDir, out bool bladeNearPedestal);
+                    float minBladeMargin = bladeNearPedestal ? safePedestalMargin : safeRootMargin;
+                    if (bladeWallDist < minBladeMargin)
                     {
                         continue;
                     }
 
-                    float bDx = bx - cx;
-                    float bDz = bz - cz;
-                    if (bDx * bDx + bDz * bDz > maxGrassR * maxGrassR)
+                    // Smooth edge taper near ANY wall (ring, center disc, or board pedestal),
+                    // with a subtle lush framing band just inside the safe margin (1.4m..3.0m from wall)
+                    float edgeT = Mathf.Clamp01((bladeWallDist - minBladeMargin) / taperSpan);
+                    float smoothEdgeT = Mathf.SmoothStep(0f, 1f, edgeT);
+                    float framingBoost = 1f + 0.10f * Mathf.Sin(Mathf.Clamp01((bladeWallDist - wallTaperWidth * 0.75f) / 1.8f) * Mathf.PI);
+                    float edgeHeightScale = Mathf.Lerp(edgeMinHeightScale, 1f, smoothEdgeT) * framingBoost;
+
+                    float by = EvaluateTerrainY(bx, bz, obstacles.RingCenterXZ, innerWallRadius) - 0.04f;
+                    float height = Mathf.Lerp(minBladeHeight, maxBladeHeight, (float)rng.NextDouble()) * edgeHeightScale;
+                    float width = Mathf.Lerp(minBladeWidth, maxBladeWidth, (float)rng.NextDouble()) * Mathf.Lerp(0.82f, 1f, smoothEdgeT);
+
+                    // Natural lean in open meadow; crisper, slightly more upright lean near vertical walls
+                    float leanRatio = Mathf.Lerp(0.32f, 0.68f, (float)rng.NextDouble()) * Mathf.Lerp(0.58f, 1f, smoothEdgeT);
+                    float lean = height * leanRatio;
+
+                    // Steer blade arch direction inward/tangentially near walls so blades never poke into the wall
+                    float naturalYaw = offsetAng + ((float)rng.NextDouble() - 0.5f) * 0.55f;
+                    float bladeYaw = naturalYaw;
+                    if (edgeT < 1f)
                     {
-                        continue;
+                        float awayYaw = Mathf.Atan2(-awayDir.x, awayDir.y);
+                        float delta = Mathf.DeltaAngle(awayYaw * Mathf.Rad2Deg, naturalYaw * Mathf.Rad2Deg) * Mathf.Deg2Rad;
+                        float maxAllowedAngle = Mathf.Lerp(62f * Mathf.Deg2Rad, Mathf.PI, smoothEdgeT);
+                        bladeYaw = awayYaw + (delta / Mathf.PI) * maxAllowedAngle;
                     }
 
-                    float by = EvaluateTerrainY(bx, bz) - 0.04f;
-                    float height = Mathf.Lerp(minBladeHeight, maxBladeHeight, (float)rng.NextDouble()) * edgeHeightBoost;
-                    float width = Mathf.Lerp(minBladeWidth, maxBladeWidth, (float)rng.NextDouble());
-                    float lean = height * Mathf.Lerp(0.32f, 0.68f, (float)rng.NextDouble());
+                    // Soft wall-proximity grounding AO + per-blade wind shelter mask stored in vertex color
+                    float broadAO = Mathf.Lerp(0.80f, 1.0f, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(bladeWallDist / 2.2f)));
+                    float creviceMask = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((bladeWallDist - minBladeMargin) / 0.9f));
+                    float creviceFactor = (!bladeNearPedestal && enableRingBaseboard) ? 0.18f : 0.32f;
+                    float creviceAO = 1f - creviceMask * (seamAOStrength * creviceFactor);
+                    float rootAO = Mathf.Clamp01(broadAO * creviceAO);
+                    float windMask = Mathf.SmoothStep(
+                        0f,
+                        1f,
+                        Mathf.InverseLerp(minBladeMargin + 0.06f, wallTaperWidth + 0.30f, bladeWallDist));
 
-                    // Blades in a tuft fan gracefully outward from the tuft center
-                    float bladeYaw = offsetAng + ((float)rng.NextDouble() - 0.5f) * 0.55f;
                     float dryVal = Mathf.Clamp01(tuftDryVar * 0.75f + (float)rng.NextDouble() * 0.25f);
                     float phase = Mathf.Repeat(tuftPhase + (float)rng.NextDouble() * 0.14f, 1f);
 
@@ -507,10 +877,20 @@ namespace ProjectArtOfAll.Board
                         height,
                         width,
                         lean,
-                        new Color(dryVal, phase, rootAO, 1f));
+                        new Color(dryVal, phase, rootAO, windMask),
+                        obstacles,
+                        wallClearance);
                     bladesPlaced++;
                 }
             }
+
+            MaterialPropertyBlock grassProps = new MaterialPropertyBlock();
+            grassProps.SetVector(StageCenterXZId, new Vector4(cx, cz, 0f, 0f));
+            grassProps.SetFloat(PitRadiusId, innerWallRadius);
+            bool discConcentric = obstacles.HasCenterDisc &&
+                Vector2.Distance(obstacles.DiscCenterXZ, obstacles.RingCenterXZ) <= 0.15f;
+            grassProps.SetFloat(CenterDiscRadiusId, discConcentric ? obstacles.DiscRadius : 0f);
+            grassProps.SetFloat(WallWindClearanceId, wallClearance);
 
             ShadowCastingMode shadowMode = grassCastShadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
             for (int q = 0; q < quads.Length; q++)
@@ -528,8 +908,197 @@ namespace ProjectArtOfAll.Board
                     grassMesh,
                     grassMaterial,
                     shadowMode,
-                    true);
+                    true,
+                    grassProps);
             }
+        }
+
+        private void BuildRingBaseboard(Transform parent, MeadowObstacles obstacles)
+        {
+            float innerR = obstacles.RingInnerRadius;
+            // Meet BoardCenterRing's inner wall exactly at RingWallRadius so it never overlaps/z-fights the archway threshold floor
+            float outerR = obstacles.RingWallRadius;
+            float width = Mathf.Max(0.04f, outerR - innerR);
+
+            float topY = baseElevationY + rimLift + baseboardHeightAboveRim;
+            float bottomY = baseElevationY + rimLift - 0.32f;
+            float height = Mathf.Max(0.12f, topY - bottomY);
+            float b = Mathf.Clamp(baseboardBevel, 0f, Mathf.Min(width * 0.15f, baseboardHeightAboveRim * 0.45f));
+
+            // Cross-section profile around the circular skirting trim:
+            // Crisp flat white top + 45-degree inner chamfer catching sunlight + vertical inner face grounded into turf
+            var profile = new List<(float r0, float y0, float r1, float y1, Vector2 n)>(5);
+            if (b > 0.002f)
+            {
+                Vector2 nInBevel = new Vector2(-1f, 1f).normalized;
+                profile.Add((innerR + b, topY, outerR, topY, new Vector2(0f, 1f)));
+                profile.Add((outerR, topY, outerR, bottomY, new Vector2(1f, 0f)));
+                profile.Add((outerR, bottomY, innerR, bottomY, new Vector2(0f, -1f)));
+                profile.Add((innerR, bottomY, innerR, topY - b, new Vector2(-1f, 0f)));
+                profile.Add((innerR, topY - b, innerR + b, topY, nInBevel));
+            }
+            else
+            {
+                profile.Add((innerR, topY, outerR, topY, new Vector2(0f, 1f)));
+                profile.Add((outerR, topY, outerR, bottomY, new Vector2(1f, 0f)));
+                profile.Add((outerR, bottomY, innerR, bottomY, new Vector2(0f, -1f)));
+                profile.Add((innerR, bottomY, innerR, topY, new Vector2(-1f, 0f)));
+            }
+
+            int segs = Mathf.Max(48, obstacles.RingSegments);
+            int stripCount = profile.Count;
+            int vertsPerStrip = (segs + 1) * 2;
+            Vector3[] verts = new Vector3[stripCount * vertsPerStrip];
+            Vector3[] norms = new Vector3[stripCount * vertsPerStrip];
+            Vector2[] uvs = new Vector2[stripCount * vertsPerStrip];
+            int[] tris = new int[stripCount * segs * 6];
+
+            float cx = obstacles.RingCenterXZ.x;
+            float cz = obstacles.RingCenterXZ.y;
+
+            int t = 0;
+            for (int s = 0; s < stripCount; s++)
+            {
+                var seg = profile[s];
+                int baseV = s * vertsPerStrip;
+                for (int i = 0; i <= segs; i++)
+                {
+                    float u = (float)i / segs;
+                    float ang = Mathf.PI * 2f * u;
+                    float cos = Mathf.Cos(ang);
+                    float sin = Mathf.Sin(ang);
+
+                    Vector3 normal = new Vector3(cos * seg.n.x, seg.n.y, sin * seg.n.x).normalized;
+                    int v0 = baseV + i * 2;
+                    int v1 = v0 + 1;
+
+                    verts[v0] = new Vector3(cx + cos * seg.r0, seg.y0, cz + sin * seg.r0);
+                    verts[v1] = new Vector3(cx + cos * seg.r1, seg.y1, cz + sin * seg.r1);
+                    norms[v0] = normal;
+                    norms[v1] = normal;
+                    uvs[v0] = new Vector2(u, 0f);
+                    uvs[v1] = new Vector2(u, 1f);
+                }
+
+                for (int i = 0; i < segs; i++)
+                {
+                    int v0 = baseV + i * 2;
+                    int v1 = v0 + 1;
+                    int v2 = v0 + 2;
+                    int v3 = v0 + 3;
+
+                    tris[t++] = v0;
+                    tris[t++] = v2;
+                    tris[t++] = v3;
+                    tris[t++] = v0;
+                    tris[t++] = v3;
+                    tris[t++] = v1;
+                }
+            }
+
+            Mesh baseboardMesh = new Mesh
+            {
+                name = "MeadowRingBaseboard_Mesh",
+                indexFormat = IndexFormat.UInt32,
+                hideFlags = HideFlags.DontSave
+            };
+            baseboardMesh.vertices = verts;
+            baseboardMesh.normals = norms;
+            baseboardMesh.uv = uvs;
+            baseboardMesh.triangles = tris;
+            baseboardMesh.RecalculateBounds();
+            ownedMeshes.Add(baseboardMesh);
+
+            Material mat = ResolveBaseboardMaterial(topY, obstacles);
+            CreateMeshObject(
+                parent,
+                "MeadowRingBaseboard",
+                baseboardMesh,
+                mat,
+                ShadowCastingMode.On,
+                true);
+        }
+
+        private Material ResolveBaseboardMaterial(float topY, MeadowObstacles obstacles)
+        {
+            if (baseboardMaterial != null)
+            {
+                return baseboardMaterial;
+            }
+
+            // Clone BoardCenterRing's active material so color, roughness, reflections, and stone grain match 1:1
+            // while stripping all dial engravings, trim bands, and slab grid lines
+            Transform searchRoot = transform.parent != null ? transform.parent : transform;
+            BoardCenterRing centerRing = searchRoot.GetComponentInChildren<BoardCenterRing>(true);
+            Material sourceRingMat = centerRing != null ? centerRing.RingMaterial : null;
+            if (sourceRingMat == null)
+            {
+                sourceRingMat = Resources.Load<Material>("GalleryStage/MAT_GalleryInnerRing");
+            }
+
+            if (sourceRingMat != null)
+            {
+                Material mat = new Material(sourceRingMat)
+                {
+                    name = "MAT_MeadowRingBaseboard_Runtime",
+                    hideFlags = HideFlags.DontSave
+                };
+                mat.SetVector("_RingCenter", new Vector4(obstacles.RingCenterXZ.x, obstacles.RingCenterXZ.y, 0f, 0f));
+                mat.SetFloat("_InnerRadius", obstacles.RingInnerRadius);
+                mat.SetFloat("_OuterRadius", obstacles.RingWallRadius);
+                mat.SetFloat("_EnableDial", 0f);
+                mat.SetFloat("_EdgeTrimStrength", 0f);
+                mat.SetFloat("_EnableCourtyardGrid", 0f);
+                mat.SetFloat("_ContactAOStrength", 0f);
+                mat.SetFloat("_WallTopY", topY);
+                mat.SetFloat("_WallFadeHeight", 2.8f);
+                mat.SetFloat("_WallGrooveStrength", 0f);
+                ownedMaterials.Add(mat);
+                return mat;
+            }
+
+            Shader galleryShader = Shader.Find("ProjectArtOfAll/GalleryStageSurface");
+            if (galleryShader != null)
+            {
+                Material mat = new Material(galleryShader)
+                {
+                    name = "MAT_MeadowRingBaseboard_Runtime",
+                    hideFlags = HideFlags.DontSave
+                };
+                mat.SetColor("_BaseColor", baseboardColor);
+                mat.SetColor("_ShadowTint", new Color(0.62f, 0.67f, 0.75f, 1f));
+                mat.SetFloat("_Smoothness", 0.72f);
+                mat.SetFloat("_SpecStrength", 0.76f);
+                mat.SetFloat("_EnvReflectionStrength", 0.62f);
+                mat.SetFloat("_RimStrength", 0.12f);
+                mat.SetFloat("_GrainScale", 1.7f);
+                mat.SetFloat("_GrainStrength", 0.024f);
+                mat.SetFloat("_GrainNormalStrength", 0.055f);
+                mat.SetFloat("_FrostSparkleStrength", 0.12f);
+                mat.SetVector("_RingCenter", new Vector4(obstacles.RingCenterXZ.x, obstacles.RingCenterXZ.y, 0f, 0f));
+                mat.SetFloat("_InnerRadius", obstacles.RingInnerRadius);
+                mat.SetFloat("_OuterRadius", obstacles.RingWallRadius);
+                mat.SetFloat("_EnableDial", 0f);
+                mat.SetFloat("_EdgeTrimStrength", 0f);
+                mat.SetFloat("_EnableCourtyardGrid", 0f);
+                mat.SetFloat("_ContactAOStrength", 0f);
+                mat.SetFloat("_WallTopY", topY);
+                mat.SetFloat("_WallFadeHeight", 2.8f);
+                mat.SetColor("_WallBottomColor", new Color(0.44f, 0.48f, 0.55f, 1f));
+                mat.SetFloat("_WallGrooveStrength", 0f);
+                ownedMaterials.Add(mat);
+                return mat;
+            }
+
+            Shader litShader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            Material fallback = new Material(litShader)
+            {
+                name = "MAT_MeadowRingBaseboard_Fallback",
+                hideFlags = HideFlags.DontSave,
+                color = baseboardColor
+            };
+            ownedMaterials.Add(fallback);
+            return fallback;
         }
 
         private static void CreateMeshObject(
@@ -538,7 +1107,8 @@ namespace ProjectArtOfAll.Board
             Mesh mesh,
             Material material,
             ShadowCastingMode castShadows,
-            bool receiveShadows)
+            bool receiveShadows,
+            MaterialPropertyBlock propertyBlock = null)
         {
             GameObject go = new GameObject(name)
             {
@@ -556,6 +1126,10 @@ namespace ProjectArtOfAll.Board
             mr.sharedMaterial = material;
             mr.shadowCastingMode = castShadows;
             mr.receiveShadows = receiveShadows;
+            if (propertyBlock != null)
+            {
+                mr.SetPropertyBlock(propertyBlock);
+            }
         }
 
         private void CleanupGenerated()
@@ -601,6 +1175,21 @@ namespace ProjectArtOfAll.Board
             }
 
             ownedMeshes.Clear();
+
+            for (int i = 0; i < ownedMaterials.Count; i++)
+            {
+                if (ownedMaterials[i] == null) continue;
+                if (Application.isPlaying)
+                {
+                    Destroy(ownedMaterials[i]);
+                }
+                else
+                {
+                    DestroyImmediate(ownedMaterials[i]);
+                }
+            }
+
+            ownedMaterials.Clear();
         }
 
         private void ScheduleRebuild()

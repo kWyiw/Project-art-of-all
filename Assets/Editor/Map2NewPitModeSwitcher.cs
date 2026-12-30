@@ -144,13 +144,13 @@ namespace ProjectArtOfAll.EditorTools
                 if (mode == Map2NewPitMode.MeadowGrass)
                 {
                     // Keep just a whisper of alpine valley air near the deepest seams without washing out the grass
-                    endfieldVol.pitMistIntensity.Override(0.12f);
+                    endfieldVol.pitMistIntensity.Override(0.06f);
                     endfieldVol.pitMistTopY.Override(-2.2f);
                     endfieldVol.pitMistBottomY.Override(-8.5f);
                 }
                 else
                 {
-                    endfieldVol.pitMistIntensity.Override(0.68f);
+                    endfieldVol.pitMistIntensity.Override(0.64f);
                     endfieldVol.pitMistTopY.Override(-0.45f);
                     endfieldVol.pitMistBottomY.Override(-8.5f);
                 }
@@ -210,36 +210,42 @@ namespace ProjectArtOfAll.EditorTools
             turfMat = EnsureMaterial(TurfMatPath, turfShader);
             turfMat.SetTexture("_MainTex", albedoTex);
             turfMat.SetTexture("_BumpMap", normalTex);
-            turfMat.SetColor("_BaseColor", new Color(0.31f, 0.43f, 0.25f, 1f));
-            turfMat.SetColor("_DryPatchColor", new Color(0.49f, 0.54f, 0.31f, 1f));
-            turfMat.SetColor("_DeepMossColor", new Color(0.16f, 0.24f, 0.16f, 1f));
-            turfMat.SetColor("_ShadowTint", new Color(0.52f, 0.58f, 0.66f, 1f));
+            turfMat.SetColor("_BaseColor", new Color(0.29f, 0.42f, 0.27f, 1f));
+            turfMat.SetColor("_DryPatchColor", new Color(0.43f, 0.50f, 0.34f, 1f));
+            turfMat.SetColor("_DeepMossColor", new Color(0.15f, 0.24f, 0.18f, 1f));
+            turfMat.SetColor("_ShadowTint", new Color(0.48f, 0.56f, 0.66f, 1f));
             turfMat.SetFloat("_BumpScale", 1.35f);
             turfMat.SetFloat("_DetailBumpScale", 0.55f);
             turfMat.SetFloat("_DetailTiling", 3.1f);
-            turfMat.SetFloat("_Smoothness", 0.18f);
-            turfMat.SetFloat("_SpecStrength", 0.22f);
-            turfMat.SetFloat("_RimStrength", 0.16f);
+            turfMat.SetFloat("_Smoothness", 0.14f);
+            turfMat.SetFloat("_SpecStrength", 0.10f);
+            turfMat.SetFloat("_RimStrength", 0.05f);
             turfMat.SetVector("_StageCenterXZ", new Vector4(0.81f, 0.81f, 0f, 0f));
             turfMat.SetFloat("_PitRadius", 25.0f);
-            turfMat.SetFloat("_WallAOStrength", 0.48f);
-            turfMat.SetFloat("_WallAOWidth", 3.6f);
+            turfMat.SetFloat("_WallAOStrength", 0.22f);
+            turfMat.SetFloat("_WallAOWidth", 2.6f);
+            turfMat.SetFloat("_WallCreviceStrength", 0.20f);
+            turfMat.SetFloat("_WallCreviceWidth", 0.65f);
             turfMat.SetFloat("_MacroPatchScale", 0.095f);
             EditorUtility.SetDirty(turfMat);
 
             grassMat = EnsureMaterial(GrassMatPath, grassShader);
-            grassMat.SetColor("_RootColor", new Color(0.14f, 0.23f, 0.14f, 1f));
-            grassMat.SetColor("_MidColor", new Color(0.31f, 0.47f, 0.24f, 1f));
-            grassMat.SetColor("_TipColor", new Color(0.58f, 0.68f, 0.34f, 1f));
-            grassMat.SetColor("_DryTipColor", new Color(0.68f, 0.65f, 0.39f, 1f));
-            grassMat.SetColor("_ShadowTint", new Color(0.48f, 0.55f, 0.65f, 1f));
-            grassMat.SetFloat("_TranslucencyStrength", 0.44f);
-            grassMat.SetFloat("_SpecStrength", 0.26f);
-            grassMat.SetFloat("_SpecPower", 22.0f);
+            grassMat.SetColor("_RootColor", new Color(0.13f, 0.23f, 0.16f, 1f));
+            grassMat.SetColor("_MidColor", new Color(0.29f, 0.46f, 0.27f, 1f));
+            grassMat.SetColor("_TipColor", new Color(0.53f, 0.65f, 0.38f, 1f));
+            grassMat.SetColor("_DryTipColor", new Color(0.60f, 0.62f, 0.42f, 1f));
+            grassMat.SetColor("_ShadowTint", new Color(0.46f, 0.54f, 0.65f, 1f));
+            grassMat.SetFloat("_TranslucencyStrength", 0.30f);
+            grassMat.SetFloat("_SpecStrength", 0.12f);
+            grassMat.SetFloat("_SpecPower", 44.0f);
             grassMat.SetFloat("_WindSpeed", 1.45f);
             grassMat.SetFloat("_WindStrength", 0.20f);
             grassMat.SetFloat("_WindFrequency", 0.20f);
             grassMat.SetVector("_WindDirection", new Vector4(0.85f, 0.52f, 0f, 0f));
+            grassMat.SetVector("_StageCenterXZ", new Vector4(0.81f, 0.81f, 0f, 0f));
+            grassMat.SetFloat("_PitRadius", 25.0f);
+            grassMat.SetFloat("_CenterDiscRadius", 3.25f);
+            grassMat.SetFloat("_WallWindClearance", 0.09f);
             EditorUtility.SetDirty(grassMat);
         }
 
@@ -481,10 +487,17 @@ namespace ProjectArtOfAll.EditorTools
             "终末地草地（法线地皮 + 3D草叶）"
         };
 
+        private static readonly string[] BoardStyleTabs =
+        {
+            "原版彩色",
+            "方案A：白石战术",
+            "方案B：黑曜石展台"
+        };
+
         public static void OpenWindow()
         {
             Map2NewPitModeWindow win = GetWindow<Map2NewPitModeWindow>("Map2New 场景切换");
-            win.minSize = new Vector2(360f, 340f);
+            win.minSize = new Vector2(380f, 360f);
             win.Show();
         }
 
@@ -511,6 +524,19 @@ namespace ProjectArtOfAll.EditorTools
                 EditorGUILayout.HelpBox(
                     "当前为【黑雾深渊】模式（BoardCenterShadowMask + 深坑冰川雾）。\n点击上方「终末地草地」选项卡可立即切换为法线草皮与 3D 草叶建模。",
                     MessageType.Info);
+            }
+
+            EditorGUILayout.Space(12f);
+            DrawVolumetricAndMoteControls();
+
+            EditorGUILayout.Space(12f);
+            EditorGUILayout.LabelField("Map2New 棋盘底台与图标风格", EditorStyles.boldLabel);
+            Map2NewBoardStyle currentBoardStyle = ApplyMap2TacticalBoardStyle.DetectCurrentBoardStyle();
+            int selectedBoardTab = GUILayout.Toolbar((int)currentBoardStyle, BoardStyleTabs, GUILayout.Height(28f));
+            if (selectedBoardTab != (int)currentBoardStyle)
+            {
+                ApplyMap2TacticalBoardStyle.ApplyStyle((Map2NewBoardStyle)selectedBoardTab, regenerateIcons: false, capturePreviews: false);
+                Repaint();
             }
 
             EditorGUILayout.Space(12f);
@@ -553,12 +579,25 @@ namespace ProjectArtOfAll.EditorTools
             int blades = EditorGUILayout.IntSlider("3D 草叶数量", meadow.TargetBladeCount, 3000, 26000);
             float maxHeight = EditorGUILayout.Slider("草叶最大高度", meadow.MaxBladeHeight, 0.5f, 2.0f);
             float elevationY = EditorGUILayout.Slider("草地基准高度 Y", meadow.BaseElevationY, -6.5f, -2.5f);
+            float seamAO = EditorGUILayout.Slider("交界处接触 AO 强度", meadow.SeamAOStrength, 0f, 1f);
+            bool showBaseboard = EditorGUILayout.Toggle("圆环内壁白色踢脚线", meadow.EnableRingBaseboard);
+            float baseboardW = meadow.BaseboardWidth;
+            float baseboardH = meadow.BaseboardHeightAboveRim;
+            if (showBaseboard)
+            {
+                baseboardW = EditorGUILayout.Slider("  踢脚线宽度", meadow.BaseboardWidth, 0.20f, 4.5f);
+                baseboardH = EditorGUILayout.Slider("  踢脚线高于草地", meadow.BaseboardHeightAboveRim, 0.015f, 0.6f);
+            }
             if (EditorGUI.EndChangeCheck())
             {
                 Undo.RecordObject(meadow, "Adjust Meadow Parameters");
                 meadow.TargetBladeCount = blades;
                 meadow.MaxBladeHeight = maxHeight;
                 meadow.BaseElevationY = elevationY;
+                meadow.SeamAOStrength = seamAO;
+                meadow.EnableRingBaseboard = showBaseboard;
+                meadow.BaseboardWidth = baseboardW;
+                meadow.BaseboardHeightAboveRim = baseboardH;
                 meadow.Rebuild();
                 EditorUtility.SetDirty(meadow);
             }
@@ -590,6 +629,31 @@ namespace ProjectArtOfAll.EditorTools
             }
 
             EditorGUILayout.Space(6f);
+            BoardCenterRing centerRing = UnityEngine.Object.FindObjectOfType<BoardCenterRing>();
+            if (centerRing != null)
+            {
+                EditorGUI.BeginChangeCheck();
+                bool showArches = EditorGUILayout.Toggle("Home 背后圆环拱门", centerRing.EnableHomeArchways);
+                float archW = centerRing.ArchwayWidth;
+                float archH = centerRing.ArchwayTotalHeight;
+                if (showArches)
+                {
+                    archW = EditorGUILayout.Slider("  拱门宽度", centerRing.ArchwayWidth, 1.4f, 7.0f);
+                    archH = EditorGUILayout.Slider("  拱门总高", centerRing.ArchwayTotalHeight, 1.8f, 5.2f);
+                }
+                if (EditorGUI.EndChangeCheck())
+                {
+                    Undo.RecordObject(centerRing, "Adjust Home Archways");
+                    centerRing.EnableHomeArchways = showArches;
+                    centerRing.ArchwayWidth = archW;
+                    centerRing.ArchwayTotalHeight = archH;
+                    centerRing.Rebuild();
+                    EditorUtility.SetDirty(centerRing);
+                    SceneView.RepaintAll();
+                }
+            }
+
+            EditorGUILayout.Space(6f);
             using (new EditorGUILayout.HorizontalScope())
             {
                 if (GUILayout.Button("重建 3D 草地网格", GUILayout.Height(24f)))
@@ -601,6 +665,63 @@ namespace ProjectArtOfAll.EditorTools
                 if (GUILayout.Button("重新生成法线贴图", GUILayout.Height(24f)))
                 {
                     Map2NewPitModeSwitcher.ApplyPitMode(Map2NewPitMode.MeadowGrass, regenerateTextures: true);
+                }
+            }
+        }
+
+        private static void DrawVolumetricAndMoteControls()
+        {
+            EditorGUILayout.LabelField("氛围体积光束 & 受光浮尘（实时）", EditorStyles.boldLabel);
+
+            VolumeProfile profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>("Assets/Settings/URP_Map2NewVolumeProfile.asset");
+            if (profile != null && profile.TryGet(out EndfieldLightingVolume endfieldVol) && endfieldVol != null)
+            {
+                EditorGUI.BeginChangeCheck();
+                float shaftIntensity = EditorGUILayout.Slider("2.1 体积光束强度", endfieldVol.volumetricShaftIntensity.value, 0f, 1.5f);
+                float shaftBreaks = EditorGUILayout.Slider("光束云隙对比", endfieldVol.volumetricShaftBreakStrength.value, 0f, 1f);
+                float boardProtect = EditorGUILayout.Slider("棋格中心避让", endfieldVol.volumetricShaftBoardProtect.value, 0f, 1f);
+                if (EditorGUI.EndChangeCheck())
+                {
+                    Undo.RecordObject(endfieldVol, "Adjust Volumetric Shafts");
+                    endfieldVol.volumetricShaftIntensity.Override(shaftIntensity);
+                    endfieldVol.volumetricShaftBreakStrength.Override(shaftBreaks);
+                    endfieldVol.volumetricShaftBoardProtect.Override(boardProtect);
+                    EditorUtility.SetDirty(endfieldVol);
+                    EditorUtility.SetDirty(profile);
+                    SceneView.RepaintAll();
+                }
+            }
+
+            BoardGalleryAtmosphereVfx atmoVfx = UnityEngine.Object.FindObjectOfType<BoardGalleryAtmosphereVfx>();
+            if (atmoVfx != null)
+            {
+                EditorGUI.BeginChangeCheck();
+                bool useLit = EditorGUILayout.Toggle("2.2 受光阴影浮尘", atmoVfx.UseLitMoteShader);
+                if (EditorGUI.EndChangeCheck())
+                {
+                    Undo.RecordObject(atmoVfx, "Toggle Lit Motes");
+                    atmoVfx.UseLitMoteShader = useLit;
+                    atmoVfx.Rebuild();
+                    EditorUtility.SetDirty(atmoVfx);
+                    SceneView.RepaintAll();
+                }
+
+                if (atmoVfx.UseLitMoteShader)
+                {
+                    EditorGUI.BeginChangeCheck();
+                    float sunlit = EditorGUILayout.Slider("浮尘受光亮度", atmoVfx.SunlitBoost, 0.5f, 6f);
+                    float sparkle = EditorGUILayout.Slider("浮尘微闪强度", atmoVfx.SparkleStrength, 0f, 6f);
+                    float shadowAlpha = EditorGUILayout.Slider("阴影区透明度", atmoVfx.ShadowAlphaScale, 0.05f, 1f);
+                    if (EditorGUI.EndChangeCheck())
+                    {
+                        Undo.RecordObject(atmoVfx, "Adjust Lit Motes");
+                        atmoVfx.SunlitBoost = sunlit;
+                        atmoVfx.SparkleStrength = sparkle;
+                        atmoVfx.ShadowAlphaScale = shadowAlpha;
+                        atmoVfx.UpdateMaterialProperties();
+                        EditorUtility.SetDirty(atmoVfx);
+                        SceneView.RepaintAll();
+                    }
                 }
             }
         }

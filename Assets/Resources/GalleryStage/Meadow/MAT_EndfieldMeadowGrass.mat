@@ -25,17 +25,21 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _SpecPower: 22
-    - _SpecStrength: 0.26
-    - _TranslucencyStrength: 0.44
+    - _CenterDiscRadius: 3.25
+    - _PitRadius: 25
+    - _SpecPower: 44
+    - _SpecStrength: 0.12
+    - _TranslucencyStrength: 0.3
+    - _WallWindClearance: 0.09
     - _WindFrequency: 0.2
     - _WindSpeed: 1.45
     - _WindStrength: 0.2
     m_Colors:
-    - _DryTipColor: {r: 0.68, g: 0.65, b: 0.39, a: 1}
-    - _MidColor: {r: 0.31, g: 0.47, b: 0.24, a: 1}
-    - _RootColor: {r: 0.14, g: 0.23, b: 0.14, a: 1}
-    - _ShadowTint: {r: 0.48, g: 0.55, b: 0.65, a: 1}
-    - _TipColor: {r: 0.58, g: 0.68, b: 0.34, a: 1}
+    - _DryTipColor: {r: 0.6, g: 0.62, b: 0.42, a: 1}
+    - _MidColor: {r: 0.29, g: 0.46, b: 0.27, a: 1}
+    - _RootColor: {r: 0.13, g: 0.23, b: 0.16, a: 1}
+    - _ShadowTint: {r: 0.46, g: 0.54, b: 0.65, a: 1}
+    - _StageCenterXZ: {r: 0.81, g: 0.81, b: 0, a: 0}
+    - _TipColor: {r: 0.53, g: 0.65, b: 0.38, a: 1}
     - _WindDirection: {r: 0.85, g: 0.52, b: 0, a: 0}
   m_BuildTextureStacks: []

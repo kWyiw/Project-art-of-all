@@ -19,6 +19,12 @@ Shader "ProjectArtOfAll/EndfieldMeadowGrass"
         _WindStrength ("Wind Bend Amplitude", Range(0.0, 0.6)) = 0.20
         _WindFrequency ("Wind Spatial Frequency", Range(0.05, 0.6)) = 0.20
         _WindDirection ("Wind Direction XZ", Vector) = (0.85, 0.52, 0.0, 0.0)
+
+        [Header(Boundary Wind Containment)]
+        _StageCenterXZ ("Stage Center XZ", Vector) = (0.81, 0.81, 0.0, 0.0)
+        _PitRadius ("Inner Ring Wall Radius", Float) = 25.0
+        _CenterDiscRadius ("Center Pillar Radius", Float) = 3.25
+        _WallWindClearance ("Wall Wind Safety Clearance", Range(0.0, 0.5)) = 0.09
     }
 
     SubShader
@@ -49,9 +55,13 @@ Shader "ProjectArtOfAll/EndfieldMeadowGrass"
             float _WindStrength;
             float _WindFrequency;
             float4 _WindDirection;
+            float4 _StageCenterXZ;
+            float _PitRadius;
+            float _CenterDiscRadius;
+            float _WallWindClearance;
         CBUFFER_END
 
-        float3 ApplyGrassWind(float3 posWS, float heightT, float phaseSeed, out float gustMask)
+        float3 ApplyGrassWind(float3 posWS, float heightT, float phaseSeed, float windMask, out float gustMask)
         {
             float2 windDir = normalize(_WindDirection.xy + float2(0.0001, 0.0001));
             float travel = dot(posWS.xz, windDir) * _WindFrequency - _Time.y * _WindSpeed;
@@ -59,7 +69,7 @@ Shader "ProjectArtOfAll/EndfieldMeadowGrass"
             float gustWave = sin(travel * 0.43 + posWS.z * 0.09 - _Time.y * (_WindSpeed * 0.65));
             float flutter = sin(_Time.y * (_WindSpeed * 2.4) + phaseSeed * 19.3) * 0.22;
 
-            float bendWeight = heightT * heightT;
+            float bendWeight = heightT * heightT * saturate(windMask);
             float totalSway = (primaryWave * 0.55 + gustWave * 0.45 + flutter) * _WindStrength * bendWeight;
             gustMask = saturate(gustWave * 0.5 + 0.5);
 
@@ -67,6 +77,27 @@ Shader "ProjectArtOfAll/EndfieldMeadowGrass"
             displaced.xz += windDir * totalSway;
             // Subtle downward arc conservation when bending strongly
             displaced.y -= abs(totalSway) * 0.26 * heightT;
+
+            // Hard radial containment inside outer circular ring and outside center circular pillar
+            float2 relXZ = displaced.xz - _StageCenterXZ.xy;
+            float distXZ = length(relXZ);
+            if (distXZ > 0.0001)
+            {
+                float2 radialDir = relXZ / distXZ;
+                float maxR = max(0.5, _PitRadius - _WallWindClearance);
+                if (distXZ > maxR)
+                {
+                    displaced.xz = _StageCenterXZ.xy + radialDir * maxR;
+                }
+                else if (_CenterDiscRadius > 0.01)
+                {
+                    float minR = _CenterDiscRadius + _WallWindClearance;
+                    if (distXZ < minR)
+                    {
+                        displaced.xz = _StageCenterXZ.xy + radialDir * minR;
+                    }
+                }
+            }
             return displaced;
         }
         ENDHLSL
@@ -92,7 +123,7 @@ Shader "ProjectArtOfAll/EndfieldMeadowGrass"
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
                 float2 uv : TEXCOORD0;   // x = blade across (-1..1), y = heightT (0..1)
-                half4 color : COLOR;     // r = dryVariant, g = phaseSeed, b = rootAO, a = heightTint
+                half4 color : COLOR;     // r = dryVariant, g = phaseSeed, b = rootAO, a = wallWindShelter
             };
 
             struct Varyings
@@ -111,7 +142,7 @@ Shader "ProjectArtOfAll/EndfieldMeadowGrass"
                 Varyings output;
                 float3 posWS = TransformObjectToWorld(input.positionOS.xyz);
                 float gustMask;
-                posWS = ApplyGrassWind(posWS, input.uv.y, input.color.g, gustMask);
+                posWS = ApplyGrassWind(posWS, input.uv.y, input.color.g, input.color.a, gustMask);
 
                 output.positionWS = posWS;
                 output.positionHCS = TransformWorldToHClip(posWS);
@@ -136,9 +167,9 @@ Shader "ProjectArtOfAll/EndfieldMeadowGrass"
                 half dryVar = input.bladeData.r;
                 half rootAO = input.bladeData.b;
 
-                // Blend curved blade normal slightly upward for cohesive stylized-PBR Endfield grass lighting
+                // Preserve individual blade normal definition for crisp alpine grass shading
                 half3 rawN = normalize(input.normalWS) * (isFrontFace ? 1.0h : -1.0h);
-                half3 N = normalize(lerp(rawN, half3(0.0h, 1.0h, 0.0h), 0.42h));
+                half3 N = normalize(lerp(rawN, half3(0.0h, 1.0h, 0.0h), 0.24h));
                 half3 V = GetWorldSpaceNormalizeViewDir(input.positionWS);
 
                 // Root -> Mid -> Sunlit Alpine Tip color gradient
@@ -149,31 +180,35 @@ Shader "ProjectArtOfAll/EndfieldMeadowGrass"
                 // Subtle luminous wind-ripple highlight on swaying tips
                 bladeColor *= lerp(0.92h, 1.12h, input.gustMask * heightT);
 
-                // Root grounding AO so blade bases fuse seamlessly with the normal-mapped turf
-                half selfAO = lerp(0.52h * rootAO, 1.0h, smoothstep(0.0h, 0.65h, heightT));
+                // Soft root + edge grounding AO so perimeter blades stay fresh alpine green without a dark band
+                half wallAO = lerp(0.74h, 1.0h, saturate(rootAO));
+                half bladeWallAO = lerp(wallAO, 1.0h, smoothstep(0.0h, 0.85h, heightT));
+                half selfAO = lerp(0.56h, 1.0h, smoothstep(0.0h, 0.65h, heightT)) * bladeWallAO;
                 bladeColor *= selfAO;
 
                 Light mainLight = GetMainLight(input.shadowCoord);
                 float2 screenUV = GetNormalizedScreenSpaceUV(input.positionHCS);
                 AmbientOcclusionFactor aoFactor = GetScreenSpaceAmbientOcclusion(screenUV);
 
-                // Soft wrapped diffuse so thin foliage stays lush and never goes harsh black on side-lighting
-                half ndotlWrap = saturate((dot(N, mainLight.direction) + 0.35h) / 1.35h);
-                half directMask = ndotlWrap * mainLight.shadowAttenuation;
+                // Crisp subtle wrapped diffuse for individual alpine grass blade separation
+                half bladeNdotL = saturate(dot(N, mainLight.direction));
+                half ndotlWrap = saturate((dot(N, mainLight.direction) + 0.16h) / 1.16h);
+                half directMask = ndotlWrap * mainLight.shadowAttenuation * lerp(0.84h, 1.0h, wallAO);
 
                 half3 shAmbient = SampleSH(N);
                 half3 litDiffuse = bladeColor * mainLight.color * aoFactor.directAmbientOcclusion;
-                half3 shadedDiffuse = bladeColor * (_ShadowTint.rgb * 0.48h + shAmbient * 0.58h) * aoFactor.indirectAmbientOcclusion;
-                half3 diffuse = lerp(shadedDiffuse, litDiffuse, smoothstep(0.0h, 0.78h, directMask));
-                diffuse += bladeColor * shAmbient * 0.16h * aoFactor.indirectAmbientOcclusion * directMask;
+                half3 shadedDiffuse = bladeColor * (_ShadowTint.rgb * 0.34h + shAmbient * 0.46h) * aoFactor.indirectAmbientOcclusion;
+                half3 diffuse = lerp(shadedDiffuse, litDiffuse, directMask);
+                diffuse += bladeColor * shAmbient * 0.12h * aoFactor.indirectAmbientOcclusion * directMask;
 
-                // Subsurface translucency when sunlight grazes through upper blades
-                half backLight = pow(saturate(dot(V, -mainLight.direction)), 2.5h) * 0.6h + 0.4h;
-                half3 sss = tipPalette * mainLight.color * (backLight * heightT * heightT * _TranslucencyStrength * mainLight.shadowAttenuation);
+                // Restrained backlight SSS & crisp dry blade specular suppressed inside wall crevices
+                half wallSheenMask = bladeWallAO * bladeWallAO;
+                half backLight = pow(saturate(dot(V, -mainLight.direction)), 3.2h) * 0.82h + 0.16h;
+                half3 sss = tipPalette * mainLight.color * (backLight * heightT * heightT * _TranslucencyStrength * mainLight.shadowAttenuation * wallSheenMask);
 
-                // Crisp sunlit specular sheen along curved upper blade ridge
+                // Crisp sunlit specular glint along curved upper blade ridge
                 half3 H = normalize(mainLight.direction + V);
-                half spec = pow(saturate(dot(N, H)), _SpecPower) * _SpecStrength * heightT * mainLight.shadowAttenuation;
+                half spec = pow(saturate(dot(N, H)), _SpecPower) * _SpecStrength * bladeNdotL * heightT * mainLight.shadowAttenuation * wallSheenMask;
                 half3 specular = mainLight.color * spec;
 
                 return half4(diffuse + sss + specular, 1.0h);
@@ -213,7 +248,7 @@ Shader "ProjectArtOfAll/EndfieldMeadowGrass"
                 ShadowVaryings o;
                 float3 posWS = TransformObjectToWorld(input.positionOS.xyz);
                 float gustMask;
-                posWS = ApplyGrassWind(posWS, input.uv.y, input.color.g, gustMask);
+                posWS = ApplyGrassWind(posWS, input.uv.y, input.color.g, input.color.a, gustMask);
                 float3 normWS = TransformObjectToWorldNormal(input.normalOS);
                 o.positionCS = TransformWorldToHClip(ApplyShadowBias(posWS, normWS, _LightDirection));
                 #if UNITY_REVERSED_Z
@@ -254,7 +289,7 @@ Shader "ProjectArtOfAll/EndfieldMeadowGrass"
                 DepthVaryings o;
                 float3 posWS = TransformObjectToWorld(input.positionOS.xyz);
                 float gustMask;
-                posWS = ApplyGrassWind(posWS, input.uv.y, input.color.g, gustMask);
+                posWS = ApplyGrassWind(posWS, input.uv.y, input.color.g, input.color.a, gustMask);
                 o.positionCS = TransformWorldToHClip(posWS);
                 return o;
             }
@@ -293,7 +328,7 @@ Shader "ProjectArtOfAll/EndfieldMeadowGrass"
                 DNVaryings o;
                 float3 posWS = TransformObjectToWorld(input.positionOS.xyz);
                 float gustMask;
-                posWS = ApplyGrassWind(posWS, input.uv.y, input.color.g, gustMask);
+                posWS = ApplyGrassWind(posWS, input.uv.y, input.color.g, input.color.a, gustMask);
                 o.positionCS = TransformWorldToHClip(posWS);
                 o.normalWS = normalize(lerp(TransformObjectToWorldNormal(input.normalOS), float3(0.0, 1.0, 0.0), 0.45));
                 return o;

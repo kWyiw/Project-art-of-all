@@ -23,23 +23,100 @@ namespace ProjectArtOfAll.Board
 
         [Header("Pit Rising Motes")]
         [SerializeField] private bool enablePitMotes = true;
-        [SerializeField, Range(8, 80)] private int pitMaxParticles = 42;
-        [SerializeField] private float pitEmissionRate = 4.5f;
-        [SerializeField] private float pitRingRadius = 20.5f;
-        [SerializeField] private float pitStartY = -5.8f;
+        [SerializeField, Range(8, 140)] private int pitMaxParticles = 84;
+        [SerializeField] private float pitEmissionRate = 9.0f;
+        [SerializeField] private float pitRingRadius = 18.5f;
+        [SerializeField] private float pitStartY = -5.6f;
 
         [Header("Stage Suspended Dust")]
         [SerializeField] private bool enableStageDust = true;
-        [SerializeField, Range(8, 60)] private int stageMaxParticles = 28;
-        [SerializeField] private float stageEmissionRate = 2.8f;
-        [SerializeField] private float stageRadius = 33.5f;
-        [SerializeField] private float stageBaseY = 4.2f;
+        [SerializeField, Range(8, 100)] private int stageMaxParticles = 62;
+        [SerializeField] private float stageEmissionRate = 6.2f;
+        [SerializeField] private float stageRadius = 34.5f;
+        [SerializeField] private float stageBaseY = 3.4f;
+
+        [Header("Lit Shadow-Responsive Motes (2.2)")]
+        [SerializeField] private bool useLitMoteShader = true;
+        [SerializeField, Range(0.5f, 6.0f)] private float sunlitBoost = 2.6f;
+        [SerializeField, Range(0.0f, 6.0f)] private float sparkleStrength = 2.8f;
+        [SerializeField, Range(0.0f, 1.0f)] private float shadowFloor = 0.22f;
+        [SerializeField, Range(0.05f, 1.0f)] private float shadowAlphaScale = 0.28f;
+        [SerializeField, Range(0.0f, 4.0f)] private float additionalLightBoost = 1.65f;
+        [SerializeField, Range(0.0f, 1.0f)] private float shaftAlignStrength = 0.72f;
+        [SerializeField, Range(0.05f, 3.0f)] private float softParticleRange = 0.85f;
 
         [Header("Phase Palette")]
-        [SerializeField] private Color earlyMoteColor = new Color(0.88f, 0.94f, 1.00f, 0.72f);
-        [SerializeField] private Color midMoteColor = new Color(1.00f, 0.92f, 0.72f, 0.72f);
-        [SerializeField] private Color lateMoteColor = new Color(1.00f, 0.62f, 0.56f, 0.78f);
-        [SerializeField] private Color endgameMoteColor = new Color(0.98f, 0.99f, 1.00f, 0.82f);
+        [SerializeField] private Color earlyMoteColor = new Color(0.90f, 0.96f, 1.00f, 0.82f);
+        [SerializeField] private Color midMoteColor = new Color(0.86f, 0.94f, 1.00f, 0.84f);
+        [SerializeField] private Color lateMoteColor = new Color(0.76f, 0.68f, 0.62f, 0.88f);
+        [SerializeField] private Color endgameMoteColor = new Color(0.98f, 0.99f, 1.00f, 0.90f);
+
+        public bool UseLitMoteShader
+        {
+            get => useLitMoteShader;
+            set => useLitMoteShader = value;
+        }
+
+        public float SunlitBoost
+        {
+            get => sunlitBoost;
+            set => sunlitBoost = Mathf.Clamp(value, 0.5f, 6.0f);
+        }
+
+        public float SparkleStrength
+        {
+            get => sparkleStrength;
+            set => sparkleStrength = Mathf.Clamp(value, 0.0f, 6.0f);
+        }
+
+        public float ShadowAlphaScale
+        {
+            get => shadowAlphaScale;
+            set => shadowAlphaScale = Mathf.Clamp(value, 0.05f, 1.0f);
+        }
+
+        public void ApplyLitAtmospherePreset()
+        {
+            enablePitMotes = true;
+            pitMaxParticles = 72;
+            pitEmissionRate = 7.5f;
+            pitRingRadius = 18.0f;
+            pitStartY = -5.6f;
+
+            enableStageDust = true;
+            stageMaxParticles = 46;
+            stageEmissionRate = 4.8f;
+            stageRadius = 33.5f;
+            stageBaseY = 2.8f;
+
+            useLitMoteShader = true;
+            sunlitBoost = 1.65f;
+            sparkleStrength = 1.75f;
+            shadowFloor = 0.12f;
+            shadowAlphaScale = 0.14f;
+            additionalLightBoost = 0.95f;
+            shaftAlignStrength = 0.84f;
+            softParticleRange = 0.85f;
+        }
+
+        public void UpdateMaterialProperties()
+        {
+            if (particleMaterial == null)
+            {
+                return;
+            }
+
+            if (particleMaterial.HasProperty("_SunlitBoost"))
+            {
+                particleMaterial.SetFloat("_SunlitBoost", sunlitBoost);
+                particleMaterial.SetFloat("_SparkleStrength", sparkleStrength);
+                particleMaterial.SetFloat("_ShadowFloor", shadowFloor);
+                particleMaterial.SetFloat("_ShadowAlphaScale", shadowAlphaScale);
+                particleMaterial.SetFloat("_AdditionalLightBoost", additionalLightBoost);
+                particleMaterial.SetFloat("_ShaftAlignStrength", shaftAlignStrength);
+                particleMaterial.SetFloat("_SoftParticleRange", softParticleRange);
+            }
+        }
 
         private ParticleSystem pitSystem;
         private ParticleSystem stageSystem;
@@ -80,7 +157,9 @@ namespace ProjectArtOfAll.Board
             }
 
             softDotTexture = BuildSoftRadialTexture(64);
-            Shader particleShader = Shader.Find("Universal Render Pipeline/Particles/Unlit")
+            Shader litShader = useLitMoteShader ? Shader.Find("ProjectArtOfAll/EndfieldLitMotes") : null;
+            Shader particleShader = litShader
+                ?? Shader.Find("Universal Render Pipeline/Particles/Unlit")
                 ?? Shader.Find("Sprites/Default");
             if (particleShader == null)
             {
@@ -89,7 +168,7 @@ namespace ProjectArtOfAll.Board
 
             particleMaterial = new Material(particleShader)
             {
-                name = "MAT_GalleryAirMotes_Runtime",
+                name = litShader != null ? "MAT_GalleryLitMotes_Runtime" : "MAT_GalleryAirMotes_Runtime",
                 hideFlags = HideFlags.DontSave
             };
             if (particleMaterial.HasProperty("_BaseMap"))
@@ -97,18 +176,28 @@ namespace ProjectArtOfAll.Board
                 particleMaterial.SetTexture("_BaseMap", softDotTexture);
             }
             particleMaterial.mainTexture = softDotTexture;
-            if (particleMaterial.HasProperty("_Surface"))
+
+            if (litShader != null)
             {
-                particleMaterial.SetFloat("_Surface", 1f); // Transparent
+                particleMaterial.SetColor("_BaseColor", Color.white);
+                UpdateMaterialProperties();
             }
-            if (particleMaterial.HasProperty("_Blend"))
+            else
             {
-                particleMaterial.SetFloat("_Blend", 0f); // Alpha
+                if (particleMaterial.HasProperty("_Surface"))
+                {
+                    particleMaterial.SetFloat("_Surface", 1f); // Transparent
+                }
+                if (particleMaterial.HasProperty("_Blend"))
+                {
+                    particleMaterial.SetFloat("_Blend", 0f); // Alpha
+                }
+                particleMaterial.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                particleMaterial.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                particleMaterial.SetInt("_ZWrite", 0);
+                particleMaterial.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             }
-            particleMaterial.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
-            particleMaterial.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-            particleMaterial.SetInt("_ZWrite", 0);
-            particleMaterial.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+
             particleMaterial.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent + 12;
 
             if (enablePitMotes)
@@ -155,7 +244,7 @@ namespace ProjectArtOfAll.Board
             main.maxParticles = pitMaxParticles;
             main.startLifetime = new ParticleSystem.MinMaxCurve(8.0f, 12.5f);
             main.startSpeed = new ParticleSystem.MinMaxCurve(0.55f, 1.05f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.14f, 0.30f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.18f, 0.38f);
             main.startColor = earlyMoteColor;
             main.gravityModifier = 0f;
 
@@ -167,7 +256,7 @@ namespace ProjectArtOfAll.Board
             shape.enabled = true;
             shape.shapeType = ParticleSystemShapeType.Donut;
             shape.radius = pitRingRadius;
-            shape.donutRadius = 4.2f;
+            shape.donutRadius = 6.8f;
 
             var colOverLife = ps.colorOverLifetime;
             colOverLife.enabled = true;
@@ -201,7 +290,7 @@ namespace ProjectArtOfAll.Board
             main.maxParticles = stageMaxParticles;
             main.startLifetime = new ParticleSystem.MinMaxCurve(9.0f, 14.0f);
             main.startSpeed = new ParticleSystem.MinMaxCurve(0.08f, 0.22f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.11f, 0.24f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.14f, 0.30f);
             main.startColor = earlyMoteColor;
             main.gravityModifier = 0f;
 
@@ -212,7 +301,7 @@ namespace ProjectArtOfAll.Board
             var shape = ps.shape;
             shape.enabled = true;
             shape.shapeType = ParticleSystemShapeType.Box;
-            shape.scale = new Vector3(stageRadius * 1.9f, 5.5f, stageRadius * 1.9f);
+            shape.scale = new Vector3(stageRadius * 1.95f, 6.2f, stageRadius * 1.95f);
 
             var colOverLife = ps.colorOverLifetime;
             colOverLife.enabled = true;
@@ -313,7 +402,7 @@ namespace ProjectArtOfAll.Board
                     float dx = (x * inv - 0.5f) * 2f;
                     float r = Mathf.Sqrt(dx * dx + dy * dy);
                     float core = Mathf.Clamp01(1f - r);
-                    float a = Mathf.Pow(core, 2.2f);
+                    float a = Mathf.Pow(core, 5.0f) * 0.82f + Mathf.Pow(core, 2.6f) * 0.18f;
                     byte ab = (byte)Mathf.RoundToInt(a * 255f);
                     pixels[y * size + x] = new Color32(255, 255, 255, ab);
                 }

@@ -60,6 +60,12 @@ Shader "ProjectArtOfAll/GalleryStageSurface"
         _WallBottomColor ("Wall Bottom Shade", Color) = (0.45, 0.48, 0.54, 1.0)
         _WallGrooveStep ("Wall Horizontal Reveal Step", Float) = 2.4
         _WallGrooveStrength ("Wall Reveal Strength", Range(0.0, 0.5)) = 0.16
+
+        [Header(Archway Interior Depth Fade)]
+        _EnableArchDepthFade ("Enable Archway Depth Fade (0 or 1)", Range(0.0, 1.0)) = 0.0
+        _ArchFadeStart ("Archway Fade Start (UV.x)", Range(0.0, 0.5)) = 0.0
+        _ArchFadeEnd ("Archway Fade End (UV.x)", Range(0.1, 1.0)) = 0.58
+        _ArchDeepColor ("Archway Deep Black Shadow", Color) = (0.012, 0.012, 0.014, 1.0)
     }
 
     SubShader
@@ -127,7 +133,17 @@ Shader "ProjectArtOfAll/GalleryStageSurface"
             half4 _WallBottomColor;
             float _WallGrooveStep;
             half _WallGrooveStrength;
+
+            half _EnableArchDepthFade;
+            float _ArchFadeStart;
+            float _ArchFadeEnd;
+            half4 _ArchDeepColor;
         CBUFFER_END
+
+        // Global meadow-to-wall contact AO driven live by BoardCenterMeadow (0 when meadow is inactive)
+        float _MeadowContactEnabled;
+        float4 _MeadowContactParams;   // x = baseY, y = moundAmp, z = rimLift, w = innerRingRadius
+        float4 _MeadowContactCenterXZ; // xy = ringCenterXZ, z = aoStrength, w = aoHeight
         ENDHLSL
 
         Pass
@@ -151,6 +167,7 @@ Shader "ProjectArtOfAll/GalleryStageSurface"
             {
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
+                float2 uv : TEXCOORD0;
             };
 
             struct Varyings
@@ -159,6 +176,7 @@ Shader "ProjectArtOfAll/GalleryStageSurface"
                 float3 positionWS : TEXCOORD0;
                 float3 normalWS : TEXCOORD1;
                 float4 shadowCoord : TEXCOORD2;
+                float2 uv : TEXCOORD3;
             };
 
             float Hash21(float2 p)
@@ -195,6 +213,7 @@ Shader "ProjectArtOfAll/GalleryStageSurface"
                 output.positionWS = posInputs.positionWS;
                 output.normalWS = normInputs.normalWS;
                 output.shadowCoord = GetShadowCoord(posInputs);
+                output.uv = input.uv;
                 return output;
             }
 
@@ -213,9 +232,10 @@ Shader "ProjectArtOfAll/GalleryStageSurface"
                 float nFine = ValueNoise(grainUV * 11.5 + float2(3.1, 41.7));
                 float stoneNoise = (n1 * 0.55 + n2 * 0.30 + nFine * 0.15) - 0.5;
 
-                // Subtle micro-normal perturbation on horizontal surfaces
-                float nDx = ValueNoise(grainUV + float2(0.08, 0.0)) - n1;
-                float nDz = ValueNoise(grainUV + float2(0.0, 0.08)) - n1;
+                // Subtle high-frequency micro-normal perturbation on horizontal surfaces (stone micro-tooth)
+                float2 fineUV = grainUV * 3.7 + float2(19.3, 7.1);
+                float nDx = (ValueNoise(fineUV + float2(0.14, 0.0)) - n2) * 0.72 + (ValueNoise(grainUV + float2(0.08, 0.0)) - n1) * 0.28;
+                float nDz = (ValueNoise(fineUV + float2(0.0, 0.14)) - n2) * 0.72 + (ValueNoise(grainUV + float2(0.0, 0.08)) - n1) * 0.28;
                 half3 N = normalize(geomN + half3(nDx, 0.0, nDz) * (_GrainNormalStrength * isTopFace));
 
                 // Polar coordinates around board center
@@ -224,7 +244,7 @@ Shader "ProjectArtOfAll/GalleryStageSurface"
                 float angle = atan2(rel.y, rel.x); // -PI..PI
 
                 half3 albedo = _BaseColor.rgb * (1.0h + (half)(stoneNoise * 2.0) * _GrainStrength);
-                half smoothness = saturate(_Smoothness + (half)(stoneNoise * 0.14));
+                half smoothness = saturate(_Smoothness + (half)(stoneNoise * 0.20));
 
                 // Subtle tonal variation across architectural slabs
                 float slabTone = 0.0;
@@ -314,6 +334,7 @@ Shader "ProjectArtOfAll/GalleryStageSurface"
                 }
 
                 // 4) Vertical wall architectural depth gradient + subtle horizontal reveal lines
+                half meadowWallAO = 1.0h;
                 if (isWallFace > 0.05h)
                 {
                     float depthDown = saturate((_WallTopY - posWS.y) / max(_WallFadeHeight, 0.5));
@@ -325,14 +346,45 @@ Shader "ProjectArtOfAll/GalleryStageSurface"
                         float hGroove = AntiAliasedLine(hDist, 0.045) * _WallGrooveStrength * isWallFace;
                         wallCol = lerp(wallCol, wallCol * 0.72h, (half)hGroove);
                     }
+
+                    // Soft architectural corner AO where vertical walls meet the meadow / stone apron
+                    if (_MeadowContactEnabled > 0.5)
+                    {
+                        float2 mRel = posWS.xz - _MeadowContactCenterXZ.xy;
+                        float mR = length(mRel);
+                        float innerWallR = max(_MeadowContactParams.w, 1.0);
+                        float inPitMask = 1.0 - smoothstep(innerWallR + 0.15, innerWallR + 0.48, mR);
+                        if (inPitMask > 0.001)
+                        {
+                            float mn1 = sin(posWS.x * 0.21 + 0.6) * cos(posWS.z * 0.19 - 0.4);
+                            float mn2 = sin((posWS.x + posWS.z) * 0.34 + 1.3) * 0.45;
+                            float mn3 = cos((posWS.x - posWS.z) * 0.48 - 0.9) * 0.22;
+                            float rNorm = saturate(mR / innerWallR);
+                            float rimFlatMask = 1.0 - smoothstep(0.72, 0.96, rNorm) * 0.96;
+                            float mound = (mn1 * 0.58 + mn2 * 0.28 + mn3 * 0.14) * _MeadowContactParams.y * rimFlatMask;
+                            float bank = smoothstep(0.68, 1.0, rNorm) * _MeadowContactParams.z;
+                            float meadowY = _MeadowContactParams.x + mound + bank;
+
+                            float hAboveMeadow = max(0.0, posWS.y - meadowY);
+                            float aoHeight = max(_MeadowContactCenterXZ.w, 0.35);
+                            float aoStrength = saturate(_MeadowContactCenterXZ.z);
+
+                            // Smooth, gentle single-band architectural corner shade (no harsh dark seam or muddy moss stripe)
+                            float softMask = (1.0 - smoothstep(0.0, aoHeight, hAboveMeadow)) * inPitMask * isWallFace;
+                            meadowWallAO = (half)lerp(1.0, 1.0 - aoStrength * 0.34, softMask);
+                            wallCol *= meadowWallAO;
+                            smoothness = lerp(smoothness, smoothness * 0.65h, (half)(softMask * aoStrength));
+                        }
+                    }
+
                     albedo = wallCol;
                 }
 
-                // Subtle crisp chamfer highlight boost on 45-degree bevel edges
-                albedo = lerp(albedo, min(albedo * 1.06h + 0.02h, 1.0h), isBevelFace * 0.65h);
-                smoothness = lerp(smoothness, saturate(smoothness + 0.14h), isBevelFace);
+                // Crisp machined chamfer edge catch on 45-degree bevel edges (dry, non-waxy)
+                albedo = lerp(albedo, min(albedo * 1.04h + half3(0.012h, 0.016h, 0.022h), 1.0h), isBevelFace * 0.55h);
+                smoothness = lerp(smoothness, saturate(smoothness + 0.06h), isBevelFace);
 
-                // Lighting (URP Main Light + Shadows + SSAO + Specular + Environment Reflection + Additional Lights)
+                // Lighting (URP Main Light + Shadows + SSAO + Dielectric GGX Specular + Environment Reflection + Additional Lights)
                 half3 V = GetWorldSpaceNormalizeViewDir(posWS);
                 Light mainLight = GetMainLight(input.shadowCoord);
 
@@ -342,24 +394,30 @@ Shader "ProjectArtOfAll/GalleryStageSurface"
                 half ndotl = saturate(dot(N, mainLight.direction));
                 half directMask = ndotl * mainLight.shadowAttenuation;
 
-                // Diffuse with clean architectural cool-tinted shadow transition
+                // Diffuse with airy cool-neutral shadow depth (bright gallery feel, cleaner than original)
                 half3 litDiffuse = albedo * mainLight.color * aoFactor.directAmbientOcclusion;
                 half3 shAmbient = SampleSH(N);
-                half3 shadedDiffuse = albedo * (_ShadowTint.rgb * 0.55h + shAmbient * 0.52h) * aoFactor.indirectAmbientOcclusion;
-                half3 diffuse = lerp(shadedDiffuse, litDiffuse, smoothstep(0.0h, 0.85h, directMask));
-                // Add subtle indirect bounce on lit areas as well so bright marble stays luminous
-                diffuse += albedo * shAmbient * 0.22h * aoFactor.indirectAmbientOcclusion * directMask;
+                half3 shadedDiffuse = albedo * (_ShadowTint.rgb * 0.34h + shAmbient * 0.44h) * aoFactor.indirectAmbientOcclusion;
+                half3 diffuse = lerp(shadedDiffuse, litDiffuse, directMask);
+                diffuse += albedo * shAmbient * 0.14h * aoFactor.indirectAmbientOcclusion * directMask;
 
-                // GGX-like crisp studio specular highlight
+                // Energy-conserving dielectric GGX specular (dry mineral sheen, zero plastic HDR blow-out)
                 half3 H = normalize(mainLight.direction + V);
                 half ndoth = saturate(dot(N, H));
-                half specPower = exp2(10.0h * smoothness + 1.0h);
-                half specTerm = pow(ndoth, specPower) * ((specPower + 8.0h) * 0.035h);
-                half3 specular = mainLight.color * specTerm * _SpecStrength * smoothness * mainLight.shadowAttenuation * aoFactor.directAmbientOcclusion;
+                half vdoth = saturate(dot(V, H));
+                half perceptualRoughness = 1.0h - smoothness;
+                half roughness = max(perceptualRoughness * perceptualRoughness, 0.045h);
+                half r2 = roughness * roughness;
+                half denom = ndoth * ndoth * (r2 - 1.0h) + 1.0h;
+                half ggxD = r2 / max(PI * denom * denom, 0.0005h);
+                half fresnelH = 0.04h + 0.96h * pow(1.0h - vdoth, 5.0h);
+                half specTerm = min(ggxD * fresnelH, 2.0h);
+                half3 specular = mainLight.color * (specTerm * _SpecStrength * ndotl * mainLight.shadowAttenuation * aoFactor.directAmbientOcclusion);
 
                 // Additional lights (for turn spotlight / accent point lights)
                 #ifdef _ADDITIONAL_LIGHTS
                 uint addCount = GetAdditionalLightsCount();
+                half addSpecPower = lerp(24.0h, 160.0h, smoothness);
                 for (uint i = 0u; i < addCount; ++i)
                 {
                     Light addLight = GetAdditionalLight(i, posWS);
@@ -367,21 +425,26 @@ Shader "ProjectArtOfAll/GalleryStageSurface"
                     half atten = addLight.distanceAttenuation * addLight.shadowAttenuation;
                     diffuse += albedo * addLight.color * (addNdotL * atten);
                     half3 addH = normalize(addLight.direction + V);
-                    half addSpec = pow(saturate(dot(N, addH)), specPower) * _SpecStrength * 0.35h;
+                    half addSpec = pow(saturate(dot(N, addH)), addSpecPower) * _SpecStrength * 0.12h * addNdotL;
                     specular += addLight.color * (addSpec * atten * smoothness);
                 }
                 #endif
 
-                // Environment reflection (samples Skybox / ReflectionProbe!)
+                // Restrained dielectric environment reflection (samples Skybox / ReflectionProbe)
                 half3 R = reflect(-V, N);
-                half perceptualRoughness = 1.0h - smoothness;
                 half3 envReflect = GlossyEnvironmentReflection(R, posWS, perceptualRoughness, aoFactor.indirectAmbientOcclusion);
-                half fresnel = pow(1.0h - saturate(dot(N, V)), 4.0h);
-                half reflFactor = lerp(0.03h, 0.32h, fresnel) * smoothness * _EnvReflectionStrength;
+                half fresnel = pow(1.0h - saturate(dot(N, V)), 5.0h);
+                half reflFactor = lerp(0.02h, 0.18h, fresnel) * smoothness * _EnvReflectionStrength;
                 half3 reflection = envReflect * reflFactor;
 
-                // Subtle powdery edge sheen
+                // Crisp minimal grazing rim
                 half3 rim = shAmbient * (fresnel * _RimStrength * aoFactor.indirectAmbientOcclusion);
+
+                // Suppress specular, glossy reflection, and rim light inside the meadow-to-wall contact crevice
+                half wallSpecAO = meadowWallAO * meadowWallAO;
+                specular *= wallSpecAO;
+                reflection *= meadowWallAO;
+                rim *= meadowWallAO;
 
                 // Optional crisp alpine frost/mineral micro-sparkle on sunlit horizontal stone
                 half3 frostGlint = 0.0h;
@@ -394,6 +457,16 @@ Shader "ProjectArtOfAll/GalleryStageSurface"
                 }
 
                 half3 finalColor = diffuse + specular + reflection + rim + frostGlint;
+
+                // Unified archway interior depth fade: exact pixel match at entrance (uv.x = 0),
+                // smoothly plunging walls, ceiling, and floor together into neutral deep black shadow
+                if (_EnableArchDepthFade > 0.5h)
+                {
+                    float depthT = saturate((input.uv.x - _ArchFadeStart) / max(_ArchFadeEnd - _ArchFadeStart, 0.05));
+                    half fade = (half)(depthT * depthT * (3.0 - 2.0 * depthT));
+                    finalColor = lerp(finalColor, _ArchDeepColor.rgb, fade);
+                }
+
                 return half4(finalColor, 1.0h);
             }
             ENDHLSL

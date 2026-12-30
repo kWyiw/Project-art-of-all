@@ -36,12 +36,12 @@ Material:
     - _EdgeTrimWidth: 0.32
     - _EnableCourtyardGrid: 0
     - _EnableDial: 1
-    - _EnvReflectionStrength: 0.62
+    - _EnvReflectionStrength: 0.3
     - _FrostSparkleDensity: 26
-    - _FrostSparkleStrength: 0.12
-    - _GrainNormalStrength: 0.055
+    - _FrostSparkleStrength: 0.06
+    - _GrainNormalStrength: 0.095
     - _GrainScale: 1.7
-    - _GrainStrength: 0.024
+    - _GrainStrength: 0.036
     - _GridFadeEndR: 94
     - _GridLineStrength: 0.55
     - _GridLineWidth: 0.075
@@ -53,9 +53,9 @@ Material:
     - _MajorTickOuterR: 28.85
     - _MajorTickStep: 6
     - _OuterRadius: 32.5
-    - _RimStrength: 0.12
-    - _Smoothness: 0.72
-    - _SpecStrength: 0.76
+    - _RimStrength: 0.04
+    - _Smoothness: 0.46
+    - _SpecStrength: 0.36
     - _TickCount: 72
     - _TickInnerR: 26.45
     - _TickOuterR: 27.65
@@ -64,11 +64,11 @@ Material:
     - _WallGrooveStrength: 0.2
     - _WallTopY: 1.5
     m_Colors:
-    - _BaseColor: {r: 0.93, g: 0.932, b: 0.94, a: 1}
+    - _BaseColor: {r: 0.925, g: 0.935, b: 0.95, a: 1}
     - _EdgeTrimColor: {r: 0.48, g: 0.51, b: 0.56, a: 1}
     - _GridLineColor: {r: 0.62, g: 0.65999997, b: 0.72, a: 1}
     - _GrooveColor: {r: 0.22, g: 0.25, b: 0.3, a: 1}
     - _RingCenter: {r: 0.81, g: 0.81, b: 0, a: 0}
-    - _ShadowTint: {r: 0.62, g: 0.67, b: 0.75, a: 1}
+    - _ShadowTint: {r: 0.56, g: 0.62, b: 0.72, a: 1}
     - _WallBottomColor: {r: 0.44, g: 0.48, b: 0.55, a: 1}
   m_BuildTextureStacks: []

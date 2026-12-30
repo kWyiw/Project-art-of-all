@@ -86,7 +86,7 @@ Shader "ProjectArtOfAll/GalleryTileOverlay"
                 // Gentle breathing hollow fill so tile icons remain crystal clear
                 float pulse = 0.78 + 0.22 * sin(_Time.y * 3.2);
                 float insideMask = smoothstep(0.0, _BorderWidth * 1.5, edgeDist);
-                float innerSoftGlow = (1.0 - smoothstep(_BorderWidth, _BorderWidth + 0.14, edgeDist)) * 0.26;
+                float innerSoftGlow = (1.0 - smoothstep(_BorderWidth, _BorderWidth + 0.06, edgeDist)) * 0.10;
 
                 float frameAlpha = saturate(outerFrame * (0.78 + 0.22 * glint) + cornerBand * 1.0);
                 float fillAlpha = insideMask * (_FillOpacity * pulse + innerSoftGlow * pulse);

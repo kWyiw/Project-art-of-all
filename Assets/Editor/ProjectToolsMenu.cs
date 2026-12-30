@@ -50,43 +50,61 @@ namespace ProjectArtOfAll.Editor
 
         // ── 视觉与 URP 外观 ──────────────────────────────────────────
 
-        [MenuItem("Tools/Project Art of All/视觉/打开 Map2New 切换面板（黑雾 / 草地 / 光影）", false, 196)]
+        [MenuItem("Tools/Project Art of All/视觉/打开 Map2New 切换面板（黑雾 / 草地 / 光影）", false, 194)]
         public static void OpenMap2NewSwitcherWindow()
         {
             Map2NewPitModeWindow.OpenWindow();
         }
 
-        [MenuItem("Tools/Project Art of All/视觉/圆环内腔切换：终末地草地（法线地皮 + 3D草叶）", false, 197)]
+        [MenuItem("Tools/Project Art of All/视觉/圆环内腔切换：终末地草地（法线地皮 + 3D草叶）", false, 195)]
         public static void SwitchMap2NewPitToMeadowGrass()
         {
             Map2NewPitModeSwitcher.SwitchToMeadowGrass();
         }
 
-        [MenuItem("Tools/Project Art of All/视觉/圆环内腔切换：黑雾深渊", false, 198)]
+        [MenuItem("Tools/Project Art of All/视觉/圆环内腔切换：黑雾深渊", false, 196)]
         public static void SwitchMap2NewPitToBlackMist()
         {
             Map2NewPitModeSwitcher.SwitchToBlackMist();
         }
 
-        [MenuItem("Tools/Project Art of All/视觉/应用 Map2New 终末地光影（方案A：谷地雪原晴朗日光）", false, 199)]
+        [MenuItem("Tools/Project Art of All/视觉/棋盘地台切换：方案A（终末地白石战术）", false, 197)]
+        public static void ApplyMap2NewTacticalBoardA()
+        {
+            ApplyMap2TacticalBoardStyle.ApplyFromMenu();
+        }
+
+        [MenuItem("Tools/Project Art of All/视觉/棋盘地台切换：方案B（美术馆黑曜石精密）", false, 198)]
+        public static void ApplyMap2NewTacticalBoardB()
+        {
+            ApplyMap2TacticalBoardStyle.ApplySchemeBFromMenu();
+        }
+
+        [MenuItem("Tools/Project Art of All/视觉/棋盘地台切换：恢复原版彩色方块", false, 199)]
+        public static void RestoreMap2NewLegacyBoard()
+        {
+            ApplyMap2TacticalBoardStyle.RestoreLegacyCandyTilesFromMenu();
+        }
+
+        [MenuItem("Tools/Project Art of All/视觉/应用 Map2New 终末地光影（方案A：谷地雪原晴朗日光）", false, 200)]
         public static void ApplyMap2NewEndfieldPlanA()
         {
             ApplyMap2EndfieldDaylight.ApplyFromMenu();
         }
 
-        [MenuItem("Tools/Project Art of All/视觉/应用 Map2New 美术馆展台与特效", false, 200)]
+        [MenuItem("Tools/Project Art of All/视觉/应用 Map2New 美术馆展台与特效", false, 201)]
         public static void ApplyMap2NewGalleryStage()
         {
             ApplyMap2GalleryOuterStage.ApplyMap2NewFromMenu();
         }
 
-        [MenuItem("Tools/Project Art of All/视觉/恢复 Map2 为原始外观", false, 201)]
+        [MenuItem("Tools/Project Art of All/视觉/恢复 Map2 为原始外观", false, 202)]
         public static void RestoreMap2Original()
         {
             ApplyMap2GalleryOuterStage.RestoreMap2FromMenu();
         }
 
-        [MenuItem("Tools/Project Art of All/视觉/应用亚克力立牌材质与光照", false, 202)]
+        [MenuItem("Tools/Project Art of All/视觉/应用亚克力立牌材质与光照", false, 203)]
         public static void ApplyAcrylicAndLighting()
         {
             UrpLookDevRunner.ApplyLookDev();

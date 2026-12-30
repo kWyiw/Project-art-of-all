@@ -42,6 +42,18 @@ namespace ProjectArtOfAll.Rendering
         public ColorParameter sunScatterColor = new ColorParameter(new Color(1.18f, 1.06f, 0.88f, 1f), true, false, true);
         public ClampedFloatParameter sunScatterPower = new ClampedFloatParameter(2.2f, 0.5f, 8.0f);
 
+        [Header("World-Space Volumetric Sun Shafts (Shadow-Clipped)")]
+        public ClampedFloatParameter volumetricShaftIntensity = new ClampedFloatParameter(0.0f, 0f, 1.5f);
+        public ColorParameter volumetricShaftColor = new ColorParameter(new Color(1.38f, 1.24f, 0.98f, 1f), true, false, true);
+        public FloatParameter volumetricShaftMinY = new FloatParameter(-7.5f);
+        public FloatParameter volumetricShaftMaxY = new FloatParameter(10.5f);
+        public ClampedFloatParameter volumetricShaftBreakStrength = new ClampedFloatParameter(0.72f, 0f, 1f);
+        public ClampedFloatParameter volumetricShaftBandScale = new ClampedFloatParameter(0.042f, 0.01f, 0.12f);
+        public ClampedFloatParameter volumetricShaftPitBoost = new ClampedFloatParameter(1.65f, 0.5f, 3.0f);
+        public ClampedFloatParameter volumetricShaftBoardProtect = new ClampedFloatParameter(0.58f, 0f, 1f);
+        public ClampedFloatParameter volumetricShaftPointLightScatter = new ClampedFloatParameter(0.55f, 0f, 2.0f);
+        public ClampedFloatParameter volumetricShaftDriftSpeed = new ClampedFloatParameter(0.16f, 0f, 1.0f);
+
         public bool IsActive()
         {
             if (!active || !enableEffect.value)
@@ -52,7 +64,8 @@ namespace ProjectArtOfAll.Rendering
             return contactShadowIntensity.value > 0.001f ||
                    pitMistIntensity.value > 0.001f ||
                    radialHazeIntensity.value > 0.001f ||
-                   sunScatterIntensity.value > 0.001f;
+                   sunScatterIntensity.value > 0.001f ||
+                   volumetricShaftIntensity.value > 0.001f;
         }
 
         public bool IsTileCompatible() => false;

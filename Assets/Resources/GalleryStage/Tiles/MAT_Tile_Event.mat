@@ -1,0 +1,54 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: MAT_Tile_Event
+  m_Shader: {fileID: 4800000, guid: 0a8c187a06fafed44935180623e0de91, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs: []
+    m_Ints: []
+    m_Floats:
+    - _AccentStrength: 1
+    - _BevelRimBoost: 0
+    - _CapThickness: 0.46
+    - _ChassisSmoothness: 0.42
+    - _ChassisWallBottomY: -2.2
+    - _CornerStyle: 0
+    - _DarkPlateAmbientFloor: 0
+    - _EnvReflectionStrength: 0.24
+    - _FrameGlowStrength: 0
+    - _FrameOpacity: 0.48
+    - _GrainNormalStrength: 0.085
+    - _GrainScale: 2.4
+    - _GrainStrength: 0.032
+    - _RimStrength: 0.04
+    - _SeamThickness: 0.075
+    - _SideAccentHeight: 0.062
+    - _Smoothness: 0.38
+    - _SpecStrength: 0.3
+    - _TopSurfaceY: 0.63
+    m_Colors:
+    - _AccentColor: {r: 0.49, g: 0.37, b: 0.89, a: 1}
+    - _AccentGlow: {r: 0.18, g: 0.12, b: 0.34, a: 1}
+    - _BaseColor: {r: 0.93, g: 0.942, b: 0.958, a: 1}
+    - _ChassisColor: {r: 0.2, g: 0.22, b: 0.26, a: 1}
+    - _FrameColor: {r: 0.16, g: 0.19, b: 0.24, a: 1}
+    - _ShadowTint: {r: 0.54, g: 0.6, b: 0.7, a: 1}
+  m_BuildTextureStacks: []

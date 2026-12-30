@@ -30,7 +30,7 @@ namespace ProjectArtOfAll.Board
         [SerializeField] private bool enableStandeeLight = true;
         [SerializeField] private Vector3 lightOffset = new Vector3(-0.95f, 2.75f, 0.95f);
         [SerializeField, Min(0.1f)] private float lightRange = 7.8f;
-        [SerializeField, Min(0f)] private float lightIntensity = 2.8f;
+        [SerializeField, Min(0f)] private float lightIntensity = 1.75f;
 
         [Header("Refined Gallery Player HDR Colors")]
         [SerializeField, ColorUsage(true, true)]
