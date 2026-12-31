@@ -491,7 +491,8 @@ namespace ProjectArtOfAll.EditorTools
         {
             "原版彩色",
             "方案A：白石战术",
-            "方案B：黑曜石展台"
+            "方案B：黑曜石展台",
+            "方案C：草坪石阶"
         };
 
         public static void OpenWindow()
@@ -539,6 +540,12 @@ namespace ProjectArtOfAll.EditorTools
                 Repaint();
             }
 
+            if (GUILayout.Button("重新应用当前棋盘方案（同步高度 / 外墙 / 草坪）", GUILayout.Height(24f)))
+            {
+                ApplyMap2TacticalBoardStyle.ApplyStyle(currentBoardStyle, regenerateIcons: false, capturePreviews: false);
+                Repaint();
+            }
+
             EditorGUILayout.Space(12f);
             EditorGUILayout.LabelField("Map2New 光影预设", EditorStyles.boldLabel);
             using (new EditorGUILayout.HorizontalScope())
@@ -577,8 +584,8 @@ namespace ProjectArtOfAll.EditorTools
 
             EditorGUI.BeginChangeCheck();
             int blades = EditorGUILayout.IntSlider("3D 草叶数量", meadow.TargetBladeCount, 3000, 26000);
-            float maxHeight = EditorGUILayout.Slider("草叶最大高度", meadow.MaxBladeHeight, 0.5f, 2.0f);
-            float elevationY = EditorGUILayout.Slider("草地基准高度 Y", meadow.BaseElevationY, -6.5f, -2.5f);
+            float maxHeight = EditorGUILayout.Slider("草叶最大高度", meadow.MaxBladeHeight, 0.22f, 2.0f);
+            float elevationY = EditorGUILayout.Slider("草地基准高度 Y", meadow.BaseElevationY, -6.5f, 0.55f);
             float seamAO = EditorGUILayout.Slider("交界处接触 AO 强度", meadow.SeamAOStrength, 0f, 1f);
             bool showBaseboard = EditorGUILayout.Toggle("圆环内壁白色踢脚线", meadow.EnableRingBaseboard);
             float baseboardW = meadow.BaseboardWidth;

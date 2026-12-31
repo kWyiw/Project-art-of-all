@@ -91,6 +91,15 @@ namespace ProjectArtOfAll.Board
         [SerializeField, Min(0.1f)] private float boardRiseDuration = 6f;
         [FormerlySerializedAs("map2BoardRiseDepth")]
         [SerializeField, Min(1f)] private float boardRiseDepth = 15f;
+        [SerializeField] private bool riseFromMeadowIntro;
+        [SerializeField, Min(0.5f)] private float meadowIntroRiseDistance = 4.88f;
+        [SerializeField, Min(0f)] private float meadowIntroHoldSeconds = 0.28f;
+        private const float MeadowIntroMinHoldSeconds = 0.28f;
+        private const float MeadowIntroMinRiseDuration = 1.25f;
+        private const float MeadowIntroCenterDiscLagSeconds = 0.08f;
+        private const float StandeeDropImpactPoint = 0.82f;
+        private const float OpeningHomeDropBounceIntensity = 1.40f;
+        private const float WarpArrivalBounceIntensity = 1.35f;
         [FormerlySerializedAs("map2CenterDiscDropHeight")]
         [SerializeField, Min(1f)] private float centerDiscDropHeight = 34f;
         private const float CenterDiscStartViewportY = 0.75f;
@@ -502,6 +511,11 @@ namespace ProjectArtOfAll.Board
 
             Transform boardRoot = ResolveOpeningBoardRoot();
             Transform outerBorder = transform.Find(BoardOuterBorder.ObjectName);
+            if (outerBorder != null && !outerBorder.gameObject.activeSelf)
+            {
+                outerBorder = null;
+            }
+
             Transform centerDisc = transform.Find(BoardCenterDisc.ObjectName);
             if (boardRoot == null && outerBorder == null && centerDisc == null)
             {
@@ -515,27 +529,39 @@ namespace ProjectArtOfAll.Board
                 ? outerBorder.localPosition
                 : Vector3.zero;
             Vector3 centerDiscRest = Vector3.zero;
-            Vector3 centerDiscDropOffset = Vector3.up * centerDiscDropHeight;
+            Vector3 centerDiscStartOffset = Vector3.up * centerDiscDropHeight;
+            float activeRiseDepth = riseFromMeadowIntro ? meadowIntroRiseDistance : boardRiseDepth;
             if (centerDisc != null)
             {
                 centerDiscRest = ResolveCenterDiscRestLocalPosition(
                     centerDisc,
                     out Vector3 discTopWorld);
-                float dropHeight = ResolveCenterDiscDropHeight(discTopWorld);
-                centerDiscDropOffset = centerDisc.parent != null
-                    ? centerDisc.parent.InverseTransformVector(Vector3.up * dropHeight)
-                    : Vector3.up * dropHeight;
-                centerDisc.localPosition = centerDiscRest + centerDiscDropOffset;
+                if (riseFromMeadowIntro)
+                {
+                    // 方案 C 开场：中心圆柱与白色包边、石阶一起从草地低位（-4.25）同步上浮
+                    centerDiscStartOffset = centerDisc.parent != null
+                        ? centerDisc.parent.InverseTransformVector(Vector3.down * activeRiseDepth)
+                        : Vector3.down * activeRiseDepth;
+                }
+                else
+                {
+                    float dropHeight = ResolveCenterDiscDropHeight(discTopWorld);
+                    centerDiscStartOffset = centerDisc.parent != null
+                        ? centerDisc.parent.InverseTransformVector(Vector3.up * dropHeight)
+                        : Vector3.up * dropHeight;
+                }
+
+                centerDisc.localPosition = centerDiscRest + centerDiscStartOffset;
             }
 
             if (outerBorder != null)
             {
-                outerBorder.localPosition = outerBorderRest + Vector3.down * boardRiseDepth;
+                outerBorder.localPosition = outerBorderRest + Vector3.down * activeRiseDepth;
             }
 
             if (boardRoot != null)
             {
-                boardRoot.localPosition = boardRootRest + Vector3.down * boardRiseDepth;
+                boardRoot.localPosition = boardRootRest + Vector3.down * activeRiseDepth;
             }
 
             List<StandeeIntroTarget> standees = new List<StandeeIntroTarget>(tokensByPlayer.Count);
@@ -589,7 +615,9 @@ namespace ProjectArtOfAll.Board
                 boardRootRest,
                 centerDisc,
                 centerDiscRest,
-                centerDiscDropOffset,
+                centerDiscStartOffset,
+                activeRiseDepth,
+                riseFromMeadowIntro,
                 standees));
             return true;
         }
@@ -642,6 +670,14 @@ namespace ProjectArtOfAll.Board
                 if (activeOpeningState.CenterDisc != null)
                 {
                     activeOpeningState.CenterDisc.localPosition = activeOpeningState.CenterDiscRest;
+                }
+
+                foreach (BoardTileView tile in tilesByNode.Values)
+                {
+                    if (tile != null)
+                    {
+                        tile.ResetBounceImmediate();
+                    }
                 }
 
                 List<StandeeIntroTarget> standees = activeOpeningState.Standees;
@@ -777,7 +813,9 @@ namespace ProjectArtOfAll.Board
             Vector3 boardRootRest,
             Transform centerDisc,
             Vector3 centerDiscRest,
-            Vector3 centerDiscDropOffset,
+            Vector3 centerDiscStartOffset,
+            float activeRiseDepth,
+            bool useMeadowRiseIntro,
             List<StandeeIntroTarget> standees)
         {
             yield return null;
@@ -786,14 +824,35 @@ namespace ProjectArtOfAll.Board
                 yield return null;
             }
 
-            float riseDuration = Mathf.Max(0.05f, boardRiseDuration);
+            if (useMeadowRiseIntro && meadowIntroHoldSeconds > 0f)
+            {
+                float holdDuration = Mathf.Max(meadowIntroHoldSeconds, MeadowIntroMinHoldSeconds);
+                float holdElapsed = 0f;
+                while (holdElapsed < holdDuration)
+                {
+                    holdElapsed += Mathf.Min(Time.deltaTime, 0.05f);
+                    yield return null;
+                }
+            }
+
+            float riseDuration = Mathf.Max(
+                0.05f,
+                useMeadowRiseIntro
+                    ? Mathf.Max(boardRiseDuration, MeadowIntroMinRiseDuration)
+                    : boardRiseDuration);
+            float centerLag = useMeadowRiseIntro
+                ? Mathf.Min(MeadowIntroCenterDiscLagSeconds, riseDuration * 0.25f)
+                : 0f;
+            float centerRiseSpan = Mathf.Max(0.05f, riseDuration - centerLag);
             float riseElapsed = 0f;
             while (riseElapsed < riseDuration)
             {
                 riseElapsed += Mathf.Min(Time.deltaTime, 0.05f);
                 float progress = Mathf.Clamp01(riseElapsed / riseDuration);
-                float eased = EaseOutCubic(progress);
-                float boardOffsetY = Mathf.Lerp(-boardRiseDepth, 0f, eased);
+                float eased = useMeadowRiseIntro
+                    ? EaseArchitecturalRise(progress)
+                    : EaseOutCubic(progress);
+                float boardOffsetY = Mathf.Lerp(-activeRiseDepth, 0f, eased);
 
                 if (outerBorder != null)
                 {
@@ -807,10 +866,21 @@ namespace ProjectArtOfAll.Board
 
                 if (centerDisc != null)
                 {
+                    float centerEased;
+                    if (useMeadowRiseIntro)
+                    {
+                        float centerProgress = Mathf.Clamp01((riseElapsed - centerLag) / centerRiseSpan);
+                        centerEased = EaseCenterDiscRise(centerProgress);
+                    }
+                    else
+                    {
+                        centerEased = eased;
+                    }
+
                     centerDisc.localPosition = Vector3.Lerp(
-                        centerDiscRest + centerDiscDropOffset,
+                        centerDiscRest + centerDiscStartOffset,
                         centerDiscRest,
-                        eased);
+                        centerEased);
                 }
 
                 yield return null;
@@ -857,6 +927,7 @@ namespace ProjectArtOfAll.Board
                 float totalStandeeTime = dropDuration + stagger * Mathf.Max(0, standees.Count - 1);
                 float standeeElapsed = 0f;
                 bool[] revealed = new bool[standees.Count];
+                bool[] bounced = new bool[standees.Count];
 
                 while (standeeElapsed < totalStandeeTime)
                 {
@@ -887,6 +958,21 @@ namespace ProjectArtOfAll.Board
                             standeeDropHeight,
                             standeeBounceHeight);
                         entry.Token.transform.position = entry.RestPosition + Vector3.up * offsetY;
+
+                        // 立牌精确触底瞬间（与 EvaluateStandeeDropOffset 的触地点同步）触发对应 Home 石阶弹性压沉回弹
+                        if (!bounced[index] && progress >= StandeeDropImpactPoint)
+                        {
+                            bounced[index] = true;
+                            int pid = entry.Token.PlayerId;
+                            if (match != null && pid >= 0 && pid < match.State.Players.Count)
+                            {
+                                int seatNode = match.State.Players[pid].CurrentNode;
+                                if (tilesByNode.TryGetValue(seatNode, out BoardTileView homeTile) && homeTile != null)
+                                {
+                                    homeTile.TriggerLandingBounce(Vector3.zero, OpeningHomeDropBounceIntensity, null);
+                                }
+                            }
+                        }
                     }
 
                     yield return null;
@@ -935,15 +1021,53 @@ namespace ProjectArtOfAll.Board
             return 1f - inv * inv * inv;
         }
 
+        private static float EaseInOutCubic(float t)
+        {
+            t = Mathf.Clamp01(t);
+            if (t < 0.5f)
+            {
+                return 4f * t * t * t;
+            }
+
+            float f = -2f * t + 2f;
+            return 1f - (f * f * f) * 0.5f;
+        }
+
+        private static float EaseOutQuart(float t)
+        {
+            float inv = 1f - Mathf.Clamp01(t);
+            float inv2 = inv * inv;
+            return 1f - inv2 * inv2;
+        }
+
+        /// <summary>
+        /// 草坪抬升开场建筑缓动：零初速平滑脱离草坪、中段稳重上升、末段柔缓阻尼锁位。
+        /// </summary>
+        private static float EaseArchitecturalRise(float t)
+        {
+            t = Mathf.Clamp01(t);
+            float weight = 0.35f * Mathf.SmoothStep(0f, 1f, t);
+            return Mathf.Lerp(EaseInOutCubic(t), EaseOutQuart(t), weight);
+        }
+
+        /// <summary>
+        /// 中心圆柱滞后抬升缓动：略微紧凑，与石阶环在终点同刻齐平锁位。
+        /// </summary>
+        private static float EaseCenterDiscRise(float t)
+        {
+            t = Mathf.Clamp01(t);
+            float weight = 0.48f * Mathf.SmoothStep(0f, 1f, t);
+            return Mathf.Lerp(EaseInOutCubic(t), EaseOutQuart(t), weight);
+        }
+
         private static float EvaluateStandeeDropOffset(
             float progress,
             float dropHeight,
             float bounceHeight)
         {
-            const float ImpactPoint = 0.82f;
-            if (progress <= ImpactPoint)
+            if (progress <= StandeeDropImpactPoint)
             {
-                float fallT = progress / ImpactPoint;
+                float fallT = progress / StandeeDropImpactPoint;
                 return Mathf.Lerp(dropHeight, 0f, fallT * fallT * fallT);
             }
 
@@ -952,7 +1076,7 @@ namespace ProjectArtOfAll.Board
                 return 0f;
             }
 
-            float bounceT = (progress - ImpactPoint) / (1f - ImpactPoint);
+            float bounceT = (progress - StandeeDropImpactPoint) / (1f - StandeeDropImpactPoint);
             return Mathf.Sin(bounceT * Mathf.PI) * bounceHeight;
         }
 
@@ -1043,6 +1167,17 @@ namespace ProjectArtOfAll.Board
             tilesByNode.TryGetValue(teleport.FromNodeId, out BoardTileView fromTile);
             tilesByNode.TryGetValue(teleport.ToNodeId, out BoardTileView toTile);
             warpEffects.PlayWarpBurst(fromTile, toTile);
+        }
+
+        private void TriggerWarpArrivalBounce(int targetNodeId, BoardPlayerToken riderToken)
+        {
+            if (tilesByNode.TryGetValue(targetNodeId, out BoardTileView toTile) && toTile != null)
+            {
+                toTile.TriggerLandingBounce(
+                    Vector3.zero,
+                    WarpArrivalBounceIntensity,
+                    riderToken != null ? riderToken.transform : null);
+            }
         }
 
         private void RefreshCenterRuntimeVisuals()
@@ -1758,9 +1893,10 @@ namespace ProjectArtOfAll.Board
                 int next = legalEdges[selectedEdgeIndex];
                 BoardTileView fromTile = tilesByNode[current];
                 BoardTileView toTile = tilesByNode[next];
+                bool isFinalStepBounce = (step == steps - 1) || (targetNodeId >= 0 && next == targetNodeId);
                 UpdateHudStatus(
                     $"掷出 {match.State.LastRoll}  ·  移动 {step + 1}/{steps}");
-                yield return AnimateStep(activeToken, fromTile, toTile);
+                yield return AnimateStep(activeToken, fromTile, toTile, isFinalStepBounce);
 
                 previous = current;
                 current = next;
@@ -2116,6 +2252,8 @@ namespace ProjectArtOfAll.Board
                 {
                     yield return new WaitForSeconds(1f);
                 }
+
+                TriggerWarpArrivalBounce(teleport.ToNodeId, activeToken);
             }
 
             SynchronizeTokensFromCore(false);
@@ -2351,8 +2489,10 @@ namespace ProjectArtOfAll.Board
                 yield return new WaitForSeconds(1f);
             }
 
+            BoardPlayerToken warpedToken = null;
             if (tokensByPlayer.TryGetValue(movingPlayer.Id, out BoardPlayerToken token) && token != null)
             {
+                warpedToken = token;
                 Vector2Int warpCell = UnityMapGraphFactory.CellFromNodeId(teleport.ToNodeId);
                 token.SetBoardCell(warpCell.x, warpCell.y);
             }
@@ -2368,6 +2508,8 @@ namespace ProjectArtOfAll.Board
             {
                 yield return new WaitForSeconds(1f);
             }
+
+            TriggerWarpArrivalBounce(teleport.ToNodeId, warpedToken);
         }
 
         private sealed class DeferredCombatSlice
@@ -3948,11 +4090,31 @@ namespace ProjectArtOfAll.Board
         private IEnumerator AnimateStep(
             BoardPlayerToken token,
             BoardTileView from,
-            BoardTileView to)
+            BoardTileView to,
+            bool isFinalStep = false)
         {
+            if (from != null)
+            {
+                from.DetachBounceRider(token.transform);
+            }
+
+            if (to != null)
+            {
+                to.DetachBounceRider(token.transform);
+            }
+
             Vector3 start = GetStandingPosition(token, from);
             Vector3 end = GetStandingPosition(token, to);
+            Vector3 moveDir = end - start;
+
+            // 起跳瞬间给起跳石阶极轻微的蹬地压沉反冲
+            if (from != null)
+            {
+                from.TriggerLandingBounce(-moveDir, 0.30f, null);
+            }
+
             float elapsed = 0f;
+            float effectiveHop = Mathf.Max(hopHeight, 0.24f);
 
             while (elapsed < stepDuration)
             {
@@ -3960,12 +4122,20 @@ namespace ProjectArtOfAll.Board
                 float progress = Mathf.Clamp01(elapsed / stepDuration);
                 float eased = Mathf.SmoothStep(0f, 1f, progress);
                 Vector3 position = Vector3.LerpUnclamped(start, end, eased);
-                position.y += Mathf.Sin(progress * Mathf.PI) * hopHeight;
+                // 略带弹性加速的跳跃抛物线，落地更有“踏上石阶”的顿点感
+                float arc = Mathf.Sin(progress * Mathf.PI);
+                position.y += Mathf.Pow(Mathf.Max(0f, arc), 0.85f) * effectiveHop;
                 token.transform.position = position;
                 yield return null;
             }
 
             token.transform.position = end;
+
+            // 落格瞬间触发目标石阶弹簧下压 + 来向微倾回弹，立牌同步贴合踏面沉浮
+            if (to != null)
+            {
+                to.TriggerLandingBounce(moveDir, isFinalStep ? 1.38f : 1.0f, token.transform);
+            }
         }
 
         private void LogPlayerCells(string tag)
@@ -4023,8 +4193,13 @@ namespace ProjectArtOfAll.Board
                     GetTileCrowdOffset(player.Id, player.CurrentNode, tile);
                 if (instant)
                 {
+                    tile.DetachBounceRider(token.transform);
                     pendingCrowdTargets.Remove(player.Id);
                     token.transform.position = targetPos;
+                    if (Mathf.Abs(tile.CurrentBounceOffsetY) > 0.0001f)
+                    {
+                        tile.AttachBounceRider(token.transform);
+                    }
                 }
                 else
                 {
@@ -4050,11 +4225,22 @@ namespace ProjectArtOfAll.Board
                     continue;
                 }
 
+                bool isRidingBounce =
+                    match != null &&
+                    kv.Key >= 0 &&
+                    kv.Key < match.State.Players.Count &&
+                    tilesByNode.TryGetValue(match.State.Players[kv.Key].CurrentNode, out BoardTileView ridingTile) &&
+                    ridingTile != null &&
+                    ridingTile.IsBounceRider(token.transform);
+
                 Vector3 current = token.transform.position;
-                Vector3 next = Vector3.Lerp(current, kv.Value, factor);
-                if ((next - kv.Value).sqrMagnitude <= 0.0001f)
+                Vector3 target = isRidingBounce
+                    ? new Vector3(kv.Value.x, current.y, kv.Value.z)
+                    : kv.Value;
+                Vector3 next = Vector3.Lerp(current, target, factor);
+                if ((next - target).sqrMagnitude <= 0.0001f)
                 {
-                    token.transform.position = kv.Value;
+                    token.transform.position = target;
                     arrivedCrowdIds.Add(kv.Key);
                 }
                 else
@@ -4751,6 +4937,9 @@ namespace ProjectArtOfAll.Board
                 yield return new WaitForSeconds(1f);
             }
 
+            tokensByPlayer.TryGetValue(playerId, out BoardPlayerToken eventWarpToken);
+            TriggerWarpArrivalBounce(targetNodeId, eventWarpToken);
+
             isMoving = false;
             FinishDeferredPhase(string.Concat(
                 "玩家 ",
@@ -4784,6 +4973,12 @@ namespace ProjectArtOfAll.Board
             else
             {
                 yield return new WaitForSeconds(1f);
+            }
+
+            if (match != null && playerId >= 0 && playerId < match.State.Players.Count)
+            {
+                tokensByPlayer.TryGetValue(playerId, out BoardPlayerToken teleportedToken);
+                TriggerWarpArrivalBounce(match.State.Players[playerId].CurrentNode, teleportedToken);
             }
 
             teleportTransitionRunning = false;
@@ -5367,9 +5562,8 @@ namespace ProjectArtOfAll.Board
             BoardTileView tile)
         {
             Vector3 tilePosition = tile.transform.position;
-            float tileTop = tile.transform.lossyScale.y * 0.5f;
             float tokenHalfHeight = token.transform.lossyScale.y * 0.5f;
-            tilePosition.y += tileTop + tokenHalfHeight + 0.01f;
+            tilePosition.y = tile.RestTopWorldY + tokenHalfHeight + 0.01f;
             return tilePosition;
         }
 
@@ -5731,7 +5925,7 @@ namespace ProjectArtOfAll.Board
                         tilesByNode.TryGetValue(stepEvent.ToNodeId, out BoardTileView toTile))
                     {
                         UpdateHudStatus($"玩家 {playerId + 1} 移动 {s + 1}/{moveSteps.Count}");
-                        yield return AnimateStep(activeToken, fromTile, toTile);
+                        yield return AnimateStep(activeToken, fromTile, toTile, s == moveSteps.Count - 1);
                         Vector2Int stepCell = UnityMapGraphFactory.CellFromNodeId(stepEvent.ToNodeId);
                         activeToken.SetBoardCell(stepCell.x, stepCell.y);
                     }
@@ -5772,6 +5966,8 @@ namespace ProjectArtOfAll.Board
                 {
                     yield return new WaitForSeconds(1f);
                 }
+
+                TriggerWarpArrivalBounce(teleport.ToNodeId, activeToken);
             }
 
             SynchronizeTokensFromCore(false);

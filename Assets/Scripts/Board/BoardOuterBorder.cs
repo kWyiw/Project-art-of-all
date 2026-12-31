@@ -46,6 +46,8 @@ namespace ProjectArtOfAll.Board
         public bool IsSolid => solid;
         public float BorderWidth => borderWidth;
         public float BorderHeight => borderHeight;
+        public float TileFootprint => tileFootprint;
+        public float CapTrimWidth => capTrimWidth;
         public bool EnableGalleryTrim => enableGalleryTrim;
 
         private readonly struct GridEdge
@@ -129,6 +131,12 @@ namespace ProjectArtOfAll.Board
                 BoardOuterBorder existingBorder = existing.GetComponent<BoardOuterBorder>();
                 if (existingBorder != null)
                 {
+                    // 方案 C（草坪石阶）等模式会显式禁用外墙，运行时尊重其关闭状态，不强行复活
+                    if (!existing.gameObject.activeSelf)
+                    {
+                        return existingBorder;
+                    }
+
                     existingBorder.Rebuild();
                     return existingBorder;
                 }
@@ -177,11 +185,24 @@ namespace ProjectArtOfAll.Board
             Rebuild();
         }
 
+        public void ConfigureDimensions(
+            float newTileFootprint,
+            float newBorderWidth,
+            float newCapTrimWidth)
+        {
+            float pitch = Mathf.Max(0.01f, cellPitch);
+            tileFootprint = Mathf.Clamp(newTileFootprint, 0.01f, pitch);
+            borderWidth = Mathf.Max(0.01f, newBorderWidth);
+            capTrimWidth = Mathf.Clamp(newCapTrimWidth, 0.01f, borderWidth);
+            Rebuild();
+        }
+
         public void ConfigureGalleryTrim(
             bool enabled,
             Material mainPlinthMaterial,
             Material titaniumMaterial,
-            Material coveMaterial)
+            Material coveMaterial,
+            float? customCoveLightDropFromTop = null)
         {
             enableGalleryTrim = enabled;
             if (mainPlinthMaterial != null)
@@ -191,6 +212,11 @@ namespace ProjectArtOfAll.Board
 
             titaniumTrimMaterial = titaniumMaterial;
             coveLightMaterial = coveMaterial;
+            if (customCoveLightDropFromTop.HasValue)
+            {
+                coveLightDropFromTop = Mathf.Max(0.02f, customCoveLightDropFromTop.Value);
+            }
+
             Rebuild();
         }
 
@@ -228,7 +254,11 @@ namespace ProjectArtOfAll.Board
 
             if (Application.isPlaying)
             {
-                gameObject.SetActive(true);
+                if (!gameObject.activeSelf)
+                {
+                    return;
+                }
+
                 meshRenderer.enabled = true;
                 meshRenderer.forceRenderingOff = false;
                 meshRenderer.allowOcclusionWhenDynamic = true;
@@ -443,19 +473,22 @@ namespace ProjectArtOfAll.Board
                     {
                         float leftExt = !occupied[gr, gc - 1]
                             ? halfFootprint + width
-                            : (occupied[gr - 1, gc - 1] ? halfFootprint : halfPitch);
+                            : (occupied[gr - 1, gc - 1] ? pitch - halfFootprint : halfPitch);
                         float rightExt = !occupied[gr, gc + 1]
                             ? halfFootprint + width
-                            : (occupied[gr - 1, gc + 1] ? halfFootprint : halfPitch);
-                        AddBox(
-                            verts,
-                            tris,
-                            cx - leftExt,
-                            cx + rightExt,
-                            bottomY,
-                            topY,
-                            cz + halfFootprint,
-                            cz + halfFootprint + width);
+                            : (occupied[gr - 1, gc + 1] ? pitch - halfFootprint : halfPitch);
+                        if (rightExt > -leftExt + 0.001f)
+                        {
+                            AddBox(
+                                verts,
+                                tris,
+                                cx - leftExt,
+                                cx + rightExt,
+                                bottomY,
+                                topY,
+                                cz + halfFootprint,
+                                cz + halfFootprint + width);
+                        }
                     }
 
                     // South edge (-Z)
@@ -463,19 +496,22 @@ namespace ProjectArtOfAll.Board
                     {
                         float leftExt = !occupied[gr, gc - 1]
                             ? halfFootprint + width
-                            : (occupied[gr + 1, gc - 1] ? halfFootprint : halfPitch);
+                            : (occupied[gr + 1, gc - 1] ? pitch - halfFootprint : halfPitch);
                         float rightExt = !occupied[gr, gc + 1]
                             ? halfFootprint + width
-                            : (occupied[gr + 1, gc + 1] ? halfFootprint : halfPitch);
-                        AddBox(
-                            verts,
-                            tris,
-                            cx - leftExt,
-                            cx + rightExt,
-                            bottomY,
-                            topY,
-                            cz - halfFootprint - width,
-                            cz - halfFootprint);
+                            : (occupied[gr + 1, gc + 1] ? pitch - halfFootprint : halfPitch);
+                        if (rightExt > -leftExt + 0.001f)
+                        {
+                            AddBox(
+                                verts,
+                                tris,
+                                cx - leftExt,
+                                cx + rightExt,
+                                bottomY,
+                                topY,
+                                cz - halfFootprint - width,
+                                cz - halfFootprint);
+                        }
                     }
 
                     // East edge (+X)
@@ -483,19 +519,22 @@ namespace ProjectArtOfAll.Board
                     {
                         float bottomExt = !occupied[gr + 1, gc]
                             ? halfFootprint
-                            : (occupied[gr + 1, gc + 1] ? halfFootprint : halfPitch);
+                            : (occupied[gr + 1, gc + 1] ? pitch - halfFootprint - width : halfPitch);
                         float topExt = !occupied[gr - 1, gc]
                             ? halfFootprint
-                            : (occupied[gr - 1, gc + 1] ? halfFootprint : halfPitch);
-                        AddBox(
-                            verts,
-                            tris,
-                            cx + halfFootprint,
-                            cx + halfFootprint + width,
-                            bottomY,
-                            topY,
-                            cz - bottomExt,
-                            cz + topExt);
+                            : (occupied[gr - 1, gc + 1] ? pitch - halfFootprint - width : halfPitch);
+                        if (topExt > -bottomExt + 0.001f)
+                        {
+                            AddBox(
+                                verts,
+                                tris,
+                                cx + halfFootprint,
+                                cx + halfFootprint + width,
+                                bottomY,
+                                topY,
+                                cz - bottomExt,
+                                cz + topExt);
+                        }
                     }
 
                     // West edge (-X)
@@ -503,19 +542,22 @@ namespace ProjectArtOfAll.Board
                     {
                         float bottomExt = !occupied[gr + 1, gc]
                             ? halfFootprint
-                            : (occupied[gr + 1, gc - 1] ? halfFootprint : halfPitch);
+                            : (occupied[gr + 1, gc - 1] ? pitch - halfFootprint - width : halfPitch);
                         float topExt = !occupied[gr - 1, gc]
                             ? halfFootprint
-                            : (occupied[gr - 1, gc - 1] ? halfFootprint : halfPitch);
-                        AddBox(
-                            verts,
-                            tris,
-                            cx - halfFootprint - width,
-                            cx - halfFootprint,
-                            bottomY,
-                            topY,
-                            cz - bottomExt,
-                            cz + topExt);
+                            : (occupied[gr - 1, gc - 1] ? pitch - halfFootprint - width : halfPitch);
+                        if (topExt > -bottomExt + 0.001f)
+                        {
+                            AddBox(
+                                verts,
+                                tris,
+                                cx - halfFootprint - width,
+                                cx - halfFootprint,
+                                bottomY,
+                                topY,
+                                cz - bottomExt,
+                                cz + topExt);
+                        }
                     }
                 }
             }
@@ -1165,10 +1207,10 @@ namespace ProjectArtOfAll.Board
                     {
                         float leftExt = !occupied[gr, gc - 1]
                             ? halfFootprint + outerOffset
-                            : (occupied[gr - 1, gc - 1] ? halfFootprint - outerOffset : halfPitch);
+                            : (occupied[gr - 1, gc - 1] ? pitch - halfFootprint - innerOffset : halfPitch);
                         float rightExt = !occupied[gr, gc + 1]
                             ? halfFootprint + outerOffset
-                            : (occupied[gr - 1, gc + 1] ? halfFootprint - outerOffset : halfPitch);
+                            : (occupied[gr - 1, gc + 1] ? pitch - halfFootprint - innerOffset : halfPitch);
                         if (rightExt > -leftExt + 0.001f)
                         {
                             AddBox(verts, tris, cx - leftExt, cx + rightExt, bottomY, topY,
@@ -1181,10 +1223,10 @@ namespace ProjectArtOfAll.Board
                     {
                         float leftExt = !occupied[gr, gc - 1]
                             ? halfFootprint + outerOffset
-                            : (occupied[gr + 1, gc - 1] ? halfFootprint - outerOffset : halfPitch);
+                            : (occupied[gr + 1, gc - 1] ? pitch - halfFootprint - innerOffset : halfPitch);
                         float rightExt = !occupied[gr, gc + 1]
                             ? halfFootprint + outerOffset
-                            : (occupied[gr + 1, gc + 1] ? halfFootprint - outerOffset : halfPitch);
+                            : (occupied[gr + 1, gc + 1] ? pitch - halfFootprint - innerOffset : halfPitch);
                         if (rightExt > -leftExt + 0.001f)
                         {
                             AddBox(verts, tris, cx - leftExt, cx + rightExt, bottomY, topY,
@@ -1197,10 +1239,10 @@ namespace ProjectArtOfAll.Board
                     {
                         float bottomExt = !occupied[gr + 1, gc]
                             ? halfFootprint + innerOffset
-                            : (occupied[gr + 1, gc + 1] ? halfFootprint - outerOffset : halfPitch);
+                            : (occupied[gr + 1, gc + 1] ? pitch - halfFootprint - outerOffset : halfPitch);
                         float topExt = !occupied[gr - 1, gc]
                             ? halfFootprint + innerOffset
-                            : (occupied[gr - 1, gc + 1] ? halfFootprint - outerOffset : halfPitch);
+                            : (occupied[gr - 1, gc + 1] ? pitch - halfFootprint - outerOffset : halfPitch);
                         if (topExt > -bottomExt + 0.001f)
                         {
                             AddBox(verts, tris, cx + halfFootprint + innerOffset, cx + halfFootprint + outerOffset,
@@ -1213,10 +1255,10 @@ namespace ProjectArtOfAll.Board
                     {
                         float bottomExt = !occupied[gr + 1, gc]
                             ? halfFootprint + innerOffset
-                            : (occupied[gr + 1, gc - 1] ? halfFootprint - outerOffset : halfPitch);
+                            : (occupied[gr + 1, gc - 1] ? pitch - halfFootprint - outerOffset : halfPitch);
                         float topExt = !occupied[gr - 1, gc]
                             ? halfFootprint + innerOffset
-                            : (occupied[gr - 1, gc - 1] ? halfFootprint - outerOffset : halfPitch);
+                            : (occupied[gr - 1, gc - 1] ? pitch - halfFootprint - outerOffset : halfPitch);
                         if (topExt > -bottomExt + 0.001f)
                         {
                             AddBox(verts, tris, cx - halfFootprint - outerOffset, cx - halfFootprint - innerOffset,

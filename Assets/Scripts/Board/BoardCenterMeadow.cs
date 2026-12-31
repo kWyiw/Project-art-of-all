@@ -29,18 +29,18 @@ namespace ProjectArtOfAll.Board
 
         [Header("3D Grass Modeling")]
         [SerializeField, Range(1000, 28000)] private int targetBladeCount = 14000;
-        [SerializeField, Range(0.25f, 2.0f)] private float minBladeHeight = 0.56f;
-        [SerializeField, Range(0.4f, 2.5f)] private float maxBladeHeight = 1.22f;
+        [SerializeField, Range(0.10f, 2.0f)] private float minBladeHeight = 0.56f;
+        [SerializeField, Range(0.20f, 2.5f)] private float maxBladeHeight = 1.22f;
         [SerializeField, Range(0.05f, 0.35f)] private float minBladeWidth = 0.13f;
         [SerializeField, Range(0.08f, 0.45f)] private float maxBladeWidth = 0.23f;
-        [SerializeField, Range(0.1f, 1.5f)] private float pedestalClearanceMargin = 0.92f;
+        [SerializeField, Range(0.04f, 1.5f)] private float pedestalClearanceMargin = 0.92f;
         [SerializeField] private bool grassCastShadows = false;
         [SerializeField] private int randomSeed = 202604;
 
         [Header("Wall Anti-Clip & Edge Blending")]
-        [SerializeField, Range(0.04f, 0.5f)] private float wallClearance = 0.07f;
-        [SerializeField, Range(0.12f, 0.8f)] private float rootWallMargin = 0.16f;
-        [SerializeField, Range(0.5f, 3.0f)] private float wallTaperWidth = 1.75f;
+        [SerializeField, Range(0.02f, 0.5f)] private float wallClearance = 0.07f;
+        [SerializeField, Range(0.04f, 0.8f)] private float rootWallMargin = 0.16f;
+        [SerializeField, Range(0.35f, 3.0f)] private float wallTaperWidth = 1.75f;
         [SerializeField, Range(0.20f, 1.0f)] private float edgeMinHeightScale = 0.34f;
 
         [Header("Seam Contact Ambient Occlusion")]
@@ -276,16 +276,34 @@ namespace ProjectArtOfAll.Board
             set => targetBladeCount = Mathf.Clamp(value, 1000, 28000);
         }
 
+        public float MinBladeHeight
+        {
+            get => minBladeHeight;
+            set => minBladeHeight = Mathf.Clamp(value, 0.12f, 2.0f);
+        }
+
         public float MaxBladeHeight
         {
             get => maxBladeHeight;
-            set => maxBladeHeight = Mathf.Clamp(value, 0.4f, 2.5f);
+            set => maxBladeHeight = Mathf.Clamp(value, 0.22f, 2.5f);
         }
 
         public float BaseElevationY
         {
             get => baseElevationY;
             set => baseElevationY = value;
+        }
+
+        public float MoundAmplitude
+        {
+            get => moundAmplitude;
+            set => moundAmplitude = Mathf.Clamp(value, 0f, 1.2f);
+        }
+
+        public float RimLift
+        {
+            get => rimLift;
+            set => rimLift = Mathf.Clamp(value, 0f, 1.2f);
         }
 
         public float SeamAOStrength
@@ -310,6 +328,55 @@ namespace ProjectArtOfAll.Board
         {
             get => baseboardHeightAboveRim;
             set => baseboardHeightAboveRim = Mathf.Clamp(value, 0.015f, 0.6f);
+        }
+
+        /// <summary>
+        /// 切换为「深坑草坪石阶」预设：保持原深坑草地基准高度（Y = -4.55）不动，
+        /// 适配收紧后的 0.26m 白色包边与 4 个 1×1 内庭草井，让浓密草叶直抵包边外侧 8cm。
+        /// </summary>
+        public void ApplySteppingStoneLawnPreset()
+        {
+            baseElevationY = -4.55f;
+            moundAmplitude = 0.14f;
+            rimLift = 0.24f;
+            targetBladeCount = 22000;
+            minBladeHeight = 0.26f;
+            maxBladeHeight = 0.56f;
+            minBladeWidth = 0.11f;
+            maxBladeWidth = 0.19f;
+            pedestalClearanceMargin = 0.34f;
+            wallClearance = 0.04f;
+            rootWallMargin = 0.08f;
+            wallTaperWidth = 0.75f;
+            edgeMinHeightScale = 0.45f;
+            seamAOStrength = 0.36f;
+            wallContactAOHeight = 0.65f;
+            enableRingBaseboard = true;
+            Rebuild();
+        }
+
+        /// <summary>
+        /// 恢复深坑草地默认参数（用于切回方案 A / B / 原版高台柱体风格）。
+        /// </summary>
+        public void ApplyDeepPitMeadowPreset()
+        {
+            baseElevationY = -4.55f;
+            moundAmplitude = 0.38f;
+            rimLift = 0.32f;
+            targetBladeCount = 14000;
+            minBladeHeight = 0.56f;
+            maxBladeHeight = 1.22f;
+            minBladeWidth = 0.13f;
+            maxBladeWidth = 0.23f;
+            pedestalClearanceMargin = 0.92f;
+            wallClearance = 0.07f;
+            rootWallMargin = 0.16f;
+            wallTaperWidth = 1.75f;
+            edgeMinHeightScale = 0.34f;
+            seamAOStrength = 0.28f;
+            wallContactAOHeight = 1.25f;
+            enableRingBaseboard = true;
+            Rebuild();
         }
 
         public float ArchwayFloorWorldY =>
@@ -478,18 +545,21 @@ namespace ProjectArtOfAll.Board
                 obstacles.DiscRadius = 3.25f;
             }
 
-            // 3. Sync exact physical outer border walls (BoardOuterBorder + BoardTileView)
-            float physicalBorderWidth = 0.75f;
+            // 3. Sync exact physical outer border walls (BoardOuterBorder + actual BoardTileView footprint)
+            float physicalBorderWidth = 0f;
             BoardOuterBorder outerBorder = searchRoot.GetComponentInChildren<BoardOuterBorder>(true);
             if (outerBorder != null && outerBorder.gameObject.activeInHierarchy)
             {
                 physicalBorderWidth = Mathf.Max(0f, outerBorder.BorderWidth);
             }
 
-            float physicalHalfExtent = BoardMapBuilder.TileFootprint * 0.5f + physicalBorderWidth;
-            obstacles.PedestalRootClearance = Mathf.Max(
-                rootWallMargin,
-                pedestalClearanceMargin - physicalBorderWidth);
+            // PedestalWallRects already include physicalBorderWidth; keep root clearance tightly
+            // anchored to rootWallMargin when a compact border preset is active, while preserving
+            // legacy margin subtraction when pedestalClearanceMargin exceeds physicalBorderWidth.
+            float marginBeyondBorder = physicalBorderWidth > 0.001f
+                ? Mathf.Max(0f, pedestalClearanceMargin - physicalBorderWidth)
+                : pedestalClearanceMargin;
+            obstacles.PedestalRootClearance = Mathf.Max(rootWallMargin, marginBeyondBorder);
 
             BoardTileView[] tiles = searchRoot.GetComponentsInChildren<BoardTileView>(true);
             for (int i = 0; i < tiles.Length; i++)
@@ -500,11 +570,14 @@ namespace ProjectArtOfAll.Board
                 }
 
                 Vector3 p = tiles[i].transform.position;
+                Vector3 lossy = tiles[i].transform.lossyScale;
+                float halfX = Mathf.Max(0.25f, Mathf.Abs(lossy.x) * 0.5f) + physicalBorderWidth;
+                float halfZ = Mathf.Max(0.25f, Mathf.Abs(lossy.z) * 0.5f) + physicalBorderWidth;
                 obstacles.PedestalWallRects.Add(new Rect(
-                    p.x - physicalHalfExtent,
-                    p.z - physicalHalfExtent,
-                    physicalHalfExtent * 2f,
-                    physicalHalfExtent * 2f));
+                    p.x - halfX,
+                    p.z - halfZ,
+                    halfX * 2f,
+                    halfZ * 2f));
             }
 
             return obstacles;
@@ -779,7 +852,7 @@ namespace ProjectArtOfAll.Board
             float cx = obstacles.RingCenterXZ.x;
             float cz = obstacles.RingCenterXZ.y;
             float innerWallRadius = obstacles.RingInnerRadius;
-            float safeRootMargin = Mathf.Max(rootWallMargin, wallClearance + 0.08f);
+            float safeRootMargin = Mathf.Max(rootWallMargin, wallClearance + 0.04f);
             float safePedestalMargin = Mathf.Max(obstacles.PedestalRootClearance, safeRootMargin);
             float maxGrassR = Mathf.Max(2f, innerWallRadius - safeRootMargin);
             float taperSpan = Mathf.Max(0.35f, wallTaperWidth - safeRootMargin);

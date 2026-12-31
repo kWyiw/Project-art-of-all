@@ -34,6 +34,9 @@ Shader "ProjectArtOfAll/GalleryBoardTile"
         _FrameGlowStrength ("Luminous Frame Glow (Scheme B)", Range(0.0, 1.5)) = 0.0
         _BevelRimBoost ("Bevel Rim Edge Lift (Scheme B)", Range(0.0, 0.35)) = 0.0
         _DarkPlateAmbientFloor ("Dark Plate Shadow Floor", Range(0.0, 0.35)) = 0.0
+
+        [Header(Scheme C Architectural Stepping Stone)]
+        _SteppingStoneBoost ("Stepping Stone Tactile Relief", Range(0.0, 1.0)) = 0.0
     }
 
     SubShader
@@ -78,6 +81,8 @@ Shader "ProjectArtOfAll/GalleryBoardTile"
             half _FrameGlowStrength;
             half _BevelRimBoost;
             half _DarkPlateAmbientFloor;
+
+            half _SteppingStoneBoost;
         CBUFFER_END
         ENDHLSL
 
@@ -192,6 +197,23 @@ Shader "ProjectArtOfAll/GalleryBoardTile"
                 // ── 1) TOP FACE: Precision Arknights/Endfield Tactical Architectural Frame ──
                 if (isTopFace > 0.05h)
                 {
+                    if (_SteppingStoneBoost > 0.001h)
+                    {
+                        // Natural honed limestone world-space macro slab variation + fine mineral micro-speckle
+                        float slabMacro = ValueNoise(posWS.xz * 0.42 + float2(7.3, 19.1)) - 0.5;
+                        float slabMid = ValueNoise(posWS.xz * 1.65 + float2(31.4, 5.8)) - 0.5;
+                        float microSpeckle = ValueNoise(posWS.xz * 14.5 + float2(11.2, 47.9)) - 0.5;
+                        half stoneVar = (half)(slabMacro * 0.62 + slabMid * 0.24 + microSpeckle * 0.14);
+                        half stoneFactor = _SteppingStoneBoost * (1.0h - endgameWhite * 0.85h);
+
+                        half3 warmLimestone = half3(1.012h, 1.004h, 0.988h);
+                        half3 coolLimestone = half3(0.988h, 0.996h, 1.012h);
+                        half3 slabTint = lerp(coolLimestone, warmLimestone, saturate((half)(slabMacro + 0.5)));
+                        albedo *= lerp(1.0h, slabTint, stoneFactor * 0.55h);
+                        albedo *= (1.0h + stoneVar * (2.0h * 0.028h * stoneFactor));
+                        smoothness = saturate(smoothness + (half)(microSpeckle * 0.07) * stoneFactor);
+                    }
+
                     // Rotate UV to match TileIcon camera orientation (top = -X, right = +Z)
                     float2 tuv = float2(input.uv.y, 1.0 - input.uv.x);
                     float2 p = abs(tuv - 0.5);
@@ -207,10 +229,18 @@ Shader "ProjectArtOfAll/GalleryBoardTile"
 
                     // Subtle recessed inner step shadow just inside the bevel
                     float innerRimAO = 1.0 - (1.0 - smoothstep(0.025, 0.068, edgeDist)) * 0.085;
+                    if (_SteppingStoneBoost > 0.001h)
+                    {
+                        // Crisp tread-rim shadow groove separating individual stepping-stone slabs along the 6.75cm joints
+                        float rimGroove = 1.0 - smoothstep(0.015, 0.065, edgeDist);
+                        float stoneRimAO = 1.0 - rimGroove * (0.085 + 0.075 * _SteppingStoneBoost);
+                        innerRimAO = lerp(innerRimAO, stoneRimAO, _SteppingStoneBoost);
+                    }
                     albedo *= (half)innerRimAO;
 
-                    // Apply crisp ink/titanium hairline frame
-                    float frameMask = saturate(max(hairline, cornerL)) * isTopFace;
+                    // Apply crisp ink/titanium hairline frame (softened slightly on honed limestone stepping stones)
+                    float frameSoften = _SteppingStoneBoost > 0.001h ? (1.0 - _SteppingStoneBoost * 0.26) : 1.0;
+                    float frameMask = saturate(max(hairline, cornerL)) * isTopFace * frameSoften;
                     albedo = lerp(albedo, _FrameColor.rgb, (half)frameMask);
                     smoothness = lerp(smoothness, smoothness * 0.45h, (half)frameMask);
                     if (_FrameGlowStrength > 0.001h)
@@ -305,8 +335,19 @@ Shader "ProjectArtOfAll/GalleryBoardTile"
                 if (isBevelFace > 0.05h)
                 {
                     half bevelMix = isBevelFace * (_BevelRimBoost > 0.001h ? 0.68h : 0.58h);
-                    albedo = lerp(albedo, min(albedo * 1.04h + half3(0.014h, 0.018h, 0.024h) + half3(0.84h, 0.93h, 1.06h) * _BevelRimBoost, 1.0h), bevelMix);
-                    smoothness = lerp(smoothness, saturate(smoothness + 0.06h), isBevelFace);
+                    half3 bevelTarget = albedo * 1.04h + half3(0.014h, 0.018h, 0.024h) + half3(0.84h, 0.93h, 1.06h) * _BevelRimBoost;
+                    half bevelSmoothBoost = 0.06h;
+                    if (_SteppingStoneBoost > 0.001h)
+                    {
+                        // Refined warm daylight edge sheen + subtle honed stone grain variation on the 45-deg chamfer
+                        half bevelGrain = (half)(ValueNoise(posWS.xz * 7.5 + float2(23.4, 13.7)) - 0.5);
+                        bevelTarget += half3(1.03h, 1.00h, 0.94h) * (0.055h * _SteppingStoneBoost);
+                        bevelTarget *= (1.0h + bevelGrain * (0.032h * _SteppingStoneBoost));
+                        bevelMix = max(bevelMix, isBevelFace * lerp(0.58h, 0.78h, _SteppingStoneBoost));
+                        bevelSmoothBoost += (0.05h + bevelGrain * 0.09h) * _SteppingStoneBoost;
+                    }
+                    albedo = lerp(albedo, min(bevelTarget, 1.0h), bevelMix);
+                    smoothness = lerp(smoothness, saturate(smoothness + bevelSmoothBoost), isBevelFace);
                 }
 
                 // ── 3) VERTICAL SIDE FACES: Honed Stone Cap + Accent Inlay + Dark Titanium Chassis ──
@@ -338,6 +379,30 @@ Shader "ProjectArtOfAll/GalleryBoardTile"
                     half3 seamCol = half3(0.055h, 0.062h, 0.078h);
                     half3 chassisCol = _ChassisColor.rgb * (half)(heightDarken * (1.0 - panelLine));
 
+                    if (_SteppingStoneBoost > 0.001h)
+                    {
+                        // Horizontal stratified limestone bedding grain for natural cut-stone side walls
+                        float strata1 = ValueNoise(float2(posWS.x + posWS.z, posWS.y * 6.5) * 1.8) - 0.5;
+                        float strata2 = ValueNoise(float2(posWS.x - posWS.z, posWS.y * 14.0) * 2.4 + float2(9.2, 4.1)) - 0.5;
+                        half strataGrain = (half)(strata1 * 0.68 + strata2 * 0.32);
+
+                        // Suppress machined titanium vertical panel seams on carved stone blocks
+                        panelLine *= (1.0 - _SteppingStoneBoost * 0.88);
+                        chassisCol = _ChassisColor.rgb * (half)(heightDarken * (1.0 - panelLine));
+
+                        sideCapCol *= (1.0h + strataGrain * (0.095h * _SteppingStoneBoost));
+                        chassisCol *= (1.0h + strataGrain * (0.12h * _SteppingStoneBoost));
+
+                        // Soften dark metallic seam into a crisp architectural shadow under-lip (yLip step reveal)
+                        half3 stoneUnderLip = min(sideCapCol, chassisCol) * 0.56h;
+                        seamCol = lerp(seamCol, stoneUnderLip, _SteppingStoneBoost);
+
+                        float underLipDist = depthFromTop - (_CapThickness - 0.04);
+                        float underLipMask = smoothstep(-0.015, 0.018, underLipDist)
+                            * (1.0 - smoothstep(0.025, 0.115, underLipDist));
+                        chassisCol *= (half)(1.0 - underLipMask * 0.28 * _SteppingStoneBoost);
+                    }
+
                     half3 sideResult = sideCapCol;
                     sideResult = lerp(sideResult, seamCol, (half)inSeam);
                     sideResult = lerp(sideResult, chassisCol, (half)inChassis);
@@ -345,6 +410,11 @@ Shader "ProjectArtOfAll/GalleryBoardTile"
                     albedo = lerp(albedo, sideResult, isSideFace);
                     half sideSmooth = lerp(smoothness * 0.85h, _ChassisSmoothness, (half)inChassis);
                     sideSmooth = lerp(sideSmooth, 0.12h, (half)inSeam);
+                    if (_SteppingStoneBoost > 0.001h)
+                    {
+                        half chiseledSmooth = saturate(smoothness * 0.58h);
+                        sideSmooth = lerp(sideSmooth, chiseledSmooth, _SteppingStoneBoost * 0.72h);
+                    }
                     smoothness = lerp(smoothness, sideSmooth, isSideFace);
 
                     emission += _AccentGlow.rgb * (half)(inlayMask * 0.45 * isSideFace);

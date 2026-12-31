@@ -15,7 +15,8 @@ namespace ProjectArtOfAll.EditorTools
     {
         Legacy = 0,
         SchemeA_WhiteStone = 1,
-        SchemeB_Obsidian = 2
+        SchemeB_Obsidian = 2,
+        SchemeC_SteppingStone = 3
     }
 
     /// <summary>
@@ -30,12 +31,43 @@ namespace ProjectArtOfAll.EditorTools
         private const string Map2NewScenePath = "Assets/Scenes/map2new.unity";
         private const string TilesRootFolder = "Assets/Resources/GalleryStage/Tiles";
         private const string SchemeBFolder = TilesRootFolder + "/SchemeB";
+        private const string SchemeCFolder = TilesRootFolder + "/SteppingStone";
         private const string IconsFolder = TilesRootFolder + "/Icons";
         private const string BeveledMeshAssetPath = TilesRootFolder + "/GalleryBeveledTile.asset";
+        private const string SteppingStoneMeshAssetPath = SchemeCFolder + "/GallerySteppingStoneTile.asset";
         private const string TileShaderName = "ProjectArtOfAll/GalleryBoardTile";
         private const string IconShaderName = "ProjectArtOfAll/GalleryTileIcon";
         private const string GalleryStageSurfaceShaderName = "ProjectArtOfAll/GalleryStageSurface";
+        private const string Map2NewVolumeProfilePath = "Assets/Settings/URP_Map2NewVolumeProfile.asset";
         private const int IconResolution = 512;
+
+        // Column (high platform) vs Stepping-Stone (rises from Y=-4.25 meadow start up to Y=+0.63 atop tight border)
+        private const float ColumnTileTopWorldY = 0.63f;
+        private const float ColumnTileFootprint = 2.8125f;
+        private const float ColumnTileHeight = 24.0f;
+        private const float ColumnCenterDiscLocalY = -24.1f;
+        private const float ColumnOuterBorderLocalY = -25.8f;
+        private const float ColumnBorderWidth = 0.75f;
+        private const float ColumnCapTrimWidth = 0.20f;
+        private const float ColumnBorderCoveDrop = 0.24f;
+
+        private const float SteppingStoneTopWorldY = 0.63f;     // final raised top Y (matches gameplay camera & standees)
+        private const float SteppingStoneBorderTopY = 0.48f;    // white border sits 15cm directly beneath stepping stones
+        private const float SteppingStoneStartTopY = -4.25f;    // opening frame starts seated in Y=-4.55 pit meadow
+        private const float SteppingStoneRiseDistance = SteppingStoneTopWorldY - SteppingStoneStartTopY; // 4.88m
+        private const float SteppingStoneBorderWidth = 0.26f;   // razor-clean 7cm white lip + 19cm dark titanium cap trim
+        private const float SteppingStoneCapTrimWidth = 0.19f;
+        private const float SteppingStoneBorderCoveDrop = 0.14f;
+        private const float SteppingStoneFootprint = 2.97f;     // 97.8% of 3.0375m pitch -> crisp 6.75cm straight stone joints
+        private const float SteppingStoneHeight = 0.72f;        // bottom at Y=-0.09 (57cm buried inside border, never floats)
+
+        // Scheme C (Warm Architectural Limestone Stepping Stones on Lawn) Palette
+        private static readonly Color SteppingLimestonePlate = new Color(0.945f, 0.944f, 0.928f, 1f);
+        private static readonly Color SteppingHomePlate = new Color(0.962f, 0.958f, 0.938f, 1f);
+        private static readonly Color SteppingBasaltMonsterPlate = new Color(0.165f, 0.182f, 0.215f, 1f);
+        private static readonly Color SteppingBasaltWarpPlate = new Color(0.145f, 0.182f, 0.242f, 1f);
+        private static readonly Color SteppingMossChassisColor = new Color(0.42f, 0.44f, 0.43f, 1f);
+        private static readonly Color SteppingShadowTint = new Color(0.50f, 0.56f, 0.52f, 1f);
 
         // Tactical Palette (aligned with TopLeftPlayerCardView & GalleryOuterStage)
         private static readonly Color WhiteStonePlate = new Color(0.93f, 0.942f, 0.958f, 1f);
@@ -102,6 +134,11 @@ namespace ProjectArtOfAll.EditorTools
                 if (mr == null || mr.sharedMaterial == null) continue;
 
                 string matName = mr.sharedMaterial.name;
+                if (matName.StartsWith("MAT_TileC_", StringComparison.Ordinal))
+                {
+                    return Map2NewBoardStyle.SchemeC_SteppingStone;
+                }
+
                 if (matName.StartsWith("MAT_TileB_", StringComparison.Ordinal))
                 {
                     return Map2NewBoardStyle.SchemeB_Obsidian;
@@ -136,6 +173,12 @@ namespace ProjectArtOfAll.EditorTools
         public static void ApplySchemeBAndCaptureFromCommandLine()
         {
             ApplyStyle(Map2NewBoardStyle.SchemeB_Obsidian, regenerateIcons: false, capturePreviews: true);
+        }
+
+        [MenuItem("Tools/Project Art of All/Apply Map2New Stepping Stone Meadow")]
+        public static void ApplySteppingStoneFromMenu()
+        {
+            ApplyStyle(Map2NewBoardStyle.SchemeC_SteppingStone, regenerateIcons: false, capturePreviews: false);
         }
 
         public static void RestoreLegacyCandyTilesFromMenu()
@@ -191,6 +234,8 @@ namespace ProjectArtOfAll.EditorTools
                     EditorUtility.SetDirty(mf);
                 }
 
+                RestoreColumnTileTransform(tile);
+
                 MeshRenderer mr = tile.GetComponent<MeshRenderer>();
                 Material legacyMat = ResolveLegacyTileMaterial(tile);
                 if (mr != null && legacyMat != null)
@@ -215,11 +260,18 @@ namespace ProjectArtOfAll.EditorTools
             BoardOuterBorder border = boardGrid.GetComponentInChildren<BoardOuterBorder>(true);
             if (border != null)
             {
+                border.gameObject.SetActive(true);
+                RestoreOuterBorderElevation(border);
+                border.ConfigureDimensions(ColumnTileFootprint, ColumnBorderWidth, ColumnCapTrimWidth);
                 Material legacyBorderMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Resources/BoardOuterBorder.mat");
-                border.ConfigureGalleryTrim(false, legacyBorderMat, null, null);
+                border.ConfigureGalleryTrim(false, legacyBorderMat, null, null, ColumnBorderCoveDrop);
                 EditorUtility.SetDirty(border);
                 EditorUtility.SetDirty(border.gameObject);
             }
+
+            SyncCenterDiscAndStandeesElevation(boardGrid, isSteppingStone: false);
+            ConfigureBoardOpeningIntro(boardGrid, useMeadowRiseIntro: false);
+            RestoreMeadowDepthIfNeeded(boardGrid);
 
             GameObject probeGo = FindRootObject(scene, "GalleryReflectionProbe");
             if (probeGo != null)
@@ -241,7 +293,10 @@ namespace ProjectArtOfAll.EditorTools
         private static void ApplyTacticalStyleInternal(Map2NewBoardStyle style, bool regenerateIcons, bool capturePreviews)
         {
             bool isSchemeB = style == Map2NewBoardStyle.SchemeB_Obsidian;
-            string logTag = isSchemeB ? "TacticalBoard B" : "TacticalBoard A";
+            bool isSchemeC = style == Map2NewBoardStyle.SchemeC_SteppingStone;
+            string logTag = isSchemeC
+                ? "SteppingStone C"
+                : (isSchemeB ? "TacticalBoard B" : "TacticalBoard A");
 
             EnsureFolder(TilesRootFolder);
             EnsureFolder(IconsFolder);
@@ -250,11 +305,16 @@ namespace ProjectArtOfAll.EditorTools
                 EnsureFolder(SchemeBFolder);
             }
 
-            Mesh beveledTileMesh = EnsureBeveledTileMesh();
+            if (isSchemeC)
+            {
+                EnsureFolder(SchemeCFolder);
+            }
+
+            Mesh sharedTileMesh = isSchemeC ? EnsureSteppingStoneTileMesh() : EnsureBeveledTileMesh();
             Dictionary<string, Texture2D> iconTextures = EnsureTacticalIconTextures(regenerateIcons);
-            Dictionary<string, Material> tileMaterials = isSchemeB
-                ? EnsureSchemeBTileMaterials()
-                : EnsureTacticalTileMaterials();
+            Dictionary<string, Material> tileMaterials = isSchemeC
+                ? EnsureSteppingStoneTileMaterials()
+                : (isSchemeB ? EnsureSchemeBTileMaterials() : EnsureTacticalTileMaterials());
             Dictionary<string, Material> iconMaterials = isSchemeB
                 ? EnsureSchemeBIconMaterials(iconTextures)
                 : EnsureTacticalIconMaterials(iconTextures);
@@ -283,10 +343,19 @@ namespace ProjectArtOfAll.EditorTools
                 if (tile == null) continue;
 
                 MeshFilter mf = tile.GetComponent<MeshFilter>();
-                if (mf != null && beveledTileMesh != null)
+                if (mf != null && sharedTileMesh != null)
                 {
-                    mf.sharedMesh = beveledTileMesh;
+                    mf.sharedMesh = sharedTileMesh;
                     EditorUtility.SetDirty(mf);
+                }
+
+                if (isSchemeC)
+                {
+                    ApplySteppingStoneTileTransform(tile);
+                }
+                else
+                {
+                    RestoreColumnTileTransform(tile);
                 }
 
                 string tileKey = ResolveTileKey(tile);
@@ -315,28 +384,109 @@ namespace ProjectArtOfAll.EditorTools
                 updatedCount++;
             }
 
-            // Upgrade BoardOuterBorder plinth + titanium cap + recessed cove light
+            // Border & Meadow coordination
             BoardOuterBorder border = boardGrid.GetComponentInChildren<BoardOuterBorder>(true);
-            if (border != null)
+            if (isSchemeC)
             {
-                Material titaniumMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Resources/GalleryStage/MAT_GalleryTitaniumTrim.mat");
-                if (isSchemeB)
+                // Tight architectural border hugged right against the 2.97m square stepping stones:
+                // 0.26m total width with 0.19m dark titanium cap trim leaves a crisp 7cm stone reveal lip.
+                if (border != null)
                 {
-                    Material obsidianPlinthMat = EnsureSchemeBBorderPlinthMaterial();
-                    Material coveLightMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Resources/GalleryStage/MAT_GalleryCoveLight.mat")
-                        ?? AssetDatabase.LoadAssetAtPath<Material>("Assets/Resources/GalleryStage/MAT_GalleryAccentLight.mat");
-                    border.ConfigureGalleryTrim(true, obsidianPlinthMat, titaniumMat, coveLightMat);
-                }
-                else
-                {
+                    border.gameObject.SetActive(true);
+                    Vector3 bPos = border.transform.localPosition;
+                    bPos.y = SteppingStoneBorderTopY - border.BorderHeight;
+                    border.transform.localPosition = bPos;
+                    EditorUtility.SetDirty(border.transform);
+
+                    border.ConfigureDimensions(SteppingStoneFootprint, SteppingStoneBorderWidth, SteppingStoneCapTrimWidth);
+                    Material titaniumMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Resources/GalleryStage/MAT_GalleryTitaniumTrim.mat");
                     Material plinthMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Resources/GalleryStage/MAT_GalleryPlinthUpper.mat")
                         ?? AssetDatabase.LoadAssetAtPath<Material>("Assets/Resources/GalleryStage/MAT_GalleryPlinthLower.mat");
                     Material coveMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Resources/GalleryStage/MAT_GalleryAccentLight.mat");
-                    border.ConfigureGalleryTrim(true, plinthMat, titaniumMat, coveMat);
+                    border.ConfigureGalleryTrim(true, plinthMat, titaniumMat, coveMat, SteppingStoneBorderCoveDrop);
+                    EditorUtility.SetDirty(border);
+                    EditorUtility.SetDirty(border.gameObject);
                 }
 
-                EditorUtility.SetDirty(border);
-                EditorUtility.SetDirty(border.gameObject);
+                Transform shadowMaskTr = boardGrid.transform.Find(BoardCenterShadowMask.ObjectName);
+                if (shadowMaskTr != null)
+                {
+                    shadowMaskTr.gameObject.SetActive(false);
+                    EditorUtility.SetDirty(shadowMaskTr.gameObject);
+                }
+
+                Map2NewPitModeSwitcher.EnsureMeadowAssets(false, out Material turfMat, out Material grassMat);
+                Transform meadowTr = boardGrid.transform.Find(BoardCenterMeadow.ObjectName);
+                GameObject meadowGo;
+                if (meadowTr == null)
+                {
+                    meadowGo = new GameObject(BoardCenterMeadow.ObjectName);
+                    meadowGo.transform.SetParent(boardGrid.transform, false);
+                    meadowGo.transform.localPosition = Vector3.zero;
+                    meadowGo.transform.localRotation = Quaternion.identity;
+                    meadowGo.transform.localScale = Vector3.one;
+                }
+                else
+                {
+                    meadowGo = meadowTr.gameObject;
+                    meadowGo.SetActive(true);
+                }
+
+                BoardCenterMeadow meadow = meadowGo.GetComponent<BoardCenterMeadow>();
+                if (meadow == null)
+                {
+                    meadow = meadowGo.AddComponent<BoardCenterMeadow>();
+                }
+
+                meadow.ConfigureMaterials(turfMat, grassMat);
+                meadow.ApplySteppingStoneLawnPreset();
+                EditorUtility.SetDirty(meadow);
+                EditorUtility.SetDirty(meadowGo);
+
+                SyncCenterDiscAndStandeesElevation(boardGrid, isSteppingStone: true);
+                ConfigureBoardOpeningIntro(boardGrid, useMeadowRiseIntro: true);
+
+                VolumeProfile profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(Map2NewVolumeProfilePath);
+                if (profile != null && profile.TryGet(out ProjectArtOfAll.Rendering.EndfieldLightingVolume endfieldVol) && endfieldVol != null)
+                {
+                    // 保持深坑底石阶与草地通透明亮，仅保留极轻山谷空气感
+                    endfieldVol.pitMistIntensity.Override(0.04f);
+                    endfieldVol.pitMistTopY.Override(-3.8f);
+                    endfieldVol.pitMistBottomY.Override(-8.5f);
+                    EditorUtility.SetDirty(endfieldVol);
+                    EditorUtility.SetDirty(profile);
+                }
+            }
+            else
+            {
+                if (border != null)
+                {
+                    border.gameObject.SetActive(true);
+                    RestoreOuterBorderElevation(border);
+                    border.ConfigureDimensions(ColumnTileFootprint, ColumnBorderWidth, ColumnCapTrimWidth);
+                    Material titaniumMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Resources/GalleryStage/MAT_GalleryTitaniumTrim.mat");
+                    if (isSchemeB)
+                    {
+                        Material obsidianPlinthMat = EnsureSchemeBBorderPlinthMaterial();
+                        Material coveLightMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Resources/GalleryStage/MAT_GalleryCoveLight.mat")
+                            ?? AssetDatabase.LoadAssetAtPath<Material>("Assets/Resources/GalleryStage/MAT_GalleryAccentLight.mat");
+                        border.ConfigureGalleryTrim(true, obsidianPlinthMat, titaniumMat, coveLightMat, ColumnBorderCoveDrop);
+                    }
+                    else
+                    {
+                        Material plinthMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Resources/GalleryStage/MAT_GalleryPlinthUpper.mat")
+                            ?? AssetDatabase.LoadAssetAtPath<Material>("Assets/Resources/GalleryStage/MAT_GalleryPlinthLower.mat");
+                        Material coveMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Resources/GalleryStage/MAT_GalleryAccentLight.mat");
+                        border.ConfigureGalleryTrim(true, plinthMat, titaniumMat, coveMat, ColumnBorderCoveDrop);
+                    }
+
+                    EditorUtility.SetDirty(border);
+                    EditorUtility.SetDirty(border.gameObject);
+                }
+
+                SyncCenterDiscAndStandeesElevation(boardGrid, isSteppingStone: false);
+                ConfigureBoardOpeningIntro(boardGrid, useMeadowRiseIntro: false);
+                RestoreMeadowDepthIfNeeded(boardGrid);
             }
 
             // Refresh Reflection Probe so surrounding titanium/marble reflects the active board finish
@@ -366,12 +516,353 @@ namespace ProjectArtOfAll.EditorTools
                 }
             }
 
-            Debug.Log(isSchemeB
-                ? $"[{logTag}] Applied Museum Obsidian Precision Tabletop to {updatedCount} tiles, luminous etched icons, and obsidian BoardOuterBorder on map2new.unity."
-                : $"[{logTag}] Upgraded {updatedCount} tiles, etched geometric icons, and architectural BoardOuterBorder on map2new.unity.");
+            Debug.Log(isSchemeC
+                ? $"[{logTag}] Applied uniform square sculpted limestone stepping stones ({SteppingStoneFootprint:F2}m) & tight architectural BoardOuterBorder ({SteppingStoneBorderWidth:F2}m) to {updatedCount} tiles on map2new.unity."
+                : (isSchemeB
+                    ? $"[{logTag}] Applied Museum Obsidian Precision Tabletop to {updatedCount} tiles, luminous etched icons, and obsidian BoardOuterBorder on map2new.unity."
+                    : $"[{logTag}] Upgraded {updatedCount} tiles, etched geometric icons, and architectural BoardOuterBorder on map2new.unity."));
+        }
+
+        private static void ApplySteppingStoneTileTransform(BoardTileView tile)
+        {
+            Transform tr = tile.transform;
+            Vector3 pos = tr.localPosition;
+            pos.y = SteppingStoneTopWorldY - SteppingStoneHeight * 0.5f;
+            tr.localPosition = pos;
+            tr.localRotation = Quaternion.identity;
+            tr.localScale = new Vector3(SteppingStoneFootprint, SteppingStoneHeight, SteppingStoneFootprint);
+
+            BoxCollider box = tile.GetComponent<BoxCollider>();
+            if (box != null)
+            {
+                box.center = Vector3.zero;
+                box.size = Vector3.one;
+                EditorUtility.SetDirty(box);
+            }
+
+            tile.RefreshRestPose();
+            EditorUtility.SetDirty(tr);
+        }
+
+        private static void RestoreColumnTileTransform(BoardTileView tile)
+        {
+            Transform tr = tile.transform;
+            Vector3 pos = tr.localPosition;
+            pos.y = ColumnTileTopWorldY - ColumnTileHeight * 0.5f;
+            tr.localPosition = pos;
+            tr.localRotation = Quaternion.identity;
+            tr.localScale = new Vector3(ColumnTileFootprint, ColumnTileHeight, ColumnTileFootprint);
+
+            BoxCollider box = tile.GetComponent<BoxCollider>();
+            if (box != null)
+            {
+                box.center = Vector3.zero;
+                box.size = Vector3.one;
+                EditorUtility.SetDirty(box);
+            }
+
+            tile.RefreshRestPose();
+            EditorUtility.SetDirty(tr);
+        }
+
+        private static void SyncCenterDiscAndStandeesElevation(GameObject boardGrid, bool isSteppingStone)
+        {
+            if (boardGrid == null)
+            {
+                return;
+            }
+
+            float targetTileTopY = isSteppingStone ? SteppingStoneTopWorldY : ColumnTileTopWorldY;
+
+            // 1. 中心柱 BoardCenterDisc（保持 localScale 不变，子物体 BoardCenterPhaseRing 自动贴顶跟随）
+            Transform discTr = boardGrid.transform.Find(BoardCenterDisc.ObjectName);
+            if (discTr != null)
+            {
+                Vector3 discPos = discTr.localPosition;
+                discPos.y = isSteppingStone
+                    ? SteppingStoneTopWorldY - Mathf.Abs(discTr.localScale.y)
+                    : ColumnCenterDiscLocalY;
+                discTr.localPosition = discPos;
+                EditorUtility.SetDirty(discTr);
+            }
+
+            // 2. 4 个场景角色立牌 BoardPlayerToken 同步落到新地块顶面
+            BoardPlayerToken[] tokens = boardGrid.GetComponentsInChildren<BoardPlayerToken>(true);
+            for (int i = 0; i < tokens.Length; i++)
+            {
+                BoardPlayerToken token = tokens[i];
+                if (token == null)
+                {
+                    continue;
+                }
+
+                Transform tr = token.transform;
+                Vector3 pos = tr.localPosition;
+                pos.y = targetTileTopY + Mathf.Abs(tr.localScale.y) * 0.5f + 0.01f;
+                tr.localPosition = pos;
+                EditorUtility.SetDirty(tr);
+            }
+
+            // 3. 回合高亮环默认顶面高度同步
+            BoardTurnHighlightRig rig = boardGrid.GetComponentInChildren<BoardTurnHighlightRig>(true);
+            if (rig != null)
+            {
+                SerializedObject so = new SerializedObject(rig);
+                SerializedProperty topProp = so.FindProperty("defaultTileTopY");
+                if (topProp != null)
+                {
+                    topProp.floatValue = targetTileTopY;
+                    so.ApplyModifiedPropertiesWithoutUndo();
+                    EditorUtility.SetDirty(rig);
+                }
+            }
+        }
+
+        private static void ConfigureBoardOpeningIntro(GameObject boardGrid, bool useMeadowRiseIntro)
+        {
+            if (boardGrid == null)
+            {
+                return;
+            }
+
+            BoardGameplayController controller = boardGrid.GetComponent<BoardGameplayController>();
+            if (controller == null)
+            {
+                return;
+            }
+
+            SerializedObject so = new SerializedObject(controller);
+            SerializedProperty riseFlag = so.FindProperty("riseFromMeadowIntro");
+            SerializedProperty riseDist = so.FindProperty("meadowIntroRiseDistance");
+            if (riseFlag != null)
+            {
+                riseFlag.boolValue = useMeadowRiseIntro;
+            }
+
+            if (riseDist != null)
+            {
+                riseDist.floatValue = SteppingStoneRiseDistance;
+            }
+
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(controller);
+        }
+
+        private static void RestoreOuterBorderElevation(BoardOuterBorder border)
+        {
+            if (border == null)
+            {
+                return;
+            }
+
+            Vector3 pos = border.transform.localPosition;
+            pos.y = ColumnOuterBorderLocalY;
+            border.transform.localPosition = pos;
+            EditorUtility.SetDirty(border.transform);
+        }
+
+        private static void RestoreMeadowDepthIfNeeded(GameObject boardGrid)
+        {
+            if (boardGrid == null)
+            {
+                return;
+            }
+
+            BoardCenterMeadow meadow = boardGrid.GetComponentInChildren<BoardCenterMeadow>(true);
+            if (meadow != null && (meadow.BaseElevationY > -1.0f || meadow.MaxBladeHeight < 0.55f))
+            {
+                meadow.ApplyDeepPitMeadowPreset();
+                EditorUtility.SetDirty(meadow);
+            }
         }
 
         // ── 1) Precision 45-deg Beveled Architectural Tile Mesh ──────────────────────
+
+        private static Mesh EnsureSteppingStoneTileMesh()
+        {
+            Mesh mesh = AssetDatabase.LoadAssetAtPath<Mesh>(SteppingStoneMeshAssetPath);
+            if (mesh == null)
+            {
+                mesh = new Mesh { name = "GallerySteppingStoneTile" };
+                PopulateSteppingStoneTileMesh(mesh);
+                AssetDatabase.CreateAsset(mesh, SteppingStoneMeshAssetPath);
+            }
+            else
+            {
+                PopulateSteppingStoneTileMesh(mesh);
+                EditorUtility.SetDirty(mesh);
+            }
+
+            return mesh;
+        }
+
+        /// <summary>
+        /// Builds a refined 2-tier sculpted square architectural stepping-stone slab mesh
+        /// with strict unit bounds [-0.5, +0.5] in XZ and Y, calibrated for scale (2.97 x 0.72 x 2.97):
+        /// - Top flat tread [-0.478, +0.478] at yTop=+0.500 with true 45-deg ~6.5cm chamfer down to yRim=+0.410
+        /// - Crisp 11.5cm upper stone slab overhang rim at +-0.500 from yRim=+0.410 to yLip=+0.250
+        /// - Subtle recessed shadow-reveal step inward to +-0.482 from yLip=+0.250 to yStep=+0.220
+        /// - Tapered stone footing down to +-0.495 at yBot=-0.500 so slabs stay grounded during bounce.
+        /// Object-space normals are pre-scaled by (2.97, 0.72, 2.97) so inverse-transpose yields exact world normals.
+        /// </summary>
+        private static void PopulateSteppingStoneTileMesh(Mesh mesh)
+        {
+            const float bXZ = 0.022f;       // 0.022 * 2.97 = 0.0653m horizontal bevel
+            const float bY = 0.090f;        // 0.090 * 0.72 = 0.0648m vertical bevel -> exact 45-deg world bevel
+            const float o = 0.500f;         // upper stone slab outer rim
+            const float i = o - bXZ;        // 0.478f flat top tread half-extent
+            const float s = 0.482f;         // recessed shadow reveal step inner half-extent
+            const float f = 0.495f;         // slightly flared lower footing (strictly within [-0.5, +0.5])
+
+            const float yTop = 0.500f;
+            const float yRim = yTop - bY;   // +0.410f
+            const float yLip = 0.250f;      // 11.5cm vertical upper slab face
+            const float yStep = 0.220f;     // recessed shadow-reveal step bottom
+            const float yBot = -0.500f;
+
+            List<Vector3> verts = new List<Vector3>(180);
+            List<Vector3> norms = new List<Vector3>(180);
+            List<Vector2> uvs = new List<Vector2>(180);
+            List<int> tris = new List<int>(270);
+
+            void AddQuad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 n, Vector2 ua, Vector2 ub, Vector2 uc, Vector2 ud)
+            {
+                int v = verts.Count;
+                verts.Add(a); verts.Add(b); verts.Add(c); verts.Add(d);
+                norms.Add(n); norms.Add(n); norms.Add(n); norms.Add(n);
+                uvs.Add(ua); uvs.Add(ub); uvs.Add(uc); uvs.Add(ud);
+                tris.Add(v); tris.Add(v + 1); tris.Add(v + 2);
+                tris.Add(v); tris.Add(v + 2); tris.Add(v + 3);
+            }
+
+            void AddTri(Vector3 a, Vector3 b, Vector3 c, Vector3 n, Vector2 ua, Vector2 ub, Vector2 uc)
+            {
+                int v = verts.Count;
+                verts.Add(a); verts.Add(b); verts.Add(c);
+                norms.Add(n); norms.Add(n); norms.Add(n);
+                uvs.Add(ua); uvs.Add(ub); uvs.Add(uc);
+                tris.Add(v); tris.Add(v + 1); tris.Add(v + 2);
+            }
+
+            // Convert desired world-space unit normal into object-space normal for non-uniform scale (2.97, 0.72, 2.97)
+            Vector3 WorldToObjectNormal(float wx, float wy, float wz)
+            {
+                return new Vector3(
+                    wx * SteppingStoneFootprint,
+                    wy * SteppingStoneHeight,
+                    wz * SteppingStoneFootprint).normalized;
+            }
+
+            // 1) Top flat tread (+Y) with exact [bXZ..1-bXZ] planar UVs
+            Vector3 tNW = new Vector3(-i, yTop,  i);
+            Vector3 tNE = new Vector3( i, yTop,  i);
+            Vector3 tSE = new Vector3( i, yTop, -i);
+            Vector3 tSW = new Vector3(-i, yTop, -i);
+
+            AddQuad(
+                tSW, tNW, tNE, tSE,
+                Vector3.up,
+                new Vector2(bXZ, bXZ),
+                new Vector2(bXZ, 1f - bXZ),
+                new Vector2(1f - bXZ, 1f - bXZ),
+                new Vector2(1f - bXZ, bXZ));
+
+            // 2) Crisp 45-deg top chamfer bevels & mitered corner facets
+            Vector3 rN_W = new Vector3(-i, yRim,  o);
+            Vector3 rN_E = new Vector3( i, yRim,  o);
+            Vector3 rS_W = new Vector3(-i, yRim, -o);
+            Vector3 rS_E = new Vector3( i, yRim, -o);
+            Vector3 rE_N = new Vector3( o, yRim,  i);
+            Vector3 rE_S = new Vector3( o, yRim, -i);
+            Vector3 rW_N = new Vector3(-o, yRim,  i);
+            Vector3 rW_S = new Vector3(-o, yRim, -i);
+
+            Vector3 cNW = new Vector3(-o, yRim,  o);
+            Vector3 cNE = new Vector3( o, yRim,  o);
+            Vector3 cSE = new Vector3( o, yRim, -o);
+            Vector3 cSW = new Vector3(-o, yRim, -o);
+
+            Vector3 nBN = WorldToObjectNormal(0f, 1f, 1f);
+            Vector3 nBS = WorldToObjectNormal(0f, 1f, -1f);
+            Vector3 nBE = WorldToObjectNormal(1f, 1f, 0f);
+            Vector3 nBW = WorldToObjectNormal(-1f, 1f, 0f);
+
+            AddQuad(tNW, rN_W, rN_E, tNE, nBN, Vector2.zero, Vector2.up, Vector2.one, Vector2.right);
+            AddQuad(tSE, rS_E, rS_W, tSW, nBS, Vector2.zero, Vector2.up, Vector2.one, Vector2.right);
+            AddQuad(tNE, rE_N, rE_S, tSE, nBE, Vector2.zero, Vector2.up, Vector2.one, Vector2.right);
+            AddQuad(tSW, rW_S, rW_N, tNW, nBW, Vector2.zero, Vector2.up, Vector2.one, Vector2.right);
+
+            Vector3 nCNW = WorldToObjectNormal(-1f, 1.15f, 1f);
+            Vector3 nCNE = WorldToObjectNormal(1f, 1.15f, 1f);
+            Vector3 nCSE = WorldToObjectNormal(1f, 1.15f, -1f);
+            Vector3 nCSW = WorldToObjectNormal(-1f, 1.15f, -1f);
+
+            AddTri(tNW, rW_N, cNW, nCNW, Vector2.zero, Vector2.up, Vector2.one);
+            AddTri(tNW, cNW, rN_W, nCNW, Vector2.zero, Vector2.one, Vector2.right);
+            AddTri(tNE, rN_E, cNE, nCNE, Vector2.zero, Vector2.up, Vector2.one);
+            AddTri(tNE, cNE, rE_N, nCNE, Vector2.zero, Vector2.one, Vector2.right);
+            AddTri(tSE, rE_S, cSE, nCSE, Vector2.zero, Vector2.up, Vector2.one);
+            AddTri(tSE, cSE, rS_E, nCSE, Vector2.zero, Vector2.one, Vector2.right);
+            AddTri(tSW, rS_W, cSW, nCSW, Vector2.zero, Vector2.up, Vector2.one);
+            AddTri(tSW, cSW, rW_S, nCSW, Vector2.zero, Vector2.one, Vector2.right);
+
+            // 3) Upper stone slab vertical overhang rim (yRim -> yLip at +-0.500)
+            Vector3 lNW = new Vector3(-o, yLip,  o);
+            Vector3 lNE = new Vector3( o, yLip,  o);
+            Vector3 lSE = new Vector3( o, yLip, -o);
+            Vector3 lSW = new Vector3(-o, yLip, -o);
+
+            AddQuad(cNW, lNW, lNE, cNE, Vector3.forward, Vector2.zero, Vector2.up, Vector2.one, Vector2.right);
+            AddQuad(cSE, lSE, lSW, cSW, Vector3.back,    Vector2.zero, Vector2.up, Vector2.one, Vector2.right);
+            AddQuad(cNE, lNE, lSE, cSE, Vector3.right,   Vector2.zero, Vector2.up, Vector2.one, Vector2.right);
+            AddQuad(cSW, lSW, lNW, cNW, Vector3.left,    Vector2.zero, Vector2.up, Vector2.one, Vector2.right);
+
+            // 4) Recessed shadow-reveal under-cut step (yLip +-0.500 -> yStep +-0.482)
+            Vector3 sNW = new Vector3(-s, yStep,  s);
+            Vector3 sNE = new Vector3( s, yStep,  s);
+            Vector3 sSE = new Vector3( s, yStep, -s);
+            Vector3 sSW = new Vector3(-s, yStep, -s);
+
+            float stepRunW = (o - s) * SteppingStoneFootprint;
+            float stepDropW = (yLip - yStep) * SteppingStoneHeight;
+            Vector3 nStepN = WorldToObjectNormal(0f, -stepRunW,  stepDropW);
+            Vector3 nStepS = WorldToObjectNormal(0f, -stepRunW, -stepDropW);
+            Vector3 nStepE = WorldToObjectNormal( stepDropW, -stepRunW, 0f);
+            Vector3 nStepW = WorldToObjectNormal(-stepDropW, -stepRunW, 0f);
+
+            AddQuad(lNW, sNW, sNE, lNE, nStepN, Vector2.zero, Vector2.up, Vector2.one, Vector2.right);
+            AddQuad(lSE, sSE, sSW, lSW, nStepS, Vector2.zero, Vector2.up, Vector2.one, Vector2.right);
+            AddQuad(lNE, sNE, sSE, lSE, nStepE, Vector2.zero, Vector2.up, Vector2.one, Vector2.right);
+            AddQuad(lSW, sSW, sNW, lNW, nStepW, Vector2.zero, Vector2.up, Vector2.one, Vector2.right);
+
+            // 5) Lower stone footing with subtle outward flare (yStep +-0.482 -> yBot +-0.495)
+            Vector3 bNW = new Vector3(-f, yBot,  f);
+            Vector3 bNE = new Vector3( f, yBot,  f);
+            Vector3 bSE = new Vector3( f, yBot, -f);
+            Vector3 bSW = new Vector3(-f, yBot, -f);
+
+            float footFlareW = (f - s) * SteppingStoneFootprint;
+            float footDropW = (yStep - yBot) * SteppingStoneHeight;
+            Vector3 nFootN = WorldToObjectNormal(0f, footFlareW,  footDropW);
+            Vector3 nFootS = WorldToObjectNormal(0f, footFlareW, -footDropW);
+            Vector3 nFootE = WorldToObjectNormal( footDropW, footFlareW, 0f);
+            Vector3 nFootW = WorldToObjectNormal(-footDropW, footFlareW, 0f);
+
+            AddQuad(sNW, bNW, bNE, sNE, nFootN, Vector2.zero, Vector2.up, Vector2.one, Vector2.right);
+            AddQuad(sSE, bSE, bSW, sSW, nFootS, Vector2.zero, Vector2.up, Vector2.one, Vector2.right);
+            AddQuad(sNE, bNE, bSE, sSE, nFootE, Vector2.zero, Vector2.up, Vector2.one, Vector2.right);
+            AddQuad(sSW, bSW, bNW, sNW, nFootW, Vector2.zero, Vector2.up, Vector2.one, Vector2.right);
+
+            // 6) Bottom cap (-Y)
+            AddQuad(bSW, bSE, bNE, bNW, Vector3.down, Vector2.zero, Vector2.right, Vector2.one, Vector2.up);
+
+            mesh.Clear();
+            mesh.SetVertices(verts);
+            mesh.SetNormals(norms);
+            mesh.SetUVs(0, uvs);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateBounds();
+        }
 
         private static Mesh EnsureBeveledTileMesh()
         {
@@ -1127,6 +1618,142 @@ namespace ProjectArtOfAll.EditorTools
             return map;
         }
 
+        private static Dictionary<string, Material> EnsureSteppingStoneTileMaterials()
+        {
+            Shader tileShader = Shader.Find(TileShaderName);
+            if (tileShader == null)
+            {
+                throw new InvalidOperationException($"Missing shader: {TileShaderName}");
+            }
+
+            Dictionary<string, Material> map = new Dictionary<string, Material>();
+
+            Material ConfigureSteppingStone(
+                string matName,
+                Color plateColor,
+                Color accentColor,
+                Color accentGlow,
+                Color frameColor,
+                float frameOpacity,
+                float cornerStyle,
+                float smoothness)
+            {
+                Material mat = ConfigureTileMaterial(
+                    SchemeCFolder,
+                    matName,
+                    tileShader,
+                    plateColor: plateColor,
+                    accentColor: accentColor,
+                    accentGlow: accentGlow,
+                    frameColor: frameColor,
+                    frameOpacity: frameOpacity,
+                    cornerStyle: cornerStyle,
+                    smoothness: smoothness,
+                    specStrength: 0.26f,
+                    envReflectionStrength: 0.20f,
+                    rimStrength: 0.05f,
+                    sideAccentHeight: 0.042f,
+                    chassisColor: SteppingMossChassisColor,
+                    chassisSmoothness: 0.24f,
+                    shadowTint: SteppingShadowTint,
+                    frameGlowStrength: 0f,
+                    bevelRimBoost: 0.08f,
+                    darkPlateAmbientFloor: 0.03f);
+
+                // Architectural honed limestone stepping-stone relief & overhanging slab cap parameters
+                mat.SetFloat("_GrainScale", 2.8f);
+                mat.SetFloat("_GrainStrength", 0.032f);
+                mat.SetFloat("_GrainNormalStrength", 0.085f);
+                mat.SetFloat("_TopSurfaceY", SteppingStoneTopWorldY);
+                mat.SetFloat("_CapThickness", 0.22f);
+                mat.SetFloat("_SeamThickness", 0.022f);
+                mat.SetFloat("_ChassisWallBottomY", 0.16f);
+                if (mat.HasProperty("_SteppingStoneBoost"))
+                {
+                    mat.SetFloat("_SteppingStoneBoost", 1.0f);
+                }
+
+                EditorUtility.SetDirty(mat);
+                return mat;
+            }
+
+            map["Shop"] = ConfigureSteppingStone(
+                "MAT_TileC_Shop",
+                SteppingLimestonePlate,
+                ShopAmber,
+                new Color(0.10f, 0.06f, 0.01f, 1f),
+                new Color(0.28f, 0.30f, 0.29f, 1f),
+                0.42f,
+                0f,
+                0.34f);
+
+            map["Reward"] = ConfigureSteppingStone(
+                "MAT_TileC_Reward",
+                SteppingLimestonePlate,
+                RewardCyan,
+                new Color(0.01f, 0.12f, 0.20f, 1f),
+                new Color(0.28f, 0.30f, 0.29f, 1f),
+                0.42f,
+                0f,
+                0.34f);
+
+            map["Event"] = ConfigureSteppingStone(
+                "MAT_TileC_Event",
+                SteppingLimestonePlate,
+                EventViolet,
+                new Color(0.07f, 0.04f, 0.15f, 1f),
+                new Color(0.28f, 0.30f, 0.29f, 1f),
+                0.42f,
+                0f,
+                0.34f);
+
+            map["Monster"] = ConfigureSteppingStone(
+                "MAT_TileC_Monster",
+                SteppingBasaltMonsterPlate,
+                MonsterCrimson,
+                new Color(0.85f, 0.18f, 0.15f, 1f),
+                new Color(0.45f, 0.44f, 0.48f, 1f),
+                0.56f,
+                1f,
+                0.34f);
+
+            map["Warp"] = ConfigureSteppingStone(
+                "MAT_TileC_Warp",
+                SteppingBasaltWarpPlate,
+                WarpGlacier,
+                new Color(0.18f, 0.85f, 1.20f, 1f),
+                new Color(0.42f, 0.56f, 0.68f, 1f),
+                0.54f,
+                2f,
+                0.34f);
+
+            for (int s = 0; s < 4; s++)
+            {
+                Color seatCol = HomeSeatColors[s];
+                map[$"Home_{s + 1}"] = ConfigureSteppingStone(
+                    $"MAT_TileC_Home_{s + 1}",
+                    SteppingHomePlate,
+                    seatCol,
+                    new Color(seatCol.r * 0.14f, seatCol.g * 0.14f, seatCol.b * 0.14f, 1f),
+                    new Color(0.30f, 0.32f, 0.30f, 1f),
+                    0.40f,
+                    3f,
+                    0.34f);
+            }
+
+            map["Neutral"] = ConfigureSteppingStone(
+                "MAT_TileC_Neutral",
+                SteppingLimestonePlate,
+                new Color(0.56f, 0.58f, 0.54f, 1f),
+                Color.black,
+                new Color(0.30f, 0.32f, 0.30f, 1f),
+                0.34f,
+                0f,
+                0.34f);
+
+            return map;
+        }
+
         private static Material ConfigureTileMaterial(
             string folder,
             string matName,
@@ -1178,6 +1805,11 @@ namespace ProjectArtOfAll.EditorTools
             mat.SetColor("_ChassisColor", chassisColor ?? new Color(0.20f, 0.22f, 0.26f, 1f));
             mat.SetFloat("_ChassisSmoothness", chassisSmoothness);
             mat.SetFloat("_ChassisWallBottomY", -2.2f);
+            if (mat.HasProperty("_SteppingStoneBoost"))
+            {
+                mat.SetFloat("_SteppingStoneBoost", 0f);
+            }
+
             EditorUtility.SetDirty(mat);
             return mat;
         }

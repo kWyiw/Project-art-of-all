@@ -184,10 +184,10 @@ MonoBehaviour:
     m_Value: {r: 0.32, g: 0.38, b: 0.47, a: 1}
   pitMistIntensity:
     m_OverrideState: 1
-    m_Value: 0.06
+    m_Value: 0.04
   pitMistTopY:
     m_OverrideState: 1
-    m_Value: -2.2
+    m_Value: -3.8
   pitMistBottomY:
     m_OverrideState: 1
     m_Value: -8.5
