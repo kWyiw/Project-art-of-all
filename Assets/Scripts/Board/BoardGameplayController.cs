@@ -1599,11 +1599,47 @@ namespace ProjectArtOfAll.Board
                     " · 剩余 ",
                     immobilized.RoundsLeft.ToString(),
                     " 回合"));
-                ActivateCurrentPlayer();
+                StartCoroutine(FinishImmobilizedAfterDiceRoutine(isOnline: false));
                 return;
             }
 
             StartCoroutine(PlanAndSubmitMove(player.Id, roll));
+        }
+
+        private IEnumerator WaitForDiceRollAnimation()
+        {
+            if (hud == null || !hud.IsDiceRolling)
+            {
+                yield break;
+            }
+
+            float elapsed = 0f;
+            while (hud != null && hud.IsDiceRolling && elapsed < 1.5f)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                yield return null;
+            }
+
+            // 骰子定格后留极短顿挫，让玩家看清点数再起步
+            if (elapsed > 0f)
+            {
+                yield return new WaitForSeconds(0.10f);
+            }
+        }
+
+        private IEnumerator FinishImmobilizedAfterDiceRoutine(bool isOnline)
+        {
+            isMoving = true;
+            hud?.SetDiceInteractable(false);
+            yield return WaitForDiceRollAnimation();
+            isMoving = false;
+            automaticTurn = false;
+            if (isOnline)
+            {
+                TickOnlineTurnPresentation();
+            }
+
+            ActivateCurrentPlayer();
         }
 
         public void SelectFork(int index)
@@ -1648,6 +1684,7 @@ namespace ProjectArtOfAll.Board
         {
             isMoving = true;
             hud?.SetDiceInteractable(false);
+            yield return WaitForDiceRollAnimation();
             cameraController?.SetPlayerMoving(true);
 
             MatchPlayerState movingPlayer = match.State.CurrentPlayer;
@@ -4855,12 +4892,10 @@ namespace ProjectArtOfAll.Board
                         .OfType<PlayerImmobilizedEvent>()
                         .Any())
                     {
-                        isMoving = false;
-                        automaticTurn = false;
                         UpdateHudStatus(string.Concat(
                             "CPU P", (actor.Id + 1).ToString(),
                             " 被铁丝网禁行，掷出 ", roll.ToString()));
-                        ActivateCurrentPlayer();
+                        StartCoroutine(FinishImmobilizedAfterDiceRoutine(isOnline: false));
                         break;
                     }
 
@@ -5629,11 +5664,8 @@ namespace ProjectArtOfAll.Board
                 .LastOrDefault();
             if (immobilized != null)
             {
-                isMoving = false;
-                automaticTurn = false;
                 UpdateHudStatus($"玩家 {playerId + 1} 被铁丝网禁行，掷出 {roll}");
-                TickOnlineTurnPresentation();
-                ActivateCurrentPlayer();
+                StartCoroutine(FinishImmobilizedAfterDiceRoutine(isOnline: true));
                 return;
             }
 
@@ -5690,6 +5722,7 @@ namespace ProjectArtOfAll.Board
             }
             else if (activeToken != null)
             {
+                yield return WaitForDiceRollAnimation();
                 cameraController?.SetPlayerMoving(true);
                 for (int s = 0; s < moveSteps.Count; s++)
                 {

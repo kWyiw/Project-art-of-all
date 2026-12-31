@@ -124,7 +124,7 @@ namespace ProjectArtOfAll.Board
         private float combatCornerSlideT;
         private const float CombatCornerSlideDuration = 0.28f;
         private const float TopRightHiddenY = 100f;
-        private const float DiceHiddenY = -210f;
+        private const float DiceHiddenY = -265f;
         private GameObject modalDimOverlay;
         private GameObject quickPauseDimOverlay;
         private GameObject hostDisconnectedOverlay;
@@ -143,9 +143,12 @@ namespace ProjectArtOfAll.Board
         public bool IsPaused =>
             !GameSession.IsOnlineMatch &&
             (isQuickPaused || (pauseOverlay != null && pauseOverlay.IsOpen));
+        private DicePanelSchemeBView diceSchemeBView;
+        private bool diceInteractableState;
         private int activeDiceModifier;
         private bool hasRolledDiceResult;
         private int lastDiceResultValue;
+        private int lastDiceAppliedModifier;
         private bool tileIconsHidden;
 
         private const float AvgHudTransitionDuration = 0.28f;
@@ -217,10 +220,13 @@ namespace ProjectArtOfAll.Board
 
         private void Awake()
         {
+            diceInteractableState = diceButton != null && diceButton.interactable;
             ApplyDicePanelArknightsStyle();
 
             if (Application.isPlaying)
             {
+                EnsureModernDiceViews();
+                ApplyActiveDiceStyleMode();
                 BindOverlayViews();
                 ApplyGameSettings();
                 standeeClickPopup = gameObject.GetComponent<StandeeClickPopupController>();
@@ -539,6 +545,215 @@ namespace ProjectArtOfAll.Board
                 rc.Bind(this);
             }
 #endif
+
+            if (Application.isPlaying)
+            {
+                EnsureModernDiceViews();
+                ApplyActiveDiceStyleMode();
+            }
+        }
+
+        private void EnsureModernDiceViews()
+        {
+            if (!Application.isPlaying || diceButton == null)
+            {
+                return;
+            }
+
+            if (diceSchemeBView != null)
+            {
+                return;
+            }
+
+            RectTransform diceParent = diceButton.transform.parent as RectTransform;
+            if (diceParent == null)
+            {
+                diceParent = (RectTransform)transform;
+            }
+
+            Font uiFont = DynamicFontGuard.GetUiFont();
+            if (uiFont == null)
+            {
+                uiFont = BoardHudOverlayFactory.CreateFont();
+            }
+
+            int baseSiblingIndex = diceButton.transform.parent == diceParent
+                ? diceButton.transform.GetSiblingIndex()
+                : -1;
+
+            diceSchemeBView = DicePanelSchemeBView.Create(diceParent, uiFont);
+            if (baseSiblingIndex >= 0)
+            {
+                diceSchemeBView.RootRect.SetSiblingIndex(baseSiblingIndex);
+            }
+
+            BindModernDiceView(diceSchemeBView);
+        }
+
+        private void BindModernDiceView(IDicePanelView view)
+        {
+            if (view == null || view.InteractableButton == null)
+            {
+                return;
+            }
+
+            Button button = view.InteractableButton;
+            button.onClick.RemoveListener(RollDice);
+            button.onClick.AddListener(RollDice);
+
+#if UNITY_EDITOR
+            DiceRightClickDebugHandler rc = button.GetComponent<DiceRightClickDebugHandler>();
+            if (rc == null)
+            {
+                rc = button.gameObject.AddComponent<DiceRightClickDebugHandler>();
+            }
+
+            rc.Bind(this);
+#endif
+        }
+
+        private IDicePanelView GetActiveModernDiceView()
+        {
+            return Application.isPlaying ? diceSchemeBView : null;
+        }
+
+        private RectTransform GetActiveDiceRect()
+        {
+            IDicePanelView modern = GetActiveModernDiceView();
+            if (modern != null && modern.RootRect != null)
+            {
+                return modern.RootRect;
+            }
+
+            return diceButton != null ? (RectTransform)diceButton.transform : null;
+        }
+
+        private Button GetActiveDiceButton()
+        {
+            IDicePanelView modern = GetActiveModernDiceView();
+            if (modern != null && modern.InteractableButton != null)
+            {
+                return modern.InteractableButton;
+            }
+
+            return diceButton;
+        }
+
+        private void ApplyActiveDiceStyleMode()
+        {
+            if (!Application.isPlaying)
+            {
+                return;
+            }
+
+            bool showModern = diceSchemeBView != null;
+            if (diceButton != null)
+            {
+                diceButton.gameObject.SetActive(!showModern);
+            }
+
+            if (diceSchemeBView != null)
+            {
+                diceSchemeBView.RootObject.SetActive(true);
+            }
+
+            RectTransform activeRect = GetActiveDiceRect();
+            cachedDiceButtonRect = activeRect;
+            if (activeRect != null)
+            {
+                float targetY = 24f;
+                if (combatCornerSlideT > 0f)
+                {
+                    float inv = 1f - Mathf.Clamp01(combatCornerSlideT);
+                    float eased = 1f - (inv * inv * inv);
+                    targetY = Mathf.Lerp(24f, DiceHiddenY, eased);
+                }
+
+                activeRect.anchoredPosition = new Vector2(-24f, targetY);
+            }
+
+            if (cardBand != null)
+            {
+                cardBand.DiceButtonTarget = activeRect;
+            }
+
+            SyncActiveDiceVisualState();
+        }
+
+        private void SyncActiveDiceVisualState()
+        {
+            if (diceButton != null)
+            {
+                diceButton.interactable = diceInteractableState;
+            }
+
+            if (diceSchemeBView != null)
+            {
+                diceSchemeBView.SetInteractable(diceInteractableState);
+            }
+
+            bool isDebugArmed = false;
+            string currentDebugBuffer = string.Empty;
+#if UNITY_EDITOR
+            isDebugArmed = debugStepArmed;
+            currentDebugBuffer = debugStepBuffer;
+#endif
+
+            if (diceResult != null)
+            {
+                if (isDebugArmed)
+                {
+                    diceResult.text = string.IsNullOrEmpty(currentDebugBuffer)
+                        ? "_"
+                        : currentDebugBuffer + "_";
+                }
+                else if (hasRolledDiceResult)
+                {
+                    diceResult.text = FormatDiceDisplay(
+                        lastDiceResultValue.ToString(),
+                        lastDiceAppliedModifier);
+                }
+                else
+                {
+                    diceResult.text = FormatDiceDisplay("—", activeDiceModifier);
+                }
+            }
+
+#if UNITY_EDITOR
+            SetDiceHintText(isDebugArmed ? "输入1-99 回车" : "点击投骰");
+#endif
+
+            IDicePanelView activeModern = GetActiveModernDiceView();
+            if (activeModern == null)
+            {
+                return;
+            }
+
+            if (isDebugArmed)
+            {
+                activeModern.SetModifier(activeDiceModifier);
+                activeModern.SetInteractable(diceInteractableState);
+                activeModern.SetDebugInput(currentDebugBuffer, "输入1-99 回车");
+            }
+            else if (hasRolledDiceResult)
+            {
+                activeModern.SetResult(
+                    lastDiceResultValue,
+                    lastDiceAppliedModifier,
+                    animateRoll: false);
+                activeModern.SetInteractable(diceInteractableState);
+            }
+            else if (diceInteractableState)
+            {
+                activeModern.ResetToReady(activeDiceModifier);
+                activeModern.SetInteractable(true);
+            }
+            else
+            {
+                activeModern.ResetToReady(activeDiceModifier);
+                activeModern.SetStandby();
+                activeModern.SetInteractable(false);
+            }
         }
 
         private void SelectDebugRange(int steps)
@@ -806,6 +1021,11 @@ namespace ProjectArtOfAll.Board
             TickDebugStepKeyboardInput();
 #endif
 
+            if (Application.isPlaying)
+            {
+                TickDiceKeyboardShortcuts();
+            }
+
             RefreshModalFit();
             SyncActiveModalLayering();
             SyncPrepCardAdjustmentLock();
@@ -865,13 +1085,87 @@ namespace ProjectArtOfAll.Board
             cardBand.SetPrepAdjustmentLocked(prepLocked);
         }
 
+        private bool IsPauseMenuOpen =>
+            isQuickPaused ||
+            (pauseOverlay != null &&
+             (pauseOverlay.IsOpen ||
+              (pauseOverlay.SettingsPanel != null &&
+               pauseOverlay.SettingsPanel.gameObject.activeSelf)));
+
+        private static bool IsTextInputFocused()
+        {
+            EventSystem eventSystem = EventSystem.current;
+            if (eventSystem == null)
+            {
+                return false;
+            }
+
+            GameObject selected = eventSystem.currentSelectedGameObject;
+            if (selected == null)
+            {
+                return false;
+            }
+
+            InputField inputField = selected.GetComponentInParent<InputField>();
+            return inputField != null && inputField.isFocused;
+        }
+
+        private bool CanTriggerSpacebarRoll()
+        {
+            if (!Application.isPlaying || AvgStoryPlayer.IsAnyPlaying)
+            {
+                return false;
+            }
+
+#if UNITY_EDITOR
+            if (debugStepArmed)
+            {
+                return false;
+            }
+#endif
+
+            if (IsPauseMenuOpen ||
+                combatCornerActive ||
+                forkArrowsVisible ||
+                HasAnyActiveModalOverlay() ||
+                (modalDimOverlay != null && modalDimOverlay.activeSelf) ||
+                (victoryView != null && victoryView.gameObject.activeSelf) ||
+                (dossier != null && dossier.IsOpen) ||
+                (cardView != null && cardView.Overlay != null && cardView.Overlay.activeSelf) ||
+                (developerCodex != null && developerCodex.gameObject.activeSelf) ||
+                (developerEventPicker != null && developerEventPicker.gameObject.activeSelf) ||
+                IsTextInputFocused())
+            {
+                return false;
+            }
+
+            Button activeButton = GetActiveDiceButton();
+            return activeButton != null &&
+                   activeButton.interactable &&
+                   activeButton.gameObject.activeInHierarchy;
+        }
+
+        private void TickDiceKeyboardShortcuts()
+        {
+            if (AvgStoryPlayer.IsAnyPlaying || IsTextInputFocused())
+            {
+                return;
+            }
+
+            if (Input.GetKeyDown(KeyCode.Space) && CanTriggerSpacebarRoll())
+            {
+                RollDice();
+            }
+        }
+
 #if UNITY_EDITOR
         internal void ArmDebugStepInput()
         {
+            Button activeDiceButton = GetActiveDiceButton();
             if (!Application.isPlaying ||
                 boardGameplay == null ||
-                diceButton == null ||
-                !diceButton.interactable)
+                activeDiceButton == null ||
+                !activeDiceButton.interactable)
             {
                 return;
             }
@@ -884,6 +1178,7 @@ namespace ProjectArtOfAll.Board
             }
 
             SetDiceHintText("输入1-99 回车");
+            GetActiveModernDiceView()?.SetDebugInput(string.Empty, "输入1-99 回车");
         }
 
         private void CancelDebugStepInput()
@@ -895,6 +1190,7 @@ namespace ProjectArtOfAll.Board
 
             debugStepArmed = false;
             debugStepBuffer = string.Empty;
+            GetActiveModernDiceView()?.CancelDebugInput();
             ResetDiceResult();
 
             SetDiceHintText("点击投骰");
@@ -940,6 +1236,8 @@ namespace ProjectArtOfAll.Board
                         {
                             diceResult.text = debugStepBuffer + "_";
                         }
+
+                        GetActiveModernDiceView()?.SetDebugInput(debugStepBuffer, "输入1-99 回车");
                     }
                 }
             }
@@ -951,6 +1249,8 @@ namespace ProjectArtOfAll.Board
                 {
                     diceResult.text = string.IsNullOrEmpty(debugStepBuffer) ? "_" : debugStepBuffer + "_";
                 }
+
+                GetActiveModernDiceView()?.SetDebugInput(debugStepBuffer, "输入1-99 回车");
             }
 
             if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
@@ -964,7 +1264,15 @@ namespace ProjectArtOfAll.Board
                     {
                         boardGameplay = FindObjectOfType<BoardGameplayController>();
                     }
-                    boardGameplay?.DebugRollDice(steps);
+
+                    if (boardGameplay != null)
+                    {
+                        boardGameplay.DebugRollDice(steps);
+                    }
+                    else
+                    {
+                        GetActiveModernDiceView()?.CancelDebugInput();
+                    }
                 }
                 else
                 {
@@ -1042,12 +1350,8 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
-            if (diceResult == null)
-            {
-                return;
-            }
-
-            diceResult.text = UnityEngine.Random.Range(1, 7).ToString();
+            int rolled = UnityEngine.Random.Range(1, 7);
+            SetDiceResult(rolled, activeDiceModifier);
         }
 
         public void SetDiceModifier(int modifier)
@@ -1059,9 +1363,23 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 #endif
-            if (!hasRolledDiceResult && diceResult != null)
+            if (!hasRolledDiceResult)
             {
-                diceResult.text = FormatDiceDisplay("—", activeDiceModifier);
+                if (diceResult != null)
+                {
+                    diceResult.text = FormatDiceDisplay("—", activeDiceModifier);
+                }
+
+                GetActiveModernDiceView()?.SetModifier(activeDiceModifier);
+            }
+        }
+
+        public bool IsDiceRolling
+        {
+            get
+            {
+                IDicePanelView activeModern = GetActiveModernDiceView();
+                return activeModern != null && activeModern.IsRollingAnimationActive;
             }
         }
 
@@ -1069,15 +1387,22 @@ namespace ProjectArtOfAll.Board
         {
             hasRolledDiceResult = true;
             lastDiceResultValue = displayValue;
+            lastDiceAppliedModifier = Mathf.Max(0, appliedModifier);
             if (diceResult != null)
             {
-                diceResult.text = FormatDiceDisplay(displayValue.ToString(), Mathf.Max(0, appliedModifier));
+                diceResult.text = FormatDiceDisplay(displayValue.ToString(), lastDiceAppliedModifier);
             }
+
+            GetActiveModernDiceView()?.SetResult(
+                displayValue,
+                lastDiceAppliedModifier,
+                animateRoll: true);
         }
 
         public void ResetDiceResult()
         {
             hasRolledDiceResult = false;
+            lastDiceAppliedModifier = 0;
 #if UNITY_EDITOR
             if (debugStepArmed)
             {
@@ -1087,6 +1412,20 @@ namespace ProjectArtOfAll.Board
             if (diceResult != null)
             {
                 diceResult.text = FormatDiceDisplay("—", activeDiceModifier);
+            }
+
+            IDicePanelView activeModern = GetActiveModernDiceView();
+            if (activeModern != null)
+            {
+                if (diceInteractableState)
+                {
+                    activeModern.ResetToReady(activeDiceModifier);
+                }
+                else
+                {
+                    activeModern.ResetToReady(activeDiceModifier);
+                    activeModern.SetStandby();
+                }
             }
         }
 
@@ -1106,14 +1445,26 @@ namespace ProjectArtOfAll.Board
 
         public void SetDiceInteractable(bool interactable)
         {
+            bool becameInteractable = !diceInteractableState && interactable;
+            diceInteractableState = interactable;
+
             if (diceButton != null)
             {
-                bool becameInteractable = !diceButton.interactable && interactable;
                 diceButton.interactable = interactable;
-                if (becameInteractable)
-                {
-                    ResetDiceResult();
-                }
+            }
+
+            if (diceSchemeBView != null)
+            {
+                diceSchemeBView.SetInteractable(interactable);
+            }
+
+            if (becameInteractable)
+            {
+                ResetDiceResult();
+            }
+            else if (!interactable && !hasRolledDiceResult)
+            {
+                GetActiveModernDiceView()?.SetStandby();
             }
         }
 
@@ -1172,9 +1523,10 @@ namespace ProjectArtOfAll.Board
                 }
 
                 cardBand = cardBandView.CreateController(boardGameplay);
-                if (diceButton != null)
+                RectTransform activeDiceRect = GetActiveDiceRect();
+                if (activeDiceRect != null)
                 {
-                    cardBand.DiceButtonTarget = (RectTransform)diceButton.transform;
+                    cardBand.DiceButtonTarget = activeDiceRect;
                 }
 
                 cardBand.UserScale = Mathf.Clamp(GameSettings.CardScale, 0.75f, 1.25f);
@@ -3512,9 +3864,10 @@ namespace ProjectArtOfAll.Board
                 tileIconToggleButton.transform.SetAsLastSibling();
             }
 
-            if (diceButton != null)
+            RectTransform activeDiceRect = GetActiveDiceRect();
+            if (activeDiceRect != null)
             {
-                diceButton.transform.SetAsLastSibling();
+                activeDiceRect.SetAsLastSibling();
             }
 
             if (cardTooltip != null && cardTooltip.gameObject.activeSelf)
@@ -3666,19 +4019,13 @@ namespace ProjectArtOfAll.Board
                 }
             }
 
-            if (diceButton != null)
+            RectTransform activeDiceRect = GetActiveDiceRect();
+            if (activeDiceRect != null)
             {
-                if (cachedDiceButtonRect == null)
-                {
-                    cachedDiceButtonRect = diceButton.GetComponent<RectTransform>();
-                }
-
-                if (cachedDiceButtonRect != null)
-                {
-                    cachedDiceButtonRect.anchoredPosition = new Vector2(
-                        -24f,
-                        Mathf.Lerp(24f, DiceHiddenY, eased));
-                }
+                cachedDiceButtonRect = activeDiceRect;
+                cachedDiceButtonRect.anchoredPosition = new Vector2(
+                    -24f,
+                    Mathf.Lerp(24f, DiceHiddenY, eased));
             }
         }
 
@@ -3790,8 +4137,9 @@ namespace ProjectArtOfAll.Board
                 animatePosition: false);
 
             // 4. 右下角骰子 UI：向右收起 + 淡出
+            RectTransform activeDiceRect = GetActiveDiceRect();
             AddAvgHudEntry(
-                diceButton != null ? diceButton.transform : transform.Find("DicePanel"),
+                activeDiceRect != null ? (Transform)activeDiceRect : transform.Find("DicePanel"),
                 new Vector2(AvgDiceSlideOffsetX, 0f),
                 animatePosition: true);
 
