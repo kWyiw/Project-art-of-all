@@ -603,12 +603,21 @@ namespace ProjectArtOfAll.Core.Match
                 : cards.TryMoveToBag(cardUid, column);
         }
 
-        internal bool TrySwapCards(int cardUid, IReadOnlyList<int> targetCardUids, int targetColumn = -1)
+        internal bool TrySwapCards(
+            int cardUid,
+            IReadOnlyList<int> targetCardUids,
+            int targetColumn = -1,
+            int displacedTargetColumn = -1)
         {
             int battleCapacity = Level >= 6
                 ? LoadoutRules.BagCapacity
                 : LoadoutRules.GetBattleCapacity(Level);
-            return cards.TrySwapWithCards(cardUid, targetCardUids, battleCapacity, targetColumn);
+            return cards.TrySwapWithCards(
+                cardUid,
+                targetCardUids,
+                battleCapacity,
+                targetColumn,
+                displacedTargetColumn);
         }
 
         internal void ShiftBattleColumnsOnLevelUp(int previousLevel)

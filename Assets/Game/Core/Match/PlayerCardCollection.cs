@@ -247,7 +247,7 @@ namespace ProjectArtOfAll.Core.Match
 
         /// <summary>
         /// 把牌摆到战斗栏位的 <paramref name="column"/> 列（从背包取出或在本行内移动）。
-        /// 该列放不下时返回 false，由 UI 吸附到最近的合法空位。
+        /// 目标列空闲时直接落位；若行内总宽度足够但目标列被遮挡，则执行最小位移让位（Nudge）精准落入 <paramref name="column"/>。
         /// </summary>
         public bool TryMoveToBattle(int cardUid, int battleCapacity, int column)
         {
@@ -265,6 +265,25 @@ namespace ProjectArtOfAll.Core.Match
                 return false;
             }
 
+            if (column >= 0 && column + slotSize <= battleCapacity)
+            {
+                if (!CardSlotRules.Overlaps(battleSlots, column, slotSize, cardUid))
+                {
+                    return TryMoveBetween(bagSlots, battleSlots, card, column);
+                }
+
+                if (CardSlotRules.TrySolveNudge(
+                        battleSlots,
+                        cardUid,
+                        slotSize,
+                        column,
+                        battleCapacity,
+                        out List<CardSlot> nudged))
+                {
+                    return ApplyNudgedMove(bagSlots, battleSlots, card, column, nudged);
+                }
+            }
+
             int target = CardSlotRules.FindFreeColumn(
                 battleSlots,
                 slotSize,
@@ -279,7 +298,7 @@ namespace ProjectArtOfAll.Core.Match
             return TryMoveBetween(bagSlots, battleSlots, card, target);
         }
 
-        /// <summary>把牌摆回背包栏位的 <paramref name="column"/> 列。</summary>
+        /// <summary>把牌摆回背包栏位的 <paramref name="column"/> 列（总宽度足够且目标列被占时支持最小位移让位）。</summary>
         public bool TryMoveToBag(int cardUid, int column)
         {
             CardInstance card = FindByUid(cardUid);
@@ -288,9 +307,36 @@ namespace ProjectArtOfAll.Core.Match
                 return false;
             }
 
+            int slotSize = card.Definition.SlotSize;
+            bool alreadyInBag = !IsEquipped(cardUid);
+            int widthWithout = BagWidth - (alreadyInBag ? slotSize : 0);
+            if (widthWithout + slotSize > LoadoutRules.BagCapacity)
+            {
+                return false;
+            }
+
+            if (column >= 0 && column + slotSize <= LoadoutRules.BagCapacity)
+            {
+                if (!CardSlotRules.Overlaps(bagSlots, column, slotSize, cardUid))
+                {
+                    return TryMoveBetween(battleSlots, bagSlots, card, column);
+                }
+
+                if (CardSlotRules.TrySolveNudge(
+                        bagSlots,
+                        cardUid,
+                        slotSize,
+                        column,
+                        LoadoutRules.BagCapacity,
+                        out List<CardSlot> nudged))
+                {
+                    return ApplyNudgedMove(battleSlots, bagSlots, card, column, nudged);
+                }
+            }
+
             int target = CardSlotRules.FindFreeColumn(
                 bagSlots,
-                card.Definition.SlotSize,
+                slotSize,
                 LoadoutRules.BagCapacity,
                 ignoreUid: cardUid,
                 preferredColumn: column);
@@ -300,6 +346,27 @@ namespace ProjectArtOfAll.Core.Match
             }
 
             return TryMoveBetween(battleSlots, bagSlots, card, target);
+        }
+
+        private bool ApplyNudgedMove(
+            List<CardSlot> otherRow,
+            List<CardSlot> destRow,
+            CardInstance card,
+            int targetColumn,
+            List<CardSlot> nudgedOthers)
+        {
+            Remove(otherRow, card.Uid);
+            destRow.Clear();
+            if (nudgedOthers != null)
+            {
+                for (int index = 0; index < nudgedOthers.Count; index++)
+                {
+                    destRow.Add(nudgedOthers[index]);
+                }
+            }
+
+            destRow.Add(new CardSlot(targetColumn, card));
+            return true;
         }
 
         /// <summary>两张或同总宽/含空位区间的卡牌互换位置（如 2c ↔ 1c+空 / 1c+1c、3c ↔ 1c/2c/1c+2c/1c+1c+1c）。</summary>
@@ -317,7 +384,8 @@ namespace ProjectArtOfAll.Core.Match
             int cardUid,
             IReadOnlyList<int> targetCardUids,
             int battleCapacity,
-            int targetColumn = -1)
+            int targetColumn = -1,
+            int displacedTargetColumn = -1)
         {
             if (targetCardUids == null || targetCardUids.Count == 0)
             {
@@ -381,9 +449,14 @@ namespace ProjectArtOfAll.Core.Match
             resolvedTargets.Sort((leftSlot, rightSlot) => leftSlot.Column.CompareTo(rightSlot.Column));
             int minTargetColumn = resolvedTargets[0].Column;
             int maxTargetRight = resolvedTargets[resolvedTargets.Count - 1].RightColumn;
-            if (maxTargetRight - minTargetColumn + 1 > neededSize)
+            bool explicitDisplacedPlacement = displacedTargetColumn >= 0;
+            bool packDisplacedTargets =
+                explicitDisplacedPlacement &&
+                (maxTargetRight - minTargetColumn + 1 > neededSize);
+            if (!explicitDisplacedPlacement &&
+                maxTargetRight - minTargetColumn + 1 > neededSize)
             {
-                // 目标卡牌跨度超出主卡宽度，无法被主卡的 K 格区间完整覆盖
+                // 隐式相对位置换位时目标跨度不可超出主卡宽度；显式落位且总宽 <= 主卡宽度时允许紧凑装入空出区间
                 return false;
             }
 
@@ -396,7 +469,8 @@ namespace ProjectArtOfAll.Core.Match
 
             int resolvedTargetColumn = targetColumn >= 0 ? targetColumn : minTargetColumn;
             int targetRight = resolvedTargetColumn + neededSize - 1;
-            if (resolvedTargetColumn > minTargetColumn || maxTargetRight > targetRight)
+            if (!explicitDisplacedPlacement &&
+                (resolvedTargetColumn > minTargetColumn || maxTargetRight > targetRight))
             {
                 return false;
             }
@@ -412,6 +486,12 @@ namespace ProjectArtOfAll.Core.Match
             {
                 int targetUsedWidth = targetList.Sum(slot => slot.Card != null ? slot.Card.Definition.SlotSize : 0);
                 if (targetUsedWidth - totalTargetWidth + neededSize > targetCapacity)
+                {
+                    return false;
+                }
+
+                int sourceUsedWidth = sourceList.Sum(slot => slot.Card != null ? slot.Card.Definition.SlotSize : 0);
+                if (sourceUsedWidth - neededSize + totalTargetWidth > sourceCapacity)
                 {
                     return false;
                 }
@@ -436,18 +516,32 @@ namespace ProjectArtOfAll.Core.Match
 
             int sourceCol = sourceSlot.Column;
             int sourceRight = sourceSlot.RightColumn;
-            bool intervalsOverlap = sameRow && sourceCol <= targetRight && resolvedTargetColumn <= sourceRight;
+            bool intervalsOverlap = !explicitDisplacedPlacement && sameRow && sourceCol <= targetRight && resolvedTargetColumn <= sourceRight;
             if (intervalsOverlap && resolvedTargetColumn == sourceCol)
             {
                 return false;
             }
 
             int[] destinationColumns = new int[resolvedTargets.Count];
+            int nextPackedCol = displacedTargetColumn;
             for (int index = 0; index < resolvedTargets.Count; index++)
             {
                 CardSlot targetSlot = resolvedTargets[index];
                 int destCol;
-                if (!intervalsOverlap)
+                if (explicitDisplacedPlacement)
+                {
+                    if (packDisplacedTargets)
+                    {
+                        destCol = nextPackedCol;
+                        nextPackedCol += targetSlot.Card.Definition.SlotSize;
+                    }
+                    else
+                    {
+                        int offset = targetSlot.Column - minTargetColumn;
+                        destCol = displacedTargetColumn + offset;
+                    }
+                }
+                else if (!intervalsOverlap)
                 {
                     // 按目标牌在主卡 K 格落点区间内的原相对位置，放入主卡空出的 K 格中，其余空位原样保留
                     int offset = targetSlot.Column - resolvedTargetColumn;
@@ -475,9 +569,34 @@ namespace ProjectArtOfAll.Core.Match
                     }
                 }
 
-                if (destCol < 0 || destCol + targetSlot.Card.Definition.SlotSize > sourceCapacity)
+                int destRight = destCol + targetSlot.Card.Definition.SlotSize - 1;
+                if (destCol < 0 || destRight >= sourceCapacity)
                 {
                     return false;
+                }
+
+                if (explicitDisplacedPlacement)
+                {
+                    if (sameRow && destCol <= targetRight && destRight >= resolvedTargetColumn)
+                    {
+                        return false;
+                    }
+
+                    for (int otherIndex = 0; otherIndex < sourceList.Count; otherIndex++)
+                    {
+                        CardSlot existing = sourceList[otherIndex];
+                        if (existing.Card == null ||
+                            existing.Card.Uid == cardUid ||
+                            (sameRow && seenTargetUids.Contains(existing.Card.Uid)))
+                        {
+                            continue;
+                        }
+
+                        if (existing.Column <= destRight && existing.RightColumn >= destCol)
+                        {
+                            return false;
+                        }
+                    }
                 }
 
                 destinationColumns[index] = destCol;

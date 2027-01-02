@@ -1253,26 +1253,26 @@ namespace ProjectArtOfAll.Board
 
         /// <summary>棋盘上的全部地块（悬停说明用；运行时生成的板也能取到）。</summary>
         public IReadOnlyCollection<BoardTileView> Tiles => tilesByNode.Values;
+        public IReadOnlyList<GameEvent> MatchEventHistory => match != null ? match.Events.History : null;
+        public bool IsCardBandDragging => hud != null && hud.IsCardBandDragging;
 
-        /// <summary>跨区移动 / 同排重排（R-TURN-002 免费动作）。</summary>
-        public void SubmitCardMove(int cardUid, bool toBattle, int column)
+        /// <summary>跨区移动 / 同排重排（R-TURN-002 免费动作）。返回 false 表示被拒绝。</summary>
+        public bool SubmitCardMove(int cardUid, bool toBattle, int column)
         {
             if (match == null || match.IsFinished || onlineHostDisconnected || (isOnlineMatch && commandBus == null))
             {
-                hud?.RefreshCardBand(HumanPlayer);
-                return;
+                return false;
             }
 
             if (hud != null && (hud.IsCardAdjustmentLocked || hud.IsPaused))
             {
-                hud.RefreshCardBand(HumanPlayer);
-                return;
+                return false;
             }
 
             if (isOnlineMatch)
             {
                 commandBus.RequestCommand(new MoveCardCommand(humanPlayerId, cardUid, toBattle, column));
-                return;
+                return true;
             }
 
             try
@@ -1282,59 +1282,68 @@ namespace ProjectArtOfAll.Board
             catch (System.InvalidOperationException error)
             {
                 hud?.SetMatchStatus(string.Concat("珍宝放不下：", error.Message));
-                hud?.RefreshCardBand(HumanPlayer);
-                return;
+                return false;
             }
 
             UpdateHudStatus();
             RefreshActiveAcquisitionPanels();
+            return true;
         }
 
-        /// <summary>卡牌叠换位置（支持等宽互换、2c/3c 按自身位置替换单张或多张小卡并保留空位）。</summary>
-        public void SubmitCardSwap(
+        /// <summary>卡牌叠换位置（支持等宽互换、2c/3c 按自身位置替换单张或多张小卡并保留空位，以及非对称显式落位）。返回 false 表示被拒绝。</summary>
+        public bool SubmitCardSwap(
             int cardUid,
             System.Collections.Generic.IReadOnlyList<int> targetCardUids,
-            int targetColumn = -1)
+            int targetColumn = -1,
+            int displacedTargetColumn = -1)
         {
             if (match == null || match.IsFinished || onlineHostDisconnected || (isOnlineMatch && commandBus == null))
             {
-                hud?.RefreshCardBand(HumanPlayer);
-                return;
+                return false;
             }
 
             if (hud != null && (hud.IsCardAdjustmentLocked || hud.IsPaused))
             {
-                hud.RefreshCardBand(HumanPlayer);
-                return;
+                return false;
             }
 
             if (isOnlineMatch)
             {
-                commandBus.RequestCommand(new SwapCardsCommand(humanPlayerId, cardUid, targetCardUids, targetColumn));
-                return;
+                commandBus.RequestCommand(new SwapCardsCommand(
+                    humanPlayerId,
+                    cardUid,
+                    targetCardUids,
+                    targetColumn,
+                    displacedTargetColumn));
+                return true;
             }
 
             try
             {
-                SubmitOfflineCommand(new SwapCardsCommand(humanPlayerId, cardUid, targetCardUids, targetColumn));
+                SubmitOfflineCommand(new SwapCardsCommand(
+                    humanPlayerId,
+                    cardUid,
+                    targetCardUids,
+                    targetColumn,
+                    displacedTargetColumn));
             }
             catch (System.InvalidOperationException error)
             {
                 hud?.SetMatchStatus(string.Concat("无法替换：", error.Message));
-                hud?.RefreshCardBand(HumanPlayer);
-                return;
+                return false;
             }
 
             UpdateHudStatus();
             RefreshActiveAcquisitionPanels();
+            return true;
         }
 
-        /// <summary>拖进出售区松手 = 立即出售，无确认无撤销（UI-4.1.1）。</summary>
-        public void SubmitSellCard(int cardUid)
+        /// <summary>拖进出售区松手 = 立即出售，无确认无撤销（UI-4.1.1）。返回 false 表示无法出售。</summary>
+        public bool SubmitSellCard(int cardUid)
         {
             if (match == null)
             {
-                return;
+                return false;
             }
 
             if (match.IsFinished || onlineHostDisconnected || (isOnlineMatch && commandBus == null))
@@ -1344,20 +1353,18 @@ namespace ProjectArtOfAll.Board
                     hud?.SetMatchStatus("对局已经结束，不能再出售珍宝。");
                 }
 
-                hud?.RefreshCardBand(HumanPlayer);
-                return;
+                return false;
             }
 
             if (hud != null && (hud.IsCardAdjustmentLocked || hud.IsPaused))
             {
-                hud.RefreshCardBand(HumanPlayer);
-                return;
+                return false;
             }
 
             if (isOnlineMatch)
             {
                 commandBus.RequestCommand(new SellCardCommand(humanPlayerId, cardUid));
-                return;
+                return true;
             }
 
             int eventStart = match.Events.History.Count;
@@ -1368,8 +1375,7 @@ namespace ProjectArtOfAll.Board
             catch (System.InvalidOperationException error)
             {
                 hud?.SetMatchStatus(string.Concat("出售失败：", error.Message));
-                hud?.RefreshCardBand(HumanPlayer);
-                return;
+                return false;
             }
 
             CardSoldEvent sold = match.Events.History
@@ -1391,11 +1397,22 @@ namespace ProjectArtOfAll.Board
                 refund.ToString(),
                 " 碎片"));
             RefreshActiveAcquisitionPanels();
+            return true;
         }
 
         public void RefreshCardBand()
         {
             hud?.RefreshCardBand(HumanPlayer);
+        }
+
+        public void BeginTearCurrencyHold(int preSellShards)
+        {
+            hud?.HoldTopLeftCurrencyForTear(preSellShards);
+        }
+
+        public void ReleaseTearCurrencyHold()
+        {
+            hud?.ReleaseTopLeftCurrencyAfterTear();
         }
 
         /// <summary>

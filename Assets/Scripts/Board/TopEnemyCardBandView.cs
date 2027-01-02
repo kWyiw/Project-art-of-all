@@ -351,12 +351,22 @@ namespace ProjectArtOfAll.Board
                     newCardId,
                     out ProjectArtOfAll.Core.Cards.CardDefinition newDef))
             {
+                ProjectArtOfAll.Core.Cards.CardDefinition oldDef = null;
+                if (!string.IsNullOrEmpty(existing.CardId))
+                {
+                    ProjectArtOfAll.Core.Cards.CardDatabase.Instance.TryGet(existing.CardId, out oldDef);
+                }
+
                 Vector2 oldPos = existing.BasePosition;
                 Vector2 oldSize = existing.BaseSize;
+                Vector3 slotCenterWorld = existing.Rect != null
+                    ? existing.Rect.TransformPoint(new Vector3(existing.Rect.rect.center.x, existing.Rect.rect.center.y, 0f))
+                    : battleRow.TransformPoint(new Vector3(oldPos.x + oldSize.x * 0.5f, oldPos.y - oldSize.y * 0.5f, 0f));
                 GameObject oldObj = existing.Rect != null ? existing.Rect.gameObject : null;
                 combatCards.RemoveAt(existingIndex);
 
                 var newCard = new CardInstance(newCardUid, newDef);
+                int beforeCount = combatCards.Count;
                 AddCardWidget(
                     newCard,
                     oldPos.x,
@@ -370,6 +380,39 @@ namespace ProjectArtOfAll.Board
                 {
                     spawnedObjects.Remove(oldObj);
                     Destroy(oldObj);
+                }
+
+                CombatCardRuntime newRuntime = combatCards.Count > beforeCount
+                    ? combatCards[combatCards.Count - 1]
+                    : null;
+                RectTransform canvasRoot = CardTooltipHost.CanvasRect(transform);
+                if (newRuntime != null && canvasRoot != null && Application.isPlaying)
+                {
+                    if (newRuntime.Group != null)
+                    {
+                        newRuntime.Group.alpha = 0f;
+                    }
+
+                    CardReplaceEffect.Spawn(
+                        canvasRoot,
+                        oldDef,
+                        newDef,
+                        font,
+                        BattlePlateColor,
+                        slotCenterWorld,
+                        oldSize.x,
+                        oldSize.y,
+                        1f,
+                        liveSlotCenterProvider: () => newRuntime.Rect != null
+                            ? newRuntime.Rect.TransformPoint(new Vector3(newRuntime.Rect.rect.center.x, newRuntime.Rect.rect.center.y, 0f))
+                            : slotCenterWorld,
+                        onCompleted: () =>
+                        {
+                            if (newRuntime.Group != null)
+                            {
+                                newRuntime.Group.alpha = 1f;
+                            }
+                        });
                 }
             }
 
@@ -612,6 +655,7 @@ namespace ProjectArtOfAll.Board
                 combatCards.Add(new CombatCardRuntime
                 {
                     CardUid = card.Uid,
+                    CardId = card.Definition.Id,
                     CardName = card.Definition.DisplayName,
                     Rect = rect,
                     BasePosition = new Vector2(x, 0f),

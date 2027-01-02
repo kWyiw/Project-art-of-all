@@ -815,9 +815,13 @@ namespace ProjectArtOfAll.Board
 
             developerCodex.ConfigureDeveloper(
                 true,
-                card => boardGameplay == null
-                    ? "当前没有进行中的对局"
-                    : boardGameplay.GrantDeveloperCard(card.Id));
+                card =>
+                {
+                    cardBand?.MarkAcquireOriginScreen(Input.mousePosition);
+                    return boardGameplay == null
+                        ? "当前没有进行中的对局"
+                        : boardGameplay.GrantDeveloperCard(card.Id);
+                });
             developerCodex.Show();
         }
 
@@ -1073,6 +1077,8 @@ namespace ProjectArtOfAll.Board
         public bool IsCardAdjustmentLocked =>
             (cardBand != null && cardBand.IsCardAdjustmentLocked) ||
             (combatIntroOverlay != null && combatIntroOverlay.IsCardAdjustmentLocked);
+
+        public bool IsCardBandDragging => cardBand != null && cardBand.IsAnyCardDragging;
 
         private void SyncPrepCardAdjustmentLock()
         {
@@ -1511,6 +1517,30 @@ namespace ProjectArtOfAll.Board
             }
         }
 
+        public void HoldTopLeftCurrencyForTear(int preSellShards)
+        {
+            ResolveTopLeftPlayerCard()?.BeginCurrencyHold(preSellShards);
+        }
+
+        public void ReleaseTopLeftCurrencyAfterTear()
+        {
+            MatchPlayerState localPlayer = boardGameplay != null ? boardGameplay.HumanPlayer : null;
+            TopLeftPlayerCardView topLeft = ResolveTopLeftPlayerCard();
+            if (topLeft == null)
+            {
+                return;
+            }
+
+            if (localPlayer != null)
+            {
+                topLeft.ReleaseCurrencyHoldWithPulse(localPlayer.Shards);
+            }
+            else
+            {
+                topLeft.ReleaseCurrencyHoldWithPulse();
+            }
+        }
+
         /// <summary>常驻卡槽带：没有就建，有就按当前玩家重画。</summary>
         public void RefreshCardBand(MatchPlayerState player)
         {
@@ -1534,6 +1564,11 @@ namespace ProjectArtOfAll.Board
             }
 
             MatchPlayerState resolved = player ?? boardGameplay?.HumanPlayer;
+            if (boardGameplay != null && resolved != null)
+            {
+                cardBand.SyncBoardCardEvents(boardGameplay.MatchEventHistory, resolved.Id);
+            }
+
             cardBand.Refresh(resolved);
             if (boardGameplay != null && resolved != null)
             {
@@ -3375,6 +3410,7 @@ namespace ProjectArtOfAll.Board
                 if (cardBandView != null)
                 {
                     cardBandView.transform.SetAsLastSibling();
+                    cardBand?.SyncFloatingLayerOrder();
                 }
 
                 for (int i = 0; i < activeModals.Count; i++)
@@ -3399,6 +3435,8 @@ namespace ProjectArtOfAll.Board
 
                     modal.transform.SetAsLastSibling();
                 }
+
+                cardBand?.SyncAcquireFlightLayerOrder();
 
                 if (cardTooltip != null && cardTooltip.gameObject.activeSelf)
                 {
@@ -3451,6 +3489,7 @@ namespace ProjectArtOfAll.Board
             if (cardBandView != null)
             {
                 cardBandView.transform.SetAsFirstSibling();
+                cardBand?.SyncFloatingLayerOrder();
             }
 
             Transform shadow = transform.Find("CardBandShadow");
@@ -3479,6 +3518,8 @@ namespace ProjectArtOfAll.Board
             {
                 tileIconToggleButton.transform.SetAsLastSibling();
             }
+
+            cardBand?.SyncAcquireFlightLayerOrder();
 
             if (pauseOverlay != null && pauseOverlay.IsOpen)
             {
@@ -3736,7 +3777,9 @@ namespace ProjectArtOfAll.Board
 
             if (leftPlayer != null)
             {
-                ResolveTopLeftPlayerCard()?.Refresh(leftPlayer, GetDisplayedWins(leftPlayer));
+                TopLeftPlayerCardView topLeft = ResolveTopLeftPlayerCard();
+                topLeft?.FlushCurrencyDisplayImmediate();
+                topLeft?.Refresh(leftPlayer, GetDisplayedWins(leftPlayer));
             }
 
             if (topRightEnemyCard != null)
@@ -3830,6 +3873,7 @@ namespace ProjectArtOfAll.Board
             if (cardBandView != null)
             {
                 cardBandView.transform.SetAsLastSibling();
+                cardBand?.SyncFloatingLayerOrder();
             }
 
             if (topEnemyCardBand != null)
@@ -3870,6 +3914,8 @@ namespace ProjectArtOfAll.Board
                 activeDiceRect.SetAsLastSibling();
             }
 
+            cardBand?.SyncAcquireFlightLayerOrder();
+
             if (cardTooltip != null && cardTooltip.gameObject.activeSelf)
             {
                 RectTransform tooltipCanvas = CardTooltipHost.CanvasRect(transform);
@@ -3898,6 +3944,7 @@ namespace ProjectArtOfAll.Board
             if (cardBandView != null)
             {
                 cardBandView.transform.SetAsFirstSibling();
+                cardBand?.SyncFloatingLayerOrder();
             }
 
             if (topEnemyCardBand != null)
@@ -3936,6 +3983,8 @@ namespace ProjectArtOfAll.Board
             {
                 tileIconToggleButton.transform.SetAsLastSibling();
             }
+
+            cardBand?.SyncAcquireFlightLayerOrder();
 
             if (pauseOverlay != null && pauseOverlay.IsOpen)
             {
@@ -4097,6 +4146,7 @@ namespace ProjectArtOfAll.Board
         {
             avgHudEntries.Clear();
             avgHudSnapshotTaken = true;
+            cardBand?.PrepareForAvgTransition();
 
             // 1. 卡槽 UI：向下收起 + 淡出
             AddAvgHudEntry(
@@ -5990,6 +6040,15 @@ namespace ProjectArtOfAll.Board
                 return;
             }
 
+            if (index >= 0)
+            {
+                RectTransform btnRect =
+                    eventView != null && eventView.Buttons != null && index < eventView.Buttons.Length && eventView.Buttons[index] != null
+                        ? eventView.Buttons[index].transform as RectTransform
+                        : null;
+                cardBand?.MarkAcquireOrigin(btnRect);
+            }
+
             // 校验未通过时面板保持打开，回调由 HideEvent 统一清空，防止误点后全部按钮永久失灵。
             handler(index);
         }
@@ -6250,6 +6309,11 @@ namespace ProjectArtOfAll.Board
 
         private void OnShopBuy(int offerIndex)
         {
+            RectTransform btnRect =
+                shopView != null && shopView.Buttons != null && offerIndex >= 0 && offerIndex < shopView.Buttons.Length && shopView.Buttons[offerIndex] != null
+                    ? shopView.Buttons[offerIndex].transform as RectTransform
+                    : null;
+            cardBand?.MarkAcquireOrigin(btnRect);
             shopBuyHandler?.Invoke(offerIndex);
         }
 
@@ -6266,6 +6330,15 @@ namespace ProjectArtOfAll.Board
         private void OnRewardChosen(int index)
         {
             Action<int> handler = rewardChoiceHandler;
+            if (index >= 0)
+            {
+                RectTransform btnRect =
+                    rewardView != null && rewardView.Buttons != null && index < rewardView.Buttons.Length && rewardView.Buttons[index] != null
+                        ? rewardView.Buttons[index].transform as RectTransform
+                        : null;
+                cardBand?.MarkAcquireOrigin(btnRect);
+            }
+
             // 校验未通过时面板保持打开，回调由 HideRewardChoices 统一清空，防止误点后全部按钮永久失灵。
             handler?.Invoke(index);
         }

@@ -120,8 +120,13 @@ namespace ProjectArtOfAll.Core.Match
 
     public sealed class SwapCardsCommand : IMatchCommand
     {
-        public SwapCardsCommand(int playerId, int firstCardUid, int secondCardUid, int targetColumn = -1)
-            : this(playerId, firstCardUid, new[] { secondCardUid }, targetColumn)
+        public SwapCardsCommand(
+            int playerId,
+            int firstCardUid,
+            int secondCardUid,
+            int targetColumn = -1,
+            int displacedTargetColumn = -1)
+            : this(playerId, firstCardUid, new[] { secondCardUid }, targetColumn, displacedTargetColumn)
         {
         }
 
@@ -129,7 +134,8 @@ namespace ProjectArtOfAll.Core.Match
             int playerId,
             int cardUid,
             IReadOnlyList<int> targetCardUids,
-            int targetColumn = -1)
+            int targetColumn = -1,
+            int displacedTargetColumn = -1)
         {
             PlayerId = playerId;
             CardUid = cardUid;
@@ -139,6 +145,7 @@ namespace ProjectArtOfAll.Core.Match
                 : targetCardUids.ToArray();
             SecondCardUid = TargetCardUids.Count > 0 ? TargetCardUids[0] : -1;
             TargetColumn = targetColumn;
+            DisplacedTargetColumn = displacedTargetColumn;
         }
 
         public int PlayerId { get; }
@@ -151,6 +158,11 @@ namespace ProjectArtOfAll.Core.Match
         /// 主卡（大卡/被拖卡）在目标行的起始列号；小于 0 表示按目标卡最左列自动推导（兼容旧等宽互换）。
         /// </summary>
         public int TargetColumn { get; }
+
+        /// <summary>
+        /// 被换位目标牌（如反向小换大时的小卡）在源行的显式落位起始列号；小于 0 表示按主卡旧区间相对位置推导。
+        /// </summary>
+        public int DisplacedTargetColumn { get; }
     }
 
     public sealed class EquipCardCommand : IMatchCommand

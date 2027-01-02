@@ -2319,6 +2319,117 @@ namespace ProjectArtOfAll.Core.Checks
                    partialActor.IsEquipped(p1b) && partialActor.ColumnOf(p1b.Uid) == 6,
                 "Displaced 1c cards from 3c window must land at Battle 4 and 6, preserving empty gap at col 5.");
 
+            // 非对称显式落位换位回归（4c 装配栏 [0..2] 被 3c 占位、col 3 空闲，跨行拖 2c 到 [2..3]）：
+            // 1) 2c 必须精准落到装配栏 [2..3] 而非被强塞回 [0..1]；
+            // 2) 当预备栏小卡两旁被邻居夹住、别处有 3c 连续空位时，3c 可自动落入该合法 3c 空位。
+            MatchController asymSwapMatch = new MatchController(swapGraph, 20261130UL);
+            MatchPlayerState asymActor = asymSwapMatch.State.CurrentPlayer; // Lv1 -> 4c 装配栏
+            foreach (CardInstance initial in asymActor.OwnedCards.ToList())
+            {
+                asymActor.TrySellCard(initial.Uid, out _);
+            }
+
+            CardInstance a3 = new CardInstance(9541, CardDatabase.Instance.Get("id037")); // 3c
+            CardInstance a2 = new CardInstance(9542, CardDatabase.Instance.Get("id006")); // 2c
+            CardInstance aBlockL = new CardInstance(9543, CardDatabase.Instance.Get("id004")); // 1c
+            CardInstance aBlockR = new CardInstance(9544, CardDatabase.Instance.Get("id007")); // 1c
+            Assert(asymActor.TryAddCard(a3, equipIfPossible: true), "3c card should equip in 4c battle row.");
+            Assert(asymActor.TryAddCard(a2, equipIfPossible: false), "2c card should fit in bag.");
+            Assert(asymActor.TryAddCard(aBlockL, equipIfPossible: false), "Left blocker 1c should fit in bag.");
+            Assert(asymActor.TryAddCard(aBlockR, equipIfPossible: false), "Right blocker 1c should fit in bag.");
+            // 摆成：Battle=[a3@0..2, 空@3]；Bag=[aBlockL@0, a2@1..2, aBlockR@3, 空@4..9]
+            asymSwapMatch.Submit(new MoveCardCommand(asymActor.Id, a3.Uid, toBattle: true, column: 0));
+            asymSwapMatch.Submit(new MoveCardCommand(asymActor.Id, a2.Uid, toBattle: false, column: 5));
+            asymSwapMatch.Submit(new MoveCardCommand(asymActor.Id, aBlockL.Uid, toBattle: false, column: 0));
+            asymSwapMatch.Submit(new MoveCardCommand(asymActor.Id, aBlockR.Uid, toBattle: false, column: 3));
+            asymSwapMatch.Submit(new MoveCardCommand(asymActor.Id, a2.Uid, toBattle: false, column: 1));
+            Assert(asymActor.ColumnOf(aBlockL.Uid) == 0 && asymActor.ColumnOf(a2.Uid) == 1 && asymActor.ColumnOf(aBlockR.Uid) == 3,
+                "Initial bag layout must be [aBlockL@0, a2@1..2, aBlockR@3].");
+
+            asymSwapMatch.Submit(new SwapCardsCommand(
+                asymActor.Id,
+                a3.Uid,
+                new[] { a2.Uid },
+                targetColumn: 4,
+                displacedTargetColumn: 2));
+            Assert(asymActor.IsEquipped(a2) && asymActor.ColumnOf(a2.Uid) == 2,
+                "2c dragged to [2..3] in 4c battle row must land at exact column 2..3 (not forced to 0..1).");
+            Assert(!asymActor.IsEquipped(a3) && asymActor.ColumnOf(a3.Uid) == 4,
+                "Displaced 3c must move into bag free span 4..6 when 2c was flanked by blockers.");
+            Assert(asymActor.ColumnOf(aBlockL.Uid) == 0 && asymActor.ColumnOf(aBlockR.Uid) == 3,
+                "Unrelated bag cards must stay untouched during asymmetric explicit swap.");
+
+            // 非法越界校验：4c 下把 2c 显式落到 col 3（[3..4] 越界）必须被拒绝
+            bool rejectedOutOfBounds = false;
+            try
+            {
+                asymSwapMatch.Submit(new SwapCardsCommand(
+                    asymActor.Id,
+                    a3.Uid,
+                    new[] { a2.Uid },
+                    targetColumn: 0,
+                    displacedTargetColumn: 3));
+            }
+            catch (InvalidOperationException)
+            {
+                rejectedOutOfBounds = true;
+            }
+            Assert(rejectedOutOfBounds, "Explicit displacedTargetColumn exceeding battle capacity must be rejected.");
+
+            // 碎片化空位最小位移让位（Nudge）回归：
+            // 4c 装配栏 [空@0, 2c_A@1..2, 空@3] 时拖入 2c_B 到 [0..1] -> 2c_A 自动右让 1 格到 [2..3]；
+            // 拖入到 [2..3] -> 2c_A 自动左让 1 格到 [0..1]；绝不误踢已有卡牌或报错弹回。
+            MatchController nudgeMatch = new MatchController(swapGraph, 20261201UL);
+            MatchPlayerState nudgeActor = nudgeMatch.State.CurrentPlayer; // Lv1 -> 4c 装配栏
+            foreach (CardInstance initial in nudgeActor.OwnedCards.ToList())
+            {
+                nudgeActor.TrySellCard(initial.Uid, out _);
+            }
+
+            CardInstance n2a = new CardInstance(9551, CardDatabase.Instance.Get("id006")); // 2c
+            CardInstance n2b = new CardInstance(9552, CardDatabase.Instance.Get("id076")); // 2c
+            CardInstance n1a = new CardInstance(9553, CardDatabase.Instance.Get("id004")); // 1c
+            CardInstance n1b = new CardInstance(9554, CardDatabase.Instance.Get("id007")); // 1c
+            CardInstance n3a = new CardInstance(9555, CardDatabase.Instance.Get("id037")); // 3c
+            Assert(nudgeActor.TryAddCard(n2a, equipIfPossible: true), "Add n2a to battle.");
+            Assert(nudgeActor.TryAddCard(n2b, equipIfPossible: false), "Add n2b to bag.");
+            nudgeMatch.Submit(new MoveCardCommand(nudgeActor.Id, n2a.Uid, toBattle: true, column: 1));
+            Assert(nudgeActor.ColumnOf(n2a.Uid) == 1, "n2a should sit centered at [1..2].");
+
+            nudgeMatch.Submit(new MoveCardCommand(nudgeActor.Id, n2b.Uid, toBattle: true, column: 0));
+            Assert(nudgeActor.IsEquipped(n2b) && nudgeActor.ColumnOf(n2b.Uid) == 0 &&
+                   nudgeActor.IsEquipped(n2a) && nudgeActor.ColumnOf(n2a.Uid) == 2,
+                "Nudge insert of 2c at [0..1] must shift centered 2c_A from [1..2] to [2..3].");
+
+            // 撤回 n2b 并重新居中 n2a，再拖入到 [2..3] -> n2a 左让到 [0..1]
+            nudgeMatch.Submit(new MoveCardCommand(nudgeActor.Id, n2b.Uid, toBattle: false, column: 0));
+            nudgeMatch.Submit(new MoveCardCommand(nudgeActor.Id, n2a.Uid, toBattle: true, column: 1));
+            nudgeMatch.Submit(new MoveCardCommand(nudgeActor.Id, n2b.Uid, toBattle: true, column: 2));
+            Assert(nudgeActor.IsEquipped(n2a) && nudgeActor.ColumnOf(n2a.Uid) == 0 &&
+                   nudgeActor.IsEquipped(n2b) && nudgeActor.ColumnOf(n2b.Uid) == 2,
+                "Nudge insert of 2c at [2..3] must shift centered 2c_A from [1..2] to [0..1].");
+
+            // 半切重叠与跨空位紧凑打包换位回归：
+            // 4c 装配栏 [1c@0, 空@1, 2c@2..3]，背包 3c@0..2 拖到装配栏 [0..2] -> 3c 落 [0..2]，1c+2c 紧凑落入背包 [0] 与 [1..2]
+            nudgeMatch.Submit(new MoveCardCommand(nudgeActor.Id, n2a.Uid, toBattle: false, column: 5));
+            Assert(nudgeActor.TryAddCard(n1a, equipIfPossible: true), "Add 1c n1a to battle.");
+            Assert(nudgeActor.TryAddCard(n1b, equipIfPossible: false), "Add 1c n1b to bag.");
+            Assert(nudgeActor.TryAddCard(n3a, equipIfPossible: false), "Add 3c n3a to bag.");
+            nudgeMatch.Submit(new MoveCardCommand(nudgeActor.Id, n1a.Uid, toBattle: true, column: 0));
+            nudgeMatch.Submit(new MoveCardCommand(nudgeActor.Id, n2b.Uid, toBattle: true, column: 2));
+            nudgeMatch.Submit(new MoveCardCommand(nudgeActor.Id, n3a.Uid, toBattle: false, column: 0));
+            nudgeMatch.Submit(new SwapCardsCommand(
+                nudgeActor.Id,
+                n3a.Uid,
+                new[] { n1a.Uid, n2b.Uid },
+                targetColumn: 0,
+                displacedTargetColumn: 0));
+            Assert(nudgeActor.IsEquipped(n3a) && nudgeActor.ColumnOf(n3a.Uid) == 0,
+                "3c half-cut swap onto [1c@0, empty@1, 2c@2..3] at col 0 must place 3c at [0..2].");
+            Assert(!nudgeActor.IsEquipped(n1a) && nudgeActor.ColumnOf(n1a.Uid) == 0 &&
+                   !nudgeActor.IsEquipped(n2b) && nudgeActor.ColumnOf(n2b.Uid) == 1,
+                "Displaced 1c + 2c with gap (span 4 > 3) must pack cleanly into 3c's vacated Bag [0] and [1..2].");
+
             // 延迟开战预备：踩中怪物格并挂起在 AwaitCombatPrep 时，从背包放牌进手牌栏必须立即参与随后的战斗快照。
             MapGraph prepGraph = MapGraph.Create(
                 new[]

@@ -388,6 +388,15 @@ namespace ProjectArtOfAll.Board
                     }
                 }
 
+                if (selfSide != null && reviveCompleted.PlayerId == selfSide.PlayerId)
+                {
+                    cardBand?.ReplaceCombatCardAndResetCooldowns(
+                        reviveCompleted.OldCardUid,
+                        reviveCompleted.NewCardUid,
+                        reviveCompleted.NewCardId,
+                        effectiveTick);
+                }
+
                 if (foeSide != null && reviveCompleted.PlayerId == foeSide.PlayerId)
                 {
                     enemyBand?.ReplaceCardAndResetCooldowns(
@@ -448,7 +457,17 @@ namespace ProjectArtOfAll.Board
                 CombatCardRuntime card = FindCard(side, destroyed.CardUid);
                 if (card != null)
                 {
+                    bool wasDestroyed = card.Destroyed;
                     card.Destroyed = true;
+                    if (!wasDestroyed && spawnPopups && card.Rect != null)
+                    {
+                        RectTransform canvasRoot = CardTooltipHost.CanvasRect(card.Rect);
+                        if (canvasRoot != null)
+                        {
+                            CardTearSnapshot snap = CardTearPlayback.CaptureFromRect(card.Rect);
+                            CardTearPlayback.SpawnInPlaceShred(canvasRoot, snap);
+                        }
+                    }
                 }
 
                 return;

@@ -441,6 +441,7 @@ namespace ProjectArtOfAll.Board
         private static readonly Color DeadPlateColor = new Color(0.26f, 0.26f, 0.28f, 0.9f);
 
         public int CardUid;
+        public string CardId;
         public string CardName;
         public RectTransform Rect;
         public Vector2 BasePosition;

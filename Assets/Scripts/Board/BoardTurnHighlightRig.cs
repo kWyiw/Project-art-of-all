@@ -17,6 +17,7 @@ namespace ProjectArtOfAll.Board
         private const string LightChildName = "_StandeeAccentLight";
 
         [Header("Orbit Dimensions")]
+        [SerializeField] private bool enableOrbitRing = false;
         [SerializeField] private float orbitDiameter = 2.92f;
         [SerializeField] private float surfaceLift = 0.034f;
         [SerializeField] private float defaultTileTopY = 0.63f;
@@ -112,7 +113,16 @@ namespace ProjectArtOfAll.Board
 
         private void LateUpdate()
         {
-            if (orbitObj == null || orbitMaterial == null)
+            if (enableOrbitRing && (orbitObj == null || orbitMaterial == null))
+            {
+                RebuildVisuals();
+            }
+            else if (!enableOrbitRing && orbitObj != null)
+            {
+                CleanupOrbitVisuals();
+            }
+
+            if (orbitObj == null && accentLight == null)
             {
                 return;
             }
@@ -157,17 +167,21 @@ namespace ProjectArtOfAll.Board
             ApplyTransforms();
 
             bool show = currentAlpha > 0.005f;
-            if (orbitObj.activeSelf != show)
+            if (orbitObj != null)
             {
-                orbitObj.SetActive(show);
-            }
+                bool showOrbit = enableOrbitRing && show;
+                if (orbitObj.activeSelf != showOrbit)
+                {
+                    orbitObj.SetActive(showOrbit);
+                }
 
-            if (show)
-            {
-                Color secondary = Color.Lerp(currentColor, new Color(1.45f, 1.48f, 1.55f, 1f), 0.35f);
-                orbitMaterial.SetColor(ColorId, currentColor);
-                orbitMaterial.SetColor(SecondaryColorId, secondary);
-                orbitMaterial.SetFloat(OpacityId, currentAlpha);
+                if (showOrbit && orbitMaterial != null)
+                {
+                    Color secondary = Color.Lerp(currentColor, new Color(1.45f, 1.48f, 1.55f, 1f), 0.35f);
+                    orbitMaterial.SetColor(ColorId, currentColor);
+                    orbitMaterial.SetColor(SecondaryColorId, secondary);
+                    orbitMaterial.SetFloat(OpacityId, currentAlpha);
+                }
             }
 
             if (accentLight != null)
@@ -271,41 +285,43 @@ namespace ProjectArtOfAll.Board
         private void RebuildVisuals()
         {
             CleanupVisuals();
-            Shader fxShader = Shader.Find("ProjectArtOfAll/GalleryRingFx");
-            if (fxShader == null)
+
+            if (enableOrbitRing)
             {
-                return;
+                Shader fxShader = Shader.Find("ProjectArtOfAll/GalleryRingFx");
+                if (fxShader != null)
+                {
+                    quadMesh = BuildFlatQuadMesh("TurnOrbitQuad");
+                    orbitMaterial = new Material(fxShader)
+                    {
+                        name = "MAT_TurnOrbit_Runtime",
+                        hideFlags = HideFlags.DontSave
+                    };
+                    orbitMaterial.SetFloat(ModeId, 1f);
+                    orbitMaterial.SetFloat(OpacityId, 1f);
+                    orbitMaterial.SetFloat(InnerRadiusId, 0.36f);
+                    orbitMaterial.SetFloat(OuterRadiusId, 0.47f);
+                    orbitMaterial.SetFloat(RingWidthId, 0.032f);
+                    orbitMaterial.SetFloat(DashCountId, 12f);
+                    orbitMaterial.SetFloat(RotateSpeedId, 0.32f);
+                    orbitMaterial.SetFloat(PulseSpeedId, 2.2f);
+                    orbitMaterial.SetColor(ColorId, currentColor);
+                    orbitMaterial.SetColor(SecondaryColorId, currentColor * 1.15f);
+
+                    orbitObj = new GameObject(OrbitChildName)
+                    {
+                        hideFlags = HideFlags.DontSave
+                    };
+                    orbitObj.transform.SetParent(transform, false);
+                    MeshFilter mf = orbitObj.AddComponent<MeshFilter>();
+                    mf.sharedMesh = quadMesh;
+                    MeshRenderer mr = orbitObj.AddComponent<MeshRenderer>();
+                    mr.sharedMaterial = orbitMaterial;
+                    mr.shadowCastingMode = ShadowCastingMode.Off;
+                    mr.receiveShadows = false;
+                    mr.allowOcclusionWhenDynamic = true;
+                }
             }
-
-            quadMesh = BuildFlatQuadMesh("TurnOrbitQuad");
-            orbitMaterial = new Material(fxShader)
-            {
-                name = "MAT_TurnOrbit_Runtime",
-                hideFlags = HideFlags.DontSave
-            };
-            orbitMaterial.SetFloat(ModeId, 1f);
-            orbitMaterial.SetFloat(OpacityId, 1f);
-            orbitMaterial.SetFloat(InnerRadiusId, 0.36f);
-            orbitMaterial.SetFloat(OuterRadiusId, 0.47f);
-            orbitMaterial.SetFloat(RingWidthId, 0.032f);
-            orbitMaterial.SetFloat(DashCountId, 12f);
-            orbitMaterial.SetFloat(RotateSpeedId, 0.32f);
-            orbitMaterial.SetFloat(PulseSpeedId, 2.2f);
-            orbitMaterial.SetColor(ColorId, currentColor);
-            orbitMaterial.SetColor(SecondaryColorId, currentColor * 1.15f);
-
-            orbitObj = new GameObject(OrbitChildName)
-            {
-                hideFlags = HideFlags.DontSave
-            };
-            orbitObj.transform.SetParent(transform, false);
-            MeshFilter mf = orbitObj.AddComponent<MeshFilter>();
-            mf.sharedMesh = quadMesh;
-            MeshRenderer mr = orbitObj.AddComponent<MeshRenderer>();
-            mr.sharedMaterial = orbitMaterial;
-            mr.shadowCastingMode = ShadowCastingMode.Off;
-            mr.receiveShadows = false;
-            mr.allowOcclusionWhenDynamic = true;
 
             GameObject lightGo = new GameObject(LightChildName)
             {
@@ -318,6 +334,20 @@ namespace ProjectArtOfAll.Board
             accentLight.range = lightRange;
             accentLight.intensity = lightIntensity;
             accentLight.color = Color.white;
+        }
+
+        private void CleanupOrbitVisuals()
+        {
+            DestroySafe(orbitObj);
+            orbitObj = null;
+
+            Transform o1 = transform.Find(OrbitChildName);
+            if (o1 != null) DestroySafe(o1.gameObject);
+
+            DestroySafe(orbitMaterial);
+            DestroySafe(quadMesh);
+            orbitMaterial = null;
+            quadMesh = null;
         }
 
         private Color ResolveSeatColor(int seatIndex)

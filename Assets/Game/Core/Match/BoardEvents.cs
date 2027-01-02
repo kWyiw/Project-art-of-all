@@ -179,18 +179,25 @@ namespace ProjectArtOfAll.Core.Match
 
     public sealed class CardAddedEvent : GameEvent
     {
-        public CardAddedEvent(int playerId, int cardUid, string cardId, string source)
+        public CardAddedEvent(
+            int playerId,
+            int cardUid,
+            string cardId,
+            string source,
+            int sourceCardUid = -1)
         {
             PlayerId = playerId;
             CardUid = cardUid;
             CardId = cardId;
             Source = source;
+            SourceCardUid = sourceCardUid;
         }
 
         public int PlayerId { get; }
         public int CardUid { get; }
         public string CardId { get; }
         public string Source { get; }
+        public int SourceCardUid { get; }
     }
 
     /// <summary>融合升级：手里已有的同名牌吃掉新牌，Definition 换成升级版（CJ-5.11）。</summary>
@@ -201,13 +208,15 @@ namespace ProjectArtOfAll.Core.Match
             int cardUid,
             string baseId,
             string upgradedId,
-            string source)
+            string source,
+            int sourceCardUid = -1)
         {
             PlayerId = playerId;
             CardUid = cardUid;
             BaseId = baseId;
             UpgradedId = upgradedId;
             Source = source;
+            SourceCardUid = sourceCardUid;
         }
 
         public int PlayerId { get; }
@@ -215,6 +224,7 @@ namespace ProjectArtOfAll.Core.Match
         public string BaseId { get; }
         public string UpgradedId { get; }
         public string Source { get; }
+        public int SourceCardUid { get; }
     }
 
     /// <summary>事件牌将一张已有的 1c 牌永久转化为另一张牌。</summary>

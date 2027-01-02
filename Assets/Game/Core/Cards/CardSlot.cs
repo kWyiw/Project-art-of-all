@@ -183,5 +183,161 @@ namespace ProjectArtOfAll.Core.Cards
 
             return -1;
         }
+
+        /// <summary>
+        /// 最小位移让位求解器（Nudge）：在保持行内其余卡牌从左到右相对顺序不变的前提下，
+        /// 将 <paramref name="movingCardUid"/>（宽 <paramref name="movingSize"/>）精准放入
+        /// <paramref name="targetColumn"/>，并把被挤占的卡牌向左右空位做总移动格数最小的局部让位。
+        /// 适用于碎片化空位插入（如 4c 栏 [空@0, 2c@1..2, 空@3] 拖入第二张 2c 到 [0..1] 或 [2..3]）与同排插队重排。
+        /// </summary>
+        public static bool TrySolveNudge(
+            IReadOnlyList<CardSlot> slots,
+            int movingCardUid,
+            int movingSize,
+            int targetColumn,
+            int rowCapacity,
+            out List<CardSlot> shiftedOthers)
+        {
+            shiftedOthers = null;
+            if (slots == null || movingSize <= 0 || rowCapacity <= 0)
+            {
+                return false;
+            }
+
+            int targetRight = targetColumn + movingSize - 1;
+            if (targetColumn < 0 || targetRight >= rowCapacity)
+            {
+                return false;
+            }
+
+            List<CardSlot> others = new List<CardSlot>(slots.Count);
+            int othersTotalWidth = 0;
+            for (int index = 0; index < slots.Count; index++)
+            {
+                CardSlot slot = slots[index];
+                if (slot.Card == null || slot.Card.Uid == movingCardUid)
+                {
+                    continue;
+                }
+
+                others.Add(slot);
+                othersTotalWidth += System.Math.Max(1, slot.Card.Definition.SlotSize);
+            }
+
+            if (othersTotalWidth + movingSize > rowCapacity)
+            {
+                return false;
+            }
+
+            others.Sort((a, b) => a.Column.CompareTo(b.Column));
+            int n = others.Count;
+            if (n == 0)
+            {
+                shiftedOthers = new List<CardSlot>(0);
+                return true;
+            }
+
+            // 预计算宽度前缀和，快速校验每个左右分割点是否可行
+            int[] prefixWidth = new int[n + 1];
+            for (int i = 0; i < n; i++)
+            {
+                prefixWidth[i + 1] = prefixWidth[i] + System.Math.Max(1, others[i].Card.Definition.SlotSize);
+            }
+
+            int rightSpaceAvailable = rowCapacity - (targetRight + 1);
+            int bestCost = int.MaxValue;
+            int bestMovedCount = int.MaxValue;
+            int[] bestColumns = null;
+            int[] candidateColumns = new int[n];
+
+            for (int split = 0; split <= n; split++)
+            {
+                int leftWidth = prefixWidth[split];
+                int rightWidth = othersTotalWidth - leftWidth;
+                if (leftWidth > targetColumn || rightWidth > rightSpaceAvailable)
+                {
+                    continue;
+                }
+
+                // 左侧分组 [0..split-1] 从右往左贴近原位，仅在挡住 targetColumn 或右侧牌时左推最小格数
+                int limitRight = targetColumn - 1;
+                for (int i = split - 1; i >= 0; i--)
+                {
+                    int size = System.Math.Max(1, others[i].Card.Definition.SlotSize);
+                    int minNeededLeft = prefixWidth[i];
+                    int maxAllowed = limitRight - size + 1;
+                    int placed = others[i].Column;
+                    if (placed > maxAllowed)
+                    {
+                        placed = maxAllowed;
+                    }
+                    else if (placed < minNeededLeft)
+                    {
+                        placed = minNeededLeft;
+                    }
+
+                    candidateColumns[i] = placed;
+                    limitRight = placed - 1;
+                }
+
+                // 右侧分组 [split..n-1] 从左往右贴近原位，仅在挡住 targetRight 或左侧牌时右推最小格数
+                int limitLeft = targetRight + 1;
+                for (int i = split; i < n; i++)
+                {
+                    int size = System.Math.Max(1, others[i].Card.Definition.SlotSize);
+                    int remainingRightWidth = othersTotalWidth - prefixWidth[i];
+                    int maxAllowed = rowCapacity - remainingRightWidth;
+                    int placed = others[i].Column;
+                    if (placed < limitLeft)
+                    {
+                        placed = limitLeft;
+                    }
+                    else if (placed > maxAllowed)
+                    {
+                        placed = maxAllowed;
+                    }
+
+                    candidateColumns[i] = placed;
+                    limitLeft = placed + size;
+                }
+
+                int totalCost = 0;
+                int movedCount = 0;
+                for (int i = 0; i < n; i++)
+                {
+                    int delta = System.Math.Abs(candidateColumns[i] - others[i].Column);
+                    totalCost += delta;
+                    if (delta > 0)
+                    {
+                        movedCount++;
+                    }
+                }
+
+                if (totalCost < bestCost || (totalCost == bestCost && movedCount < bestMovedCount))
+                {
+                    bestCost = totalCost;
+                    bestMovedCount = movedCount;
+                    if (bestColumns == null)
+                    {
+                        bestColumns = new int[n];
+                    }
+
+                    System.Array.Copy(candidateColumns, bestColumns, n);
+                }
+            }
+
+            if (bestColumns == null)
+            {
+                return false;
+            }
+
+            shiftedOthers = new List<CardSlot>(n);
+            for (int i = 0; i < n; i++)
+            {
+                shiftedOthers.Add(new CardSlot(bestColumns[i], others[i].Card));
+            }
+
+            return true;
+        }
     }
 }

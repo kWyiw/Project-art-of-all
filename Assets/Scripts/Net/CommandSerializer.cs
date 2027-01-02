@@ -52,6 +52,8 @@ namespace ProjectArtOfAll.Net
             public bool toBattle;
             public int column;
             public bool hasSwapTargetColumn;
+            public bool hasSwapDisplacedColumn;
+            public int displacedColumn;
             public int[] targetCardUids;
             public int optionIndex;
             public int turnNumber;
@@ -253,6 +255,8 @@ namespace ProjectArtOfAll.Net
                     wire.cardUid = swap.CardUid;
                     wire.hasSwapTargetColumn = swap.TargetColumn >= 0;
                     wire.column = swap.TargetColumn;
+                    wire.hasSwapDisplacedColumn = swap.DisplacedTargetColumn >= 0;
+                    wire.displacedColumn = swap.DisplacedTargetColumn;
                     wire.targetCardUids = swap.TargetCardUids != null
                         ? swap.TargetCardUids.ToArray()
                         : Array.Empty<int>();
@@ -370,7 +374,8 @@ namespace ProjectArtOfAll.Net
                         wire.playerId,
                         wire.cardUid,
                         (IReadOnlyList<int>)(wire.targetCardUids ?? Array.Empty<int>()),
-                        wire.hasSwapTargetColumn ? wire.column : -1);
+                        wire.hasSwapTargetColumn ? wire.column : -1,
+                        wire.hasSwapDisplacedColumn ? wire.displacedColumn : -1);
                     return true;
                 case KindEquipCard:
                     command = new EquipCardCommand(wire.playerId, wire.cardUid);

@@ -547,12 +547,12 @@ namespace ProjectArtOfAll.Board
             shadowRect.pivot = bandRoot.pivot;
             if (bandRoot.anchorMin.x == 0f && bandRoot.anchorMax.x == 1f)
             {
-                shadowRect.offsetMin = new Vector2(bandRoot.offsetMin.x - 10f, 0f);
+                shadowRect.offsetMin = new Vector2(bandRoot.offsetMin.x - 10f, bandRoot.offsetMin.y);
                 shadowRect.offsetMax = new Vector2(bandRoot.offsetMax.x + 14f, bandRoot.offsetMax.y + 4f);
             }
             else
             {
-                shadowRect.anchoredPosition = new Vector2(bandRoot.anchoredPosition.x + 2f, 0f);
+                shadowRect.anchoredPosition = new Vector2(bandRoot.anchoredPosition.x + 2f, bandRoot.anchoredPosition.y);
                 shadowRect.sizeDelta = new Vector2(bandRoot.sizeDelta.x + 24f, bandRoot.sizeDelta.y + 4f);
             }
         }
@@ -613,6 +613,31 @@ namespace ProjectArtOfAll.Board
             float cellHeight,
             float baseX = 0f)
         {
+            BuildCenteredBattleTrackWithLockedWings(
+                battleRow,
+                unlockedCount,
+                totalCapacity,
+                cellWidth,
+                gap,
+                cellHeight,
+                baseX,
+                out _,
+                out _,
+                out _);
+        }
+
+        internal static void BuildCenteredBattleTrackWithLockedWings(
+            RectTransform battleRow,
+            int unlockedCount,
+            int totalCapacity,
+            float cellWidth,
+            float gap,
+            float cellHeight,
+            float baseX,
+            out GameObject trackObj,
+            out GameObject leftWingObj,
+            out GameObject rightWingObj)
+        {
             unlockedCount = Mathf.Clamp(unlockedCount, 1, totalCapacity);
             int lockedTotal = totalCapacity - unlockedCount;
             int leftLocked = lockedTotal / 2;
@@ -623,19 +648,21 @@ namespace ProjectArtOfAll.Board
             float unlockedX = baseX + leftLocked * step;
             float unlockedWidth = unlockedCount * cellWidth + Mathf.Max(0, unlockedCount - 1) * gap;
 
+            leftWingObj = null;
             if (leftLocked > 0)
             {
                 float leftWidth = unlockedX - baseX;
-                BuildLockedWingExact(battleRow, "LockedWingLeft", baseX, leftWidth, cellHeight);
+                leftWingObj = BuildLockedWingExact(battleRow, "LockedWingLeft", baseX, leftWidth, cellHeight);
             }
 
-            BuildContinuousTrack(battleRow, unlockedCount, cellWidth, gap, cellHeight, true, unlockedX);
+            trackObj = BuildContinuousTrack(battleRow, unlockedCount, cellWidth, gap, cellHeight, true, unlockedX);
 
+            rightWingObj = null;
             if (rightLocked > 0)
             {
                 float rightX = unlockedX + unlockedWidth;
                 float rightWidth = (baseX + totalWidth) - rightX;
-                BuildLockedWingExact(battleRow, "LockedWingRight", rightX, rightWidth, cellHeight);
+                rightWingObj = BuildLockedWingExact(battleRow, "LockedWingRight", rightX, rightWidth, cellHeight);
             }
         }
 
@@ -670,7 +697,7 @@ namespace ProjectArtOfAll.Board
             return cachedStripeTex;
         }
 
-        private static void BuildLockedWingExact(
+        internal static GameObject BuildLockedWingExact(
             RectTransform parent,
             string name,
             float x,
@@ -697,6 +724,7 @@ namespace ProjectArtOfAll.Board
             border.effectDistance = new Vector2(1.5f, -1.5f);
 
             wing.AddComponent<LockedStripeScroller>();
+            return wing;
         }
 
         internal static GameObject BuildContinuousTrack(

@@ -177,9 +177,16 @@ namespace ProjectArtOfAll.Board
         private const int BodySize = 13;
         private const float CursorOffsetX = 18f;
         private const float CursorOffsetY = -18f;
+        private const float TileAnchorGapY = 26f;
         private const float EdgeMargin = 12f;
         private const float RaycastMaxDistance = 1000f;
         private const float TopNormalThreshold = 0.9f;
+        private const float HoverDwellDelay = 0.38f;
+        private const float SwitchTileDelay = 0.14f;
+        private const float FadeInDuration = 0.18f;
+        private const float FadeOutDuration = 0.12f;
+        private const float EnterRiseOffsetY = 12f;
+        private const float EnterStartScale = 0.96f;
 
         private static readonly Color InkBlack = new Color(0.07f, 0.08f, 0.10f, 1f);
         private static readonly Color BodyColor = new Color(0.24f, 0.27f, 0.32f, 1f);
@@ -206,9 +213,13 @@ namespace ProjectArtOfAll.Board
         private BoardGameplayController cachedTileSource;
         private int cachedTileCount = -1;
         private BoardTileView lastShownTile;
+        private BoardTileView hoverCandidateTile;
+        private float hoverDwellTimer;
         private bool lastIsEndgame;
         private bool lastBossEncounter;
-        private Vector3 lastMousePosition = new Vector3(float.NaN, float.NaN, 0f);
+        private Vector2 anchoredBasePosition;
+        private float fadeProgress;
+        private bool targetVisible;
 
         private Image tileSwatch;
         private Canvas parentCanvas;
@@ -438,31 +449,80 @@ namespace ProjectArtOfAll.Board
         {
             if (gameplay == null)
             {
-                Hide();
+                HideImmediate();
+                return;
+            }
+
+            if (CardTooltipHost.IsShownAny || gameplay.IsCardBandDragging)
+            {
+                // 正在查看卡牌详情或拖拽卡牌时互斥隐藏地块说明，避免两张介绍卡同屏重叠抢焦。
+                HideImmediate();
+                return;
+            }
+
+            if (Input.GetMouseButton(0) || Input.GetMouseButton(1))
+            {
+                hoverCandidateTile = null;
+                hoverDwellTimer = 0f;
+                BeginHide();
+                TickFadeAnimation(Time.unscaledDeltaTime, Camera.main);
                 return;
             }
 
             if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
             {
                 // 指针在 HUD 面板/卡槽带上时不出地块说明，否则会跟面板叠在一起。
-                Hide();
+                hoverCandidateTile = null;
+                hoverDwellTimer = 0f;
+                BeginHide();
+                TickFadeAnimation(Time.unscaledDeltaTime, Camera.main);
                 return;
             }
 
             Camera camera = Camera.main;
             if (camera == null)
             {
-                Hide();
+                HideImmediate();
                 return;
             }
 
             if (!TryFindTileAt(camera, out BoardTileView tile))
             {
-                Hide();
+                hoverCandidateTile = null;
+                hoverDwellTimer = 0f;
+                BeginHide();
+                TickFadeAnimation(Time.unscaledDeltaTime, camera);
                 return;
             }
 
-            Show(tile);
+            // 驻留延迟判定：冷启动需在同一地块停留 HoverDwellDelay 才弹出，快速划过棋盘零闪烁；
+            // 已显示状态下切到相邻地块使用较短 SwitchTileDelay 顺滑过渡。
+            if (tile != hoverCandidateTile)
+            {
+                hoverCandidateTile = tile;
+                hoverDwellTimer = 0f;
+            }
+            else if (tile != lastShownTile || !targetVisible)
+            {
+                hoverDwellTimer += Time.unscaledDeltaTime;
+            }
+
+            if (tile == lastShownTile && targetVisible)
+            {
+                Show(tile, camera);
+            }
+            else
+            {
+                float requiredDelay = (targetVisible || fadeProgress > 0.25f)
+                    ? SwitchTileDelay
+                    : HoverDwellDelay;
+                if (hoverDwellTimer >= requiredDelay)
+                {
+                    Show(tile, camera);
+                }
+            }
+
+            TickFadeAnimation(Time.unscaledDeltaTime, camera);
         }
 
         private void EnsureTileColliderCache()
@@ -561,7 +621,7 @@ namespace ProjectArtOfAll.Board
             return true;
         }
 
-        private void Show(BoardTileView tile)
+        private void Show(BoardTileView tile, Camera worldCamera)
         {
             if (root == null || titleLabel == null)
             {
@@ -578,9 +638,11 @@ namespace ProjectArtOfAll.Board
                 !isEndgame &&
                 gameplay.CurrentMonsterPhase == MonsterPhase.Late &&
                 MatchState.IsMonsterTile(tile.TileType);
+            bool tileSwitched = tile != lastShownTile;
             bool contentChanged =
                 !visible ||
-                tile != lastShownTile ||
+                !targetVisible ||
+                tileSwitched ||
                 isEndgame != lastIsEndgame ||
                 bossEncounter != lastBossEncounter;
 
@@ -624,28 +686,24 @@ namespace ProjectArtOfAll.Board
                     ResizeToFit();
                 }
 
-                if (!visible)
+                if (!targetVisible)
                 {
-                    if (group != null)
-                    {
-                        group.alpha = 1f;
-                    }
-
-                    visible = true;
+                    fadeProgress = Mathf.Min(fadeProgress, 0.15f);
+                }
+                else if (tileSwitched)
+                {
+                    fadeProgress = 0.25f;
                 }
 
+                visible = true;
+                targetVisible = true;
                 root.SetAsLastSibling();
                 lastShownTile = tile;
                 lastIsEndgame = isEndgame;
                 lastBossEncounter = bossEncounter;
             }
 
-            Vector3 mousePos = Input.mousePosition;
-            if (contentChanged || (mousePos - lastMousePosition).sqrMagnitude > 0.01f)
-            {
-                lastMousePosition = mousePos;
-                PlaceAt(mousePos);
-            }
+            UpdateAnchoredBasePosition(tile, worldCamera);
         }
 
         private void ResizeToFit()
@@ -674,9 +732,9 @@ namespace ProjectArtOfAll.Board
             root.sizeDelta = new Vector2(MaxWidth, totalHeight);
         }
 
-        private void PlaceAt(Vector2 screenPosition)
+        private void UpdateAnchoredBasePosition(BoardTileView tile, Camera worldCamera)
         {
-            if (canvasRect == null || root == null)
+            if (canvasRect == null || root == null || tile == null)
             {
                 return;
             }
@@ -690,32 +748,97 @@ namespace ProjectArtOfAll.Board
                 parentCanvas.renderMode != RenderMode.ScreenSpaceOverlay
                 ? parentCanvas.worldCamera
                 : null;
+
+            Vector3 topWorld = tile.transform.position + Vector3.up * 0.28f;
+            Vector3 bottomWorld = tile.transform.position;
+            Collider tileCollider = tile.GetComponentInChildren<Collider>();
+            if (tileCollider != null)
+            {
+                Bounds b = tileCollider.bounds;
+                topWorld = new Vector3(b.center.x, b.max.y, b.center.z);
+                bottomWorld = new Vector3(b.center.x, b.min.y, b.center.z);
+            }
+
+            Vector2 topScreen = worldCamera != null
+                ? (Vector2)worldCamera.WorldToScreenPoint(topWorld)
+                : (Vector2)Input.mousePosition;
+            Vector2 bottomScreen = worldCamera != null
+                ? (Vector2)worldCamera.WorldToScreenPoint(bottomWorld)
+                : topScreen;
+
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(
-                    canvasRect, screenPosition, uiCamera, out Vector2 local))
+                    canvasRect, topScreen, uiCamera, out Vector2 topLocal))
             {
                 return;
             }
 
             Vector2 canvasSize = canvasRect.rect.size;
-            Vector2 point = local - canvasRect.rect.min;
-            float width = root.rect.width;
-            float height = root.rect.height;
-
-            float x = point.x + CursorOffsetX;
-            float y = point.y + CursorOffsetY;
-            if (x + width > canvasSize.x - EdgeMargin)
+            Vector2 topPoint = topLocal - canvasRect.rect.min;
+            Vector2 bottomPoint = topPoint;
+            if (RectTransformUtility.ScreenPointToLocalPointInRectangle(
+                    canvasRect, bottomScreen, uiCamera, out Vector2 bottomLocal))
             {
-                x = point.x - CursorOffsetX - width;
+                bottomPoint = bottomLocal - canvasRect.rect.min;
             }
 
-            if (y - height < EdgeMargin)
+            float width = root.rect.width > 1f ? root.rect.width : MaxWidth;
+            float height = root.rect.height > 1f ? root.rect.height : 84f;
+
+            // 锚定在地块水平居中正上方；若顶部空间不足则自动翻到地块下方（root.pivot = (0,1)）
+            float x = topPoint.x - width * 0.5f;
+            float y = topPoint.y + TileAnchorGapY + height;
+            if (y > canvasSize.y - EdgeMargin)
             {
-                y = point.y + Mathf.Abs(CursorOffsetY) + height;
+                y = bottomPoint.y - TileAnchorGapY;
             }
 
             x = Mathf.Clamp(x, EdgeMargin, Mathf.Max(EdgeMargin, canvasSize.x - width - EdgeMargin));
             y = Mathf.Clamp(y, height + EdgeMargin, Mathf.Max(height + EdgeMargin, canvasSize.y - EdgeMargin));
-            root.anchoredPosition = new Vector2(x, y);
+            anchoredBasePosition = new Vector2(x, y);
+        }
+
+        private void TickFadeAnimation(float dt, Camera worldCamera)
+        {
+            if (root == null || group == null)
+            {
+                return;
+            }
+
+            float safeDt = Mathf.Min(Mathf.Max(0f, dt), 0.05f);
+            if (targetVisible)
+            {
+                if (lastShownTile != null && worldCamera != null)
+                {
+                    UpdateAnchoredBasePosition(lastShownTile, worldCamera);
+                }
+
+                fadeProgress = Mathf.Clamp01(fadeProgress + safeDt / FadeInDuration);
+                float inv = 1f - fadeProgress;
+                float eased = 1f - inv * inv * inv;
+                group.alpha = eased;
+                float rise = (1f - eased) * EnterRiseOffsetY;
+                root.anchoredPosition = anchoredBasePosition - new Vector2(0f, rise);
+                float s = Mathf.Lerp(EnterStartScale, 1f, eased);
+                root.localScale = new Vector3(s, s, 1f);
+            }
+            else if (fadeProgress > 0f)
+            {
+                fadeProgress = Mathf.Max(0f, fadeProgress - safeDt / FadeOutDuration);
+                float eased = fadeProgress * fadeProgress;
+                group.alpha = eased;
+                float drop = (1f - eased) * (EnterRiseOffsetY * 0.55f);
+                root.anchoredPosition = anchoredBasePosition - new Vector2(0f, drop);
+                float s = Mathf.Lerp(EnterStartScale, 1f, eased);
+                root.localScale = new Vector3(s, s, 1f);
+                if (fadeProgress <= 0.001f)
+                {
+                    fadeProgress = 0f;
+                    group.alpha = 0f;
+                    root.localScale = Vector3.one;
+                    visible = false;
+                    lastShownTile = null;
+                }
+            }
         }
 
         private static Color SwatchColorOf(TileType type, bool bossEncounter)
@@ -745,11 +868,20 @@ namespace ProjectArtOfAll.Board
             }
         }
 
-        private void Hide()
+        private void BeginHide()
         {
-            if (root == null || !visible)
+            targetVisible = false;
+        }
+
+        private void HideImmediate()
+        {
+            hoverCandidateTile = null;
+            hoverDwellTimer = 0f;
+            targetVisible = false;
+            fadeProgress = 0f;
+            if (root != null)
             {
-                return;
+                root.localScale = Vector3.one;
             }
 
             if (group != null)
@@ -759,7 +891,6 @@ namespace ProjectArtOfAll.Board
 
             visible = false;
             lastShownTile = null;
-            lastMousePosition = new Vector3(float.NaN, float.NaN, 0f);
         }
 
         public static string TitleOf(

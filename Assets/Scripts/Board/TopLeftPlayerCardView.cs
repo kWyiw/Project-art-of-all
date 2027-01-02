@@ -44,6 +44,17 @@ namespace ProjectArtOfAll.Board
         private int displayedPlayerId;
         private int displayedShards;
         private int displayedWins;
+        private bool currencyHoldActive;
+        private int heldShardsValue;
+        private bool currencyPulseActive;
+        private int currencyPulseFrom;
+        private int currencyPulseTo;
+        private float currencyPulseElapsed;
+        private bool currencyBaseCached;
+        private Vector3 currencyBaseScale = Vector3.one;
+        private Vector2 currencyBaseAnchoredPos;
+        private Color currencyBaseColor = Color.white;
+        private const float CurrencyPulseDuration = 0.28f;
         private GameObject devInputPopup;
         private InputField devInputField;
         private Text devInputTitle;
@@ -56,11 +67,40 @@ namespace ProjectArtOfAll.Board
 
         private void Awake()
         {
+            CacheCurrencyBaseVisual();
             EnsureDevHitAreas();
+        }
+
+        private void CacheCurrencyBaseVisual()
+        {
+            if (currencyBaseCached || currencyValueText == null)
+            {
+                return;
+            }
+
+            currencyBaseCached = true;
+            currencyBaseScale = currencyValueText.rectTransform.localScale;
+            currencyBaseAnchoredPos = currencyValueText.rectTransform.anchoredPosition;
+            currencyBaseColor = currencyValueText.color;
+        }
+
+        private void RestoreCurrencyVisualTransform()
+        {
+            if (currencyValueText == null)
+            {
+                return;
+            }
+
+            CacheCurrencyBaseVisual();
+            currencyValueText.rectTransform.localScale = currencyBaseScale;
+            currencyValueText.rectTransform.anchoredPosition = currencyBaseAnchoredPos;
+            currencyValueText.color = currencyBaseColor;
         }
 
         private void Update()
         {
+            TickCurrencyGainPulse();
+
             if (devInputPopup == null || !devInputPopup.activeSelf)
             {
                 return;
@@ -73,6 +113,94 @@ namespace ProjectArtOfAll.Board
             else if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
             {
                 SubmitDevInput();
+            }
+        }
+
+        /// <summary>撕毁动画吸纳期间暂保旧 G 数值，等碎片吸入撕毁栏后再联动跳升刷新。</summary>
+        public void BeginCurrencyHold(int shards)
+        {
+            CacheCurrencyBaseVisual();
+            currencyHoldActive = true;
+            currencyPulseActive = false;
+            heldShardsValue = shards;
+            if (currencyValueText != null)
+            {
+                currencyValueText.text = shards.ToString();
+                RestoreCurrencyVisualTransform();
+            }
+        }
+
+        /// <summary>碎片吸纳入撕毁栏的瞬间释放暂保并播放 G 数值滚升 + 战术黄高亮缩放脉冲。</summary>
+        public void ReleaseCurrencyHoldWithPulse(int? latestShardsOverride = null)
+        {
+            CacheCurrencyBaseVisual();
+            int target = latestShardsOverride ?? displayedShards;
+            displayedShards = target;
+            if (!currencyHoldActive)
+            {
+                if (currencyValueText != null)
+                {
+                    currencyValueText.text = target.ToString();
+                }
+
+                return;
+            }
+
+            currencyHoldActive = false;
+            if (target != heldShardsValue && Application.isPlaying && currencyValueText != null)
+            {
+                currencyPulseActive = true;
+                currencyPulseFrom = heldShardsValue;
+                currencyPulseTo = target;
+                currencyPulseElapsed = 0f;
+            }
+            else if (currencyValueText != null)
+            {
+                currencyValueText.text = target.ToString();
+                RestoreCurrencyVisualTransform();
+            }
+        }
+
+        public void FlushCurrencyDisplayImmediate()
+        {
+            CacheCurrencyBaseVisual();
+            currencyHoldActive = false;
+            currencyPulseActive = false;
+            if (currencyValueText != null)
+            {
+                currencyValueText.text = displayedShards.ToString();
+                RestoreCurrencyVisualTransform();
+            }
+        }
+
+        private void TickCurrencyGainPulse()
+        {
+            if (!currencyPulseActive || currencyValueText == null)
+            {
+                return;
+            }
+
+            CacheCurrencyBaseVisual();
+            currencyPulseElapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(currencyPulseElapsed / CurrencyPulseDuration);
+            float inv = 1f - t;
+            float eased = 1f - inv * inv * inv;
+            int shown = Mathf.RoundToInt(Mathf.Lerp(currencyPulseFrom, currencyPulseTo, eased));
+            currencyValueText.text = shown.ToString();
+
+            float scaleBump = 1f + 0.22f * Mathf.Sin(t * Mathf.PI);
+            currencyValueText.rectTransform.localScale = currencyBaseScale * scaleBump;
+            // 补偿左上角 pivot (0,1) 放大时的垂直偏移，保持文字中心行高稳定不错位
+            float visualHeight = currencyValueText.rectTransform.rect.height * currencyBaseScale.y;
+            float yComp = (scaleBump - 1f) * visualHeight * 0.5f;
+            currencyValueText.rectTransform.anchoredPosition = currencyBaseAnchoredPos + new Vector2(0f, yComp);
+            currencyValueText.color = Color.Lerp(TacticalYellow, currencyBaseColor, t);
+
+            if (t >= 1f)
+            {
+                currencyPulseActive = false;
+                currencyValueText.text = displayedShards.ToString();
+                RestoreCurrencyVisualTransform();
             }
         }
 
@@ -254,7 +382,26 @@ namespace ProjectArtOfAll.Board
 
             if (currencyValueText != null)
             {
-                currencyValueText.text = player.Shards.ToString();
+                if (currencyHoldActive && player.Shards >= heldShardsValue)
+                {
+                    currencyValueText.text = heldShardsValue.ToString();
+                }
+                else
+                {
+                    if (currencyHoldActive)
+                    {
+                        currencyHoldActive = false;
+                    }
+
+                    if (!currencyPulseActive)
+                    {
+                        currencyValueText.text = player.Shards.ToString();
+                    }
+                    else
+                    {
+                        currencyPulseTo = player.Shards;
+                    }
+                }
             }
 
             int winsTarget = player.Level >= 6

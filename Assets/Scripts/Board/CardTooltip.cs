@@ -30,7 +30,11 @@ namespace ProjectArtOfAll.Board
         private const float CursorOffsetX = 16f * UiScale;
         private const float CursorOffsetY = 16f * UiScale;
         private const float MinPanelHeight = 92f * UiScale;
-        private const float FadeInDuration = 0.16f;
+        private const float FadeInDuration = 0.20f;
+        private const float FadeOutDuration = 0.12f;
+        private const float EnterRiseOffsetY = 14f * UiScale;
+        private const float EnterStartScale = 0.96f;
+        private const float AnchorCardGapY = 40f * UiScale;
 
         private static int FontSize(int size)
         {
@@ -53,6 +57,8 @@ namespace ProjectArtOfAll.Board
         private float contentWidth;
         private float fadeTimer;
         private bool isFadingIn;
+        private bool isFadingOut;
+        private Vector2 settledAnchoredPos;
         private int shownAtFrame = -1;
         private GameObject anchorObject;
         private bool hasAnchorObject;
@@ -104,7 +110,7 @@ namespace ProjectArtOfAll.Board
             if (background != null)
             {
                 background.color = Color.white;
-                background.raycastTarget = false;
+                background.raycastTarget = true;
             }
 
             Outline frame = GetComponent<Outline>();
@@ -134,7 +140,7 @@ namespace ProjectArtOfAll.Board
                 }
             }
 
-            canvasGroup.blocksRaycasts = false;
+            canvasGroup.blocksRaycasts = gameObject.activeSelf && !isFadingOut;
             canvasGroup.interactable = false;
         }
 
@@ -146,7 +152,8 @@ namespace ProjectArtOfAll.Board
             int? currentValue = null,
             GameObject anchor = null,
             int? ownedTotalValue = null,
-            CardText.CardModifierContext? modifiers = null)
+            CardText.CardModifierContext? modifiers = null,
+            RectTransform anchorRect = null)
         {
             if (card == null || canvas == null)
             {
@@ -157,6 +164,7 @@ namespace ProjectArtOfAll.Board
             anchorObject = anchor;
             hasAnchorObject = anchor != null;
             shownAtFrame = Time.frameCount;
+            isFadingOut = false;
 
             if (transform.parent != canvas)
             {
@@ -309,50 +317,144 @@ namespace ProjectArtOfAll.Board
 
             float height = Mathf.Max(cursorY + PaddingBottom, MinPanelHeight);
             root.sizeDelta = new Vector2(PanelWidth, height);
-            PlaceAt(screenPosition, canvas, height, screenCamera);
+            if (anchorRect != null)
+            {
+                PlaceAboveAnchor(anchorRect, canvas, height);
+            }
+            else
+            {
+                PlaceAt(screenPosition, canvas, height, screenCamera);
+            }
 
+            settledAnchoredPos = root.anchoredPosition;
             fadeTimer = 0f;
             isFadingIn = true;
-            if (canvasGroup != null)
+            isFadingOut = false;
+            if (Application.isPlaying)
             {
-                canvasGroup.alpha = 0f;
+                root.anchoredPosition = settledAnchoredPos - new Vector2(0f, EnterRiseOffsetY);
+                root.localScale = Vector3.one * EnterStartScale;
+                if (canvasGroup != null)
+                {
+                    canvasGroup.alpha = 0f;
+                    canvasGroup.blocksRaycasts = true;
+                }
+            }
+            else
+            {
+                root.localScale = Vector3.one;
+                if (canvasGroup != null)
+                {
+                    canvasGroup.alpha = 1f;
+                    canvasGroup.blocksRaycasts = true;
+                }
+
+                isFadingIn = false;
             }
         }
 
         public void Hide()
         {
             isFadingIn = false;
+            isFadingOut = false;
             fadeTimer = 0f;
             anchorObject = null;
             hasAnchorObject = false;
+            if (root != null)
+            {
+                root.localScale = Vector3.one;
+            }
+
             if (canvasGroup != null)
             {
                 canvasGroup.alpha = 0f;
+                canvasGroup.blocksRaycasts = false;
             }
 
             gameObject.SetActive(false);
         }
 
+        public void HideAnimated()
+        {
+            if (!gameObject.activeSelf || !Application.isPlaying || canvasGroup == null)
+            {
+                Hide();
+                return;
+            }
+
+            isFadingIn = false;
+            isFadingOut = true;
+            fadeTimer = 0f;
+            anchorObject = null;
+            hasAnchorObject = false;
+            canvasGroup.blocksRaycasts = false;
+        }
+
         private void Update()
         {
-            if (!isFadingIn || canvasGroup == null)
+            if (canvasGroup == null)
             {
                 return;
             }
 
-            fadeTimer += Time.unscaledDeltaTime;
-            float progress = Mathf.Clamp01(fadeTimer / FadeInDuration);
-            canvasGroup.alpha = Mathf.SmoothStep(0f, 1f, progress);
-            if (progress >= 1f)
+            if (isFadingIn)
             {
-                canvasGroup.alpha = 1f;
-                isFadingIn = false;
+                fadeTimer += Time.unscaledDeltaTime;
+                float progress = Mathf.Clamp01(fadeTimer / FadeInDuration);
+                float inv = 1f - progress;
+                float eased = 1f - inv * inv * inv;
+                canvasGroup.alpha = eased;
+                if (root != null)
+                {
+                    root.anchoredPosition = Vector2.Lerp(
+                        settledAnchoredPos - new Vector2(0f, EnterRiseOffsetY),
+                        settledAnchoredPos,
+                        eased);
+                    float s = Mathf.Lerp(EnterStartScale, 1f, eased);
+                    root.localScale = new Vector3(s, s, 1f);
+                }
+
+                if (progress >= 1f)
+                {
+                    canvasGroup.alpha = 1f;
+                    if (root != null)
+                    {
+                        root.anchoredPosition = settledAnchoredPos;
+                        root.localScale = Vector3.one;
+                    }
+
+                    isFadingIn = false;
+                }
+
+                return;
+            }
+
+            if (isFadingOut)
+            {
+                fadeTimer += Time.unscaledDeltaTime;
+                float progress = Mathf.Clamp01(fadeTimer / FadeOutDuration);
+                float eased = progress * progress;
+                canvasGroup.alpha = Mathf.Lerp(1f, 0f, eased);
+                if (root != null)
+                {
+                    root.anchoredPosition = Vector2.Lerp(
+                        settledAnchoredPos,
+                        settledAnchoredPos - new Vector2(0f, EnterRiseOffsetY * 0.55f),
+                        eased);
+                    float s = Mathf.Lerp(1f, EnterStartScale, eased);
+                    root.localScale = new Vector3(s, s, 1f);
+                }
+
+                if (progress >= 1f)
+                {
+                    Hide();
+                }
             }
         }
 
         private void LateUpdate()
         {
-            if (!gameObject.activeSelf)
+            if (!gameObject.activeSelf || isFadingOut)
             {
                 return;
             }
@@ -368,7 +470,7 @@ namespace ProjectArtOfAll.Board
                  Input.GetMouseButtonUp(1) ||
                  Input.GetKeyDown(KeyCode.Escape)))
             {
-                CardTooltipHost.Hide();
+                CardTooltipHost.HideAnimated();
             }
         }
 
@@ -395,7 +497,7 @@ namespace ProjectArtOfAll.Board
             PlaceAt(screenPosition, canvas, root.sizeDelta.y, screenCamera);
         }
 
-        public bool IsShown => gameObject.activeSelf;
+        public bool IsShown => gameObject.activeSelf && !isFadingOut;
 
         private void OnDisable()
         {
@@ -405,6 +507,50 @@ namespace ProjectArtOfAll.Board
         private void OnDestroy()
         {
             CardTooltipHost.Release(this);
+        }
+
+        private void PlaceAboveAnchor(
+            RectTransform anchorRect,
+            RectTransform canvas,
+            float height)
+        {
+            Vector3[] corners = new Vector3[4];
+            anchorRect.GetWorldCorners(corners);
+            float minX = float.MaxValue;
+            float maxX = float.MinValue;
+            float minY = float.MaxValue;
+            float maxY = float.MinValue;
+
+            for (int i = 0; i < 4; i++)
+            {
+                Vector3 local = canvas.InverseTransformPoint(corners[i]);
+                Vector2 pt = new Vector2(local.x, local.y) - canvas.rect.min;
+                if (pt.x < minX) minX = pt.x;
+                if (pt.x > maxX) maxX = pt.x;
+                if (pt.y < minY) minY = pt.y;
+                if (pt.y > maxY) maxY = pt.y;
+            }
+
+            Vector2 canvasSize = canvas.rect.size;
+            float centerX = (minX + maxX) * 0.5f;
+            float targetX = centerX - PanelWidth * 0.5f;
+            // 优先落在浮起卡牌正上方，留出卡牌浮起与 3D 飘动的空间
+            float targetY = maxY + AnchorCardGapY;
+            if (targetY + height > canvasSize.y - EdgeMargin)
+            {
+                // 若顶部空间不足则翻到侧方避免压住卡面
+                float rightX = maxX + CursorOffsetX;
+                float leftX = minX - PanelWidth - CursorOffsetX;
+                targetX = rightX + PanelWidth <= canvasSize.x - EdgeMargin ? rightX : leftX;
+                targetY = Mathf.Clamp(
+                    (minY + maxY - height) * 0.5f,
+                    EdgeMargin,
+                    Mathf.Max(EdgeMargin, canvasSize.y - height - EdgeMargin));
+            }
+
+            root.anchoredPosition = new Vector2(
+                Mathf.Clamp(targetX, EdgeMargin, Mathf.Max(EdgeMargin, canvasSize.x - PanelWidth - EdgeMargin)),
+                Mathf.Clamp(targetY, EdgeMargin, Mathf.Max(EdgeMargin, canvasSize.y - height - EdgeMargin)));
         }
 
         private void PlaceAt(
@@ -652,6 +798,8 @@ namespace ProjectArtOfAll.Board
         private static GameObject visibleAnchor;
         private static bool sceneHookInstalled;
 
+        public static event System.Action Hidden;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetForPlayMode()
         {
@@ -687,6 +835,8 @@ namespace ProjectArtOfAll.Board
             }
         }
 
+        public static bool IsShownAny => view != null && view.IsShown;
+
         public static bool IsAnchor(GameObject anchor)
         {
             return anchor != null &&
@@ -705,7 +855,8 @@ namespace ProjectArtOfAll.Board
             int? currentValue = null,
             GameObject anchor = null,
             int? ownedTotalValue = null,
-            CardText.CardModifierContext? modifiers = null)
+            CardText.CardModifierContext? modifiers = null,
+            RectTransform anchorRect = null)
         {
             if (canvas == null || card == null)
             {
@@ -721,7 +872,7 @@ namespace ProjectArtOfAll.Board
                 visibleModifiers.Equals(modifiers) &&
                 (anchor == null || ReferenceEquals(visibleAnchor, anchor)))
             {
-                Hide();
+                HideAnimated();
                 return;
             }
 
@@ -734,7 +885,8 @@ namespace ProjectArtOfAll.Board
                 currentValue,
                 anchor,
                 ownedTotalValue,
-                modifiers);
+                modifiers,
+                anchorRect);
         }
 
         public static void Show(
@@ -746,7 +898,8 @@ namespace ProjectArtOfAll.Board
             int? currentValue = null,
             GameObject anchor = null,
             int? ownedTotalValue = null,
-            CardText.CardModifierContext? modifiers = null)
+            CardText.CardModifierContext? modifiers = null,
+            RectTransform anchorRect = null)
         {
             if (canvas == null || card == null)
             {
@@ -790,11 +943,13 @@ namespace ProjectArtOfAll.Board
                 currentValue,
                 anchor,
                 ownedTotalValue,
-                modifiers);
+                modifiers,
+                anchorRect);
         }
 
         public static void Hide()
         {
+            bool wasVisible = visibleCard != null || (view != null && view.IsShown);
             visibleCard = null;
             visibleValue = null;
             visibleOwnedTotalValue = null;
@@ -807,6 +962,31 @@ namespace ProjectArtOfAll.Board
             }
 
             CardHoverLift.ReleaseAll();
+            if (wasVisible)
+            {
+                Hidden?.Invoke();
+            }
+        }
+
+        public static void HideAnimated()
+        {
+            bool wasVisible = visibleCard != null || (view != null && view.IsShown);
+            visibleCard = null;
+            visibleValue = null;
+            visibleOwnedTotalValue = null;
+            visibleModifiers = null;
+            visibleAnchor = null;
+
+            if (view != null)
+            {
+                view.HideAnimated();
+            }
+
+            CardHoverLift.ReleaseAll();
+            if (wasVisible)
+            {
+                Hidden?.Invoke();
+            }
         }
 
         private static void EnsureSceneHook()
@@ -835,6 +1015,7 @@ namespace ProjectArtOfAll.Board
             visibleOwnedTotalValue = null;
             visibleModifiers = null;
             visibleAnchor = null;
+            Hidden = null;
             CardHoverLift.ReleaseAll();
         }
 

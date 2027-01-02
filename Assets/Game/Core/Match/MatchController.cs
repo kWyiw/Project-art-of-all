@@ -839,7 +839,8 @@ namespace ProjectArtOfAll.Core.Match
                                 "PiggyBank",
                                 null,
                                 required: false,
-                                equipIfPossible: false) == null)
+                                equipIfPossible: false,
+                                sourceCardUid: removed.Uid) == null)
                         {
                             break;
                         }
@@ -1225,7 +1226,11 @@ namespace ProjectArtOfAll.Core.Match
                     "Swapping these cards would leave no room for any reward.");
             }
 
-            if (!actor.TrySwapCards(dragged.Uid, command.TargetCardUids, command.TargetColumn))
+            if (!actor.TrySwapCards(
+                    dragged.Uid,
+                    command.TargetCardUids,
+                    command.TargetColumn,
+                    command.DisplacedTargetColumn))
             {
                 throw new InvalidOperationException(
                     "The target span cannot cleanly swap without colliding or exceeding row capacity.");
@@ -2105,8 +2110,13 @@ namespace ProjectArtOfAll.Core.Match
         /// <summary>该玩家回合开始：生产线等棋盘层回合开始被动。</summary>
         private void ApplyTurnStartEconomy(MatchPlayerState player)
         {
-            List<int> valueBonuses = BoardCardEconomy.ProductionLineGrants(player);
-            if (valueBonuses.Count == 0)
+            List<CardInstance> producers = player.OwnedCards
+                .Where(card => string.Equals(
+                    card.Definition.BaseId,
+                    BoardCardEconomy.ProductionLineId,
+                    StringComparison.Ordinal))
+                .ToList();
+            if (producers.Count == 0)
             {
                 return;
             }
@@ -2119,15 +2129,17 @@ namespace ProjectArtOfAll.Core.Match
                 return;
             }
 
-            foreach (int valueBonus in valueBonuses)
+            foreach (CardInstance producer in producers)
             {
+                int valueBonus = producer.IsUpgraded ? 2 : 1;
                 CardDefinition picked = pool[rewardRandom.NextInt(pool.Count)];
                 CardInstance acquired = AcquireOrUpgrade(
                     player,
                     picked,
                     "ProductionLine",
                     null,
-                    required: false);
+                    required: false,
+                    sourceCardUid: producer.Uid);
                 if (acquired != null && valueBonus > 0)
                 {
                     acquired.ModifyValue(valueBonus);
@@ -2185,9 +2197,23 @@ namespace ProjectArtOfAll.Core.Match
                     "BlackMarket"));
             }
 
-            foreach (CardDefinition produced in producedCards)
+            List<int> purifierUids = player.OwnedCards
+                .Where(card => string.Equals(
+                    card.Definition.BaseId,
+                    BoardCardEconomy.SnowPurifierId,
+                    StringComparison.Ordinal))
+                .Select(card => card.Uid)
+                .ToList();
+            for (int index = 0; index < producedCards.Count; index++)
             {
-                AcquireOrUpgrade(player, produced, "Purifier", null, required: false);
+                int purifierUid = index < purifierUids.Count ? purifierUids[index] : -1;
+                AcquireOrUpgrade(
+                    player,
+                    producedCards[index],
+                    "Purifier",
+                    null,
+                    required: false,
+                    sourceCardUid: purifierUid);
             }
         }
 
@@ -2221,7 +2247,8 @@ namespace ProjectArtOfAll.Core.Match
             string source,
             string failureMessage,
             bool required = true,
-            bool equipIfPossible = true)
+            bool equipIfPossible = true,
+            int sourceCardUid = -1)
         {
             return AcquireOrUpgradeWithResult(
                     player,
@@ -2229,7 +2256,8 @@ namespace ProjectArtOfAll.Core.Match
                     source,
                     failureMessage,
                     required,
-                    equipIfPossible)
+                    equipIfPossible,
+                    sourceCardUid)
                 .Card;
         }
 
@@ -2239,7 +2267,8 @@ namespace ProjectArtOfAll.Core.Match
             string source,
             string failureMessage,
             bool required = true,
-            bool equipIfPossible = true)
+            bool equipIfPossible = true,
+            int sourceCardUid = -1)
         {
             CardAcquisition acquisition = player.AcquireCard(
                 definition,
@@ -2263,7 +2292,8 @@ namespace ProjectArtOfAll.Core.Match
                         acquisition.Card.Uid,
                         definition.BaseId,
                         acquisition.Card.Definition.Id,
-                        source));
+                        source,
+                        sourceCardUid));
                 return acquisition;
             }
 
@@ -2273,7 +2303,8 @@ namespace ProjectArtOfAll.Core.Match
                     player.Id,
                     acquisition.Card.Uid,
                     acquisition.Card.Definition.Id,
-                    source));
+                    source,
+                    sourceCardUid));
             return acquisition;
         }
 
@@ -3160,6 +3191,18 @@ namespace ProjectArtOfAll.Core.Match
                 return;
             }
 
+            int recallSourceUid = -1;
+            foreach (CardInstance owned in player.BattleCards)
+            {
+                if (owned.Definition != null &&
+                    owned.Definition.ActiveEffects != null &&
+                    owned.Definition.ActiveEffects.Any(e => e.Operation == EffectOp.RepairCard))
+                {
+                    recallSourceUid = owned.Uid;
+                    break;
+                }
+            }
+
             for (int index = 0; index < recalledCardIds.Count; index++)
             {
                 string cardId = recalledCardIds[index];
@@ -3176,7 +3219,8 @@ namespace ProjectArtOfAll.Core.Match
                     definition,
                     "SuperRepair",
                     failureMessage: null,
-                    required: false);
+                    required: false,
+                    sourceCardUid: recallSourceUid);
                 if (acquired != null)
                 {
                     player.TryConsumeDeletedCardThisRound(cardId);
